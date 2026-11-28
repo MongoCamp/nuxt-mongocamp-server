@@ -21,7 +21,10 @@ describe('collections', () => {
     const all = await admin().listCollections()
     expect(all).toEqual(expect.arrayContaining(['accounts', 'admin-test', 'mc_roles', 'mc_token_cache', 'mc_users', 'pokemon', 'test', 'users']))
     expect(all).toEqual([...all].sort())
-    expect(await user().listCollections()).toEqual(['accounts', 'test', 'users'])
+    const userCollections = await user().listCollections()
+    // other test files create collections with a grant of the user (deleteTest) at the same time
+    expect(userCollections).toEqual(expect.arrayContaining(['accounts', 'test', 'users']))
+    expect(userCollections.every(name => ['accounts', 'test', 'users', 'deleteTest'].includes(name))).toBe(true)
   })
 
   it('gives the status of a collection', async () => {
@@ -119,7 +122,9 @@ describe('information of all collections (CollectionInfoSuite)', () => {
   })
 
   it('gives a user the collections with a read grant only', async () => {
-    expect(new Set(await names(userToken))).toEqual(new Set(['accounts', 'test', 'users']))
+    const userNames = await names(userToken)
+    expect(userNames).toEqual(expect.arrayContaining(['accounts', 'test', 'users']))
+    expect(userNames.every(name => ['accounts', 'test', 'users', 'deleteTest'].includes(name))).toBe(true)
   })
 
   it('restricts the answer to the names', async () => {

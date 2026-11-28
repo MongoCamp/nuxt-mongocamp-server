@@ -1,0 +1,260 @@
+import type { H3, H3Event } from 'h3'
+import type { Document } from 'mongodb'
+import { MongoBulkWriteError, ObjectId } from 'mongodb'
+import { decodeAny, decodeAnyObject, jsonResponse, parseJsonBody } from '../bson/json'
+import { convertFields, convertIdValue, convertToOperationMap, isPlainObject, pathIdFilter } from '../bson/request'
+import type { ExtendedJsonMode } from '../bson/response'
+import { documentToJson, idToString, parseExtendedJsonMode } from '../bson/response'
+import { collectionOf } from '../collections/names'
+import type { Schemas } from '../api-types'
+import type { MongocampContext } from '../context'
+import type { Page } from '../documents/query'
+import { paginatedFind, projectionFromList, readOptions, sortFromList } from '../documents/query'
+import { readDocumentBody, readJson } from '../http/body'
+import { removeInternalNames } from '../http/database-errors'
+import { ErrorCodes } from '../http/error-codes'
+import { MongocampError } from '../http/errors'
+import { paginationHeaders, readPaging } from '../http/paging'
+import { asObject, optionalString } from '../http/validate'
+import { bodyFilter, filterParameter } from '../lucene'
+import { booleanQuery, pathParam, queryParams } from './params'
+
+/** `DocumentRoutes.scala` and `DocumentManyRoutes.scala`: the documents of a collection with the read and write grants. */
+
+function pageResponse(page: Page): Response {
+  return jsonResponse(page.items, { headers: paginationHeaders(page.info) })
+}
+
+function extendedJsonMode(params: URLSearchParams): ExtendedJsonMode | undefined {
+  return parseExtendedJsonMode(params.get('extendedJson'))
+}
+
+/** A `Map[String, Any]` field of a typed body (filter, sort, projection of `MongoFindRequest`); missing is an empty map. */
+function mapField(body: Record<string, unknown>, field: string, required = false): Record<string, unknown> {
+  const value = body[field]
+  if (value === undefined || value === null) {
+    if (required) {
+      throw MongocampError.decodeFailure('body', `field ${field}`)
+    }
+    return {}
+  }
+  if (!isPlainObject(value)) {
+    throw MongocampError.decodeFailure('body', `field ${field}`)
+  }
+  return decodeAny(value) as Record<string, unknown>
+}
+
+function stringListField(body: Record<string, unknown>, field: string): string[] {
+  const value = body[field]
+  if (value === undefined || value === null) {
+    return []
+  }
+  if (!Array.isArray(value) || value.some(entry => typeof entry !== 'string')) {
+    throw MongocampError.decodeFailure('body', `field ${field}`)
+  }
+  return value as string[]
+}
+
+interface UpdateResult {
+  acknowledged: boolean
+  modifiedCount: number
+  matchedCount: number
+  upsertedId: unknown
+}
+
+/** The ids of the answer of a change of one document: the id of the path when it was modified, else the id of an upsert. */
+function updateResponse(result: UpdateResult, pathId?: string): Schemas['UpdateResponse'] {
+  let ids: string[] = []
+  if (pathId !== undefined && result.modifiedCount === 1 && (result.upsertedId === null || result.upsertedId === undefined)) {
+    ids = [idToString(convertIdValue(pathId))]
+  }
+  else if (result.upsertedId !== null && result.upsertedId !== undefined) {
+    ids = [idToString(result.upsertedId)]
+  }
+  return { wasAcknowledged: result.acknowledged, upsertedIds: ids, modifiedCount: result.modifiedCount, matchedCount: result.matchedCount }
+}
+
+/** The filter of the body or the Lucene filter of the query, not both; an empty filter needs `matchAll=true`. */
+function manyFilter(params: URLSearchParams, bodyFilterMap: Record<string, unknown>): Record<string, unknown> {
+  const lucene = params.get('filter')
+  if (lucene !== null && Object.keys(bodyFilterMap).length > 0) {
+    throw MongocampError.badRequest('send the filter in the request body or as query parameter filter, not both', ErrorCodes.ambiguousFilter)
+  }
+  const filter = convertFields(lucene !== null ? filterParameter(lucene) : bodyFilterMap)
+  // an empty filter matches every document, for an HTTP API that is too easy to do by accident (a filter built from an empty list of ids)
+  if (Object.keys(filter).length === 0 && !booleanQuery(params, 'matchAll', false)) {
+    throw MongocampError.badRequest(
+      'the filter is empty and would match all documents of the collection, send the query parameter matchAll=true if that is intended',
+      ErrorCodes.emptyFilter,
+    )
+  }
+  return filter
+}
+
+interface WriteErrorLike {
+  index: number
+  code: number
+  errmsg?: string
+  message?: string
+}
+
+function writeErrorsOf(error: MongoBulkWriteError): WriteErrorLike[] {
+  const errors = error.writeErrors as unknown
+  return (Array.isArray(errors) ? errors : errors ? [errors] : []) as WriteErrorLike[]
+}
+
+export function registerDocumentRoutes(app: H3, context: MongocampContext): void {
+  const { auth, database } = context
+  const base = '/mongodb/collections/:collectionName/documents'
+  const collectionParam = (event: H3Event) => pathParam(event, 'collectionName')
+
+  app.get(base, async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'read')
+    const params = queryParams(event)
+    const request = {
+      filter: convertFields(filterParameter(params.get('filter'))),
+      sort: sortFromList(params.getAll('sort')),
+      projection: projectionFromList(params.getAll('projection')),
+    }
+    return pageResponse(await paginatedFind(collectionOf(database, collection), request, readPaging(params), extendedJsonMode(params)))
+  })
+
+  app.get(`${base}/count`, async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'read')
+    const filter = convertFields(filterParameter(queryParams(event).get('filter')))
+    return jsonResponse({ count: await collectionOf(database, collection).countDocuments(filter) } satisfies Schemas['CountResponse'])
+  })
+
+  app.post(`${base}/search`, async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'read')
+    const params = queryParams(event)
+    const mode = extendedJsonMode(params)
+    const body = asObject(await readJson(event))
+    const request = {
+      filter: convertFields(bodyFilter(optionalString(body, 'filter'))),
+      sort: sortFromList(stringListField(body, 'sort')),
+      projection: projectionFromList(stringListField(body, 'projection')),
+    }
+    return pageResponse(await paginatedFind(collectionOf(database, collection), request, readPaging(params), mode))
+  })
+
+  app.post(base, async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'read')
+    const params = queryParams(event)
+    const mode = extendedJsonMode(params)
+    const body = asObject(await readJson(event))
+    const request = {
+      filter: convertFields(mapField(body, 'filter', true)),
+      sort: mapField(body, 'sort', true),
+      projection: mapField(body, 'projection', true),
+    }
+    return pageResponse(await paginatedFind(collectionOf(database, collection), request, readPaging(params), mode))
+  })
+
+  app.put(base, async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'write')
+    const document = await readDocumentBody(event)
+    const result = await collectionOf(database, collection).insertOne(document)
+    return jsonResponse({ wasAcknowledged: result.acknowledged, insertedIds: [idToString(result.insertedId)] } satisfies Schemas['InsertResponse'])
+  })
+
+  app.get(`${base}/:documentId`, async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'read')
+    const mode = extendedJsonMode(queryParams(event))
+    // not by the ObjectId only: a document can have any value as id
+    const document = await collectionOf(database, collection).findOne(pathIdFilter(pathParam(event, 'documentId')), readOptions)
+    if (!document) {
+      throw MongocampError.notFound('could not find document')
+    }
+    return jsonResponse(documentToJson(document, mode))
+  })
+
+  app.delete(`${base}/:documentId`, async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'write')
+    const result = await collectionOf(database, collection).deleteOne(pathIdFilter(pathParam(event, 'documentId')))
+    return jsonResponse({ wasAcknowledged: result.acknowledged, deletedCount: result.deletedCount } satisfies Schemas['DeleteResponse'])
+  })
+
+  app.patch(`${base}/:documentId`, async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'write')
+    const id = pathParam(event, 'documentId')
+    const document = await readDocumentBody(event)
+    const result = await collectionOf(database, collection).replaceOne(pathIdFilter(id), document)
+    return jsonResponse(updateResponse(result, id))
+  })
+
+  app.patch(`${base}/:documentId/partial`, async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'write')
+    const id = pathParam(event, 'documentId')
+    const update = convertToOperationMap(await readDocumentBody(event))
+    const result = await collectionOf(database, collection).updateOne(pathIdFilter(id), update)
+    return jsonResponse(updateResponse(result, id))
+  })
+
+  app.put(`${base}/many/insert`, async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'write')
+    const ordered = booleanQuery(queryParams(event), 'ordered', true)
+    const body = await readJson(event)
+    if (!Array.isArray(body)) {
+      throw MongocampError.decodeFailure('body')
+    }
+    if (body.length === 0) {
+      throw MongocampError.badRequest('the list of documents to insert is empty', ErrorCodes.emptyBatch)
+    }
+    const documents = body.map(entry => convertFields(decodeAnyObject(entry)))
+    const target = collectionOf(database, collection)
+    if (ordered) {
+      const result = await target.insertMany(documents)
+      const ids = Object.keys(result.insertedIds).map(Number).sort((a, b) => a - b).map(index => idToString(result.insertedIds[index]))
+      return jsonResponse({ wasAcknowledged: result.acknowledged, insertedIds: ids, insertedCount: ids.length, errors: [] } satisfies Schemas['InsertResponse'])
+    }
+    // the ids are set here, the database does not report the ids of the documents that were stored when others failed
+    const withIds: Document[] = documents.map(document => ('_id' in document ? document : { ...document, _id: new ObjectId() }))
+    try {
+      await target.insertMany(withIds, { ordered: false })
+      const ids = withIds.map(document => idToString(document._id))
+      return jsonResponse({ wasAcknowledged: true, insertedIds: ids, insertedCount: ids.length, errors: [] } satisfies Schemas['InsertResponse'])
+    }
+    catch (error) {
+      if (!(error instanceof MongoBulkWriteError) || writeErrorsOf(error).length === 0) {
+        throw error
+      }
+      const errors = writeErrorsOf(error)
+        .map(writeError => ({ index: Number(writeError.index), code: Number(writeError.code), message: removeInternalNames(writeError.errmsg ?? writeError.message ?? '') }))
+        .sort((a, b) => a.index - b.index)
+      const failed = new Set(errors.map(entry => entry.index))
+      const ids = withIds.filter((_, index) => !failed.has(index)).map(document => idToString(document._id))
+      return jsonResponse({ wasAcknowledged: true, insertedIds: ids, insertedCount: ids.length, errors } satisfies Schemas['InsertResponse'])
+    }
+  })
+
+  app.patch(`${base}/many/update`, async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'write')
+    const body = asObject(await readJson(event))
+    const document = mapField(body, 'document', true)
+    const filter = manyFilter(queryParams(event), mapField(body, 'filter'))
+    const result = await collectionOf(database, collection).updateMany(filter, convertToOperationMap(convertFields(document)))
+    return jsonResponse(updateResponse(result))
+  })
+
+  app.delete(`${base}/many/delete`, async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'write')
+    const text = await event.req.text()
+    const bodyMap = text.trim() === '' ? {} : decodeAnyObject(parseJsonBody(text))
+    const filter = manyFilter(queryParams(event), bodyMap)
+    const result = await collectionOf(database, collection).deleteMany(filter)
+    return jsonResponse({ wasAcknowledged: result.acknowledged, deletedCount: result.deletedCount } satisfies Schemas['DeleteResponse'])
+  })
+}

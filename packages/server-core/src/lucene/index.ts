@@ -41,3 +41,19 @@ export function filterParameter(input: string | null | undefined, parameter = 'f
     throw MongocampError.decodeFailure(`query parameter ${parameter}`, reason)
   }
 }
+
+/**
+ * A Lucene filter in a request body (search, copy): blank is no filter, a filter that cannot be parsed is 400 / 4001 "Invalid value for:
+ * filter" with the reason, the same answer as for the query parameter.
+ */
+export function bodyFilter(input: string | null | undefined): Record<string, unknown> {
+  if (input === null || input === undefined || input.trim() === '') {
+    return {}
+  }
+  try {
+    return filterParameter(input)
+  }
+  catch (error) {
+    throw new MongocampError('Invalid value for: filter', 400, 4001, error instanceof MongocampError ? error.additionalInfo : '')
+  }
+}

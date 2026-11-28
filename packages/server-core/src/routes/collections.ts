@@ -23,7 +23,7 @@ import { readJson } from '../http/body'
 import { ErrorCodes } from '../http/error-codes'
 import { MongocampError } from '../http/errors'
 import { asObject, optionalBoolean, optionalString, requiredString } from '../http/validate'
-import { LuceneQueryError, filterParameter } from '../lucene'
+import { bodyFilter } from '../lucene'
 import { booleanQuery, intQuery, pathParam, queryParams } from './params'
 
 /**
@@ -216,16 +216,7 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
     if (!(await existsIn(source))) {
       throw new MongocampError(`the collection ${fullName(source)} does not exist`, 404, ErrorCodes.invalidCollectionName)
     }
-    let filter: Record<string, unknown> = {}
-    if (request.filter !== undefined && request.filter.trim() !== '') {
-      try {
-        filter = filterParameter(request.filter)
-      }
-      catch (error) {
-        const reason = error instanceof MongocampError ? error.additionalInfo : error instanceof LuceneQueryError ? error.message : ''
-        throw new MongocampError('Invalid value for: filter', 400, ErrorCodes.decodeFailure, reason)
-      }
-    }
+    const filter = bodyFilter(request.filter)
     const targetExists = await checkTarget(user, target, request.dropTarget)
     const result = await copyCollection(database, source, target, filter, request.withIndexes, targetExists, systemPrefix())
     return jsonResponse(copyResponse(target, result))

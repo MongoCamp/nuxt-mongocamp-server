@@ -8,9 +8,11 @@ import { MongocampDatabase } from './database'
 import { newRequestId, preflightResponse, withCommonHeaders } from './http/cors'
 import { toErrorResponse } from './http/errors'
 import { registerAdminRoutes } from './routes/admin'
+import { registerAggregationRoutes } from './routes/aggregation'
 import { registerAuthRoutes } from './routes/auth'
 import { registerCollectionRoutes } from './routes/collections'
 import { registerDatabaseRoutes } from './routes/databases'
+import { registerDocumentRoutes } from './routes/documents'
 import { registerInformationRoutes } from './routes/information'
 
 export interface MongocampServerOptions extends DatabaseOptions {
@@ -46,6 +48,8 @@ function createApp(context: MongocampContext): H3 {
   registerAdminRoutes(app, context)
   registerDatabaseRoutes(app, context)
   registerCollectionRoutes(app, context)
+  registerAggregationRoutes(app, context)
+  registerDocumentRoutes(app, context)
   return app
 }
 

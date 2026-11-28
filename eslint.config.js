@@ -13,5 +13,5 @@ export default createConfigForNuxt({
     ],
   },
 }).append({
-  ignores: ['test/__snapshots__/*', 'src/runtime/api'],
+  ignores: ['test/__snapshots__/*', 'src/runtime/api', 'packages/server-core/src/generated'],
 })

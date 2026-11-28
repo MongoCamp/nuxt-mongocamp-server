@@ -65,7 +65,7 @@ const badRequestCodes = new Set([
 const locationCodeName = /^Location\d+$/
 
 interface WriteErrorLike {
-  code?: number
+  code?: unknown
 }
 
 function writeErrorsOf(error: MongoError): WriteErrorLike[] {
@@ -81,8 +81,20 @@ function writeErrorsOf(error: MongoError): WriteErrorLike[] {
   return []
 }
 
+/** A code as number; with `promoteValues: false` the driver decodes the error reply of the server with Int32 wrappers too. */
+function asCode(value: unknown): number | undefined {
+  if (typeof value === 'number') {
+    return value
+  }
+  if (value && typeof value === 'object' && 'valueOf' in value) {
+    const number = Number((value as { valueOf: () => unknown }).valueOf())
+    return Number.isFinite(number) ? number : undefined
+  }
+  return undefined
+}
+
 function numericCode(error: MongoError): number | undefined {
-  return typeof error.code === 'number' ? error.code : undefined
+  return asCode(error.code)
 }
 
 /**
@@ -92,9 +104,12 @@ function numericCode(error: MongoError): number | undefined {
  */
 export function statusOfDatabaseError(error: MongoError): number {
   const writeErrors = writeErrorsOf(error)
-  const bulkDuplicate = writeErrors.some(writeError => writeError.code !== undefined && duplicateKeyCodes.has(writeError.code))
+  const bulkDuplicate = writeErrors.some((writeError) => {
+    const code = asCode(writeError.code)
+    return code !== undefined && duplicateKeyCodes.has(code)
+  })
   // the code of a bulk write is the one of its first write error (a document that the validator refuses is 121)
-  const code = writeErrors[0]?.code ?? numericCode(error)
+  const code = asCode(writeErrors[0]?.code) ?? numericCode(error)
   const codeName = error instanceof MongoServerError ? error.codeName : undefined
   if (bulkDuplicate || (code !== undefined && conflictCodes.has(code))) {
     return 409

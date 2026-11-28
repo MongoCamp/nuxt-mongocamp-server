@@ -60,7 +60,9 @@ describe('databases as user', () => {
 
   it('lists only the collections the user may read', async () => {
     const defaultDatabase = await apis({ accessToken: userToken }).databaseApi.listCollectionsByDatabase({ databaseName: target().database ?? 'test' })
-    expect(defaultDatabase).toEqual(['accounts', 'test', 'users'])
+    // other test files create collections with a grant of the user (deleteTest) at the same time
+    expect(defaultDatabase).toEqual(expect.arrayContaining(['accounts', 'test', 'users']))
+    expect(defaultDatabase.every(name => ['accounts', 'test', 'users', 'deleteTest'].includes(name))).toBe(true)
     const geodata = await apis({ accessToken: userToken }).databaseApi.listCollectionsByDatabase({ databaseName: target().geodataDatabase })
     expect(geodata).toEqual(['locations'])
   })

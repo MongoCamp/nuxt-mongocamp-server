@@ -1,0 +1,68 @@
+import type { H3, H3Event } from 'h3'
+import type { Document } from 'mongodb'
+import { decodeAny, jsonResponse } from '../bson/json'
+import { convertFields } from '../bson/request'
+import { documentToJson, legacyValue, parseExtendedJsonMode } from '../bson/response'
+import { collectionOf } from '../collections/names'
+import { ConfigKeys } from '../config/definitions'
+import type { MongocampContext } from '../context'
+import type { PipelineStage } from '../documents/pipeline-guard'
+import { checkMatchBefore, checkPipeline, toBsonPipeline } from '../documents/pipeline-guard'
+import { paginatedAggregation } from '../documents/query'
+import { readJson } from '../http/body'
+import { MongocampError } from '../http/errors'
+import { paginationHeaders, readPaging } from '../http/paging'
+import { asObject, optionalBoolean } from '../http/validate'
+import { filterParameter } from '../lucene'
+import { pathParam, queryParams } from './params'
+
+/** `MongoAggregateRequest`: the stages with any JSON value (decoded like a document: ISO instants are dates, whole numbers 64 bit). */
+function readAggregateRequest(body: unknown): { pipeline: PipelineStage[], allowDiskUse: boolean } {
+  const object = asObject(body)
+  if (!Array.isArray(object.pipeline)) {
+    throw MongocampError.decodeFailure('body', 'field pipeline')
+  }
+  const pipeline = object.pipeline.map((entry, index) => {
+    const stage = asObject(entry, `pipeline[${index}]`)
+    if (typeof stage.stage !== 'string') {
+      throw MongocampError.decodeFailure('body', `field pipeline[${index}].stage`)
+    }
+    return { stage: stage.stage, value: decodeAny(stage.value) }
+  })
+  return { pipeline, allowDiskUse: optionalBoolean(object, 'allowDiskUse') ?? false }
+}
+
+/** `CollectionRoutes.aggregate` and `distinct`: aggregations of the clients behind the pipeline guard. */
+export function registerAggregationRoutes(app: H3, context: MongocampContext): void {
+  const { auth, database, config } = context
+  const collectionParam = (event: H3Event) => pathParam(event, 'collectionName')
+
+  app.post('/mongodb/collections/:collectionName/aggregate', async (event) => {
+    const collection = collectionParam(event)
+    const user = await auth.requireCollection(event.req, collection, 'read')
+    const params = queryParams(event)
+    const mode = parseExtendedJsonMode(params.get('extendedJson'))
+    const paging = readPaging(params)
+    const matchFilter = filterParameter(params.get('filter'))
+    const request = readAggregateRequest(await readJson(event))
+    checkPipeline(user, collection, request.pipeline, config.list(ConfigKeys.AggregationStagesDenied))
+    const prefix: Document[] = []
+    if (Object.keys(matchFilter).length > 0) {
+      // the filter of the list as first stage: the aggregation works on the documents that the filter matches
+      checkMatchBefore(request.pipeline)
+      prefix.push({ $match: convertFields(matchFilter) })
+    }
+    const pipeline = [...prefix, ...toBsonPipeline(request.pipeline)]
+    const { documents, info } = await paginatedAggregation(collectionOf(database, collection), pipeline, request.allowDiskUse, paging)
+    return jsonResponse(documents.map(document => documentToJson(document, mode)), { headers: paginationHeaders(info) })
+  })
+
+  app.post('/mongodb/collections/:collectionName/distinct/:field', async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'read')
+    const field = `$${pathParam(event, 'field')}`
+    const pipeline = [{ $group: { _id: field, field: { $first: field } } }]
+    const { documents, info } = await paginatedAggregation(collectionOf(database, collection), pipeline, true, readPaging(queryParams(event)))
+    return jsonResponse(documents.map(document => legacyValue(document.field)), { headers: paginationHeaders(info) })
+  })
+}

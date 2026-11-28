@@ -2,8 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { bearer, geodata, isInProcess, loginToken, request, target, withDatabase } from './setup/target'
 
-// ported from mongocamp-server `tests/CollectionOptionsSuite.scala` (inserting documents through the API follows with the documents,
-// the documents are written directly here)
+// ported from mongocamp-server `tests/CollectionOptionsSuite.scala`
 
 const suffix = randomBytes(3).toString('hex')
 const validatorBody = '{"validator": {"$jsonSchema": {"bsonType": "object", "required": ["name"], "properties": {"name": {"bsonType": "string"}}}}, "validationLevel": "strict", "validationAction": "error"}'
@@ -29,6 +28,11 @@ const modify = (name: string, body: string, token = adminToken) => request(`/mon
   method: 'PATCH',
   headers: { ...bearer(token), 'content-type': 'application/json' },
   body,
+})
+const insert = (name: string, path: string, body: unknown) => request(`/mongodb/collections/${encodeURIComponent(name)}/documents${path}`, {
+  method: 'PUT',
+  headers: { ...bearer(adminToken), 'content-type': 'application/json' },
+  body: JSON.stringify(body),
 })
 const names = async () => (await (await request('/mongodb/collections', { headers: bearer(adminToken) })).json()) as string[]
 
@@ -62,7 +66,7 @@ describe.runIf(isInProcess())('collection options', () => {
   it('keeps the options of a capped collection and the newest documents', async () => {
     expect((await create(capped, '{"capped": true, "sizeInBytes": 4096, "maxDocuments": 5}')).status).toBe(200)
     expect((await options(capped)).body).toMatchObject({ capped: true, sizeInBytes: 4096, maxDocuments: 5 })
-    await withDatabase(db => db.collection(capped).insertMany(Array.from({ length: 8 }, (_, i) => ({ n: i + 1 }))))
+    await insert(capped, '/many/insert', Array.from({ length: 8 }, (_, i) => ({ n: i + 1 })))
     expect(await withDatabase(db => db.collection(capped).countDocuments())).toBe(5)
   })
 
@@ -71,16 +75,22 @@ describe.runIf(isInProcess())('collection options', () => {
     const read = (await options(validated)).body!
     expect(read).toMatchObject({ validationLevel: 'strict', validationAction: 'error' })
     expect((read.validator as Record<string, unknown>).$jsonSchema).toBeTruthy()
-    await withDatabase(async (db) => {
-      await db.collection(validated).insertOne({ name: 'fine' })
-      await expect(db.collection(validated).insertOne({ name: 987654321 })).rejects.toThrow()
-    })
+    expect((await insert(validated, '', { name: 'fine' })).status).toBe(200)
+    // a number where the schema wants a text: the details of the database name the value, they must not be in the answer
+    for (const [path, body] of [['', { name: 987654321 }], ['/many/insert', [{ name: 987654321 }]]] as const) {
+      const refused = await insert(validated, path, body)
+      expect(refused.status).toBe(400)
+      expect(refused.headers.get('x-error-message') ?? '').not.toContain('987654321')
+    }
+    expect(await withDatabase(db => db.collection(validated).countDocuments())).toBe(1)
   })
 
   it('changes the validation', async () => {
     const warn = await modify(validated, '{"validationAction": "warn"}')
     expect(warn.status).toBe(200)
     expect((await warn.json() as Record<string, unknown>).validationAction).toBe('warn')
+    // the warning goes to the log of the database, the document is stored
+    expect((await insert(validated, '', { name: 5 })).status).toBe(200)
     const off = await (await modify(validated, '{"validationLevel": "off"}')).json() as Record<string, unknown>
     expect(off.validationLevel).toBe('off')
     expect(off.validator).toBeTruthy()
