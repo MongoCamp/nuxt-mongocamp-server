@@ -4,7 +4,18 @@ Nuxt module wrapping a generated OpenAPI client for [MongoCamp](https://mongocam
 
 ## MongoCamp Server
 
-This module is a client for [MongoCamp Server](https://github.com/MongoCamp/mongocamp-server), a REST API server for MongoDB that provides authentication, user/role management, and collection, document and index APIs. The OpenAPI client in this module is generated from the server's OpenAPI spec, so the module version should match a compatible server version. See the [server repository](https://github.com/MongoCamp/mongocamp-server) for installation, configuration and API documentation.
+The module works in two modes:
+
+- **Embedded server** (`server.enabled`): the MongoCamp API runs inside the Nitro of your application (`@sfxcode/mongocamp-server-core`, a TypeScript replacement of the Scala server with the same OpenAPI contract). No second application is needed.
+- **External server**: the module is a client for a running server at `url`.
+
+The module runs on **Nitro 3 / h3 2**. Nuxt 4.7 builds with Nitro 3 (`@nuxt/nitro-v3-server`) when the application declares `nitro`:
+
+```bash
+pnpm add @sfxcode/nuxt-mongocamp-server nitro
+```
+
+In external mode, this module is a client for [MongoCamp Server](https://github.com/MongoCamp/mongocamp-server), a REST API server for MongoDB that provides authentication, user/role management, and collection, document and index APIs. The OpenAPI client in this module is generated from the server's OpenAPI spec, so the module version should match a compatible server version. See the [server repository](https://github.com/MongoCamp/mongocamp-server) for installation, configuration and API documentation.
 
 ## Nuxt UI MongoCamp
 
@@ -12,9 +23,54 @@ This module is a client for [MongoCamp Server](https://github.com/MongoCamp/mong
 
 ## Setup
 
-```bash
-pnpm add @sfxcode/nuxt-mongocamp-server
+### Embedded server
+
+```ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  modules: ['@sfxcode/nuxt-mongocamp-server'],
+  mongocamp: {
+    server: {
+      enabled: true,
+      // prefix: '/api/mongocamp-server', the url of the clients defaults to it
+      config: { CONNECTION_DATABASE: 'mongocamp' },
+    },
+    refreshToken: true,
+  },
+})
 ```
+
+The connection and every other setting use the env variables of the Scala server, so existing deployments keep their environment:
+
+| Env | Default | Description |
+| --- | --- | --- |
+| `CONNECTION_HOST`, `CONNECTION_PORT` | `localhost`, `27017` | MongoDB server (or `NUXT_MONGOCAMP_SERVER_CONNECTION_URI` for a full connection string) |
+| `CONNECTION_DATABASE` | `mongocamp` | default database |
+| `CONNECTION_USERNAME`, `CONNECTION_PASSWORD`, `CONNECTION_AUTHDB` | —, —, `admin` | credentials of the database user |
+| `AUTH_HANDLER` | `mongo` | users and roles in `mc_users` / `mc_roles` (`static`: `AUTH_USERS`, `AUTH_ROLES`) |
+| `AUTH_SECRET` | random, stored | secret of the tokens (stored in `mc_configuration`, shared by all instances) |
+| `AUTH_EXPIRING_DURATION` | `6h` | lifetime of a token |
+| `REQUESTLOGGING_ENABLED`, `METRICS_ENABLED` | `false` | request log and metrics (the former plugins) |
+
+At the first start the user `admin` is created with a random password that is printed to the log (like the Scala server). Further settings
+and the extension points (events, job handlers) are described in [`packages/server-core/README.md`](packages/server-core/README.md). In
+server code `useMongocampCore()` gives the embedded server, e.g. to listen to its events:
+
+```ts
+// server/plugins/audit.ts
+import { definePlugin } from 'nitro'
+
+export default definePlugin(async () => {
+  const core = await useMongocampCore()
+  core.events.on('document:delete', event => console.info(event.user.userId, event.collectionName, event.oldValues))
+})
+```
+
+**Migration from the Scala server:** point the embedded server at the same database (the same `CONNECTION_*` and `AUTH_PREFIX`); users,
+roles, tokens, the token secret and the stored configurations keep working. Jobs are read from `mc_jobs` with cron expressions in the
+syntax of [croner](https://croner.56k.guru) (`*/5` instead of `0/5`); the Quartz tables `mc_jobs_*` are not read.
+
+### External server
 
 ```ts
 // nuxt.config.ts
@@ -33,7 +89,12 @@ export default defineNuxtConfig({
 
 | Option                  | Type      | Default | Description                                                                                   |
 | ------------------------| --------- | ------- | ----------------------------------------------------------------------------------------------|
-| `url`                   | `string`  | —       | Required. Base URL of the MongoCamp server.                                                    |
+| `url`                   | `string`  | —       | Base URL of the MongoCamp server. Required without the embedded server, which it defaults to.  |
+| `server.enabled`        | `boolean` | `false` | Runs the MongoCamp API inside this application.                                                |
+| `server.prefix`         | `string`  | `/api/mongocamp-server` | Path of the embedded API.                                                      |
+| `server.connectionUri`  | `string`  | —       | MongoDB connection string; better by env `NUXT_MONGOCAMP_SERVER_CONNECTION_URI`.                |
+| `server.config`         | `object`  | `{}`    | Settings by key (`CONNECTION_DATABASE`, ...); the env variables win.                           |
+| `server.jobs`           | `boolean` | `true`  | Runs the jobs (token cleanup, ...) on their schedule in this instance.                          |
 | `apiKey`                | `string`  | —       | Optional. Stored server-side only; picked up automatically by `useMongocampApi(event)`.        |
 | `paginationSize`        | `number`  | `500`   | Default rows per page for search/list composables. Values below 10 fall back to the default.   |
 | `refreshToken`          | `boolean` | `false` | Whether the client auto-refreshes the session token on an interval after login.                |
@@ -63,12 +124,15 @@ A missing `url` throws during `nuxi dev`/`nuxi build`/`nuxi generate` (not durin
 
 | Composable                                    | Purpose                                                                          |
 | -----------------------------------------------| -----------------------------------------------------------------------------------|
-| `useMongocampApi(event, token?)`               | Builds authenticated API clients using the module's `apiKey`, or the given `token` as a fallback. |
+| `useMongocampApi(event, token?)`               | Builds authenticated API clients using the module's `apiKey`, or the given `token` as a fallback. With the embedded server the calls are answered in-process. |
+| `useMongocampCore()`                           | The embedded server (`server.enabled` only): events, configuration, direct access. |
 | `useMongocampServerApi(url, key?, token?)`     | Lower-level factory when you need to authenticate against a different URL/credential explicitly. |
 
 ```ts
 // server/api/mongocamp/users.ts
-export default defineEventHandler((event) => {
+import { defineHandler } from 'nitro'
+
+export default defineHandler((event) => {
   const { adminApi } = useMongocampApi(event)
   return adminApi.listUsers()
 })

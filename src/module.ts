@@ -1,17 +1,23 @@
-import { addImportsDir, addServerImportsDir, createResolver, defineNuxtModule } from '@nuxt/kit'
+import { addImportsDir, addServerHandler, addServerImports, addServerImportsDir, addServerPlugin, createResolver, defineNuxtModule } from '@nuxt/kit'
 import { defu } from 'defu'
 import { consola } from 'consola'
 import { name, version } from '../package.json'
+import type { ResolvedServerOptions, ServerOptions } from './server-options'
+import { resolveClientUrl, resolveServerOptions } from './server-options'
 
 export * from './runtime/api'
+export type { ServerOptions } from './server-options'
 
 export interface ModuleOptions {
+  /** The url of the MongoCamp API; with `server.enabled` it defaults to the prefix of the embedded server. */
   url: string
   apiKey?: string
   paginationSize?: number
   refreshToken?: boolean
   tokenRefreshInterval: number
   sessionMaxAge?: number
+  /** The MongoCamp server embedded in the Nitro of this application. */
+  server?: ServerOptions
 }
 
 declare module '@nuxt/schema' {
@@ -26,6 +32,7 @@ declare module '@nuxt/schema' {
   }
   interface RuntimeConfig {
     mongocampApiKey: string
+    mongocampServer: ResolvedServerOptions & { version: { name: string, version: string } }
   }
 }
 
@@ -35,18 +42,25 @@ export default defineNuxtModule<ModuleOptions>({
     version,
     configKey: 'mongocamp',
     compatibility: {
-      nuxt: '>=3.16.0',
+      nuxt: '>=4.7.0',
     },
   },
 
   setup(options, nuxt) {
+    // the server runtime of the module is written for Nitro 3 (h3 2); Nuxt 4.7 builds with it when the application declares `nitro`
+    if (nuxt.options._nitroMajor !== 3) {
+      throw new Error('[mongocamp] the module needs Nitro 3: add "nitro" to the dependencies of the application (Nuxt then builds with @nuxt/nitro-v3-server)')
+    }
+    const server = resolveServerOptions(options.server)
+    options.url = resolveClientUrl(options.url, server) ?? options.url
+
     // deferred to the `ready` hook, and skipped during `nuxi prepare` (`_prepare`),
     // so IDE/type-stub generation isn't broken by apps that haven't set a url yet
     nuxt.hook('ready', () => {
       if (nuxt.options._prepare)
         return
       if (!options.url || options.url.length === 0)
-        throw new Error('[mongocamp] Missing required "url" module option.')
+        throw new Error('[mongocamp] Missing required "url" module option (or enable the embedded server with "server.enabled").')
     })
 
     if (options.paginationSize !== undefined && options.paginationSize < 10)
@@ -84,6 +98,16 @@ export default defineNuxtModule<ModuleOptions>({
 
     addImportsDir(resolve(runtimeDir, 'composables'))
     addServerImportsDir(resolve(runtimeDir, 'server/composables'))
+
+    // private: the connection and the configuration of the embedded server, overridable by NUXT_MONGOCAMP_SERVER_* env variables
+    nuxt.options.runtimeConfig.mongocampServer = defu(nuxt.options.runtimeConfig.mongocampServer, { ...server, version: { name: 'mongocamp-server', version } })
+    if (server.enabled) {
+      addServerHandler({ route: `${server.prefix}/**`, handler: resolve(runtimeDir, 'server/mongocamp/handler') })
+      addServerPlugin(resolve(runtimeDir, 'server/mongocamp/plugin'))
+      // the core of the embedded server for the server code of the application (events, job handlers, direct access)
+      addServerImports([{ name: 'useMongocampCore', from: resolve(runtimeDir, 'server/mongocamp/core') }])
+      consola.info(`[mongocamp] embedded server at ${server.prefix}`)
+    }
 
     consola.success('mongocamp-nuxt available')
   },

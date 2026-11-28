@@ -1,0 +1,51 @@
+import type { MongocampServer } from '@sfxcode/mongocamp-server-core'
+import { createMongocampServer } from '@sfxcode/mongocamp-server-core'
+import { useRuntimeConfig } from 'nitro/runtime-config'
+
+/** The settings of the embedded server in the private runtime config (`runtimeConfig.mongocampServer`). */
+export interface EmbeddedServerConfig {
+  enabled: boolean
+  prefix: string
+  connectionUri: string
+  config: Record<string, unknown>
+  jobs: boolean
+  version: { name: string, version: string }
+}
+
+let server: Promise<MongocampServer> | undefined
+
+/**
+ * The MongoCamp server of this Nitro instance, created with the first request. The env variables of the Scala server (`CONNECTION_*`,
+ * `AUTH_*`, ...) are read by the core and win over `config`.
+ */
+export function useMongocampCore(settings: EmbeddedServerConfig = useRuntimeConfig().mongocampServer as EmbeddedServerConfig): Promise<MongocampServer> {
+  if (!settings.enabled) {
+    return Promise.reject(new Error('[mongocamp] the embedded server is not enabled (module option "server.enabled")'))
+  }
+  server ??= createMongocampServer({
+    connectionUri: settings.connectionUri || undefined,
+    config: settings.config,
+    jobs: settings.jobs,
+    version: settings.version,
+  }).catch((error) => {
+    server = undefined
+    throw error
+  })
+  return server
+}
+
+/** Closes the server (database, scheduler, timers) when Nitro stops. */
+export async function closeMongocampCore(): Promise<void> {
+  const current = server
+  server = undefined
+  if (current) {
+    await (await current.catch(() => undefined))?.close()
+  }
+}
+
+/** A request for the core: the path without the prefix, the body as a stream. */
+export function toCoreRequest(request: Request, prefix: string): Request {
+  const url = new URL(request.url)
+  url.pathname = url.pathname.startsWith(prefix) ? url.pathname.slice(prefix.length) || '/' : url.pathname
+  return new Request(url, { method: request.method, headers: request.headers, body: request.body, duplex: 'half', signal: request.signal } as RequestInit)
+}

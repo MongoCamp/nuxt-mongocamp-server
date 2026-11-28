@@ -1,3 +1,6 @@
-export default defineEventHandler((event) => {
-  return useRuntimeConfig(event).mongocampApiKey // Returns `dev_key`
+import { defineHandler } from 'nitro'
+import { useRuntimeConfig } from 'nitro/runtime-config'
+
+export default defineHandler(() => {
+  return useRuntimeConfig().mongocampApiKey // Returns `dev_key`
 })

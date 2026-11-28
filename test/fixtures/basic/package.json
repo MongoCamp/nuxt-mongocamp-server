@@ -1,5 +1,8 @@
 {
   "private": true,
   "name": "basic",
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "nitro": "3.0.261103-rc"
+  }
 }

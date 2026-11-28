@@ -1,5 +1,8 @@
 {
   "private": true,
   "type": "module",
-  "name": "mongocamp-playground"
+  "name": "mongocamp-playground",
+  "dependencies": {
+    "nitro": "3.0.261103-rc"
+  }
 }

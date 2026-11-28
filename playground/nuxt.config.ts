@@ -19,7 +19,12 @@ export default defineNuxtConfig({
   compatibilityDate: '2024-10-11',
 
   mongocamp: {
-    url: process.env.MONGOCAMP_URL,
+    // embedded server by default; MONGOCAMP_EXTERNAL=true uses the server at MONGOCAMP_URL
+    url: process.env.MONGOCAMP_EXTERNAL === 'true' ? process.env.MONGOCAMP_URL : '',
+    server: {
+      enabled: process.env.MONGOCAMP_EXTERNAL !== 'true',
+      config: { CONNECTION_DATABASE: 'mongocamp-playground' },
+    },
     apiKey: process.env.NITRO_MONGOCAMP_API_KEY,
     refreshToken: true,
     tokenRefreshInterval: 10000,

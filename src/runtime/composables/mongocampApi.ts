@@ -1,4 +1,6 @@
+import { useRequestFetch } from '#app'
 import { Configuration } from '../api'
+import type { FetchAPI } from '../api'
 import { createMongocampApis } from '../utils/createMongocampApis'
 
 import { useMongocampUrl } from './mongocampUrl'
@@ -8,8 +10,17 @@ export function useMongocampApi() {
   const url = useMongocampUrl()
   const state = useMongocampStorage()
 
+  // a relative url (the embedded server of this app) is answered in-process by Nitro during server side rendering: the native
+  // fetch of Nuxt's request fetch gives the Response the generated client expects
+  let fetchApi: FetchAPI | undefined
+  if (import.meta.server && url?.startsWith('/')) {
+    const requestFetch = useRequestFetch()
+    fetchApi = ((input: RequestInfo | URL, init?: RequestInit) => requestFetch.native(input as RequestInfo, init)) as FetchAPI
+  }
+
   const configuration = new Configuration({
     basePath: url,
+    ...(fetchApi ? { fetchApi } : {}),
     accessToken: () => state.value.token,
     middleware: [{
       // a 401 means the token itself is invalid/expired, so clear it everywhere.

@@ -48,7 +48,8 @@
     "@nuxt/kit": "^4.7.0",
     "@vueuse/nuxt": "^15.1.0",
     "consola": "^3.4.2",
-    "defu": "^6.1.7"
+    "defu": "^6.1.7",
+    "@sfxcode/mongocamp-server-core": "workspace:*"
   },
   "devDependencies": {
     "@nuxt/devtools": "^4.2.2",
@@ -57,15 +58,20 @@
     "@nuxt/schema": "^4.7.0",
     "@nuxt/test-utils": "^4.4.0",
     "@openapitools/openapi-generator-cli": "^2.44.0",
-    "@sfxcode/mongocamp-server-core": "workspace:*",
     "@types/node": "^26.6.11",
     "@unocss/nuxt": "^66.13.0",
     "changelogen": "^0.6.2",
     "eslint": "^10.16.0",
+    "h3": "2.0.8",
     "mongodb": "7.9.1",
+    "nitro": "3.0.261103-rc",
     "nuxt": "^4.7.0",
     "srvx": "1.0.8",
     "vitest": "^5.1.2"
   },
-  "packageManager": "pnpm@12.23.0"
+  "packageManager": "pnpm@12.23.0",
+  "peerDependencies": {
+    "nitro": ">=3.0.261103-rc",
+    "nuxt": ">=4.7.0"
+  }
 }

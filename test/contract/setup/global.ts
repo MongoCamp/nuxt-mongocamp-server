@@ -39,6 +39,8 @@ export default async function setup(project: TestProject) {
         password: process.env.TEST_PASSWORD ?? testUserCredentials.password,
       },
       geodataDatabase: process.env.GEODATA_DATABASE ?? 'geodata',
+      // the default database of the target (CONNECTION_DATABASE), `test` like the Scala test server when not given
+      ...(process.env.DATABASE ? { database: process.env.DATABASE } : {}),
     })
     return
   }
