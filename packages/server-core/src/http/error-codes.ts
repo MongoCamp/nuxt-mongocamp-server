@@ -1,0 +1,30 @@
+/** Error codes of the API (`mongocamp-library/.../exception/ErrorCodes.scala`), sent in `ErrorDescription.code` and `x-error-code`. */
+export const ErrorCodes = {
+  /** A request that could not be decoded (body, query or header with an invalid value). */
+  decodeFailure: 4001,
+  emptyBatch: 4002,
+  emptyFilter: 4003,
+  ambiguousFilter: 4004,
+  filterNotSupported: 4005,
+  invalidIndexKey: 4006,
+  invalidCollectionName: 4007,
+  invalidImportLine: 4008,
+  invalidCollectionOptions: 4009,
+  collectionExists: 4091,
+  badInsertRequest: 4401,
+  idMissingForReplace: 4402,
+
+  authMethodNotImplemented: 5001,
+  mvnRepositoryConfigurationInvalid: 5002,
+
+  unauthorizedUser: 4011,
+  unauthorizedUserForOtherUser: 4012,
+
+  forbiddenStage: 4031,
+  forbiddenCollectionInStage: 4032,
+
+  jobAlreadyAdded: 4121,
+  jobCouldNotUpdated: 4122,
+  jobCouldNotFound: 4041,
+  jobClassNotFound: 4042,
+} as const

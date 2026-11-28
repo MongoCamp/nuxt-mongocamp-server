@@ -4,6 +4,7 @@ import { ConfigStore } from './config/store'
 import type { MongocampContext, VersionInfo } from './context'
 import type { DatabaseOptions } from './database'
 import { MongocampDatabase } from './database'
+import { newRequestId, preflightResponse, withCommonHeaders } from './http/cors'
 import { toErrorResponse } from './http/errors'
 import { registerInformationRoutes } from './routes/information'
 
@@ -50,8 +51,23 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
   }
   const app = createApp(context)
 
+  const fetch = async (request: Request): Promise<Response> => {
+    if (request.method === 'OPTIONS') {
+      return preflightResponse(request, config)
+    }
+    const requestId = newRequestId()
+    let response: Response
+    try {
+      response = await app.fetch(request)
+    }
+    catch (error) {
+      response = toErrorResponse(error)
+    }
+    return withCommonHeaders(response, request, config, context.version, requestId)
+  }
+
   return {
-    fetch: async request => app.fetch(request),
+    fetch,
     context,
     close: () => database.close(),
   }

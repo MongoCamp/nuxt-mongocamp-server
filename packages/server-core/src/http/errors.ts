@@ -1,4 +1,6 @@
 import { HTTPError } from 'h3'
+import { describeDatabaseError, findDatabaseError, statusOfDatabaseError } from './database-errors'
+import { ErrorCodes } from './error-codes'
 
 /** Body of every error response (`exception/ErrorDescription.scala`). */
 export interface ErrorDescription {
@@ -33,8 +35,22 @@ export class MongocampError extends Error {
     return new MongocampError(message, 400, code)
   }
 
+  /** 403 and not 401: a client such as the UI clears its session on 401, but the session is fine, only this request is refused. */
+  static forbidden(message: string, code = -1): MongocampError {
+    return new MongocampError(message, 403, code)
+  }
+
+  static unauthorized(message = 'user not authorized', code: number = ErrorCodes.unauthorizedUser): MongocampError {
+    return new MongocampError(message, 401, code)
+  }
+
   static notFound(message: string, code = -1): MongocampError {
     return new MongocampError(message, 404, code)
+  }
+
+  /** A request that cannot be decoded (`MongoCampDefaultDecodeFailureHandler`): `what` names the input, e.g. `body` or `query parameter page`. */
+  static decodeFailure(what: string, additionalInfo = ''): MongocampError {
+    return new MongocampError(`Invalid value for: ${what}`, 400, ErrorCodes.decodeFailure, additionalInfo)
   }
 }
 
@@ -55,16 +71,34 @@ export function errorResponse(status: number, description: ErrorDescription): Re
   })
 }
 
-/** Maps anything thrown in a handler to the error response of the Scala server (`MongoCampExceptionHandler`). */
-export function toErrorResponse(error: unknown): Response {
-  const cause = error instanceof HTTPError && error.cause instanceof MongocampError ? error.cause : error
+export type ErrorLogger = (error: unknown, status: number) => void
+
+const defaultLogger: ErrorLogger = (error, status) => {
+  if (status >= 500) {
+    console.error('[mongocamp]', error)
+  }
+}
+
+/**
+ * Maps anything thrown in a handler to the error response of the Scala server (`MongoCampExceptionHandler`): a `MongocampError` as it is,
+ * a database error with the status for its code and a message without internal names, everything else as 500 with code -1.
+ */
+export function toErrorResponse(error: unknown, log: ErrorLogger = defaultLogger): Response {
+  // h3 wraps errors thrown in a handler in an HTTPError (the original is the cause); its own errors (404 of the router) have a plain object as cause
+  const cause = error instanceof HTTPError && error.cause instanceof Error ? error.cause : error
   if (cause instanceof MongocampError) {
     return errorResponse(cause.status, cause.description)
+  }
+  const databaseError = findDatabaseError(cause)
+  if (databaseError) {
+    const status = statusOfDatabaseError(databaseError)
+    log(databaseError, status)
+    return errorResponse(status, describeDatabaseError(databaseError))
   }
   if (cause instanceof HTTPError) {
     return errorResponse(cause.status, { code: -1, msg: cause.message, additionalInfo: '' })
   }
-  // database errors get their own mapping in phase 3 (DatabaseErrorDescription)
+  log(cause, 500)
   const message = cause instanceof Error ? cause.message : 'Unknown Error'
   return errorResponse(500, { code: -1, msg: message, additionalInfo: '' })
 }
