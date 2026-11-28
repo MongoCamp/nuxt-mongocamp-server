@@ -6,8 +6,12 @@ import { convertFields, convertIdValue, convertToOperationMap, isPlainObject, pa
 import type { ExtendedJsonMode } from '../bson/response'
 import { documentToJson, idToString, parseExtendedJsonMode } from '../bson/response'
 import { collectionOf } from '../collections/names'
+import { columnNames } from '../collections/schema'
+import { ConfigKeys } from '../config/definitions'
 import type { Schemas } from '../api-types'
 import type { MongocampContext } from '../context'
+import { ColumnSample, exportCursor, exportFileName, exportStream, parseExportFormat } from '../documents/export'
+import { importStream } from '../documents/import'
 import type { Page } from '../documents/query'
 import { paginatedFind, projectionFromList, readOptions, sortFromList } from '../documents/query'
 import { readDocumentBody, readJson } from '../http/body'
@@ -17,7 +21,7 @@ import { MongocampError } from '../http/errors'
 import { paginationHeaders, readPaging } from '../http/paging'
 import { asObject, optionalString } from '../http/validate'
 import { bodyFilter, filterParameter } from '../lucene'
-import { booleanQuery, pathParam, queryParams } from './params'
+import { booleanQuery, intQuery, pathParam, queryParams } from './params'
 
 /** `DocumentRoutes.scala` and `DocumentManyRoutes.scala`: the documents of a collection with the read and write grants. */
 
@@ -198,6 +202,53 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const update = convertToOperationMap(await readDocumentBody(event))
     const result = await collectionOf(database, collection).updateOne(pathIdFilter(id), update)
     return jsonResponse(updateResponse(result, id))
+  })
+
+  // `DocumentExportRoutes.scala`: a download that is written while the cursor delivers the documents
+  app.get(`${base}/export`, async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'read')
+    const params = queryParams(event)
+    const format = parseExportFormat(params.get('format'))
+    const mode = extendedJsonMode(params)
+    const limit = intQuery(params, 'limit')
+    if (limit !== undefined && limit <= 0) {
+      throw MongocampError.badRequest('limit has to be greater than 0')
+    }
+    const projectionFields = params.getAll('projection')
+    const query = {
+      filter: convertFields(filterParameter(params.get('filter'))),
+      sort: sortFromList(params.getAll('sort')),
+      projection: projectionFromList(projectionFields),
+      limit,
+    }
+    const target = collectionOf(database, collection)
+    let columns: string[] = []
+    if (format === 'csv') {
+      columns = projectionFields.length > 0 ? projectionFields : await columnNames(target, ColumnSample)
+      if (projectionFields.length === 0 && columns.includes('_id')) {
+        columns = ['_id', ...columns.filter(column => column !== '_id')]
+      }
+    }
+    return new Response(exportStream(exportCursor(target, query), format, columns, mode), {
+      headers: {
+        'content-type': 'text/plain; charset=UTF-8',
+        'content-disposition': `attachment; filename="${exportFileName(collection, format)}"`,
+      },
+    })
+  })
+
+  // `DocumentImportRoutes.scala`: one document per line, read as a stream, limited by IMPORT_MAX_BYTES
+  app.post(`${base}/import`, async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'write')
+    const maxBytes = context.config.number(ConfigKeys.ImportMaxBytes)
+    const length = Number(event.req.headers.get('content-length') ?? Number.NaN)
+    if (Number.isFinite(length) && length > maxBytes) {
+      throw new MongocampError('the body of the request is greater than IMPORT_MAX_BYTES', 413)
+    }
+    const state = await importStream(collectionOf(database, collection), event.req.body, maxBytes)
+    return jsonResponse(state.response satisfies Schemas['ImportResponse'])
   })
 
   app.put(`${base}/many/insert`, async (event) => {
