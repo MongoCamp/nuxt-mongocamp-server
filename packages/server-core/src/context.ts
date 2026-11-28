@@ -4,6 +4,7 @@ import type { ConfigStore } from './config/store'
 import type { MongocampDatabase } from './database'
 import type { EventBus } from './events/bus'
 import type { JobScheduler } from './jobs/scheduler'
+import type { MongocampMetrics } from './plugins/metrics'
 import type { InfoCache, SystemInfo } from './system/info'
 
 export interface VersionInfo {
@@ -21,6 +22,8 @@ export interface MongocampContext {
   configurations: ConfigPersistence
   events: EventBus
   jobs: JobScheduler
+  /** The metrics, with `METRICS_ENABLED` only. */
+  metrics?: MongocampMetrics
   /** The answer of `buildInfo`, kept for an hour. */
   systemInfo: InfoCache<SystemInfo>
   /** Stops the process (`DELETE /system`); not set when the server is embedded in an application. */

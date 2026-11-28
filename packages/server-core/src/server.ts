@@ -1,6 +1,7 @@
 import { H3 } from 'h3'
 import { AuthService } from './auth/service'
 import type { ConfigSources } from './config/store'
+import { ConfigKeys } from './config/definitions'
 import { ConfigPersistence } from './config/persistence'
 import { ConfigStore } from './config/store'
 import type { MongocampContext, VersionInfo } from './context'
@@ -10,6 +11,7 @@ import type { EventListener, EventName } from './events/bus'
 import { EventBus } from './events/bus'
 import { newRequestId, preflightResponse, withCommonHeaders } from './http/cors'
 import { toErrorResponse } from './http/errors'
+import { RequestEvents } from './http/request-events'
 import type { JobHandler } from './jobs/scheduler'
 import { CleanUpTokenJobClass, JobScheduler } from './jobs/scheduler'
 import { registerAdminRoutes } from './routes/admin'
@@ -21,6 +23,9 @@ import { registerDatabaseRoutes } from './routes/databases'
 import { registerDocumentRoutes } from './routes/documents'
 import { registerIndexRoutes } from './routes/indexes'
 import { registerJobRoutes } from './routes/jobs'
+import { registerMonitoringRoutes } from './routes/monitoring'
+import { MongocampMetrics } from './plugins/metrics'
+import { enableRequestLogging } from './plugins/request-logging'
 import { registerInformationRoutes } from './routes/information'
 import { registerConfigurationRoutes, registerSystemRoutes } from './routes/system'
 import { buildInfoCache } from './system/info'
@@ -71,6 +76,7 @@ const routeGroups: Array<[string, (app: H3, context: MongocampContext) => void]>
   ['ConfigurationRoutes', registerConfigurationRoutes],
   ['SystemRoutes', registerSystemRoutes],
   ['JobRoutes', registerJobRoutes],
+  ['MetricsRoutes', registerMonitoringRoutes],
   ['DatabaseRoutes', registerDatabaseRoutes],
   ['CollectionRoutes', registerCollectionRoutes],
   ['AggregationRoutes', registerAggregationRoutes],
@@ -137,13 +143,36 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     shutdown: options.shutdown,
     routeGroups: routeGroups.map(([name]) => name),
   }
+  const cleanups: Array<() => void> = []
+  try {
+    if (config.boolean(ConfigKeys.RequestLoggingEnabled)) {
+      cleanups.push(await enableRequestLogging(context))
+    }
+    if (config.boolean(ConfigKeys.MetricsEnabled)) {
+      const metrics = new MongocampMetrics(context)
+      context.metrics = metrics
+      metrics.startPersistence()
+      cleanups.push(() => metrics.close())
+    }
+  }
+  catch (error) {
+    cleanups.forEach(cleanup => cleanup())
+    jobs.close()
+    configurations.close()
+    await database.close()
+    throw error
+  }
+  const routeGroupNames = routeGroups.filter(([name]) => name !== 'MetricsRoutes' || context.metrics).map(([name]) => name)
+  context.routeGroups = routeGroupNames
   const app = createApp(context)
+  const requestEvents = new RequestEvents(events, auth)
 
   const fetch = async (request: Request): Promise<Response> => {
     if (request.method === 'OPTIONS') {
       return preflightResponse(request, config)
     }
     const requestId = newRequestId()
+    const start = await requestEvents.started(request, requestId)
     let response: Response
     try {
       response = await app.fetch(request)
@@ -151,6 +180,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     catch (error) {
       response = toErrorResponse(error)
     }
+    requestEvents.completed(start, response)
     return withCommonHeaders(response, request, config, context.version, requestId)
   }
 
@@ -161,6 +191,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     context,
     events,
     close: async () => {
+      cleanups.forEach(cleanup => cleanup())
       jobs.close()
       configurations.close()
       await database.close()

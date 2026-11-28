@@ -19,8 +19,25 @@ export interface EventBase {
 type ByUser<T = object> = { user: UserInformation } & T
 type Document = Record<string, unknown>
 
+/** The fields of `HttpRequestStartEvent` / `HttpRequestCompletedEvent`. */
+export interface HttpRequestFields {
+  requestId: string
+  httpMethod: string
+  /** The operationId of the OpenAPI spec, the tag when there is none. */
+  methodName: string
+  uri: string
+  remoteAddress: string
+  /** The user of the credentials (`INVALID_TOKEN`, `INVALID_AUTH`, `INVALID_APIKEY` for credentials that are not valid, empty without); only resolved when a listener waits for it. */
+  userId: string
+  controller: string
+  controllerMethod: string
+  comment: string
+}
+
 export interface MongocampEvents {
   'server:started': object
+  'http:requestStart': HttpRequestFields
+  'http:requestCompleted': HttpRequestFields & { durationMillis: number, responseCode: number }
   'config:update': { key: string, newValue: unknown, oldValue: unknown, callingMethod: string }
 
   'user:login': ByUser
@@ -66,9 +83,13 @@ export type EventListener<N extends EventName> = (event: MongocampEvent<N>) => v
 
 type HookMap = { [N in EventName]: EventListener<N> }
 
+/** Sees every published event, also without a listener; it does not count as listener, so no expensive payload is read for it. */
+export type EventObserver = (name: EventName, payload: MongocampEvents[EventName]) => void
+
 export class EventBus {
   readonly hooks = createHooks<HookMap>()
   private readonly listeners = new Map<EventName, number>()
+  private readonly observers = new Set<EventObserver>()
 
   constructor(private readonly log: (message: string, error: unknown) => void = (message, error) => console.error(message, error)) {}
 
@@ -86,6 +107,14 @@ export class EventBus {
     }
   }
 
+  /** Registers an observer (metrics); the returned function removes it. */
+  observe(observer: EventObserver): () => void {
+    this.observers.add(observer)
+    return () => {
+      this.observers.delete(observer)
+    }
+  }
+
   /** Whether anybody listens, so that an expensive payload (old values of documents) is only read when needed. */
   has(name: EventName): boolean {
     return (this.listeners.get(name) ?? 0) > 0
@@ -93,6 +122,14 @@ export class EventBus {
 
   /** Sends an event without waiting for the listeners; a failure of a listener is logged. */
   publish<N extends EventName>(name: N, payload: MongocampEvents[N]): void {
+    for (const observer of this.observers) {
+      try {
+        observer(name, payload)
+      }
+      catch (error) {
+        this.log(`an observer failed for event <${name}>`, error)
+      }
+    }
     if (!this.has(name)) {
       return
     }

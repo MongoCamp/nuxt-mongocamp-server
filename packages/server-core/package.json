@@ -10,20 +10,24 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "api-types": "pnpm dlx --package=openapi-typescript@7.13.0 --package=typescript@5.9.3 openapi-typescript ../../openapi/docs.yaml -o src/generated/openapi.ts"
+    "api-types": "pnpm dlx --package=openapi-typescript@7.13.0 --package=typescript@5.9.3 openapi-typescript ../../openapi/docs.yaml -o src/generated/openapi.ts",
+    "operations": "node scripts/operations.mjs"
   },
   "dependencies": {
+    "@prometheus-io/client": "0.16.1",
     "busboy": "1.6.0",
     "croner": "11.0.1",
     "h3": "2.0.8",
     "hookable": "^5.5.3",
     "mime-types": "3.0.1",
-    "mongodb": "7.9.1"
+    "mongodb": "7.9.1",
+    "rou3": "1.0.0"
   },
   "devDependencies": {
     "@types/busboy": "^1.5.5",
     "@types/mime-types": "^3.0.1",
     "@types/node": "^26.6.11",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "yaml": "2.9.1"
   }
 }

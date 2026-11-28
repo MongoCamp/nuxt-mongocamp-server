@@ -79,6 +79,23 @@ export const ConfigKeys = {
   CorsOriginsAllowed: 'CORS_ORIGINS_ALLOWED',
   DocsSwagger: 'DOCS_SWAGGER',
   DocsOpenApi: 'DOCS_OPENAPI',
+  // `mongocamp-plugin-requestlogging`
+  RequestLoggingEnabled: 'REQUESTLOGGING_ENABLED',
+  // `mongocamp-plugin-micrometer`: the plugin was on when it was installed, here METRICS_ENABLED switches it on
+  MetricsEnabled: 'METRICS_ENABLED',
+  MetricsMongoDbDatabase: 'METRICS_MONGODB_DATABASE',
+  MetricsMongoDbCollections: 'METRICS_MONGODB_COLLECTIONS',
+  MetricsMongoDbConnections: 'METRICS_MONGODB_CONNECTIONS',
+  MetricsMongoDbNetwork: 'METRICS_MONGODB_NETWORK',
+  MetricsMongoDbOperation: 'METRICS_MONGODB_OPERATION',
+  MetricsMongoDbServer: 'METRICS_MONGODB_SERVER',
+  MetricsMongoDbCommand: 'METRICS_MONGODB_COMMAND',
+  MetricsMongoDbConnectionPool: 'METRICS_MONGODB_CONNECTIONPOOL',
+  LoggingMetricsStep: 'LOGGING_METRICS_MONGODB_STEP',
+  LoggingMetricsJvm: 'LOGGING_METRICS_MONGODB_JVM',
+  LoggingMetricsSystem: 'LOGGING_METRICS_MONGODB_SYSTEM',
+  LoggingMetricsMongo: 'LOGGING_METRICS_MONGODB_MONGO',
+  LoggingMetricsEvent: 'LOGGING_METRICS_MONGODB_EVENT',
 } as const
 
 export type ConfigKey = typeof ConfigKeys[keyof typeof ConfigKeys]
@@ -126,4 +143,21 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.CorsOriginsAllowed, 'List[String]', ['http://localhost:8080']),
   define(K.DocsSwagger, 'Boolean', false, restart),
   define(K.DocsOpenApi, 'Boolean', true, restart),
+
+  // request logging and metrics (the plugins of the Scala server), all off by default
+  define(K.RequestLoggingEnabled, 'Boolean', false, restart),
+  define(K.MetricsEnabled, 'Boolean', false, restart),
+  define(K.MetricsMongoDbDatabase, 'Boolean', false, restart),
+  define(K.MetricsMongoDbCollections, 'List[String]', [], restart),
+  define(K.MetricsMongoDbConnections, 'Boolean', false, restart),
+  define(K.MetricsMongoDbNetwork, 'Boolean', false, restart),
+  define(K.MetricsMongoDbOperation, 'Boolean', false, restart),
+  define(K.MetricsMongoDbServer, 'Boolean', false, restart),
+  define(K.MetricsMongoDbCommand, 'Boolean', false, restart),
+  define(K.MetricsMongoDbConnectionPool, 'Boolean', false, restart),
+  define(K.LoggingMetricsStep, 'Duration', 60 * 60_000, restart),
+  define(K.LoggingMetricsJvm, 'Boolean', false, restart),
+  define(K.LoggingMetricsSystem, 'Boolean', false, restart),
+  define(K.LoggingMetricsMongo, 'Boolean', false, restart),
+  define(K.LoggingMetricsEvent, 'Boolean', false, restart),
 ]

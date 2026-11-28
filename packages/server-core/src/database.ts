@@ -30,7 +30,9 @@ export class MongocampDatabase {
 
   constructor(private readonly config: ConfigStore, options: DatabaseOptions = {}) {
     this.ownsClient = !options.client
-    this.client = options.client ?? new MongoClient(options.connectionUri ?? connectionUriFromConfig(config))
+    // the command metrics need the monitoring of the connections from the start
+    const monitorCommands = config.boolean(ConfigKeys.MetricsEnabled) && config.boolean(ConfigKeys.MetricsMongoDbCommand)
+    this.client = options.client ?? new MongoClient(options.connectionUri ?? connectionUriFromConfig(config), { monitorCommands })
   }
 
   async connect(): Promise<void> {
