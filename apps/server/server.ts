@@ -9,7 +9,7 @@ import pkg from './package.json' with { type: 'json' }
  */
 let server: Promise<MongocampServer> | undefined
 
-/** `DELETE /system`: close the core (database, timers), then exit. The signals are handled by the Nitro runtime. */
+/** `DELETE /system`, SIGTERM and SIGINT: close the core (database, timers, running log writes), then exit. */
 async function shutdown(): Promise<void> {
   try {
     await (await server)?.close()
@@ -17,6 +17,13 @@ async function shutdown(): Promise<void> {
   finally {
     process.exit(0)
   }
+}
+
+// Node as PID 1 of a container (docker stop) ignores SIGTERM without a handler, and the Nitro runtime registers none here
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, () => {
+    shutdown().catch(() => process.exit(1))
+  })
 }
 
 function mongocamp(): Promise<MongocampServer> {

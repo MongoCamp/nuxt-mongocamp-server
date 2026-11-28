@@ -80,6 +80,8 @@ docker build -f apps/server/Dockerfile -t mongocamp-server .
 docker run -p 8080:8080 -e CONNECTION_HOST=host.docker.internal mongocamp-server
 ```
 
+The image (distroless Node 24, about 214 MB, the server itself 2.8 MB) stops cleanly on `docker stop` (SIGTERM) and on `DELETE /system`.
+
 The spec is served at `/docs/docs.yaml` (`DOCS_OPENAPI`, default on) and an API reference UI at `/docs` (`DOCS_SWAGGER`).
 
 ### External server
