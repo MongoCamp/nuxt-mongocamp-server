@@ -5,13 +5,14 @@ import { serve } from 'srvx'
 import type { TestProject } from 'vitest/node'
 import { createMongocampServer } from '@sfxcode/mongocamp-server-core'
 import type { MongocampServer } from '@sfxcode/mongocamp-server-core'
-import { adminCredentials, seedAdmin } from './seed'
+import { adminCredentials, seedUsersAndRoles, testUserCredentials } from './seed'
 
 declare module 'vitest' {
   export interface ProvidedContext {
     contractTarget: {
       baseUrl: string
       admin: { user: string, password: string }
+      testUser: { user: string, password: string }
       /** Set when the suite runs against the in-process server; external targets have no direct database access. */
       mongoUrl?: string
       database?: string
@@ -21,7 +22,7 @@ declare module 'vitest' {
 
 /**
  * Starts the target of the contract suite: an external server (`BASE_URL` + `BASE_PREFIX`, credentials via `ADMIN_USER` /
- * `ADMIN_PASSWORD`) or the core in process on a random port, against a new database that is dropped afterwards.
+ * `ADMIN_PASSWORD` and `TEST_USER` / `TEST_PASSWORD`) or the core in process on a random port, against a new database that is dropped afterwards.
  */
 export default async function setup(project: TestProject) {
   if (process.env.BASE_URL) {
@@ -31,6 +32,10 @@ export default async function setup(project: TestProject) {
         user: process.env.ADMIN_USER ?? adminCredentials.user,
         password: process.env.ADMIN_PASSWORD ?? adminCredentials.password,
       },
+      testUser: {
+        user: process.env.TEST_USER ?? testUserCredentials.user,
+        password: process.env.TEST_PASSWORD ?? testUserCredentials.password,
+      },
     })
     return
   }
@@ -39,7 +44,7 @@ export default async function setup(project: TestProject) {
   const database = `mongocamp_contract_${randomBytes(4).toString('hex')}`
   const client = new MongoClient(mongoUrl)
   await client.connect()
-  await seedAdmin(client.db(database))
+  await seedUsersAndRoles(client.db(database))
 
   let core: MongocampServer | undefined
   let http: Server | undefined
@@ -61,6 +66,7 @@ export default async function setup(project: TestProject) {
   project.provide('contractTarget', {
     baseUrl: http.url!.replace(/\/$/, ''),
     admin: { user: adminCredentials.user, password: adminCredentials.password },
+    testUser: { user: testUserCredentials.user, password: testUserCredentials.password },
     mongoUrl,
     database,
   })

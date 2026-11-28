@@ -12,25 +12,44 @@ export const adminCredentials = {
   role: 'adminRole',
 }
 
+/** The user `mongocamp_test` with the role `test` of mongocamp-server `TestAdditions.insertUsersAndRoles`. */
+export const testUserCredentials = {
+  user: 'mongocamp_test',
+  password: 'contract-test-password',
+  role: 'test',
+}
+
+const grant = (name: string, read: boolean, write: boolean, administrate: boolean, grantType = 'COLLECTION') => ({ name, read, write, administrate, grantType })
+
 /**
- * Writes the admin user and role in the document shape of the Scala server (`MongoAuthHolder.createIndicesAndInitData`), so every
- * contract run also proves that the server reads data written by the Scala server.
+ * Writes the users and roles in the document shape of the Scala server (`MongoAuthHolder`), so every contract run also proves that the
+ * server reads data written by the Scala server.
  */
-export async function seedAdmin(db: Db, prefix = 'mc_'): Promise<void> {
-  await db.collection(`${prefix}users`).insertOne({
-    userId: adminCredentials.user,
-    password: encryptPassword(adminCredentials.password),
-    apiKey: null,
-    roles: [adminCredentials.role],
-  })
-  await db.collection(`${prefix}users`).createIndex({ userId: 1 }, { unique: true })
-  await db.collection(`${prefix}roles`).insertOne({
-    name: adminCredentials.role,
-    isAdmin: true,
-    collectionGrants: [
-      { name: '*', read: true, write: true, administrate: true, grantType: 'COLLECTION' },
-      { name: '*', read: true, write: true, administrate: true, grantType: 'BUCKET' },
-    ],
-  })
-  await db.collection(`${prefix}roles`).createIndex({ name: 1 }, { unique: true })
+export async function seedUsersAndRoles(db: Db, prefix = 'mc_'): Promise<void> {
+  const users = db.collection(`${prefix}users`)
+  const roles = db.collection(`${prefix}roles`)
+  await users.insertMany([
+    { userId: adminCredentials.user, password: encryptPassword(adminCredentials.password), apiKey: null, roles: [adminCredentials.role] },
+    { userId: testUserCredentials.user, password: encryptPassword(testUserCredentials.password), apiKey: null, roles: [testUserCredentials.role] },
+  ])
+  await users.createIndex({ userId: 1 }, { unique: true })
+  await roles.insertMany([
+    {
+      name: adminCredentials.role,
+      isAdmin: true,
+      collectionGrants: [grant('*', true, true, true), grant('*', true, true, true, 'BUCKET')],
+    },
+    {
+      name: testUserCredentials.role,
+      isAdmin: false,
+      collectionGrants: [
+        grant('geodata:locations', true, false, false),
+        grant('accounts', true, true, false),
+        grant('test', true, true, true),
+        grant('users', true, true, true),
+        grant('deleteTest', true, false, false),
+      ],
+    },
+  ])
+  await roles.createIndex({ name: 1 }, { unique: true })
 }

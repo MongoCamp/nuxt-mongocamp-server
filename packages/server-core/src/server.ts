@@ -1,4 +1,5 @@
 import { H3 } from 'h3'
+import { AuthService } from './auth/service'
 import type { ConfigSources } from './config/store'
 import { ConfigStore } from './config/store'
 import type { MongocampContext, VersionInfo } from './context'
@@ -6,6 +7,8 @@ import type { DatabaseOptions } from './database'
 import { MongocampDatabase } from './database'
 import { newRequestId, preflightResponse, withCommonHeaders } from './http/cors'
 import { toErrorResponse } from './http/errors'
+import { registerAdminRoutes } from './routes/admin'
+import { registerAuthRoutes } from './routes/auth'
 import { registerInformationRoutes } from './routes/information'
 
 export interface MongocampServerOptions extends DatabaseOptions {
@@ -32,9 +35,13 @@ const defaultVersion: VersionInfo = {
 
 function createApp(context: MongocampContext): H3 {
   const app = new H3({
+    // errors are answered and logged (5xx) by toErrorResponse
+    silent: true,
     onError: error => toErrorResponse(error),
   })
   registerInformationRoutes(app, context)
+  registerAuthRoutes(app, context)
+  registerAdminRoutes(app, context)
   return app
 }
 
@@ -44,11 +51,17 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
   const database = new MongocampDatabase(config, options)
   await database.connect()
 
-  const context: MongocampContext = {
-    config,
-    database,
-    version: { ...defaultVersion, ...options.version },
+  const version = { ...defaultVersion, ...options.version }
+  const auth = new AuthService(database, config, version)
+  try {
+    await auth.initialize()
   }
+  catch (error) {
+    await database.close()
+    throw error
+  }
+
+  const context: MongocampContext = { config, database, version, auth }
   const app = createApp(context)
 
   const fetch = async (request: Request): Promise<Response> => {

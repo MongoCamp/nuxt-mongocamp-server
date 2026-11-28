@@ -1,0 +1,263 @@
+import { randomBytes } from 'node:crypto'
+import type { Collection, Document, Filter } from 'mongodb'
+import { ConfigKeys } from '../config/definitions'
+import type { ConfigStore } from '../config/store'
+import type { MongocampDatabase } from '../database'
+import { MongocampError } from '../http/errors'
+import type { PaginationInfo, Paging } from '../http/paging'
+import { DefaultRowsPerPage, paginateList, paginationInfo, resolvePaging } from '../http/paging'
+import type { Role, UserInformation } from './model'
+import { AllNames, encryptPassword, GrantTypes, toRole, toUserInformation } from './model'
+
+/** Where users and roles come from (`AuthHolder.scala`): the database (`AUTH_HANDLER=mongo`) or the configuration (`static`). */
+export interface AuthHolder {
+  readonly kind: 'mongo' | 'static'
+  allUsers: (filter: string | undefined, paging: Paging) => Promise<{ items: UserInformation[], info: PaginationInfo }>
+  allRoles: (filter: string | undefined, paging: Paging) => Promise<{ items: Role[], info: PaginationInfo }>
+  findUserOption: (userId: string) => Promise<UserInformation | undefined>
+  /** The user with the given password hash; 401 "user or password does not exists" otherwise. */
+  findUserWithPassword: (userId: string, passwordHash: string) => Promise<UserInformation>
+  findUserByApiKeyOption: (apiKey: string) => Promise<UserInformation | undefined>
+  findRoles: (names: string[]) => Promise<Role[]>
+}
+
+export const AuthErrors = {
+  userNotFound: () => new MongocampError('user  does not exists', 404),
+  userOrPassword: () => new MongocampError('user or password does not exists', 401),
+  apiKey: () => new MongocampError('apiKey not valid', 401),
+  badConfiguration: () => new MongocampError('Authentication method not configured correctly', 501, 5001),
+}
+
+export async function findUser(holder: AuthHolder, userId: string): Promise<UserInformation> {
+  const user = await holder.findUserOption(userId)
+  if (!user) {
+    throw AuthErrors.userNotFound()
+  }
+  return user
+}
+
+export async function findRole(holder: AuthHolder, name: string): Promise<Role | undefined> {
+  return (await holder.findRoles([name]))[0]
+}
+
+const alphanumeric = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+
+export function randomAlphanumeric(length: number): string {
+  return Array.from(randomBytes(length), byte => alphanumeric[byte % alphanumeric.length]).join('')
+}
+
+function containsFilter(field: string, filter: string | undefined): Filter<Document> {
+  // the Scala server put the filter into the expression as it is, so a filter can be a regular expression
+  return filter ? { [field]: { $regex: `(.*?)${filter}(.*?)`, $options: 'i' } } : {}
+}
+
+async function paginate<T>(collection: Collection, filter: Filter<Document>, paging: Paging, map: (document: Document) => T) {
+  const { rows, page, skip } = resolvePaging(paging)
+  const count = await collection.countDocuments(filter)
+  const documents = await collection.find(filter).skip(skip).limit(rows).toArray()
+  return { items: documents.map(map), info: paginationInfo(count, rows, page) }
+}
+
+/** Users and roles in the database (`MongoAuthHolder.scala`), collections `<AUTH_PREFIX>users` and `<AUTH_PREFIX>roles`. */
+export class MongoAuthHolder implements AuthHolder {
+  readonly kind = 'mongo' as const
+
+  constructor(private readonly database: MongocampDatabase, private readonly config: ConfigStore) {}
+
+  get users(): Collection {
+    return this.database.db().collection(this.database.internalCollectionName('users'))
+  }
+
+  get rolesCollection(): Collection {
+    return this.database.db().collection(this.database.internalCollectionName('roles'))
+  }
+
+  /** Creates the indexes and, for an empty user collection, the user `admin` with a random password that is printed once. */
+  async createIndicesAndInitData(log: (message: string) => void = console.log): Promise<void> {
+    if (await this.users.countDocuments({}, { limit: 1 }) === 0) {
+      const password = randomAlphanumeric(10)
+      await this.users.insertOne({ userId: 'admin', password: encryptPassword(password), apiKey: null, roles: ['adminRole'] })
+      if (!(await findRole(this, 'adminRole'))) {
+        await this.rolesCollection.insertOne({
+          name: 'adminRole',
+          isAdmin: true,
+          collectionGrants: [
+            { name: AllNames, read: true, write: true, administrate: true, grantType: GrantTypes.collection },
+            { name: AllNames, read: true, write: true, administrate: true, grantType: GrantTypes.bucket },
+          ],
+        })
+      }
+      log(['****************************************', '* user: admin', `* Password: ${password}`, '****************************************'].join('\n'))
+    }
+    await this.users.createIndex({ userId: 1 }, { unique: true })
+    await this.rolesCollection.createIndex({ name: 1 }, { unique: true })
+  }
+
+  async allUsers(filter: string | undefined, paging: Paging) {
+    return paginate(this.users, containsFilter('userId', filter), paging, toUserInformation)
+  }
+
+  async allRoles(filter: string | undefined, paging: Paging) {
+    return paginate(this.rolesCollection, containsFilter('name', filter), paging, toRole)
+  }
+
+  async findUserOption(userId: string): Promise<UserInformation | undefined> {
+    const document = await this.users.findOne({ userId })
+    return document ? toUserInformation(document) : undefined
+  }
+
+  async findUserWithPassword(userId: string, passwordHash: string): Promise<UserInformation> {
+    const document = await this.users.findOne({ userId, password: passwordHash })
+    if (!document) {
+      throw AuthErrors.userOrPassword()
+    }
+    return toUserInformation(document)
+  }
+
+  async findUserByApiKeyOption(apiKey: string): Promise<UserInformation | undefined> {
+    const document = await this.users.findOne({ apiKey })
+    return document ? toUserInformation(document) : undefined
+  }
+
+  async findRoles(names: string[]): Promise<Role[]> {
+    const documents = await this.rolesCollection.find({ name: { $in: names } }).toArray()
+    return documents.map(toRole)
+  }
+
+  async addUser(user: UserInformation): Promise<UserInformation> {
+    if (await this.findUserOption(user.userId)) {
+      throw MongocampError.badRequest('User already exists.')
+    }
+    const stored = { ...user, password: encryptPassword(user.password) }
+    await this.users.insertOne({ ...stored })
+    return this.findUserWithPassword(stored.userId, stored.password)
+  }
+
+  async updateUserRoles(userId: string, roles: string[]): Promise<UserInformation> {
+    await findUser(this, userId)
+    await this.users.updateOne({ userId }, { $set: { roles } })
+    return findUser(this, userId)
+  }
+
+  async deleteUser(userId: string): Promise<boolean> {
+    const result = await this.users.deleteOne({ userId })
+    return result.acknowledged && result.deletedCount === 1
+  }
+
+  /** Sets the password; `matched` tells whether the user exists, `modified` whether the password changed. */
+  async updatePassword(userId: string, password: string): Promise<{ matched: boolean, modified: boolean }> {
+    await findUser(this, userId)
+    const result = await this.users.updateOne({ userId }, { $set: { password: encryptPassword(password) } })
+    return { matched: result.matchedCount === 1, modified: result.acknowledged && result.modifiedCount === 1 }
+  }
+
+  async updateApiKey(userId: string): Promise<{ apiKey: string, user: UserInformation }> {
+    await findUser(this, userId)
+    const apiKey = randomAlphanumeric(this.config.number(ConfigKeys.AuthApiKeyLength))
+    const result = await this.users.updateOne({ userId }, { $set: { apiKey } })
+    if (!(result.acknowledged && result.modifiedCount === 1)) {
+      throw MongocampError.badRequest('could not update apikey for user')
+    }
+    return { apiKey, user: await findUser(this, userId) }
+  }
+
+  async addRole(role: Role): Promise<Role> {
+    if (await findRole(this, role.name)) {
+      throw MongocampError.badRequest('UserRole already exists.')
+    }
+    await this.rolesCollection.insertOne({ ...role })
+    const created = await findRole(this, role.name)
+    if (!created) {
+      throw MongocampError.badRequest('could not create UserRole')
+    }
+    return created
+  }
+
+  async updateRole(name: string, update: Pick<Role, 'isAdmin' | 'collectionGrants'>): Promise<Role> {
+    if (!(await findRole(this, name))) {
+      throw new MongocampError('UserRole not exists.', 404)
+    }
+    await this.rolesCollection.updateOne({ name }, { $set: { isAdmin: update.isAdmin, collectionGrants: update.collectionGrants } })
+    const updated = await findRole(this, name)
+    if (!updated) {
+      throw MongocampError.badRequest('could not create UserRole')
+    }
+    return updated
+  }
+
+  async deleteRole(name: string): Promise<boolean> {
+    const result = await this.rolesCollection.deleteOne({ name })
+    return result.acknowledged && result.deletedCount === 1
+  }
+}
+
+function parseJsonEntries<T>(entries: string[], map: (document: Record<string, unknown>) => T, isValid: (document: Record<string, unknown>) => boolean): T[] {
+  return entries.flatMap((entry) => {
+    try {
+      const document: unknown = JSON.parse(entry)
+      return document && typeof document === 'object' && !Array.isArray(document) && isValid(document as Record<string, unknown>)
+        ? [map(document as Record<string, unknown>)]
+        : []
+    }
+    catch {
+      return []
+    }
+  })
+}
+
+/**
+ * Users and roles from the configuration (`StaticAuthHolder.scala`): `AUTH_USERS` and `AUTH_ROLES` are lists of JSON objects, the
+ * passwords of the users are given in plain text. Names are compared ignoring the case. Entries that are not valid are ignored.
+ */
+export class StaticAuthHolder implements AuthHolder {
+  readonly kind = 'static' as const
+  private readonly users: UserInformation[]
+  private readonly roles: Role[]
+
+  constructor(config: ConfigStore) {
+    this.users = parseJsonEntries(config.list(ConfigKeys.AuthUsers), toUserInformation, document => typeof document.userId === 'string' && typeof document.password === 'string')
+      .map(user => ({ ...user, password: encryptPassword(user.password) }))
+    this.roles = parseJsonEntries(config.list(ConfigKeys.AuthRoles), toRole, document => typeof document.name === 'string' && typeof document.isAdmin === 'boolean')
+  }
+
+  async allUsers(filter: string | undefined, paging: Paging) {
+    const filtered = this.users.filter(user => user.userId.toLowerCase().includes((filter ?? user.userId).toLowerCase()))
+    return paginateList(filtered, { rowsPerPage: paging.rowsPerPage ?? DefaultRowsPerPage, page: paging.page ?? 1 })
+  }
+
+  async allRoles(filter: string | undefined, paging: Paging) {
+    const filtered = this.roles.filter(role => role.name.toLowerCase().includes((filter ?? role.name).toLowerCase()))
+    return paginateList(filtered, { rowsPerPage: paging.rowsPerPage ?? DefaultRowsPerPage, page: paging.page ?? 1 })
+  }
+
+  async findUserOption(userId: string) {
+    return this.users.find(user => user.userId.toLowerCase() === userId.toLowerCase())
+  }
+
+  async findUserWithPassword(userId: string, passwordHash: string) {
+    const user = this.users.find(candidate => candidate.userId.toLowerCase() === userId.toLowerCase() && candidate.password === passwordHash)
+    if (!user) {
+      throw AuthErrors.userOrPassword()
+    }
+    return user
+  }
+
+  async findUserByApiKeyOption(apiKey: string) {
+    return this.users.find(user => user.apiKey === apiKey)
+  }
+
+  async findRoles(names: string[]) {
+    return names.flatMap(name => this.roles.filter(role => role.name.toLowerCase() === name.toLowerCase()).slice(0, 1))
+  }
+}
+
+export function createAuthHolder(database: MongocampDatabase, config: ConfigStore): AuthHolder {
+  const handler = config.string(ConfigKeys.AuthHandler).toLowerCase()
+  if (handler === 'mongo') {
+    return new MongoAuthHolder(database, config)
+  }
+  if (handler === 'static') {
+    return new StaticAuthHolder(config)
+  }
+  throw new MongocampError('Unknown Auth Handler defined', 500)
+}

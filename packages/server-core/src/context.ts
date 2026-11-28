@@ -1,3 +1,4 @@
+import type { AuthService } from './auth/service'
 import type { ConfigStore } from './config/store'
 import type { MongocampDatabase } from './database'
 
@@ -12,4 +13,5 @@ export interface MongocampContext {
   config: ConfigStore
   database: MongocampDatabase
   version: VersionInfo
+  auth: AuthService
 }
