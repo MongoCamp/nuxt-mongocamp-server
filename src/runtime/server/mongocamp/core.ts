@@ -47,5 +47,8 @@ export async function closeMongocampCore(): Promise<void> {
 export function toCoreRequest(request: Request, prefix: string): Request {
   const url = new URL(request.url)
   url.pathname = url.pathname.startsWith(prefix) ? url.pathname.slice(prefix.length) || '/' : url.pathname
-  return new Request(url, { method: request.method, headers: request.headers, body: request.body, duplex: 'half', signal: request.signal } as RequestInit)
+  const headers = new Headers(request.headers)
+  // the path the API is served at, for the server entry of the served spec (/docs/docs.yaml)
+  headers.set('x-forwarded-prefix', prefix)
+  return new Request(url, { method: request.method, headers, body: request.body, duplex: 'half', signal: request.signal } as RequestInit)
 }

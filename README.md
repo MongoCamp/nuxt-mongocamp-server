@@ -66,9 +66,21 @@ export default definePlugin(async () => {
 })
 ```
 
-**Migration from the Scala server:** point the embedded server at the same database (the same `CONNECTION_*` and `AUTH_PREFIX`); users,
+**Migration from the Scala server** (details and all differences: [`docs/migration-from-scala.md`](docs/migration-from-scala.md)): point the embedded server at the same database (the same `CONNECTION_*` and `AUTH_PREFIX`); users,
 roles, tokens, the token secret and the stored configurations keep working. Jobs are read from `mc_jobs` with cron expressions in the
 syntax of [croner](https://croner.56k.guru) (`*/5` instead of `0/5`); the Quartz tables `mc_jobs_*` are not read.
+
+### Standalone server
+
+`apps/server` is the same server without Nuxt (Nitro 3), configured only by env and listening on `SERVER_INTERFACE:SERVER_PORT`
+(default `0.0.0.0:8080`) like the Scala image:
+
+```bash
+docker build -f apps/server/Dockerfile -t mongocamp-server .
+docker run -p 8080:8080 -e CONNECTION_HOST=host.docker.internal mongocamp-server
+```
+
+The spec is served at `/docs/docs.yaml` (`DOCS_OPENAPI`, default on) and an API reference UI at `/docs` (`DOCS_SWAGGER`).
 
 ### External server
 

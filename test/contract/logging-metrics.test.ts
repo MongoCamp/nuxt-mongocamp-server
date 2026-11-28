@@ -137,6 +137,24 @@ describe.runIf(isInProcess())('request logging and metrics', () => {
   })
 })
 
+describe.runIf(isInProcess())('request logging when the server closes', () => {
+  it('finishes the log writes of the last request before the client is closed', async () => {
+    const database = `${target().database}_closing_${randomBytes(3).toString('hex')}`
+    await withDatabase(async main => seedUsersAndRoles(main.client.db(database), target().geodataDatabase))
+    const server = await startExtraServer({ CONNECTION_DATABASE: database, REQUESTLOGGING_ENABLED: true })
+    const response = await server.core.fetch(new Request('http://localhost/version'))
+    const requestId = response.headers.get('x-request-id')
+    await server.close()
+    try {
+      const entry = await withDatabase(main => main.client.db(database).collection('mc_request_logging').findOne({ requestId }))
+      expect([entry?.methodName, entry?.responseCode]).toEqual(['version', 200])
+    }
+    finally {
+      await withDatabase(main => main.client.db(database).dropDatabase())
+    }
+  })
+})
+
 describe('without the plugins', () => {
   it('has no monitoring routes and writes no request log', async () => {
     const token = await loginToken()

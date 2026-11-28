@@ -46,10 +46,10 @@
   },
   "dependencies": {
     "@nuxt/kit": "^4.7.0",
+    "@sfxcode/mongocamp-server-core": "workspace:*",
     "@vueuse/nuxt": "^15.1.0",
     "consola": "^3.4.2",
-    "defu": "^6.1.7",
-    "@sfxcode/mongocamp-server-core": "workspace:*"
+    "defu": "^6.1.7"
   },
   "devDependencies": {
     "@nuxt/devtools": "^4.2.2",
@@ -67,6 +67,7 @@
     "nitro": "3.0.261103-rc",
     "nuxt": "^4.7.0",
     "srvx": "1.0.8",
+    "typescript": "6.0.3",
     "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@12.23.0",

@@ -47,24 +47,35 @@ export function requestLogEntry(fields: HttpRequestFields, date: Date, applicati
   }
 }
 
-export async function enableRequestLogging(context: MongocampContext): Promise<() => void> {
+/** Starts the request logging; the answer stops it and waits for the writes that are still running. */
+export async function enableRequestLogging(context: MongocampContext): Promise<() => Promise<void>> {
   const { database, events, version } = context
   const collection: Collection = database.db().collection(database.internalCollectionName('request_logging'))
   await collection.createIndex({ requestId: 1 })
   // the end of a request waits for the insert of its start
   const inserts = new Map<string, Promise<unknown>>()
+  // the writes still running, so that close does not end the client below them
+  const running = new Set<Promise<unknown>>()
+  const track = <T>(write: Promise<T>): Promise<T> => {
+    running.add(write)
+    write.finally(() => running.delete(write)).catch(() => undefined)
+    return write
+  }
   const removeStart = events.on('http:requestStart', (event) => {
-    const insert = collection.insertOne(requestLogEntry(event, event.eventDate, version)).catch(error => console.error('could not log the request', error))
+    const insert = track(collection.insertOne(requestLogEntry(event, event.eventDate, version)).catch(error => console.error('could not log the request', error)))
     inserts.set(event.requestId, insert)
   })
   const removeCompleted = events.on('http:requestCompleted', async (event) => {
     const insert = inserts.get(event.requestId)
     inserts.delete(event.requestId)
-    await insert
-    await collection.updateOne({ requestId: event.requestId }, { $set: { duration: Math.round(event.durationMillis), responseCode: event.responseCode } })
+    await track((async () => {
+      await insert
+      await collection.updateOne({ requestId: event.requestId }, { $set: { duration: Math.round(event.durationMillis), responseCode: event.responseCode } })
+    })())
   })
-  return () => {
+  return async () => {
     removeStart()
     removeCompleted()
+    await Promise.allSettled([...running])
   }
 }

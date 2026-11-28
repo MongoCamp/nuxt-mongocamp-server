@@ -20,6 +20,7 @@ import { registerAuthRoutes } from './routes/auth'
 import { registerBucketRoutes } from './routes/buckets'
 import { registerCollectionRoutes } from './routes/collections'
 import { registerDatabaseRoutes } from './routes/databases'
+import { registerDocsRoutes } from './routes/docs'
 import { registerDocumentRoutes } from './routes/documents'
 import { registerIndexRoutes } from './routes/indexes'
 import { registerJobRoutes } from './routes/jobs'
@@ -58,6 +59,8 @@ export interface MongocampServer {
   /** Web standard handler; paths start at the API root (`/version`, `/auth/login`, ...). */
   fetch: (request: Request) => Promise<Response>
   context: MongocampContext
+  /** The registered routes as `METHOD /path/:param`, for checks against the OpenAPI spec. */
+  routes: () => string[]
   /** The events of the server (`hookable`): `server.events.on('document:create', event => ...)`. */
   events: EventBus
   close: () => Promise<void>
@@ -77,6 +80,7 @@ const routeGroups: Array<[string, (app: H3, context: MongocampContext) => void]>
   ['SystemRoutes', registerSystemRoutes],
   ['JobRoutes', registerJobRoutes],
   ['MetricsRoutes', registerMonitoringRoutes],
+  ['ApiDocsRoutes', registerDocsRoutes],
   ['DatabaseRoutes', registerDatabaseRoutes],
   ['CollectionRoutes', registerCollectionRoutes],
   ['AggregationRoutes', registerAggregationRoutes],
@@ -143,7 +147,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     shutdown: options.shutdown,
     routeGroups: routeGroups.map(([name]) => name),
   }
-  const cleanups: Array<() => void> = []
+  const cleanups: Array<() => void | Promise<void>> = []
   try {
     if (config.boolean(ConfigKeys.RequestLoggingEnabled)) {
       cleanups.push(await enableRequestLogging(context))
@@ -156,7 +160,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     }
   }
   catch (error) {
-    cleanups.forEach(cleanup => cleanup())
+    await Promise.allSettled(cleanups.map(cleanup => cleanup()))
     jobs.close()
     configurations.close()
     await database.close()
@@ -190,8 +194,10 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     fetch,
     context,
     events,
+    routes: () => app['~routes'].filter(route => route.route && route.method).map(route => `${route.method} ${route.route}`),
     close: async () => {
-      cleanups.forEach(cleanup => cleanup())
+      // the plugins finish their writes before the database client is closed
+      await Promise.allSettled(cleanups.map(cleanup => cleanup()))
       jobs.close()
       configurations.close()
       await database.close()
