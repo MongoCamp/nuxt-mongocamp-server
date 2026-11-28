@@ -1,0 +1,55 @@
+import type { Db } from 'mongodb'
+import { MongoClient } from 'mongodb'
+import { ConfigKeys } from './config/definitions'
+import type { ConfigStore } from './config/store'
+
+export interface DatabaseOptions {
+  /** A full MongoDB connection string. Takes precedence over the `CONNECTION_*` configurations. */
+  connectionUri?: string
+  /** An existing client, e.g. shared with the host application. It is not closed by the server. */
+  client?: MongoClient
+}
+
+/** Builds the connection string from `CONNECTION_HOST`, `CONNECTION_PORT`, `CONNECTION_USERNAME`, `CONNECTION_PASSWORD`, `CONNECTION_AUTHDB`. */
+export function connectionUriFromConfig(config: ConfigStore): string {
+  const host = config.string(ConfigKeys.ConnectionHost)
+  const port = config.number(ConfigKeys.ConnectionPort)
+  const username = config.optional(ConfigKeys.ConnectionUsername)
+  const password = config.optional(ConfigKeys.ConnectionPassword)
+  if (username) {
+    const credentials = `${encodeURIComponent(username)}:${encodeURIComponent(password ?? '')}@`
+    const authSource = encodeURIComponent(config.string(ConfigKeys.ConnectionAuthDb))
+    return `mongodb://${credentials}${host}:${port}/?authSource=${authSource}`
+  }
+  return `mongodb://${host}:${port}`
+}
+
+export class MongocampDatabase {
+  readonly client: MongoClient
+  private readonly ownsClient: boolean
+
+  constructor(private readonly config: ConfigStore, options: DatabaseOptions = {}) {
+    this.ownsClient = !options.client
+    this.client = options.client ?? new MongoClient(options.connectionUri ?? connectionUriFromConfig(config))
+  }
+
+  async connect(): Promise<void> {
+    await this.client.connect()
+  }
+
+  /** The default database (`CONNECTION_DATABASE`) or a named one. */
+  db(name?: string): Db {
+    return this.client.db(name ?? this.config.string(ConfigKeys.ConnectionDatabase))
+  }
+
+  /** Name of an internal collection, with the `AUTH_PREFIX` (`mc_users`, `mc_roles`, `mc_token_cache`, ...). */
+  internalCollectionName(name: string): string {
+    return `${this.config.string(ConfigKeys.AuthPrefix)}${name}`
+  }
+
+  async close(): Promise<void> {
+    if (this.ownsClient) {
+      await this.client.close()
+    }
+  }
+}

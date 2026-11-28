@@ -40,27 +40,32 @@
     "test:coverage": "vitest run --coverage",
     "test:update": "vitest run --update",
     "test:update:watch": "vitest run --update --watch",
-    "api-codegen": "openapi-generator-cli generate -i ./openapi/docs.yaml -g typescript-fetch -o src/runtime/api --additional-properties=typescriptThreePlus=true,supportsES6=true"
+    "api-codegen": "openapi-generator-cli generate -i ./openapi/docs.yaml -g typescript-fetch -o src/runtime/api --additional-properties=typescriptThreePlus=true,supportsES6=true",
+    "test:contract": "vitest run --config vitest.contract.config.ts",
+    "typecheck:server": "pnpm --filter @sfxcode/mongocamp-server-core typecheck"
   },
   "dependencies": {
-    "@nuxt/kit": "^4.6.4",
-    "@vueuse/nuxt": "^15.0.0",
+    "@nuxt/kit": "^4.7.0",
+    "@vueuse/nuxt": "^15.1.0",
     "consola": "^3.4.2",
     "defu": "^6.1.7"
   },
   "devDependencies": {
-    "@nuxt/devtools": "^4.2.0",
+    "@nuxt/devtools": "^4.2.2",
     "@nuxt/eslint-config": "^1.17.0",
     "@nuxt/module-builder": "^1.0.4",
-    "@nuxt/schema": "^4.6.4",
+    "@nuxt/schema": "^4.7.0",
     "@nuxt/test-utils": "^4.4.0",
-    "@openapitools/openapi-generator-cli": "^2.42.2",
-    "@types/node": "^26.6.6",
+    "@openapitools/openapi-generator-cli": "^2.44.0",
+    "@sfxcode/mongocamp-server-core": "workspace:*",
+    "@types/node": "^26.6.11",
     "@unocss/nuxt": "^66.13.0",
     "changelogen": "^0.6.2",
-    "eslint": "^10.15.0",
-    "nuxt": "^4.6.4",
-    "vitest": "^5.1.0"
+    "eslint": "^10.16.0",
+    "mongodb": "7.9.1",
+    "nuxt": "^4.7.0",
+    "srvx": "1.0.8",
+    "vitest": "^5.1.2"
   },
-  "packageManager": "pnpm@10.30.0+sha512.2b5753de015d480eeb88f5b5b61e0051f05b4301808a82ec8b840c9d2adf7748eb352c83f5c1593ca703ff1017295bc3fdd3119abb9686efc96b9fcb18200937"
+  "packageManager": "pnpm@12.23.0"
 }

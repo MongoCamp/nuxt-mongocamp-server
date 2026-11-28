@@ -1,0 +1,129 @@
+import { randomBytes } from 'node:crypto'
+
+/**
+ * The configuration keys of the Scala server (`mongocamp-library/.../config/DefaultConfigurations.scala`) with the defaults of its
+ * `reference.conf`. The names are the env variable names, so existing deployments keep their environment.
+ */
+
+export type ConfigType
+  = | 'String'
+    | 'Option[String]'
+    | 'Long'
+    | 'Boolean'
+    | 'Duration'
+    | 'List[String]'
+
+export interface ConfigDefinition {
+  key: string
+  type: ConfigType
+  /** Default value, already in the internal representation (durations in milliseconds). A function is evaluated once at startup. */
+  defaultValue: unknown | (() => unknown)
+  /** Persistent configurations live in the configuration collection and can be changed at runtime (phase 11). */
+  persistent: boolean
+  needsRestartForActivation: boolean
+}
+
+function define(key: string, type: ConfigType, defaultValue: unknown, options: Partial<Pick<ConfigDefinition, 'persistent' | 'needsRestartForActivation'>> = {}): ConfigDefinition {
+  return {
+    key,
+    type,
+    defaultValue,
+    persistent: options.persistent ?? true,
+    needsRestartForActivation: options.needsRestartForActivation ?? false,
+  }
+}
+
+const nonPersistent = { persistent: false, needsRestartForActivation: true }
+const restart = { needsRestartForActivation: true }
+
+function randomAlphanumeric(length: number): string {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+  const bytes = randomBytes(length)
+  return Array.from(bytes, byte => alphabet[byte % alphabet.length]).join('')
+}
+
+export const ConfigKeys = {
+  ServerInterface: 'SERVER_INTERFACE',
+  ServerPort: 'SERVER_PORT',
+  AggregationStagesDenied: 'AGGREGATION_STAGES_DENIED',
+  PluginsIgnored: 'PLUGINS_IGNORED',
+  PluginsDirectory: 'PLUGINS_DIRECTORY',
+  PluginsUrls: 'PLUGINS_URLS',
+  PluginsModules: 'PLUGINS_MODULES',
+  PluginsMavenRepositories: 'PLUGINS_MAVEN_REPOSITORIES',
+  HttpClientHeaders: 'HTTP_CLIENT_HEADERS',
+  AuthHandler: 'AUTH_HANDLER',
+  AuthSecret: 'AUTH_SECRET',
+  AuthApiKeyLength: 'AUTH_APIKEYLENGTH',
+  AuthCacheDb: 'AUTH_CACHE_DB',
+  AuthExpiringDuration: 'AUTH_EXPIRING_DURATION',
+  AuthRefreshGraceDuration: 'AUTH_REFRESH_GRACE_DURATION',
+  AuthGrantDeniedStatus: 'AUTH_GRANT_DENIED_STATUS',
+  ImportMaxBytes: 'IMPORT_MAX_BYTES',
+  AuthPrefix: 'AUTH_PREFIX',
+  AuthBearer: 'AUTH_BEARER',
+  AuthBasic: 'AUTH_BASIC',
+  AuthToken: 'AUTH_TOKEN',
+  AuthUsers: 'AUTH_USERS',
+  AuthRoles: 'AUTH_ROLES',
+  ConnectionHost: 'CONNECTION_HOST',
+  ConnectionPort: 'CONNECTION_PORT',
+  ConnectionDatabase: 'CONNECTION_DATABASE',
+  ConnectionUsername: 'CONNECTION_USERNAME',
+  ConnectionPassword: 'CONNECTION_PASSWORD',
+  ConnectionAuthDb: 'CONNECTION_AUTHDB',
+  FileHandler: 'FILE_HANDLER',
+  FileCacheAge: 'FILE_CACHE_AGE',
+  CorsHeadersAllowed: 'CORS_HEADERS_ALLOWED',
+  CorsHeadersExposed: 'CORS_HEADERS_EXPOSED',
+  CorsOriginsAllowed: 'CORS_ORIGINS_ALLOWED',
+  DocsSwagger: 'DOCS_SWAGGER',
+  DocsOpenApi: 'DOCS_OPENAPI',
+} as const
+
+export type ConfigKey = typeof ConfigKeys[keyof typeof ConfigKeys]
+
+const K = ConfigKeys
+
+export const configDefinitions: ConfigDefinition[] = [
+  // not persistent: needed before the database is reachable, or secrets that must not be stored
+  define(K.ConnectionHost, 'String', 'localhost', nonPersistent),
+  define(K.ConnectionPort, 'Long', 27017, nonPersistent),
+  define(K.ConnectionDatabase, 'String', 'mongocamp', nonPersistent),
+  define(K.ConnectionUsername, 'Option[String]', undefined, nonPersistent),
+  define(K.ConnectionPassword, 'Option[String]', undefined, nonPersistent),
+  define(K.ConnectionAuthDb, 'String', 'admin', nonPersistent),
+  define(K.AuthPrefix, 'String', 'mc_', nonPersistent),
+  define(K.AuthUsers, 'List[String]', ['{}'], nonPersistent),
+  define(K.AuthRoles, 'List[String]', ['{}'], nonPersistent),
+
+  // persistent
+  define(K.ServerInterface, 'String', '0.0.0.0', restart),
+  define(K.ServerPort, 'Long', 8080, restart),
+  define(K.AggregationStagesDenied, 'List[String]', ['$function', '$accumulator', '$where', '$out', '$merge', '$currentOp', '$listSessions', '$collStats', '$indexStats']),
+  define(K.PluginsIgnored, 'List[String]', [], restart),
+  define(K.PluginsUrls, 'List[String]', [], restart),
+  define(K.PluginsDirectory, 'String', '/opt/mongocamp/plugins', restart),
+  define(K.PluginsModules, 'List[String]', [], restart),
+  define(K.PluginsMavenRepositories, 'List[String]', [], restart),
+  define(K.HttpClientHeaders, 'String', '{}'),
+  define(K.AuthHandler, 'String', 'mongo', restart),
+  // the Scala server registers a random secret (not the `secret_key` of reference.conf); it is persisted, so it survives restarts
+  define(K.AuthSecret, 'String', () => randomAlphanumeric(32)),
+  define(K.AuthApiKeyLength, 'Long', 32),
+  define(K.AuthCacheDb, 'Boolean', true),
+  define(K.AuthExpiringDuration, 'Duration', 6 * 3_600_000),
+  define(K.AuthRefreshGraceDuration, 'Duration', 60_000),
+  define(K.AuthGrantDeniedStatus, 'Long', 401),
+  define(K.ImportMaxBytes, 'Long', 1_073_741_824),
+  define(K.AuthBearer, 'Boolean', true, restart),
+  define(K.AuthBasic, 'Boolean', true, restart),
+  define(K.AuthToken, 'Boolean', true, restart),
+  define(K.FileHandler, 'String', 'gridfs', restart),
+  define(K.FileCacheAge, 'String', '7776000'),
+  define(K.CorsHeadersAllowed, 'List[String]', ['Authorization', 'Content-Type', 'X-Requested-With', 'X-AUTH-APIKEY']),
+  define(K.CorsHeadersExposed, 'List[String]', ['Content-Type', 'x-pagination-rows-per-page', 'x-pagination-current-page', 'x-pagination-count-rows', 'x-pagination-count-pages', 'x-request-id']),
+  define(K.CorsOriginsAllowed, 'List[String]', ['http://localhost:8080']),
+  define(K.DocsSwagger, 'Boolean', false, restart),
+  define(K.DocsOpenApi, 'Boolean', true, restart),
+]

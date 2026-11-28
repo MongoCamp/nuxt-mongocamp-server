@@ -1,0 +1,74 @@
+import { randomBytes } from 'node:crypto'
+import { MongoClient } from 'mongodb'
+import type { Server } from 'srvx'
+import { serve } from 'srvx'
+import type { TestProject } from 'vitest/node'
+import { createMongocampServer } from '@sfxcode/mongocamp-server-core'
+import type { MongocampServer } from '@sfxcode/mongocamp-server-core'
+import { adminCredentials, seedAdmin } from './seed'
+
+declare module 'vitest' {
+  export interface ProvidedContext {
+    contractTarget: {
+      baseUrl: string
+      admin: { user: string, password: string }
+      /** Set when the suite runs against the in-process server; external targets have no direct database access. */
+      mongoUrl?: string
+      database?: string
+    }
+  }
+}
+
+/**
+ * Starts the target of the contract suite: an external server (`BASE_URL` + `BASE_PREFIX`, credentials via `ADMIN_USER` /
+ * `ADMIN_PASSWORD`) or the core in process on a random port, against a new database that is dropped afterwards.
+ */
+export default async function setup(project: TestProject) {
+  if (process.env.BASE_URL) {
+    project.provide('contractTarget', {
+      baseUrl: `${process.env.BASE_URL.replace(/\/$/, '')}${process.env.BASE_PREFIX ?? ''}`,
+      admin: {
+        user: process.env.ADMIN_USER ?? adminCredentials.user,
+        password: process.env.ADMIN_PASSWORD ?? adminCredentials.password,
+      },
+    })
+    return
+  }
+
+  const mongoUrl = process.env.MONGO_URL ?? 'mongodb://localhost:27017'
+  const database = `mongocamp_contract_${randomBytes(4).toString('hex')}`
+  const client = new MongoClient(mongoUrl)
+  await client.connect()
+  await seedAdmin(client.db(database))
+
+  let core: MongocampServer | undefined
+  let http: Server | undefined
+  try {
+    core = await createMongocampServer({
+      env: {},
+      connectionUri: mongoUrl,
+      config: { CONNECTION_DATABASE: database },
+    })
+    http = serve({ fetch: core.fetch, port: 0, hostname: '127.0.0.1', silent: true })
+    await http.ready()
+  }
+  catch (error) {
+    await client.db(database).dropDatabase()
+    await client.close()
+    throw error
+  }
+
+  project.provide('contractTarget', {
+    baseUrl: http.url!.replace(/\/$/, ''),
+    admin: { user: adminCredentials.user, password: adminCredentials.password },
+    mongoUrl,
+    database,
+  })
+
+  return async () => {
+    await http?.close(true)
+    await core?.close()
+    await client.db(database).dropDatabase()
+    await client.close()
+  }
+}

@@ -1,0 +1,9 @@
+packages:
+  - packages/*
+  - apps/*
+
+allowBuilds:
+  '@openapitools/openapi-generator-cli': false
+  esbuild: false
+
+shamefullyHoist: true
