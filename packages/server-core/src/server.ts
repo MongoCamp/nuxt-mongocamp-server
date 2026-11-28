@@ -13,6 +13,7 @@ import { registerAuthRoutes } from './routes/auth'
 import { registerCollectionRoutes } from './routes/collections'
 import { registerDatabaseRoutes } from './routes/databases'
 import { registerDocumentRoutes } from './routes/documents'
+import { registerIndexRoutes } from './routes/indexes'
 import { registerInformationRoutes } from './routes/information'
 
 export interface MongocampServerOptions extends DatabaseOptions {
@@ -50,6 +51,7 @@ function createApp(context: MongocampContext): H3 {
   registerCollectionRoutes(app, context)
   registerAggregationRoutes(app, context)
   registerDocumentRoutes(app, context)
+  registerIndexRoutes(app, context)
   return app
 }
 
