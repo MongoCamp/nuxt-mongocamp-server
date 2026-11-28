@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { bearer, isInProcess, loginToken, request, startExtraServer, target } from './setup/target'
 
-// ported from mongocamp-server `tests/GrantDeniedStatusSuite.scala` (admin route; the collection and bucket routes follow with their phases)
+// ported from mongocamp-server `tests/GrantDeniedStatusSuite.scala` (admin, collection and bucket routes)
 
 async function deniedResponse(baseUrl: string) {
   const token = await loginToken(target().testUser, baseUrl)
@@ -23,6 +23,11 @@ describe('status of a missing grant (AUTH_GRANT_DENIED_STATUS)', () => {
       expect(response.status).toBe(403)
       expect(response.headers.get('x-error-message')).toBe('user not authorized for request')
       expect(response.headers.get('x-error-code')).toBe('4011')
+      const token403 = await loginToken(target().testUser, server.baseUrl)
+      const bucket = await request('/mongodb/buckets/sample-files', { headers: bearer(token403) }, server.baseUrl)
+      expect([bucket.status, bucket.headers.get('x-error-message')]).toEqual([403, 'user not authorized for bucket'])
+      const collection = await request('/mongodb/collections/pokemon/documents', { headers: bearer(token403) }, server.baseUrl)
+      expect([collection.status, collection.headers.get('x-error-message')]).toEqual([403, 'user not authorized for collection'])
       // the session of the user was not touched
       const token = await loginToken(target().testUser, server.baseUrl)
       expect((await request('/auth/authenticated', { headers: bearer(token) }, server.baseUrl)).status).toBe(200)

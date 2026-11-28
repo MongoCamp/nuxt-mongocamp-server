@@ -10,6 +10,7 @@ import { toErrorResponse } from './http/errors'
 import { registerAdminRoutes } from './routes/admin'
 import { registerAggregationRoutes } from './routes/aggregation'
 import { registerAuthRoutes } from './routes/auth'
+import { registerBucketRoutes } from './routes/buckets'
 import { registerCollectionRoutes } from './routes/collections'
 import { registerDatabaseRoutes } from './routes/databases'
 import { registerDocumentRoutes } from './routes/documents'
@@ -52,6 +53,7 @@ function createApp(context: MongocampContext): H3 {
   registerAggregationRoutes(app, context)
   registerDocumentRoutes(app, context)
   registerIndexRoutes(app, context)
+  registerBucketRoutes(app, context)
   return app
 }
 

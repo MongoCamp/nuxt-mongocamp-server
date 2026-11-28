@@ -1,0 +1,115 @@
+import type { H3, H3Event } from 'h3'
+import type { Schemas } from '../api-types'
+import { decodeAny, jsonResponse } from '../bson/json'
+import { convertIdField, isPlainObject } from '../bson/request'
+import { collectionNames } from '../collections/names'
+import { ConfigKeys } from '../config/definitions'
+import type { MongocampContext } from '../context'
+import { bucketInformation, bucketNames, bucketOf, chunksCollection, deleteFile, downloadResponse, fileInformation, filesCollection, findFile, findFiles, jsonMapParameter, updateFile, uploadFile } from '../gridfs/files'
+import { readJson } from '../http/body'
+import { MongocampError } from '../http/errors'
+import { paginationHeaders, readPaging } from '../http/paging'
+import { asObject } from '../http/validate'
+import { pathParam, queryParams } from './params'
+
+/** A map field of a typed body; a missing field is an empty map. */
+function mapField(body: Record<string, unknown>, field: string): Record<string, unknown> {
+  const value = body[field]
+  if (value === undefined || value === null) {
+    return {}
+  }
+  if (!isPlainObject(value)) {
+    throw MongocampError.decodeFailure('body', `field ${field}`)
+  }
+  return decodeAny(value) as Record<string, unknown>
+}
+
+/** `BucketRoutes.scala` and `BucketFileRoutes.scala`: buckets and their files with the bucket grants. */
+export function registerBucketRoutes(app: H3, context: MongocampContext): void {
+  const { auth, database, config } = context
+  const base = '/mongodb/buckets/:bucketName'
+
+  const bucketParam = (event: H3Event) => pathParam(event, 'bucketName')
+  const authorized = async (event: H3Event, right: 'read' | 'write') => {
+    const name = bucketParam(event)
+    await auth.requireBucket(event.req, name, right)
+    return { name, bucket: bucketOf(database, name) }
+  }
+  const fileId = (event: H3Event) => convertIdField(pathParam(event, 'fileId'))
+
+  app.get('/mongodb/buckets', async (event) => {
+    const user = await auth.authenticate(event.req)
+    const readable = user.bucketGrants.filter(grant => grant.read).map(grant => grant.name)
+    const names = bucketNames(await collectionNames(database.db()))
+    return jsonResponse(names.filter(name => user.isAdmin || readable.includes('*') || readable.includes(name)))
+  })
+
+  app.get(base, async (event) => {
+    const { name, bucket } = await authorized(event, 'read')
+    return jsonResponse(await bucketInformation(bucket, name))
+  })
+
+  app.delete(base, async (event) => {
+    const { bucket } = await authorized(event, 'write')
+    await filesCollection(bucket).drop().catch(() => false)
+    await chunksCollection(bucket).drop().catch(() => false)
+    return jsonResponse({ value: true } satisfies Schemas['JsonValue_Boolean'])
+  })
+
+  app.delete(`${base}/clear`, async (event) => {
+    const { bucket } = await authorized(event, 'write')
+    await filesCollection(bucket).deleteMany({})
+    const chunks = await chunksCollection(bucket).deleteMany({})
+    return jsonResponse({ value: chunks.acknowledged } satisfies Schemas['JsonValue_Boolean'])
+  })
+
+  const filesResponse = (page: Awaited<ReturnType<typeof findFiles>>) => jsonResponse(page.items, { headers: paginationHeaders(page.info) })
+
+  app.get(`${base}/files`, async (event) => {
+    const { bucket } = await authorized(event, 'read')
+    const params = queryParams(event)
+    const request = { filter: jsonMapParameter(params.get('filter')), sort: jsonMapParameter(params.get('sort')), projection: jsonMapParameter(params.get('projection')) }
+    return filesResponse(await findFiles(bucket, request, readPaging(params)))
+  })
+
+  app.post(`${base}/files`, async (event) => {
+    const { bucket } = await authorized(event, 'read')
+    const body = asObject(await readJson(event))
+    const request = { filter: mapField(body, 'filter'), sort: mapField(body, 'sort'), projection: mapField(body, 'projection') }
+    return filesResponse(await findFiles(bucket, request, readPaging(queryParams(event))))
+  })
+
+  app.put(`${base}/files`, async (event) => {
+    const { bucket } = await authorized(event, 'write')
+    const id = await uploadFile(bucket, event.req, queryParams(event).get('fileName') ?? undefined)
+    return jsonResponse({ wasAcknowledged: true, insertedIds: [id.toHexString()] } satisfies Schemas['InsertResponse'])
+  })
+
+  app.get(`${base}/files/:fileId`, async (event) => {
+    const { bucket } = await authorized(event, 'read')
+    return jsonResponse(fileInformation(await findFile(bucket, fileId(event))))
+  })
+
+  app.get(`${base}/files/:fileId/file`, async (event) => {
+    const { bucket } = await authorized(event, 'read')
+    const document = await findFile(bucket, fileId(event))
+    return downloadResponse(bucket, document, config.string(ConfigKeys.FileCacheAge))
+  })
+
+  app.delete(`${base}/files/:fileId`, async (event) => {
+    const { bucket } = await authorized(event, 'write')
+    return jsonResponse(await deleteFile(bucket, fileId(event)))
+  })
+
+  app.patch(`${base}/files/:fileId`, async (event) => {
+    const { bucket } = await authorized(event, 'write')
+    const id = fileId(event)
+    const body = asObject(await readJson(event))
+    const filename = body.filename
+    if (filename !== undefined && filename !== null && typeof filename !== 'string') {
+      throw MongocampError.decodeFailure('body', 'field filename')
+    }
+    const metadata = body.metadata === undefined || body.metadata === null ? undefined : mapField(body, 'metadata')
+    return jsonResponse(await updateFile(bucket, id, filename ?? undefined, metadata))
+  })
+}

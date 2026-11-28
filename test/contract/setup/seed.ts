@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { Db } from 'mongodb'
+import { GridFSBucket } from 'mongodb'
 import { convertFields, decodeAny, parseJson } from '@sfxcode/mongocamp-server-core'
 
 /** Password hash of the Scala server (`AuthHolder.encryptPassword`): SHA-256, lower case hex. */
@@ -57,6 +58,13 @@ export async function seedUsersAndRoles(db: Db, geodataDatabase: string, prefix 
 }
 
 /** A fixture of mongocamp-server `mongocamp-test-server/src/main/resources`, decoded like a request body (whole numbers are Int64). */
+/** A PNG of one pixel for the image of the bucket `sample-files`. */
+export const samplePng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+
+export function fixtureBytes(name: string): Buffer {
+  return readFileSync(new URL(`../fixtures/${name}`, import.meta.url))
+}
+
 function fixture(name: string): Record<string, unknown>[] {
   const list = parseJson(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8')) as unknown[]
   return list.map(entry => convertFields(decodeAny(entry) as Record<string, unknown>))
@@ -85,4 +93,11 @@ export async function seedTestData(db: Db, geodata: Db): Promise<void> {
   await geodata.collection('locations').insertMany(locations.map(location => ({ ...location })))
   await geodata.collection('locations').createIndex({ geodata: '2dsphere' })
   await geodata.collection('companies').insertMany(locations.map(location => ({ ...location })))
+  // the bucket of mongocamp-server `TestAdditions.importData`: accounts.json, geodata.json, users.json and mongocamp.png
+  const files = new GridFSBucket(db, { bucketName: 'sample-files' })
+  for (const [name, bytes] of [['accounts.json', fixtureBytes('accounts.json')], ['geodata.json', fixtureBytes('geodata.json')], ['users.json', fixtureBytes('users.json')], ['mongocamp.png', samplePng]] as const) {
+    await new Promise<void>((resolve, reject) => {
+      files.openUploadStream(name, { metadata: { fileName: name } }).on('finish', () => resolve()).on('error', reject).end(bytes)
+    })
+  }
 }
