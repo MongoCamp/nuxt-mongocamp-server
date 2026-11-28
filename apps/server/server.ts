@@ -8,8 +8,18 @@ import pkg from './package.json' with { type: 'json' }
  */
 let server: Promise<MongocampServer> | undefined
 
+/** `DELETE /system`: close the core (database, timers), then exit. The signals are handled by the Nitro runtime. */
+async function shutdown(): Promise<void> {
+  try {
+    await (await server)?.close()
+  }
+  finally {
+    process.exit(0)
+  }
+}
+
 function mongocamp(): Promise<MongocampServer> {
-  server ??= createMongocampServer({ version: { name: pkg.name, version: pkg.version } }).catch((error) => {
+  server ??= createMongocampServer({ version: { name: pkg.name, version: pkg.version }, shutdown }).catch((error) => {
     server = undefined
     throw error
   })

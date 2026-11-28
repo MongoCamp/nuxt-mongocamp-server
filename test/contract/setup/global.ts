@@ -55,6 +55,8 @@ export default async function setup(project: TestProject) {
   let http: Server | undefined
   try {
     core = await createMongocampServer({
+      // configuration tests change stored values; the shared server must not pick them up while other files run
+      configRefresh: false,
       env: {},
       connectionUri: mongoUrl,
       config: { CONNECTION_DATABASE: database },

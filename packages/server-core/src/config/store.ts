@@ -80,11 +80,14 @@ function resolveDefault(definition: ConfigDefinition): unknown {
 
 /**
  * In-memory view of all configurations. Precedence: definition default < programmatic values < env.
- * Persistent configurations are synchronised with the configuration collection in a later phase.
+ * Persistent configurations are read from the configuration collection after the connect (`ConfigPersistence`), the env and
+ * programmatic values still win.
  */
 export class ConfigStore {
   private readonly definitions = new Map<string, ConfigDefinition>()
   private readonly values = new Map<string, unknown>()
+  /** Keys with a value of the env or of the programmatic values: they win over the configuration collection. */
+  private readonly overrides = new Map<string, 'env' | 'programmatic'>()
 
   constructor(sources: ConfigSources = {}, definitions: ConfigDefinition[] = configDefinitions) {
     const env = sources.env ?? process.env
@@ -94,10 +97,12 @@ export class ConfigStore {
       const programmatic = sources.values?.[definition.key as ConfigKey]
       if (programmatic !== undefined) {
         value = typeof programmatic === 'string' ? convertStringToValue(definition.key, programmatic, definition.type) : programmatic
+        this.overrides.set(definition.key, 'programmatic')
       }
       const envValue = env[definition.key]
       if (envValue !== undefined) {
         value = convertStringToValue(definition.key, envValue, definition.type)
+        this.overrides.set(definition.key, 'env')
       }
       this.values.set(definition.key, value)
     }
@@ -135,6 +140,20 @@ export class ConfigStore {
       throw new ConfigurationError(key, 'is not registered')
     }
     this.values.set(key, value)
+  }
+
+  /** Where an overriding value comes from, `undefined` for a value of the default or of the configuration collection. */
+  overrideOf(key: string): 'env' | 'programmatic' | undefined {
+    return this.overrides.get(key)
+  }
+
+  /** A value of the configuration collection; a key with a value of the env or of the programmatic values keeps that value. */
+  applyPersisted(key: string, value: unknown): boolean {
+    if (!this.definitions.has(key) || this.overrides.has(key)) {
+      return false
+    }
+    this.values.set(key, value)
+    return true
   }
 
   definition(key: string): ConfigDefinition | undefined {

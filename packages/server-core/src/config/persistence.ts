@@ -1,0 +1,227 @@
+import type { Collection, Document } from 'mongodb'
+import { Double, Int32, Long } from 'mongodb'
+import type { MongocampDatabase } from '../database'
+import { MongocampError } from '../http/errors'
+import type { ConfigDefinition, ConfigKey, ConfigType } from './definitions'
+import { formatDuration, parseDuration } from './duration'
+import type { ConfigStore } from './store'
+import { convertStringToValue } from './store'
+
+/**
+ * The persistent configurations in the collection `<AUTH_PREFIX>configuration` (`ConfigurationRead.scala`, `ConfigurationService.scala`):
+ * one document `{ key, value, configType, comment, needsRestartForActivation }` per key. A missing key is inserted with its default at
+ * startup (`registerConfig`); values written by the Scala server are read as they are (durations as text, numbers as Int32 / Int64).
+ *
+ * Differences to the Scala server: an env (or programmatic) value wins without being written into the collection (the Scala server
+ * replaced the document with comment "updated by env"), and an update is checked against the type of the configuration.
+ */
+
+export interface MongoCampConfiguration {
+  key: string
+  value: unknown
+  configType: string
+  comment: string
+  needsRestartForActivation: boolean
+}
+
+/** Comment of a configuration that is set by the env, like the Scala server wrote it. */
+export const EnvComment = 'updated by env'
+
+/** Values that the API does not give away (the password of the database, the secret of the tokens). */
+export const SecretKeys = new Set<string>(['CONNECTION_PASSWORD', 'AUTH_SECRET'])
+export const SecretMask = '********'
+
+/** Interval in which an instance reads the changes of other instances. */
+export const RefreshIntervalMillis = 60_000
+
+function plainNumber(value: unknown): number | undefined {
+  if (typeof value === 'number') {
+    return value
+  }
+  if (value instanceof Long || value instanceof Int32 || value instanceof Double) {
+    return Number(value.valueOf())
+  }
+  return undefined
+}
+
+/** A stored value as the internal value of the type (durations in milliseconds), `undefined` if it does not fit the type. */
+export function fromStored(type: ConfigType, value: unknown): unknown {
+  if (value === null || value === undefined) {
+    return type === 'Option[String]' ? undefined : type === 'List[String]' ? [] : undefined
+  }
+  switch (type) {
+    case 'String':
+    case 'Option[String]':
+      return typeof value === 'string' ? value : undefined
+    case 'Long': {
+      const number = plainNumber(value)
+      return number !== undefined && Number.isInteger(number) ? number : typeof value === 'string' && /^-?\d+$/.test(value.trim()) ? Number(value) : undefined
+    }
+    case 'Boolean':
+      return typeof value === 'boolean' ? value : undefined
+    case 'Duration':
+      return typeof value === 'string' ? parseDuration(value) : plainNumber(value)
+    case 'List[String]':
+      return Array.isArray(value) && value.every(entry => typeof entry === 'string') ? value : undefined
+  }
+}
+
+/** The internal value as stored and answered: durations as text like Scala's `Duration.toString` (`6 hours`). */
+export function toStored(type: ConfigType, value: unknown): unknown {
+  if (value === undefined) {
+    return null
+  }
+  return type === 'Duration' && typeof value === 'number' ? formatDuration(value) : value
+}
+
+function invalidValue(key: string, type: ConfigType, detail = ''): MongocampError {
+  return MongocampError.badRequest(`invalid value for configuration ${key} of type ${type}${detail ? `: ${detail}` : ''}`)
+}
+
+/** The value of an update (`JsonValue[Any]`) as internal value of the type; text is read like an env value. */
+export function valueForUpdate(definition: ConfigDefinition, value: unknown): unknown {
+  const { key, type } = definition
+  if (typeof value === 'string' && type !== 'String' && type !== 'Option[String]') {
+    try {
+      return convertStringToValue(key, value, type)
+    }
+    catch (error) {
+      throw invalidValue(key, type, error instanceof Error ? error.message : String(error))
+    }
+  }
+  if (type === 'Duration') {
+    const millis = plainNumber(value)
+    if (millis === undefined || millis < 0) {
+      throw invalidValue(key, type, 'a duration like "6h" or "60 seconds" is expected')
+    }
+    return millis
+  }
+  const converted = fromStored(type, value)
+  if (converted === undefined && !(type === 'Option[String]' && value === null)) {
+    throw invalidValue(key, type)
+  }
+  return converted
+}
+
+export class ConfigPersistence {
+  private timer: ReturnType<typeof setInterval> | undefined
+
+  constructor(private readonly database: MongocampDatabase, private readonly config: ConfigStore) {}
+
+  get collection(): Collection {
+    return this.database.db().collection(this.database.internalCollectionName('configuration'))
+  }
+
+  private persistentDefinitions(): ConfigDefinition[] {
+    return this.config.allDefinitions().filter(definition => definition.persistent)
+  }
+
+  /** Registers the missing keys with their defaults (`registerConfig`) and reads the stored values; the refresh starts if wanted. */
+  async initialize(refreshMillis: number | false = RefreshIntervalMillis): Promise<void> {
+    await this.collection.createIndex({ key: 1 }, { unique: true })
+    for (const definition of this.persistentDefinitions()) {
+      const document: MongoCampConfiguration = {
+        key: definition.key,
+        // an override is no default: the default of the definition is stored (the secret is generated once and then kept)
+        value: toStored(definition.type, this.config.overrideOf(definition.key) ? defaultOf(definition) : this.config.get(definition.key as ConfigKey)),
+        configType: definition.type,
+        comment: '',
+        needsRestartForActivation: definition.needsRestartForActivation,
+      }
+      await this.collection.updateOne({ key: definition.key }, { $setOnInsert: document }, { upsert: true })
+    }
+    await this.refresh(true)
+    if (refreshMillis !== false) {
+      this.timer = setInterval(() => {
+        this.refresh(false).catch(() => undefined)
+      }, refreshMillis)
+      this.timer.unref?.()
+    }
+  }
+
+  /** Reads the stored values; at startup also the keys that need a restart, later only the ones that are active at once. */
+  async refresh(startup: boolean): Promise<void> {
+    const documents = await this.collection.find({}).toArray()
+    for (const document of documents) {
+      const definition = this.config.definition(String(document.key))
+      if (!definition?.persistent || (!startup && definition.needsRestartForActivation)) {
+        continue
+      }
+      const value = fromStored(definition.type, document.value)
+      if (value !== undefined) {
+        this.config.applyPersisted(definition.key, value)
+      }
+    }
+  }
+
+  /** A configuration as answered by the API: the stored one, the one of the env, or a non persistent one. */
+  private answer(definition: ConfigDefinition, stored: Document | undefined): MongoCampConfiguration {
+    const override = this.config.overrideOf(definition.key)
+    let value: unknown
+    if (!definition.persistent || override || !stored) {
+      value = toStored(definition.type, this.config.get(definition.key as ConfigKey))
+    }
+    else {
+      const converted = fromStored(definition.type, stored.value)
+      value = converted === undefined ? stored.value ?? null : toStored(definition.type, converted)
+    }
+    if (SecretKeys.has(definition.key) && value !== null && value !== '') {
+      value = SecretMask
+    }
+    return {
+      key: definition.key,
+      value,
+      configType: definition.type,
+      comment: override === 'env' ? EnvComment : String(stored?.comment ?? ''),
+      needsRestartForActivation: definition.needsRestartForActivation,
+    }
+  }
+
+  /** All configurations sorted by key (`getAllRegisteredConfigurations`). */
+  async list(): Promise<MongoCampConfiguration[]> {
+    const stored = new Map((await this.collection.find({}).toArray()).map(document => [String(document.key), document]))
+    return this.config.allDefinitions()
+      .map(definition => this.answer(definition, stored.get(definition.key)))
+      .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+  }
+
+  async get(key: string): Promise<MongoCampConfiguration | null> {
+    const definition = this.config.definition(key)
+    if (!definition) {
+      return null
+    }
+    const stored = definition.persistent ? await this.collection.findOne({ key }) : null
+    return this.answer(definition, stored ?? undefined)
+  }
+
+  /**
+   * `updateConfig`: false for an unknown, a non persistent and an env key. The value of a key that needs no restart is active at once
+   * in this instance, the other instances read it with their next refresh.
+   */
+  async update(key: string, value: unknown): Promise<boolean> {
+    const definition = this.config.definition(key)
+    if (!definition?.persistent || this.config.overrideOf(key) === 'env') {
+      return false
+    }
+    const internal = valueForUpdate(definition, value)
+    const result = await this.collection.updateOne({ key }, { $set: { value: toStored(definition.type, internal) } })
+    if (result.matchedCount === 0) {
+      return false
+    }
+    if (!definition.needsRestartForActivation) {
+      this.config.applyPersisted(key, internal)
+    }
+    return result.acknowledged
+  }
+
+  close(): void {
+    if (this.timer) {
+      clearInterval(this.timer)
+      this.timer = undefined
+    }
+  }
+}
+
+function defaultOf(definition: ConfigDefinition): unknown {
+  return typeof definition.defaultValue === 'function' ? (definition.defaultValue as () => unknown)() : definition.defaultValue
+}

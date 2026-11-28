@@ -1,0 +1,95 @@
+import type { H3 } from 'h3'
+import type { Schemas } from '../api-types'
+import { decodeAny, jsonResponse } from '../bson/json'
+import { ConfigKeys } from '../config/definitions'
+import type { ConfigKey } from '../config/definitions'
+import { SecretKeys, SecretMask, toStored } from '../config/persistence'
+import type { MongocampContext } from '../context'
+import { readJson } from '../http/body'
+import { MongocampError } from '../http/errors'
+import { asObject } from '../http/validate'
+import { capabilities, clusterInformation, systemStats } from '../system/info'
+import { booleanQuery, pathParam, queryParams } from './params'
+
+/** The time between the answer of `DELETE /system` and the stop of the process (the Scala server waited one second). */
+export const ShutdownDelayMillis = 1000
+
+/** `ConfigurationRoutes.scala`: settings, configurations and the shutdown, all for administrators. */
+export function registerConfigurationRoutes(app: H3, context: MongocampContext): void {
+  const { auth, config, configurations } = context
+
+  app.get('/system/settings', async (event) => {
+    await auth.requireAdmin(event.req)
+    const values = Object.fromEntries(config.allDefinitions()
+      .map((definition) => {
+        const value = toStored(definition.type, config.get(definition.key as ConfigKey))
+        return [definition.key, SecretKeys.has(definition.key) && value !== null && value !== '' ? SecretMask : value] as const
+      })
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+    return jsonResponse({
+      routesPlugins: context.routeGroups,
+      filePlugins: ['GridFsFileAdapter'],
+      ignoredPlugins: config.list(ConfigKeys.PluginsIgnored),
+      configurations: values,
+    } satisfies Schemas['SettingsResponse'])
+  })
+
+  app.get('/system/configurations', async (event) => {
+    await auth.requireAdmin(event.req)
+    return jsonResponse(await configurations.list())
+  })
+
+  app.get('/system/configurations/:configurationKey', async (event) => {
+    await auth.requireAdmin(event.req)
+    return jsonResponse(await configurations.get(pathParam(event, 'configurationKey')))
+  })
+
+  app.patch('/system/configurations/:configurationKey', async (event) => {
+    await auth.requireAdmin(event.req)
+    const body = asObject(await readJson(event))
+    if (!('value' in body)) {
+      throw MongocampError.decodeFailure('body', 'field value')
+    }
+    const updated = await configurations.update(pathParam(event, 'configurationKey'), decodeAny(body.value))
+    return jsonResponse({ value: updated } satisfies Schemas['JsonValue_Boolean'])
+  })
+
+  app.delete('/system', async (event) => {
+    await auth.requireAdmin(event.req)
+    const shutdown = context.shutdown
+    if (!shutdown) {
+      throw MongocampError.badRequest('the server is part of an application and cannot be stopped by a request')
+    }
+    const force = booleanQuery(queryParams(event), 'force', false)
+    // the answer goes out first
+    setTimeout(() => {
+      Promise.resolve(shutdown(force)).catch(() => undefined)
+    }, force ? 0 : ShutdownDelayMillis)
+    return jsonResponse({ value: true } satisfies Schemas['JsonValue_Boolean'])
+  })
+}
+
+/** `SystemRoutes.scala`: cluster, info and stats for administrators, the capabilities for every logged in user. */
+export function registerSystemRoutes(app: H3, context: MongocampContext): void {
+  const { auth, config, database } = context
+
+  app.get('/system/cluster', async (event) => {
+    await auth.requireAdmin(event.req)
+    return jsonResponse(clusterInformation())
+  })
+
+  app.get('/system/info', async (event) => {
+    await auth.requireAdmin(event.req)
+    return jsonResponse(await context.systemInfo.get())
+  })
+
+  app.get('/system/stats', async (event) => {
+    await auth.requireAdmin(event.req)
+    return jsonResponse(await systemStats(database.db('admin')))
+  })
+
+  app.get('/system/capabilities', async (event) => {
+    await auth.authenticate(event.req)
+    return jsonResponse(await capabilities(config, context.version.version, context.systemInfo))
+  })
+}

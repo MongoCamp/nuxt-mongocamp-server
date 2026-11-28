@@ -3,7 +3,7 @@ import { MongoClient } from 'mongodb'
 import type { Server } from 'srvx'
 import { serve } from 'srvx'
 import { inject } from 'vitest'
-import type { ConfigKey, MongocampServer } from '@sfxcode/mongocamp-server-core'
+import type { ConfigKey, MongocampServer, MongocampServerOptions } from '@sfxcode/mongocamp-server-core'
 import { createMongocampServer } from '@sfxcode/mongocamp-server-core'
 import { Configuration } from '../../../src/runtime/api'
 import { createMongocampApis } from '../../../src/runtime/utils/createMongocampApis'
@@ -50,12 +50,12 @@ export interface ExtraServer {
  * A second server on the database of the in-process target with its own configuration (e.g. `AUTH_REFRESH_GRACE_DURATION`). Tokens are
  * shared through the token collection, like between instances of a cluster.
  */
-export async function startExtraServer(config: Partial<Record<ConfigKey, unknown>>): Promise<ExtraServer> {
+export async function startExtraServer(config: Partial<Record<ConfigKey, unknown>>, options: Pick<MongocampServerOptions, 'shutdown'> = {}): Promise<ExtraServer> {
   const { mongoUrl, database } = target()
   if (!mongoUrl || !database) {
     throw new Error('extra servers need the in-process target')
   }
-  const core = await createMongocampServer({ env: {}, connectionUri: mongoUrl, config: { CONNECTION_DATABASE: database, ...config } })
+  const core = await createMongocampServer({ env: {}, connectionUri: mongoUrl, configRefresh: false, ...options, config: { CONNECTION_DATABASE: database, ...config } })
   const http: Server = serve({ fetch: core.fetch, port: 0, hostname: '127.0.0.1', silent: true })
   await http.ready()
   return {

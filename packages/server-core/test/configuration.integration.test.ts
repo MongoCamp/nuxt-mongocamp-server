@@ -1,0 +1,115 @@
+import { randomBytes } from 'node:crypto'
+import { Int32, Long } from 'mongodb'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { ConfigKeys } from '../src/config/definitions'
+import { ConfigPersistence, fromStored, SecretMask, toStored, valueForUpdate } from '../src/config/persistence'
+import { ConfigStore } from '../src/config/store'
+import { MongocampDatabase } from '../src/database'
+import { MongocampError } from '../src/http/errors'
+
+// the parts of mongocamp-server `service/ConfigSuite.scala` that still apply (the types of the TypeScript server are fixed per key),
+// and the collection `mc_configuration` of `ConfigurationRead.scala`
+
+const mongoUrl = process.env.MONGO_URL ?? 'mongodb://localhost:27017'
+const databaseName = `mongocamp_unit_${randomBytes(4).toString('hex')}`
+const connections: MongocampDatabase[] = []
+
+async function instance(env: Record<string, string> = {}): Promise<{ config: ConfigStore, persistence: ConfigPersistence }> {
+  const config = new ConfigStore({ env: { CONNECTION_DATABASE: databaseName, ...env } })
+  const database = new MongocampDatabase(config, { connectionUri: mongoUrl })
+  await database.connect()
+  connections.push(database)
+  const persistence = new ConfigPersistence(database, config)
+  await persistence.initialize(false)
+  return { config, persistence }
+}
+
+let first: Awaited<ReturnType<typeof instance>>
+
+beforeAll(async () => {
+  first = await instance()
+})
+
+afterAll(async () => {
+  await connections[0]?.db().dropDatabase()
+  await Promise.all(connections.map(connection => connection.close()))
+})
+
+describe('stored values (ConfigSuite)', () => {
+  it('reads the values of the Scala server: numbers as Int32 / Int64, durations as text', () => {
+    expect(fromStored('Long', new Int32(21))).toBe(21)
+    expect(fromStored('Long', new Long(21))).toBe(21)
+    expect(fromStored('Long', 'x')).toBeUndefined()
+    expect(fromStored('Duration', '6h')).toBe(21_600_000)
+    expect(fromStored('Duration', '1 second')).toBe(1000)
+    expect(fromStored('List[String]', ['List', 'super'])).toEqual(['List', 'super'])
+    expect(fromStored('List[String]', null)).toEqual([])
+    expect(fromStored('Boolean', true)).toBe(true)
+    expect(fromStored('Option[String]', null)).toBeUndefined()
+  })
+
+  it('stores durations as text like Scala', () => {
+    expect(toStored('Duration', 1000)).toBe('1 second')
+    expect(toStored('Duration', 180_000)).toBe('3 minutes')
+    expect(toStored('Long', 21)).toBe(21)
+    expect(toStored('Option[String]', undefined)).toBeNull()
+  })
+
+  it('checks the value of an update against the type, text is read like an env value', () => {
+    const definition = (key: string) => first.config.definition(key)!
+    expect(valueForUpdate(definition('AUTH_EXPIRING_DURATION'), '2h')).toBe(7_200_000)
+    expect(valueForUpdate(definition('IMPORT_MAX_BYTES'), 2000)).toBe(2000)
+    expect(valueForUpdate(definition('IMPORT_MAX_BYTES'), '2000')).toBe(2000)
+    expect(valueForUpdate(definition('AUTH_CACHE_DB'), 'false')).toBe(false)
+    expect(valueForUpdate(definition('CORS_ORIGINS_ALLOWED'), ['a'])).toEqual(['a'])
+    for (const [key, value] of [['IMPORT_MAX_BYTES', 1.5], ['IMPORT_MAX_BYTES', 'many'], ['AUTH_CACHE_DB', 1], ['AUTH_EXPIRING_DURATION', 'soon'], ['CORS_ORIGINS_ALLOWED', [1]], ['SERVER_INTERFACE', 5]] as const) {
+      expect(() => valueForUpdate(definition(key), value), `${key}=${value}`).toThrow(MongocampError)
+    }
+  })
+})
+
+describe('the collection mc_configuration', () => {
+  it('registers every persistent key once with its type and keeps the secret', async () => {
+    const documents = await first.persistence.collection.find({}).toArray()
+    expect(documents).toHaveLength(first.config.allDefinitions().filter(definition => definition.persistent).length)
+    const duration = documents.find(document => document.key === 'AUTH_EXPIRING_DURATION')!
+    expect([duration.value, duration.configType, duration.needsRestartForActivation]).toEqual(['6 hours', 'Duration', false])
+    const second = await instance()
+    expect(second.config.string(ConfigKeys.AuthSecret)).toBe(first.config.string(ConfigKeys.AuthSecret))
+  })
+
+  it('lists all configurations sorted, hides the secrets and answers an unknown key with null', async () => {
+    const list = await first.persistence.list()
+    expect(list).toHaveLength(36)
+    expect(list.map(entry => entry.key)).toEqual([...list.map(entry => entry.key)].sort())
+    expect(list.find(entry => entry.key === 'AUTH_SECRET')?.value).toBe(SecretMask)
+    expect(await first.persistence.get('SERVER_INTERFACE')).toEqual({ key: 'SERVER_INTERFACE', value: '0.0.0.0', configType: 'String', comment: '', needsRestartForActivation: true })
+    expect(await first.persistence.get('CONNECTION_DATABASE')).toMatchObject({ value: databaseName, needsRestartForActivation: true })
+    expect(await first.persistence.get('UNKNOWN')).toBeNull()
+  })
+
+  it('updates a value: active at once without restart, for the other instances with their refresh', async () => {
+    const other = await instance()
+    expect(await first.persistence.update('IMPORT_MAX_BYTES', 2000)).toBe(true)
+    expect(first.config.number(ConfigKeys.ImportMaxBytes)).toBe(2000)
+    expect(other.config.number(ConfigKeys.ImportMaxBytes)).toBe(1_073_741_824)
+    await other.persistence.refresh(false)
+    expect(other.config.number(ConfigKeys.ImportMaxBytes)).toBe(2000)
+    // a key that needs a restart is stored, but not active
+    expect(await first.persistence.update('SERVER_INTERFACE', 'localhost')).toBe(true)
+    expect((await first.persistence.get('SERVER_INTERFACE'))?.value).toBe('localhost')
+    expect(first.config.string(ConfigKeys.ServerInterface)).toBe('0.0.0.0')
+    expect(await first.persistence.update('IMPORT_MAX_BYTES', 1_073_741_824)).toBe(true)
+    expect(await first.persistence.update('SERVER_INTERFACE', '0.0.0.0')).toBe(true)
+  })
+
+  it('refuses unknown, non persistent and env keys with false; the env wins without being stored', async () => {
+    expect(await first.persistence.update('UNKNOWN', 1)).toBe(false)
+    expect(await first.persistence.update('CONNECTION_DATABASE', 'x')).toBe(false)
+    const withEnv = await instance({ IMPORT_MAX_BYTES: '5' })
+    expect(withEnv.config.number(ConfigKeys.ImportMaxBytes)).toBe(5)
+    expect(await withEnv.persistence.get('IMPORT_MAX_BYTES')).toMatchObject({ value: 5, comment: 'updated by env' })
+    expect(await withEnv.persistence.update('IMPORT_MAX_BYTES', 7)).toBe(false)
+    expect((await first.persistence.collection.findOne({ key: 'IMPORT_MAX_BYTES' }))?.value).toBe(1_073_741_824)
+  })
+})

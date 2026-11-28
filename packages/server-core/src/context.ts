@@ -1,6 +1,8 @@
 import type { AuthService } from './auth/service'
+import type { ConfigPersistence } from './config/persistence'
 import type { ConfigStore } from './config/store'
 import type { MongocampDatabase } from './database'
+import type { InfoCache, SystemInfo } from './system/info'
 
 export interface VersionInfo {
   name: string
@@ -14,4 +16,11 @@ export interface MongocampContext {
   database: MongocampDatabase
   version: VersionInfo
   auth: AuthService
+  configurations: ConfigPersistence
+  /** The answer of `buildInfo`, kept for an hour. */
+  systemInfo: InfoCache<SystemInfo>
+  /** Stops the process (`DELETE /system`); not set when the server is embedded in an application. */
+  shutdown?: (force: boolean) => void | Promise<void>
+  /** The names of the route groups (`SettingsResponse.routesPlugins`). */
+  routeGroups: string[]
 }

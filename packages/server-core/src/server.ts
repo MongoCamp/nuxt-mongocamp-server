@@ -1,6 +1,7 @@
 import { H3 } from 'h3'
 import { AuthService } from './auth/service'
 import type { ConfigSources } from './config/store'
+import { ConfigPersistence } from './config/persistence'
 import { ConfigStore } from './config/store'
 import type { MongocampContext, VersionInfo } from './context'
 import type { DatabaseOptions } from './database'
@@ -16,6 +17,8 @@ import { registerDatabaseRoutes } from './routes/databases'
 import { registerDocumentRoutes } from './routes/documents'
 import { registerIndexRoutes } from './routes/indexes'
 import { registerInformationRoutes } from './routes/information'
+import { registerConfigurationRoutes, registerSystemRoutes } from './routes/system'
+import { buildInfoCache } from './system/info'
 
 export interface MongocampServerOptions extends DatabaseOptions {
   /** Environment variables, `process.env` when omitted. */
@@ -24,6 +27,13 @@ export interface MongocampServerOptions extends DatabaseOptions {
   config?: ConfigSources['values']
   /** Name, version and build date reported by `/version`. */
   version?: Partial<VersionInfo>
+  /**
+   * Stops the process for `DELETE /system` (the standalone server). Without it the route answers 400: an embedding application decides
+   * itself when it stops.
+   */
+  shutdown?: (force: boolean) => void | Promise<void>
+  /** Interval in milliseconds to read configuration changes of other instances, `false` for none. Default one minute. */
+  configRefresh?: number | false
 }
 
 export interface MongocampServer {
@@ -39,21 +49,29 @@ const defaultVersion: VersionInfo = {
   builtAt: new Date(),
 }
 
+const routeGroups: Array<[string, (app: H3, context: MongocampContext) => void]> = [
+  ['InformationRoutes', registerInformationRoutes],
+  ['AuthRoutes', registerAuthRoutes],
+  ['AdminRoutes', registerAdminRoutes],
+  ['ConfigurationRoutes', registerConfigurationRoutes],
+  ['SystemRoutes', registerSystemRoutes],
+  ['DatabaseRoutes', registerDatabaseRoutes],
+  ['CollectionRoutes', registerCollectionRoutes],
+  ['AggregationRoutes', registerAggregationRoutes],
+  ['DocumentRoutes', registerDocumentRoutes],
+  ['IndexRoutes', registerIndexRoutes],
+  ['BucketRoutes', registerBucketRoutes],
+]
+
 function createApp(context: MongocampContext): H3 {
   const app = new H3({
     // errors are answered and logged (5xx) by toErrorResponse
     silent: true,
     onError: error => toErrorResponse(error),
   })
-  registerInformationRoutes(app, context)
-  registerAuthRoutes(app, context)
-  registerAdminRoutes(app, context)
-  registerDatabaseRoutes(app, context)
-  registerCollectionRoutes(app, context)
-  registerAggregationRoutes(app, context)
-  registerDocumentRoutes(app, context)
-  registerIndexRoutes(app, context)
-  registerBucketRoutes(app, context)
+  for (const [, register] of routeGroups) {
+    register(app, context)
+  }
   return app
 }
 
@@ -64,16 +82,29 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
   await database.connect()
 
   const version = { ...defaultVersion, ...options.version }
+  const configurations = new ConfigPersistence(database, config)
   const auth = new AuthService(database, config, version)
   try {
+    // the stored configurations first: the secret of the tokens is one of them
+    await configurations.initialize(options.configRefresh ?? undefined)
     await auth.initialize()
   }
   catch (error) {
+    configurations.close()
     await database.close()
     throw error
   }
 
-  const context: MongocampContext = { config, database, version, auth }
+  const context: MongocampContext = {
+    config,
+    database,
+    version,
+    auth,
+    configurations,
+    systemInfo: buildInfoCache(database.db()),
+    shutdown: options.shutdown,
+    routeGroups: routeGroups.map(([name]) => name),
+  }
   const app = createApp(context)
 
   const fetch = async (request: Request): Promise<Response> => {
@@ -94,6 +125,9 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
   return {
     fetch,
     context,
-    close: () => database.close(),
+    close: async () => {
+      configurations.close()
+      await database.close()
+    },
   }
 }
