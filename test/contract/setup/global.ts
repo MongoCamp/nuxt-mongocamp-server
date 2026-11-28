@@ -5,7 +5,7 @@ import { serve } from 'srvx'
 import type { TestProject } from 'vitest/node'
 import { createMongocampServer } from '@sfxcode/mongocamp-server-core'
 import type { MongocampServer } from '@sfxcode/mongocamp-server-core'
-import { adminCredentials, seedUsersAndRoles, testUserCredentials } from './seed'
+import { adminCredentials, seedTestData, seedUsersAndRoles, testUserCredentials } from './seed'
 
 declare module 'vitest' {
   export interface ProvidedContext {
@@ -13,6 +13,8 @@ declare module 'vitest' {
       baseUrl: string
       admin: { user: string, password: string }
       testUser: { user: string, password: string }
+      /** The database of the collections `locations` and `companies` (`geodata` in mongocamp-server). */
+      geodataDatabase: string
       /** Set when the suite runs against the in-process server; external targets have no direct database access. */
       mongoUrl?: string
       database?: string
@@ -36,6 +38,7 @@ export default async function setup(project: TestProject) {
         user: process.env.TEST_USER ?? testUserCredentials.user,
         password: process.env.TEST_PASSWORD ?? testUserCredentials.password,
       },
+      geodataDatabase: process.env.GEODATA_DATABASE ?? 'geodata',
     })
     return
   }
@@ -44,7 +47,9 @@ export default async function setup(project: TestProject) {
   const database = `mongocamp_contract_${randomBytes(4).toString('hex')}`
   const client = new MongoClient(mongoUrl)
   await client.connect()
-  await seedUsersAndRoles(client.db(database))
+  const geodataDatabase = `${database}_geodata`
+  await seedUsersAndRoles(client.db(database), geodataDatabase)
+  await seedTestData(client.db(database), client.db(geodataDatabase))
 
   let core: MongocampServer | undefined
   let http: Server | undefined
@@ -59,6 +64,7 @@ export default async function setup(project: TestProject) {
   }
   catch (error) {
     await client.db(database).dropDatabase()
+    await client.db(`${database}_geodata`).dropDatabase()
     await client.close()
     throw error
   }
@@ -67,6 +73,7 @@ export default async function setup(project: TestProject) {
     baseUrl: http.url!.replace(/\/$/, ''),
     admin: { user: adminCredentials.user, password: adminCredentials.password },
     testUser: { user: testUserCredentials.user, password: testUserCredentials.password },
+    geodataDatabase,
     mongoUrl,
     database,
   })
@@ -75,6 +82,7 @@ export default async function setup(project: TestProject) {
     await http?.close(true)
     await core?.close()
     await client.db(database).dropDatabase()
+    await client.db(geodataDatabase).dropDatabase()
     await client.close()
   }
 }

@@ -1,5 +1,4 @@
-import type { H3, H3Event } from 'h3'
-import { getRouterParam } from 'h3'
+import type { H3 } from 'h3'
 import { findRole, findUser } from '../auth/holder'
 import { readPasswordUpdate, readRole, readRoleNames, readUpdateRole, readUserInformation } from '../auth/requests'
 import { jsonResponse } from '../bson/json'
@@ -7,10 +6,7 @@ import type { MongocampContext } from '../context'
 import { readJson } from '../http/body'
 import { MongocampError } from '../http/errors'
 import { paginationHeaders, readPaging } from '../http/paging'
-
-function pathParam(event: H3Event, name: string): string {
-  return getRouterParam(event, name, { decode: true }) ?? ''
-}
+import { pathParam } from './params'
 
 /**
  * `AdminRoutes.scala`: users and roles, for admins only. Listing and reading work with every auth handler, the changes only with

@@ -1,3 +1,5 @@
+import type { Db } from 'mongodb'
+import { MongoClient } from 'mongodb'
 import type { Server } from 'srvx'
 import { serve } from 'srvx'
 import { inject } from 'vitest'
@@ -64,4 +66,27 @@ export async function startExtraServer(config: Partial<Record<ConfigKey, unknown
       await core.close()
     },
   }
+}
+
+/**
+ * Direct access to the databases of the in-process target (default database and the `geodata` database), for preparing data that
+ * the routes of later phases will write. The client is closed after `body`.
+ */
+export async function withDatabase<T>(body: (db: Db, geodata: Db) => Promise<T>): Promise<T> {
+  const { mongoUrl, database, geodataDatabase } = target()
+  if (!mongoUrl || !database) {
+    throw new Error('direct database access needs the in-process target')
+  }
+  const client = new MongoClient(mongoUrl)
+  try {
+    return await body(client.db(database), client.db(geodataDatabase))
+  }
+  finally {
+    await client.close()
+  }
+}
+
+/** The full name of a collection in the `geodata` database (`geodata:locations` in mongocamp-server). */
+export function geodata(collection: string): string {
+  return `${target().geodataDatabase}:${collection}`
 }

@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import type { Db } from 'mongodb'
+import { convertFields, decodeAny, parseJson } from '@sfxcode/mongocamp-server-core'
 
 /** Password hash of the Scala server (`AuthHolder.encryptPassword`): SHA-256, lower case hex. */
 export function encryptPassword(password: string): string {
@@ -25,7 +27,7 @@ const grant = (name: string, read: boolean, write: boolean, administrate: boolea
  * Writes the users and roles in the document shape of the Scala server (`MongoAuthHolder`), so every contract run also proves that the
  * server reads data written by the Scala server.
  */
-export async function seedUsersAndRoles(db: Db, prefix = 'mc_'): Promise<void> {
+export async function seedUsersAndRoles(db: Db, geodataDatabase: string, prefix = 'mc_'): Promise<void> {
   const users = db.collection(`${prefix}users`)
   const roles = db.collection(`${prefix}roles`)
   await users.insertMany([
@@ -43,7 +45,7 @@ export async function seedUsersAndRoles(db: Db, prefix = 'mc_'): Promise<void> {
       name: testUserCredentials.role,
       isAdmin: false,
       collectionGrants: [
-        grant('geodata:locations', true, false, false),
+        grant(`${geodataDatabase}:locations`, true, false, false),
         grant('accounts', true, true, false),
         grant('test', true, true, true),
         grant('users', true, true, true),
@@ -52,4 +54,35 @@ export async function seedUsersAndRoles(db: Db, prefix = 'mc_'): Promise<void> {
     },
   ])
   await roles.createIndex({ name: 1 }, { unique: true })
+}
+
+/** A fixture of mongocamp-server `mongocamp-test-server/src/main/resources`, decoded like a request body (whole numbers are Int64). */
+function fixture(name: string): Record<string, unknown>[] {
+  const list = parseJson(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8')) as unknown[]
+  return list.map(entry => convertFields(decodeAny(entry) as Record<string, unknown>))
+}
+
+/**
+ * The collections of mongocamp-server `TestAdditions.importData`: `accounts`, `users` (twice), `pokemon`, `test` and `admin-test` with an
+ * index, and the database for `geodata` with `locations` (2dsphere index) and `companies`.
+ */
+export async function seedTestData(db: Db, geodata: Db): Promise<void> {
+  await db.collection('accounts').insertMany(fixture('accounts'))
+  await db.collection('users').insertMany(fixture('users'))
+  await db.collection('users').insertMany(fixture('users'))
+  await db.collection('pokemon').insertMany(fixture('pokedex'))
+  await db.collection('test').createIndex({ index: 1 })
+  await db.collection('admin-test').createIndex({ index: 1 })
+  const locations = fixture('geodata').map((element) => {
+    const [latitude, longitude] = String(element.geodata).split(', ').map(Number)
+    return {
+      name: element.name,
+      geodata: { type: 'Point', coordinates: [longitude, latitude] },
+      type: 'company',
+      checkedAt: new Date(Number(String(element.checkedAt))),
+    }
+  })
+  await geodata.collection('locations').insertMany(locations.map(location => ({ ...location })))
+  await geodata.collection('locations').createIndex({ geodata: '2dsphere' })
+  await geodata.collection('companies').insertMany(locations.map(location => ({ ...location })))
 }
