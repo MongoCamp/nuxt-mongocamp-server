@@ -126,19 +126,20 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
 
   app.delete('/mongodb/collections/:collectionName', async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'administrate')
+    const user = await auth.requireCollection(event.req, collection, 'administrate')
     // dropping answers true whether or not the collection exists
     await collectionOf(database, collection).drop().catch((error: unknown) => {
       if ((error as { code?: number }).code !== 26) {
         throw error
       }
     })
+    context.events.publish('collection:drop', { user: user.user, collectionName: collection })
     return jsonResponse({ value: true })
   })
 
   app.put('/mongodb/collections/:collectionName', async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'administrate')
+    const user = await auth.requireCollection(event.req, collection, 'administrate')
     const text = await event.req.text()
     const parsed = text.trim() === '' ? null : parseJsonBody(text)
     const options = parsed === null ? emptyOptions : readCollectionOptions(parsed)
@@ -149,6 +150,7 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
       throw new MongocampError(`the collection ${fullName(name)} exists`, 409, ErrorCodes.collectionExists)
     }
     await databaseOf(database, name).createCollection(name.name, toCreateCollectionOptions(options))
+    context.events.publish('collection:create', { user: user.user, collectionName: fullName(name) })
     return jsonResponse({ name: fullName(name) })
   })
 
@@ -160,13 +162,15 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
 
   app.patch('/mongodb/collections/:collectionName/options', async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'administrate')
+    const user = await auth.requireCollection(event.req, collection, 'administrate')
     const options = readCollectionOptions(await readJson(event))
     if (isReservedName(parseCollectionName(collection).name, systemPrefix())) {
       throw MongocampError.badRequest('the collection belongs to the server or to a bucket and cannot be changed here', ErrorCodes.invalidCollectionName)
     }
     checkForModify(options)
-    return jsonResponse(await modifyOptions(database, collection, options))
+    const modified = await modifyOptions(database, collection, options)
+    context.events.publish('collection:modify', { user: user.user, collectionName: fullName(parseCollectionName(collection)) })
+    return jsonResponse(modified)
   })
 
   /** The checks of rename and copy for the target: write grant, and for an existing target `dropTarget` plus the administrate grant. */
@@ -196,6 +200,7 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
     const target = resolveTarget(source, request.target, defaultDatabase(), systemPrefix())
     await checkTarget(user, target, request.dropTarget)
     await collectionOf(database, collection).rename(target.name, { dropTarget: request.dropTarget })
+    context.events.publish('collection:rename', { user: user.user, collectionName: fullName(source), newCollectionName: fullName(target) })
     return jsonResponse({ name: fullName(target) })
   })
 
@@ -219,13 +224,15 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
     const filter = bodyFilter(request.filter)
     const targetExists = await checkTarget(user, target, request.dropTarget)
     const result = await copyCollection(database, source, target, filter, request.withIndexes, targetExists, systemPrefix())
+    context.events.publish('collection:copy', { user: user.user, collectionName: fullName(source), newCollectionName: fullName(target) })
     return jsonResponse(copyResponse(target, result))
   })
 
   app.delete('/mongodb/collections/:collectionName/clear', async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'write')
+    const user = await auth.requireCollection(event.req, collection, 'write')
     const result = await collectionOf(database, collection).deleteMany({})
+    context.events.publish('collection:clear', { user: user.user, collectionName: collection })
     return jsonResponse({ value: result.acknowledged })
   })
 }

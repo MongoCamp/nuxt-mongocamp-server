@@ -50,12 +50,12 @@ export interface ExtraServer {
  * A second server on the database of the in-process target with its own configuration (e.g. `AUTH_REFRESH_GRACE_DURATION`). Tokens are
  * shared through the token collection, like between instances of a cluster.
  */
-export async function startExtraServer(config: Partial<Record<ConfigKey, unknown>>, options: Pick<MongocampServerOptions, 'shutdown'> = {}): Promise<ExtraServer> {
+export async function startExtraServer(config: Partial<Record<ConfigKey, unknown>>, options: Pick<MongocampServerOptions, 'shutdown' | 'on' | 'jobs'> = {}): Promise<ExtraServer> {
   const { mongoUrl, database } = target()
   if (!mongoUrl || !database) {
     throw new Error('extra servers need the in-process target')
   }
-  const core = await createMongocampServer({ env: {}, connectionUri: mongoUrl, configRefresh: false, ...options, config: { CONNECTION_DATABASE: database, ...config } })
+  const core = await createMongocampServer({ env: {}, connectionUri: mongoUrl, configRefresh: false, jobs: { enabled: false, refresh: false }, ...options, config: { CONNECTION_DATABASE: database, ...config } })
   const http: Server = serve({ fetch: core.fetch, port: 0, hostname: '127.0.0.1', silent: true })
   await http.ready()
   return {

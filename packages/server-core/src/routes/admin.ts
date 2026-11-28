@@ -13,7 +13,7 @@ import { pathParam } from './params'
  * `AUTH_HANDLER=mongo`.
  */
 export function registerAdminRoutes(app: H3, context: MongocampContext): void {
-  const { auth } = context
+  const { auth, events } = context
 
   app.get('/admin/users', async (event) => {
     await auth.requireAdmin(event.req)
@@ -50,69 +50,85 @@ export function registerAdminRoutes(app: H3, context: MongocampContext): void {
   }
 
   app.put('/admin/users', async (event) => {
-    await auth.requireAdmin(event.req)
+    const admin = await auth.requireAdmin(event.req)
     const user = readUserInformation(await readJson(event))
     if (user.userId.trim() === '') {
       throw new MongocampError('UserId could not be empty', 412)
     }
-    return jsonResponse(await auth.profileOf(await holder.addUser(user)))
+    const created = await holder.addUser(user)
+    events.publish('user:create', { user: admin.user, createdUser: created })
+    return jsonResponse(await auth.profileOf(created))
   })
 
   app.patch('/admin/users/:userId/apikey', async (event) => {
-    await auth.requireAdmin(event.req)
+    const admin = await auth.requireAdmin(event.req)
     const { apiKey, user } = await holder.updateApiKey(pathParam(event, 'userId'))
     auth.tokens.refreshUserTokens(user)
+    events.publish('user:updateApiKey', { user: admin.user, changedUserId: user.userId })
     return jsonResponse({ value: apiKey })
   })
 
   app.patch('/admin/users/:userId/password', async (event) => {
-    await auth.requireAdmin(event.req)
+    const admin = await auth.requireAdmin(event.req)
     const userId = pathParam(event, 'userId')
     const password = readPasswordUpdate(await readJson(event))
     const result = await holder.updatePassword(userId, password)
     if (result.matched) {
       // all tokens of the user are revoked
       await auth.tokens.invalidateUserTokens(userId)
+      events.publish('user:updatePassword', { user: admin.user, changedUserId: userId })
     }
     return jsonResponse({ value: result.modified })
   })
 
   app.patch('/admin/users/:userId/roles', async (event) => {
-    await auth.requireAdmin(event.req)
+    const admin = await auth.requireAdmin(event.req)
     const roles = readRoleNames(await readJson(event))
     const user = await holder.updateUserRoles(pathParam(event, 'userId'), roles)
     // the tokens of the user use the new roles right away
     auth.tokens.refreshUserTokens(user)
+    events.publish('user:updateRoles', { user: admin.user, changedUserId: user.userId, userRoles: roles })
     return jsonResponse(await auth.profileOf(user))
   })
 
   app.delete('/admin/users/:userId', async (event) => {
-    await auth.requireAdmin(event.req)
+    const admin = await auth.requireAdmin(event.req)
     const userId = pathParam(event, 'userId')
     const deleted = await holder.deleteUser(userId)
     if (deleted) {
       await auth.tokens.invalidateUserTokens(userId)
+      events.publish('user:delete', { user: admin.user, deletedUser: userId })
     }
     return jsonResponse({ value: deleted })
   })
 
   app.put('/admin/roles', async (event) => {
-    await auth.requireAdmin(event.req)
+    const admin = await auth.requireAdmin(event.req)
     const role = readRole(await readJson(event))
     if (role.name.trim() === '') {
       throw new MongocampError('Role name could not be empty', 412)
     }
-    return jsonResponse(await holder.addRole(role))
+    const created = await holder.addRole(role)
+    events.publish('role:create', { user: admin.user, role: created })
+    return jsonResponse(created)
   })
 
   app.patch('/admin/roles/:roleName', async (event) => {
-    await auth.requireAdmin(event.req)
+    const admin = await auth.requireAdmin(event.req)
     const update = readUpdateRole(await readJson(event))
-    return jsonResponse(await holder.updateRole(pathParam(event, 'roleName'), update))
+    const roleName = pathParam(event, 'roleName')
+    const updated = await holder.updateRole(roleName, update)
+    events.publish('role:update', { user: admin.user, role: roleName, updateRoleRequest: update })
+    return jsonResponse(updated)
   })
 
   app.delete('/admin/roles/:roleName', async (event) => {
-    await auth.requireAdmin(event.req)
-    return jsonResponse({ value: await holder.deleteRole(pathParam(event, 'roleName')) })
+    const admin = await auth.requireAdmin(event.req)
+    const roleName = pathParam(event, 'roleName')
+    const deleted = await holder.deleteRole(roleName)
+    if (deleted) {
+      events.publish('role:delete', { user: admin.user, deletedRole: roleName })
+    }
+    return jsonResponse({ value: deleted })
   })
 }

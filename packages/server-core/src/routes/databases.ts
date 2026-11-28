@@ -46,8 +46,10 @@ export function registerDatabaseRoutes(app: H3, context: MongocampContext): void
   })
 
   app.delete('/mongodb/databases/:databaseName', async (event) => {
-    await auth.requireAdmin(event.req)
-    await database.db(pathParam(event, 'databaseName')).dropDatabase()
+    const admin = await auth.requireAdmin(event.req)
+    const databaseName = pathParam(event, 'databaseName')
+    await database.db(databaseName).dropDatabase()
+    context.events.publish('database:drop', { user: admin.user, databaseName })
     return jsonResponse({ value: true })
   })
 

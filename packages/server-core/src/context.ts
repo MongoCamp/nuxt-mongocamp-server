@@ -2,6 +2,8 @@ import type { AuthService } from './auth/service'
 import type { ConfigPersistence } from './config/persistence'
 import type { ConfigStore } from './config/store'
 import type { MongocampDatabase } from './database'
+import type { EventBus } from './events/bus'
+import type { JobScheduler } from './jobs/scheduler'
 import type { InfoCache, SystemInfo } from './system/info'
 
 export interface VersionInfo {
@@ -17,6 +19,8 @@ export interface MongocampContext {
   version: VersionInfo
   auth: AuthService
   configurations: ConfigPersistence
+  events: EventBus
+  jobs: JobScheduler
   /** The answer of `buildInfo`, kept for an hour. */
   systemInfo: InfoCache<SystemInfo>
   /** Stops the process (`DELETE /system`); not set when the server is embedded in an application. */

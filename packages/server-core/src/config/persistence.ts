@@ -1,6 +1,7 @@
 import type { Collection, Document } from 'mongodb'
 import { Double, Int32, Long } from 'mongodb'
 import type { MongocampDatabase } from '../database'
+import type { EventBus } from '../events/bus'
 import { MongocampError } from '../http/errors'
 import type { ConfigDefinition, ConfigKey, ConfigType } from './definitions'
 import { formatDuration, parseDuration } from './duration'
@@ -106,7 +107,7 @@ export function valueForUpdate(definition: ConfigDefinition, value: unknown): un
 export class ConfigPersistence {
   private timer: ReturnType<typeof setInterval> | undefined
 
-  constructor(private readonly database: MongocampDatabase, private readonly config: ConfigStore) {}
+  constructor(private readonly database: MongocampDatabase, private readonly config: ConfigStore, private readonly events?: EventBus) {}
 
   get collection(): Collection {
     return this.database.db().collection(this.database.internalCollectionName('configuration'))
@@ -204,14 +205,16 @@ export class ConfigPersistence {
       return false
     }
     const internal = valueForUpdate(definition, value)
-    const result = await this.collection.updateOne({ key }, { $set: { value: toStored(definition.type, internal) } })
-    if (result.matchedCount === 0) {
+    const stored = toStored(definition.type, internal)
+    const before = await this.collection.findOneAndUpdate({ key }, { $set: { value: stored } })
+    if (!before) {
       return false
     }
+    this.events?.publish('config:update', { key, newValue: SecretKeys.has(key) ? SecretMask : stored, oldValue: SecretKeys.has(key) ? SecretMask : before.value, callingMethod: 'updateConfig' })
     if (!definition.needsRestartForActivation) {
       this.config.applyPersisted(key, internal)
     }
-    return result.acknowledged
+    return true
   }
 
   close(): void {

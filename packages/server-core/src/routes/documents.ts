@@ -9,6 +9,7 @@ import { collectionOf } from '../collections/names'
 import { columnNames } from '../collections/schema'
 import { ConfigKeys } from '../config/definitions'
 import type { Schemas } from '../api-types'
+import type { AuthorizedUser } from '../auth/model'
 import type { MongocampContext } from '../context'
 import { ColumnSample, exportCursor, exportFileName, exportStream, parseExportFormat } from '../documents/export'
 import { importStream } from '../documents/import'
@@ -24,6 +25,9 @@ import { bodyFilter, filterParameter } from '../lucene'
 import { booleanQuery, intQuery, pathParam, queryParams } from './params'
 
 /** `DocumentRoutes.scala` and `DocumentManyRoutes.scala`: the documents of a collection with the read and write grants. */
+
+/** The most documents an event gives as old values. */
+export const MaxOldValues = 10_000
 
 function pageResponse(page: Page): Response {
   return jsonResponse(page.items, { headers: paginationHeaders(page.info) })
@@ -108,7 +112,28 @@ function writeErrorsOf(error: MongoBulkWriteError): WriteErrorLike[] {
 }
 
 export function registerDocumentRoutes(app: H3, context: MongocampContext): void {
-  const { auth, database } = context
+  const { auth, database, events } = context
+
+  /** The documents before a change, read only when a listener waits for them (the Scala server always read them); at most `MaxOldValues`. */
+  const oldValues = async (name: 'document:update' | 'document:delete', collection: string, filter: Document): Promise<Record<string, unknown>[]> => {
+    if (!events.has(name)) {
+      return []
+    }
+    // plain driver documents (numbers promoted) for the listeners in code, like the `Map[String, Any]` of the Scala server
+    return collectionOf(database, collection).find(filter).limit(MaxOldValues).toArray()
+  }
+  const inserted = (user: AuthorizedUser, collection: string, response: Schemas['InsertResponse']): Response => {
+    events.publish('document:create', { user: user.user, collectionName: collection, insertResponse: response })
+    return jsonResponse(response)
+  }
+  const updated = (user: AuthorizedUser, collection: string, response: Schemas['UpdateResponse'], old: Record<string, unknown>[]): Response => {
+    events.publish('document:update', { user: user.user, collectionName: collection, updateResponse: response, oldValues: old })
+    return jsonResponse(response)
+  }
+  const deleted = (user: AuthorizedUser, collection: string, response: Schemas['DeleteResponse'], old: Record<string, unknown>[]): Response => {
+    events.publish('document:delete', { user: user.user, collectionName: collection, deleteResponse: response, oldValues: old })
+    return jsonResponse(response)
+  }
   const base = '/mongodb/collections/:collectionName/documents'
   const collectionParam = (event: H3Event) => pathParam(event, 'collectionName')
 
@@ -161,10 +186,10 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
 
   app.put(base, async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'write')
+    const user = await auth.requireCollection(event.req, collection, 'write')
     const document = await readDocumentBody(event)
     const result = await collectionOf(database, collection).insertOne(document)
-    return jsonResponse({ wasAcknowledged: result.acknowledged, insertedIds: [idToString(result.insertedId)] } satisfies Schemas['InsertResponse'])
+    return inserted(user, collection, { wasAcknowledged: result.acknowledged, insertedIds: [idToString(result.insertedId)] })
   })
 
   app.get(`${base}/:documentId`, async (event) => {
@@ -181,27 +206,31 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
 
   app.delete(`${base}/:documentId`, async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'write')
-    const result = await collectionOf(database, collection).deleteOne(pathIdFilter(pathParam(event, 'documentId')))
-    return jsonResponse({ wasAcknowledged: result.acknowledged, deletedCount: result.deletedCount } satisfies Schemas['DeleteResponse'])
+    const user = await auth.requireCollection(event.req, collection, 'write')
+    const filter = pathIdFilter(pathParam(event, 'documentId'))
+    const old = await oldValues('document:delete', collection, filter)
+    const result = await collectionOf(database, collection).deleteOne(filter)
+    return deleted(user, collection, { wasAcknowledged: result.acknowledged, deletedCount: result.deletedCount }, old.slice(0, result.deletedCount))
   })
 
   app.patch(`${base}/:documentId`, async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'write')
+    const user = await auth.requireCollection(event.req, collection, 'write')
     const id = pathParam(event, 'documentId')
     const document = await readDocumentBody(event)
+    const old = await oldValues('document:update', collection, pathIdFilter(id))
     const result = await collectionOf(database, collection).replaceOne(pathIdFilter(id), document)
-    return jsonResponse(updateResponse(result, id))
+    return updated(user, collection, updateResponse(result, id), old.slice(0, 1))
   })
 
   app.patch(`${base}/:documentId/partial`, async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'write')
+    const user = await auth.requireCollection(event.req, collection, 'write')
     const id = pathParam(event, 'documentId')
     const update = convertToOperationMap(await readDocumentBody(event))
+    const old = await oldValues('document:update', collection, pathIdFilter(id))
     const result = await collectionOf(database, collection).updateOne(pathIdFilter(id), update)
-    return jsonResponse(updateResponse(result, id))
+    return updated(user, collection, updateResponse(result, id), old.slice(0, 1))
   })
 
   // `DocumentExportRoutes.scala`: a download that is written while the cursor delivers the documents
@@ -241,19 +270,22 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
   // `DocumentImportRoutes.scala`: one document per line, read as a stream, limited by IMPORT_MAX_BYTES
   app.post(`${base}/import`, async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'write')
+    const user = await auth.requireCollection(event.req, collection, 'write')
     const maxBytes = context.config.number(ConfigKeys.ImportMaxBytes)
     const length = Number(event.req.headers.get('content-length') ?? Number.NaN)
     if (Number.isFinite(length) && length > maxBytes) {
       throw new MongocampError('the body of the request is greater than IMPORT_MAX_BYTES', 413)
     }
     const state = await importStream(collectionOf(database, collection), event.req.body, maxBytes)
+    if (state.storedIds.length > 0) {
+      events.publish('document:create', { user: user.user, collectionName: collection, insertResponse: { wasAcknowledged: true, insertedIds: state.storedIds, insertedCount: state.storedIds.length, errors: [] } })
+    }
     return jsonResponse(state.response satisfies Schemas['ImportResponse'])
   })
 
   app.put(`${base}/many/insert`, async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'write')
+    const user = await auth.requireCollection(event.req, collection, 'write')
     const ordered = booleanQuery(queryParams(event), 'ordered', true)
     const body = await readJson(event)
     if (!Array.isArray(body)) {
@@ -267,14 +299,14 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     if (ordered) {
       const result = await target.insertMany(documents)
       const ids = Object.keys(result.insertedIds).map(Number).sort((a, b) => a - b).map(index => idToString(result.insertedIds[index]))
-      return jsonResponse({ wasAcknowledged: result.acknowledged, insertedIds: ids, insertedCount: ids.length, errors: [] } satisfies Schemas['InsertResponse'])
+      return inserted(user, collection, { wasAcknowledged: result.acknowledged, insertedIds: ids, insertedCount: ids.length, errors: [] })
     }
     // the ids are set here, the database does not report the ids of the documents that were stored when others failed
     const withIds: Document[] = documents.map(document => ('_id' in document ? document : { ...document, _id: new ObjectId() }))
     try {
       await target.insertMany(withIds, { ordered: false })
       const ids = withIds.map(document => idToString(document._id))
-      return jsonResponse({ wasAcknowledged: true, insertedIds: ids, insertedCount: ids.length, errors: [] } satisfies Schemas['InsertResponse'])
+      return inserted(user, collection, { wasAcknowledged: true, insertedIds: ids, insertedCount: ids.length, errors: [] })
     }
     catch (error) {
       if (!(error instanceof MongoBulkWriteError) || writeErrorsOf(error).length === 0) {
@@ -285,27 +317,29 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
         .sort((a, b) => a.index - b.index)
       const failed = new Set(errors.map(entry => entry.index))
       const ids = withIds.filter((_, index) => !failed.has(index)).map(document => idToString(document._id))
-      return jsonResponse({ wasAcknowledged: true, insertedIds: ids, insertedCount: ids.length, errors } satisfies Schemas['InsertResponse'])
+      return inserted(user, collection, { wasAcknowledged: true, insertedIds: ids, insertedCount: ids.length, errors })
     }
   })
 
   app.patch(`${base}/many/update`, async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'write')
+    const user = await auth.requireCollection(event.req, collection, 'write')
     const body = asObject(await readJson(event))
     const document = mapField(body, 'document', true)
     const filter = manyFilter(queryParams(event), mapField(body, 'filter'))
+    const old = await oldValues('document:update', collection, filter)
     const result = await collectionOf(database, collection).updateMany(filter, convertToOperationMap(convertFields(document)))
-    return jsonResponse(updateResponse(result))
+    return updated(user, collection, updateResponse(result), old)
   })
 
   app.delete(`${base}/many/delete`, async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'write')
+    const user = await auth.requireCollection(event.req, collection, 'write')
     const text = await event.req.text()
     const bodyMap = text.trim() === '' ? {} : decodeAnyObject(parseJsonBody(text))
     const filter = manyFilter(queryParams(event), bodyMap)
+    const old = await oldValues('document:delete', collection, filter)
     const result = await collectionOf(database, collection).deleteMany(filter)
-    return jsonResponse({ wasAcknowledged: result.acknowledged, deletedCount: result.deletedCount } satisfies Schemas['DeleteResponse'])
+    return deleted(user, collection, { wasAcknowledged: result.acknowledged, deletedCount: result.deletedCount }, old)
   })
 }

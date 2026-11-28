@@ -6,8 +6,12 @@ import { ConfigStore } from './config/store'
 import type { MongocampContext, VersionInfo } from './context'
 import type { DatabaseOptions } from './database'
 import { MongocampDatabase } from './database'
+import type { EventListener, EventName } from './events/bus'
+import { EventBus } from './events/bus'
 import { newRequestId, preflightResponse, withCommonHeaders } from './http/cors'
 import { toErrorResponse } from './http/errors'
+import type { JobHandler } from './jobs/scheduler'
+import { CleanUpTokenJobClass, JobScheduler } from './jobs/scheduler'
 import { registerAdminRoutes } from './routes/admin'
 import { registerAggregationRoutes } from './routes/aggregation'
 import { registerAuthRoutes } from './routes/auth'
@@ -16,6 +20,7 @@ import { registerCollectionRoutes } from './routes/collections'
 import { registerDatabaseRoutes } from './routes/databases'
 import { registerDocumentRoutes } from './routes/documents'
 import { registerIndexRoutes } from './routes/indexes'
+import { registerJobRoutes } from './routes/jobs'
 import { registerInformationRoutes } from './routes/information'
 import { registerConfigurationRoutes, registerSystemRoutes } from './routes/system'
 import { buildInfoCache } from './system/info'
@@ -34,12 +39,22 @@ export interface MongocampServerOptions extends DatabaseOptions {
   shutdown?: (force: boolean) => void | Promise<void>
   /** Interval in milliseconds to read configuration changes of other instances, `false` for none. Default one minute. */
   configRefresh?: number | false
+  /**
+   * The jobs: `false` keeps the scheduler of this instance from running the jobs on their schedule (several instances of an application
+   * need only one that runs them); `handlers` adds job handlers by class name; `refresh` is the interval to read the job changes of other
+   * instances (default one minute, `false` for none).
+   */
+  /** Listeners of the events, registered before the start (`server:started`); later ones with `server.events.on(...)`. */
+  on?: { [N in EventName]?: EventListener<N> }
+  jobs?: boolean | { enabled?: boolean, handlers?: Record<string, JobHandler>, refresh?: number | false }
 }
 
 export interface MongocampServer {
   /** Web standard handler; paths start at the API root (`/version`, `/auth/login`, ...). */
   fetch: (request: Request) => Promise<Response>
   context: MongocampContext
+  /** The events of the server (`hookable`): `server.events.on('document:create', event => ...)`. */
+  events: EventBus
   close: () => Promise<void>
 }
 
@@ -55,6 +70,7 @@ const routeGroups: Array<[string, (app: H3, context: MongocampContext) => void]>
   ['AdminRoutes', registerAdminRoutes],
   ['ConfigurationRoutes', registerConfigurationRoutes],
   ['SystemRoutes', registerSystemRoutes],
+  ['JobRoutes', registerJobRoutes],
   ['DatabaseRoutes', registerDatabaseRoutes],
   ['CollectionRoutes', registerCollectionRoutes],
   ['AggregationRoutes', registerAggregationRoutes],
@@ -82,14 +98,28 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
   await database.connect()
 
   const version = { ...defaultVersion, ...options.version }
-  const configurations = new ConfigPersistence(database, config)
+  const events = new EventBus()
+  for (const [name, listener] of Object.entries(options.on ?? {})) {
+    events.on(name as EventName, listener as EventListener<EventName>)
+  }
+  const configurations = new ConfigPersistence(database, config, events)
   const auth = new AuthService(database, config, version)
+  const jobOptions = typeof options.jobs === 'object' ? options.jobs : { enabled: options.jobs ?? true }
+  const handlers = new Map<string, JobHandler>([
+    [CleanUpTokenJobClass, async () => {
+      await auth.tokens.cleanUp()
+    }],
+    ...Object.entries(jobOptions.handlers ?? {}),
+  ])
+  const jobs = new JobScheduler(database, events, handlers, { enabled: jobOptions.enabled ?? true, refresh: jobOptions.refresh ?? 60_000 })
   try {
     // the stored configurations first: the secret of the tokens is one of them
     await configurations.initialize(options.configRefresh ?? undefined)
     await auth.initialize()
+    await jobs.initialize()
   }
   catch (error) {
+    jobs.close()
     configurations.close()
     await database.close()
     throw error
@@ -101,6 +131,8 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     version,
     auth,
     configurations,
+    events,
+    jobs,
     systemInfo: buildInfoCache(database.db()),
     shutdown: options.shutdown,
     routeGroups: routeGroups.map(([name]) => name),
@@ -122,10 +154,14 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     return withCommonHeaders(response, request, config, context.version, requestId)
   }
 
+  events.publish('server:started', {})
+
   return {
     fetch,
     context,
+    events,
     close: async () => {
+      jobs.close()
       configurations.close()
       await database.close()
     },

@@ -41,7 +41,8 @@ describe('databases as admin', () => {
 
   it('lists the collections of a database', async () => {
     const geodata = await apis({ accessToken: adminToken }).databaseApi.listCollectionsByDatabase({ databaseName: target().geodataDatabase })
-    expect(geodata).toEqual(['companies', 'locations'])
+    // the bucket test of another file creates a bucket in this database for a moment
+    expect(geodata.filter(name => !name.endsWith('.files') && !name.endsWith('.chunks'))).toEqual(['companies', 'locations'])
     const defaultDatabase = await apis({ accessToken: adminToken }).databaseApi.listCollectionsByDatabase({ databaseName: target().database ?? 'test' })
     expect(defaultDatabase).toEqual(expect.arrayContaining(['accounts', 'admin-test', 'mc_roles', 'mc_users', 'pokemon', 'test', 'users']))
   })

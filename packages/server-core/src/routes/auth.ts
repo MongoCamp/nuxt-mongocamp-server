@@ -11,21 +11,29 @@ import { readJson } from '../http/body'
  * `AUTH_HANDLER=mongo` only (a route that does not exist answers 404).
  */
 export function registerAuthRoutes(app: H3, context: MongocampContext): void {
-  const { auth } = context
+  const { auth, events } = context
   const bearerOf = (event: H3Event) => readCredentials(event.req).bearer
 
   if (auth.bearerEnabled) {
     app.post('/auth/login', async (event) => {
       const login = readLogin(await readJson(event))
-      return jsonResponse(await auth.login(login.userId, login.password))
+      const result = await auth.login(login.userId, login.password)
+      if (events.has('user:login')) {
+        const user = await auth.holder.findUserOption(login.userId)
+        if (user) {
+          events.publish('user:login', { user })
+        }
+      }
+      return jsonResponse(result)
     })
 
     const logout = async (event: H3Event) => {
-      await auth.authenticate(event.req)
+      const user = await auth.authenticate(event.req)
       const token = bearerOf(event)
       if (token !== undefined) {
         await auth.tokens.invalidateToken(token)
       }
+      events.publish('user:logout', { user: user.user })
       return jsonResponse({ value: true })
     }
     app.post('/auth/logout', logout)
@@ -46,6 +54,7 @@ export function registerAuthRoutes(app: H3, context: MongocampContext): void {
       if (result.matched) {
         // the other tokens are revoked (the old password may have leaked), the token of this call stays valid
         await auth.tokens.invalidateUserTokens(user.userId, bearerOf(event))
+        events.publish('user:updatePassword', { user: user.user, changedUserId: user.userId })
       }
       return jsonResponse({ value: result.modified })
     })
@@ -54,6 +63,7 @@ export function registerAuthRoutes(app: H3, context: MongocampContext): void {
       const user = await auth.authenticate(event.req)
       const { apiKey, user: updated } = await mongoHolder.updateApiKey(user.userId)
       auth.tokens.refreshUserTokens(updated)
+      events.publish('user:updateApiKey', { user: user.user, changedUserId: user.userId })
       return jsonResponse({ value: apiKey })
     })
   }

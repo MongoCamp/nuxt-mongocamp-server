@@ -5,7 +5,7 @@ import { serve } from 'srvx'
 import type { TestProject } from 'vitest/node'
 import { createMongocampServer } from '@sfxcode/mongocamp-server-core'
 import type { MongocampServer } from '@sfxcode/mongocamp-server-core'
-import { adminCredentials, seedTestData, seedUsersAndRoles, testUserCredentials } from './seed'
+import { adminCredentials, CountingTestJob, seedTestData, seedUsersAndRoles, testUserCredentials } from './seed'
 
 declare module 'vitest' {
   export interface ProvidedContext {
@@ -50,6 +50,8 @@ export default async function setup(project: TestProject) {
   const geodataDatabase = `${database}_geodata`
   await seedUsersAndRoles(client.db(database), geodataDatabase)
   await seedTestData(client.db(database), client.db(geodataDatabase))
+  // the job of mongocamp-test-server `CountingTestJob`, every five seconds; its runs are counted in the collection jobRuns
+  await client.db(database).collection('mc_jobs').insertOne({ ...CountingTestJob })
 
   let core: MongocampServer | undefined
   let http: Server | undefined
@@ -57,6 +59,14 @@ export default async function setup(project: TestProject) {
     core = await createMongocampServer({
       // configuration tests change stored values; the shared server must not pick them up while other files run
       configRefresh: false,
+      jobs: {
+        refresh: false,
+        handlers: {
+          [CountingTestJob.className]: async (run) => {
+            await client.db(database).collection('jobRuns').insertOne({ job: run.config.name, manual: run.manual, at: run.startedAt })
+          },
+        },
+      },
       env: {},
       connectionUri: mongoUrl,
       config: { CONNECTION_DATABASE: database },

@@ -1,0 +1,109 @@
+import { randomUUID } from 'node:crypto'
+import { createHooks } from 'hookable'
+import type { Schemas } from '../api-types'
+import type { UserInformation } from '../auth/model'
+
+/**
+ * The events of the server (`event/*.scala`, `EventSystem.scala`) on a `hookable` bus, the hook system of Nitro and Nuxt. An event is only a
+ * notification: a failing listener is logged and never turns a request that already changed data into an error response. The Scala server
+ * sent the events to the members of its JGroups cluster; here every instance has its own bus.
+ */
+
+export interface EventBase {
+  id: string
+  eventDate: Date
+  /** The name of the hook, e.g. `document:create`. */
+  name: string
+}
+
+type ByUser<T = object> = { user: UserInformation } & T
+type Document = Record<string, unknown>
+
+export interface MongocampEvents {
+  'server:started': object
+  'config:update': { key: string, newValue: unknown, oldValue: unknown, callingMethod: string }
+
+  'user:login': ByUser
+  'user:logout': ByUser
+  'user:create': ByUser<{ createdUser: UserInformation }>
+  'user:delete': ByUser<{ deletedUser: string }>
+  'user:updatePassword': ByUser<{ changedUserId: string }>
+  'user:updateApiKey': ByUser<{ changedUserId: string }>
+  'user:updateRoles': ByUser<{ changedUserId: string, userRoles: string[] }>
+  'role:create': ByUser<{ role: unknown }>
+  'role:update': ByUser<{ role: string, updateRoleRequest: unknown }>
+  'role:delete': ByUser<{ deletedRole: string }>
+
+  'database:drop': ByUser<{ databaseName: string }>
+  'collection:create': ByUser<{ collectionName: string }>
+  'collection:drop': ByUser<{ collectionName: string }>
+  'collection:clear': ByUser<{ collectionName: string }>
+  'collection:modify': ByUser<{ collectionName: string }>
+  'collection:rename': ByUser<{ collectionName: string, newCollectionName: string }>
+  'collection:copy': ByUser<{ collectionName: string, newCollectionName: string }>
+
+  'document:create': ByUser<{ collectionName: string, insertResponse: Schemas['InsertResponse'] }>
+  /** `oldValues` are read only when a listener is registered for the hook. */
+  'document:update': ByUser<{ collectionName: string, updateResponse: Schemas['UpdateResponse'], oldValues: Document[] }>
+  'document:delete': ByUser<{ collectionName: string, deleteResponse: Schemas['DeleteResponse'], oldValues: Document[] }>
+
+  'bucket:drop': ByUser<{ bucketName: string }>
+  'bucket:clear': ByUser<{ bucketName: string }>
+  'file:create': ByUser<{ bucketName: string, insertResponse: Schemas['InsertResponse'] }>
+  'file:update': ByUser<{ bucketName: string, updateResponse: Schemas['UpdateResponse'] }>
+  'file:delete': ByUser<{ bucketName: string, deleteResponse: Schemas['DeleteResponse'] }>
+
+  'job:create': ByUser<{ jobConfig: Schemas['JobConfig'] }>
+  'job:update': ByUser<{ jobName: string, jobGroup: string, jobConfig: Schemas['JobConfig'] }>
+  'job:delete': ByUser<{ jobName: string, jobGroup: string }>
+  /** A run of a job ended, with the error of a failed run. */
+  'job:executed': { jobName: string, jobGroup: string, className: string, durationMillis: number, error?: unknown }
+}
+
+export type EventName = keyof MongocampEvents
+export type MongocampEvent<N extends EventName> = MongocampEvents[N] & EventBase
+export type EventListener<N extends EventName> = (event: MongocampEvent<N>) => void | Promise<void>
+
+type HookMap = { [N in EventName]: EventListener<N> }
+
+export class EventBus {
+  readonly hooks = createHooks<HookMap>()
+  private readonly listeners = new Map<EventName, number>()
+
+  constructor(private readonly log: (message: string, error: unknown) => void = (message, error) => console.error(message, error)) {}
+
+  /** Registers a listener; the returned function removes it. */
+  on<N extends EventName>(name: N, listener: EventListener<N>): () => void {
+    this.listeners.set(name, (this.listeners.get(name) ?? 0) + 1)
+    const remove = this.hooks.hook(name, listener as HookMap[N])
+    let removed = false
+    return () => {
+      if (!removed) {
+        removed = true
+        this.listeners.set(name, (this.listeners.get(name) ?? 1) - 1)
+        remove()
+      }
+    }
+  }
+
+  /** Whether anybody listens, so that an expensive payload (old values of documents) is only read when needed. */
+  has(name: EventName): boolean {
+    return (this.listeners.get(name) ?? 0) > 0
+  }
+
+  /** Sends an event without waiting for the listeners; a failure of a listener is logged. */
+  publish<N extends EventName>(name: N, payload: MongocampEvents[N]): void {
+    if (!this.has(name)) {
+      return
+    }
+    const event = { ...payload, id: randomUUID(), eventDate: new Date(), name } as MongocampEvent<N>
+    try {
+      // callHook takes the arguments of the listener
+      const result = (this.hooks.callHook as (name: N, event: MongocampEvent<N>) => Promise<unknown>)(name, event)
+      Promise.resolve(result).catch(error => this.log(`could not publish event <${name}>`, error))
+    }
+    catch (error) {
+      this.log(`could not publish event <${name}>`, error)
+    }
+  }
+}

@@ -9,6 +9,9 @@ export function encryptPassword(password: string): string {
   return createHash('sha256').update(password, 'utf8').digest('hex')
 }
 
+/** The job of mongocamp-test-server `CountingTestJob` (cron in the syntax of croner). */
+export const CountingTestJob = { name: 'CountingTestJob', className: 'dev.mongocamp.server.test.CountingTestJob', description: '', cronExpression: '*/5 * * * * *', group: 'Default', priority: 1 }
+
 export const adminCredentials = {
   user: 'admin',
   password: 'contract-admin-password',

@@ -26,14 +26,14 @@ function mapField(body: Record<string, unknown>, field: string): Record<string, 
 
 /** `BucketRoutes.scala` and `BucketFileRoutes.scala`: buckets and their files with the bucket grants. */
 export function registerBucketRoutes(app: H3, context: MongocampContext): void {
-  const { auth, database, config } = context
+  const { auth, database, config, events } = context
   const base = '/mongodb/buckets/:bucketName'
 
   const bucketParam = (event: H3Event) => pathParam(event, 'bucketName')
   const authorized = async (event: H3Event, right: 'read' | 'write') => {
     const name = bucketParam(event)
-    await auth.requireBucket(event.req, name, right)
-    return { name, bucket: bucketOf(database, name) }
+    const user = await auth.requireBucket(event.req, name, right)
+    return { name, user: user.user, bucket: bucketOf(database, name) }
   }
   const fileId = (event: H3Event) => convertIdField(pathParam(event, 'fileId'))
 
@@ -50,16 +50,18 @@ export function registerBucketRoutes(app: H3, context: MongocampContext): void {
   })
 
   app.delete(base, async (event) => {
-    const { bucket } = await authorized(event, 'write')
+    const { bucket, name, user } = await authorized(event, 'write')
     await filesCollection(bucket).drop().catch(() => false)
     await chunksCollection(bucket).drop().catch(() => false)
+    events.publish('bucket:drop', { user, bucketName: name })
     return jsonResponse({ value: true } satisfies Schemas['JsonValue_Boolean'])
   })
 
   app.delete(`${base}/clear`, async (event) => {
-    const { bucket } = await authorized(event, 'write')
+    const { bucket, name, user } = await authorized(event, 'write')
     await filesCollection(bucket).deleteMany({})
     const chunks = await chunksCollection(bucket).deleteMany({})
+    events.publish('bucket:clear', { user, bucketName: name })
     return jsonResponse({ value: chunks.acknowledged } satisfies Schemas['JsonValue_Boolean'])
   })
 
@@ -80,9 +82,11 @@ export function registerBucketRoutes(app: H3, context: MongocampContext): void {
   })
 
   app.put(`${base}/files`, async (event) => {
-    const { bucket } = await authorized(event, 'write')
+    const { bucket, name, user } = await authorized(event, 'write')
     const id = await uploadFile(bucket, event.req, queryParams(event).get('fileName') ?? undefined)
-    return jsonResponse({ wasAcknowledged: true, insertedIds: [id.toHexString()] } satisfies Schemas['InsertResponse'])
+    const response = { wasAcknowledged: true, insertedIds: [id.toHexString()] } satisfies Schemas['InsertResponse']
+    events.publish('file:create', { user, bucketName: name, insertResponse: response })
+    return jsonResponse(response)
   })
 
   app.get(`${base}/files/:fileId`, async (event) => {
@@ -97,12 +101,14 @@ export function registerBucketRoutes(app: H3, context: MongocampContext): void {
   })
 
   app.delete(`${base}/files/:fileId`, async (event) => {
-    const { bucket } = await authorized(event, 'write')
-    return jsonResponse(await deleteFile(bucket, fileId(event)))
+    const { bucket, name, user } = await authorized(event, 'write')
+    const response = await deleteFile(bucket, fileId(event))
+    events.publish('file:delete', { user, bucketName: name, deleteResponse: response })
+    return jsonResponse(response)
   })
 
   app.patch(`${base}/files/:fileId`, async (event) => {
-    const { bucket } = await authorized(event, 'write')
+    const { bucket, name, user } = await authorized(event, 'write')
     const id = fileId(event)
     const body = asObject(await readJson(event))
     const filename = body.filename
@@ -110,6 +116,8 @@ export function registerBucketRoutes(app: H3, context: MongocampContext): void {
       throw MongocampError.decodeFailure('body', 'field filename')
     }
     const metadata = body.metadata === undefined || body.metadata === null ? undefined : mapField(body, 'metadata')
-    return jsonResponse(await updateFile(bucket, id, filename ?? undefined, metadata))
+    const response = await updateFile(bucket, id, filename ?? undefined, metadata)
+    events.publish('file:update', { user, bucketName: name, updateResponse: response })
+    return jsonResponse(response)
   })
 }
