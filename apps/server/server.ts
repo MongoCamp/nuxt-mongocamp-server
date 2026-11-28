@@ -1,6 +1,7 @@
 import { createMongocampServer } from '@sfxcode/mongocamp-server-core'
 import type { MongocampServer } from '@sfxcode/mongocamp-server-core'
-import pkg from './package.json' with { type: 'json' }
+// the version of the main package (@sfxcode/nuxt-mongocamp-server), bundled at build time; the embedded server reports the same
+import mainPackage from '../../package.json' with { type: 'json' }
 
 /**
  * Standalone MongoCamp server: the whole API is served by the core, configured through the env variables of the Scala server
@@ -27,7 +28,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
 }
 
 function mongocamp(): Promise<MongocampServer> {
-  server ??= createMongocampServer({ version: { name: pkg.name, version: pkg.version }, shutdown }).catch((error) => {
+  server ??= createMongocampServer({ version: { name: 'mongocamp-server', version: mainPackage.version }, shutdown }).catch((error) => {
     server = undefined
     throw error
   })
