@@ -1,0 +1,273 @@
+import { Long } from 'mongodb'
+import { afterEach, describe, expect, it } from 'vitest'
+import { instantString } from '../src/bson/iso-instant'
+import { filterParameter, luceneToFilter, parseLuceneQuery } from '../src/lucene'
+import { MongocampError } from '../src/http/errors'
+
+// ported from mongodb-driver `lucene/LuceneQueryConverterSuite.scala` and mongocamp-server `converter/LuceneQueryToolsSuite.scala`
+
+/** The filter as plain JSON with dates as `{"$date": instant}`, like the expected Extended JSON of the Scala suite. */
+function comparable(value: unknown): unknown {
+  if (value instanceof Date) {
+    return { $date: instantString(value) }
+  }
+  if (value instanceof Long) {
+    return value.toNumber()
+  }
+  if (Array.isArray(value)) {
+    return value.map(comparable)
+  }
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, comparable(entry)]))
+  }
+  return value
+}
+
+function assertQuery(query: string, expectedJson: string, defaultField = 'default') {
+  expect(comparable(luceneToFilter(query, defaultField)), query).toEqual(JSON.parse(expectedJson))
+}
+
+const originalTimeZone = process.env.TZ
+
+function withTimeZone(timeZone: string, body: () => void) {
+  process.env.TZ = timeZone
+  try {
+    body()
+  }
+  finally {
+    process.env.TZ = originalTimeZone
+  }
+}
+
+afterEach(() => {
+  process.env.TZ = originalTimeZone
+})
+
+describe('Lucene query converter', () => {
+  it('keeps an email address as one term', () => {
+    assertQuery('email:john.doe@example.com', '{"email": {"$eq": "john.doe@example.com"}}')
+    assertQuery('email:"john.doe@example.com"', '{"email": {"$eq": "john.doe@example.com"}}')
+    assertQuery('john.doe@example.com', '{"email": {"$eq": "john.doe@example.com"}}', 'email')
+    assertQuery('email:john+tag@example.com', '{"email": {"$eq": "john+tag@example.com"}}')
+    assertQuery('email:john\\+tag@example.com', '{"email": {"$eq": "john+tag@example.com"}}')
+    assertQuery('-email:john.doe@example.com', '{"$and": [{"email": {"$ne": "john.doe@example.com"}}]}')
+    assertQuery('email:\'john.doe@example.com\'', '{"email": {"$eq": "john.doe@example.com"}}')
+    assertQuery('email:o\'brien@example.com', '{"email": {"$eq": "o\'brien@example.com"}}')
+  })
+
+  it('escapes regex characters in wildcard queries', () => {
+    assertQuery('email:*@example.com', '{"email": {"$regex": "^(.*?)@example\\\\.com$", "$options": "is"}}')
+    assertQuery('email:*john+tag@example.com', '{"email": {"$regex": "^(.*?)john\\\\+tag@example\\\\.com$", "$options": "is"}}')
+    assertQuery('email:john?doe@*.com', '{"email": {"$regex": "^john.doe@(.*?)\\\\.com$", "$options": "is"}}')
+    assertQuery('-email:*@example.com', '{"$and": [{"email": {"$not": {"$regex": "^(.*?)@example\\\\.com$", "$options": "is"}}}]}')
+  })
+
+  it('lets a wildcard query match the whole value', () => {
+    assertQuery('name:John*', '{"$and": [{"name": {"$regex": "^John(.*?)$", "$options": "is"}}]}')
+    assertQuery('name:*Dowe', '{"name": {"$regex": "^(.*?)Dowe$", "$options": "is"}}')
+    assertQuery('name:*John*', '{"name": {"$regex": "^(.*?)John(.*?)$", "$options": "is"}}')
+    assertQuery('name:"John Dowe*"', '{"name": {"$regex": "^John Dowe(.*?)$", "$options": "is"}}')
+    assertQuery('name:"*John Dowe"', '{"name": {"$regex": "^(.*?)John Dowe$", "$options": "is"}}')
+    assertQuery('name:"*John Dowe*"', '{"name": {"$regex": "^(.*?)John Dowe(.*?)$", "$options": "is"}}')
+    assertQuery('name:J?hn', '{"name": {"$regex": "^J.hn$", "$options": "is"}}')
+  })
+
+  it('escapes regex characters in prefix queries', () => {
+    assertQuery('email:john.doe@*', '{"$and": [{"email": {"$regex": "^john\\\\.doe@(.*?)$", "$options": "is"}}]}')
+    assertQuery('email:john+tag*', '{"$and": [{"email": {"$regex": "^john\\\\+tag(.*?)$", "$options": "is"}}]}')
+    assertQuery('version:1.2*', '{"$and": [{"version": {"$regex": "^1\\\\.2(.*?)$", "$options": "is"}}]}')
+  })
+
+  it('searches a quoted value as exact value', () => {
+    assertQuery('name:"Hallo Welt"', '{"name": {"$eq": "Hallo Welt"}}')
+    assertQuery('"Hallo Welt"', '{"name": {"$eq": "Hallo Welt"}}', 'name')
+    assertQuery('name:"Hallo  Welt "', '{"name": {"$eq": "Hallo  Welt "}}')
+    assertQuery('name:"Hallo \\"Welt\\""', '{"name": {"$eq": "Hallo \\"Welt\\""}}')
+    assertQuery('name:"a.b c+d (e)"', '{"name": {"$eq": "a.b c+d (e)"}}')
+    assertQuery('name:"\'Hallo Welt\'"', '{"name": {"$eq": "\'Hallo Welt\'"}}')
+    assertQuery('name:"Hallo Welt"~2', '{"name": {"$eq": "Hallo Welt"}}')
+    assertQuery('-name:"Hallo Welt"', '{"$and": [{"name": {"$ne": "Hallo Welt"}}]}')
+    assertQuery('name:("Hallo Welt" OR "Hello World")', '{"$or": [{"name": {"$eq": "Hallo Welt"}}, {"name": {"$eq": "Hello World"}}]}')
+  })
+
+  it('makes a quoted value with * a wildcard query, ? stays literal', () => {
+    assertQuery('name:"Wie geht\'s?"', '{"name": {"$eq": "Wie geht\'s?"}}')
+    assertQuery('name:"Latasha *millan"', '{"name": {"$regex": "^Latasha (.*?)millan$", "$options": "is"}}')
+    assertQuery('name:"a.b *"', '{"name": {"$regex": "^a\\\\.b (.*?)$", "$options": "is"}}')
+    assertQuery('name:"Latasha*millan"', '{"name": {"$regex": "^Latasha(.*?)millan$", "$options": "is"}}')
+    assertQuery('-name:"Latasha*millan"', '{"$and": [{"name": {"$not": {"$regex": "^Latasha(.*?)millan$", "$options": "is"}}}]}')
+  })
+
+  it('keeps the offset of a date', () => {
+    const expected = '{"registered": {"$eq": {"$date": "2014-04-19T20:44:27Z"}}}'
+    assertQuery('registered:20140419T224427000\\+0200', expected)
+    assertQuery('registered:20140419T224427\\+0200', expected)
+    assertQuery('registered:"2014-04-19T22:44:27+02:00"', expected)
+    assertQuery('registered:2014-04-19T22\\:44\\:27.000+02\\:00', expected)
+  })
+
+  it('reads a date with Z as UTC', () => {
+    withTimeZone('Europe/Berlin', () => {
+      const expected = '{"registered": {"$eq": {"$date": "2014-04-19T22:44:27Z"}}}'
+      assertQuery('registered:20140419T224427000Z', expected)
+      assertQuery('registered:20140419T224427Z', expected)
+      assertQuery('registered:2014-04-19T22\\:44\\:27Z', expected)
+      assertQuery('registered:20140419T2244Z', '{"registered": {"$eq": {"$date": "2014-04-19T22:44:00Z"}}}')
+    })
+  })
+
+  it('reads a date without offset in the time zone of the process', () => {
+    withTimeZone('UTC', () => {
+      const expected = '{"registered": {"$eq": {"$date": "2014-04-19T22:44:27Z"}}}'
+      assertQuery('registered:20140419T224427000', expected)
+      assertQuery('registered:20140419T224427', expected)
+      assertQuery('registered:2014-04-19T22\\:44\\:27', expected)
+      assertQuery('registered:20140419T2244', '{"registered": {"$eq": {"$date": "2014-04-19T22:44:00Z"}}}')
+      assertQuery('registered:2014-04-19', '{"registered": {"$eq": {"$date": "2014-04-19T00:00:00Z"}}}')
+    })
+    withTimeZone('Europe/Berlin', () => {
+      const expected = '{"registered": {"$eq": {"$date": "2014-04-19T20:44:27Z"}}}'
+      assertQuery('registered:20140419T224427000', expected)
+      assertQuery('registered:20140419T224427', expected)
+      assertQuery('registered:2014-04-19T22\\:44\\:27', expected)
+      assertQuery('registered:2014-04-19', '{"registered": {"$eq": {"$date": "2014-04-18T22:00:00Z"}}}')
+      // a time zone offset is stronger than the time zone of the process
+      assertQuery('registered:20140419T224427000\\+0200', expected)
+      assertQuery('registered:"2014-04-19T22:44:27+02:00"', expected)
+    })
+  })
+
+  it('respects the offset in a date range', () => {
+    assertQuery(
+      'registered:[2014-04-20T00\\:00\\:00+02\\:00 TO 2014-04-22T23\\:59\\:59+02\\:00]',
+      '{"registered": {"$lte": {"$date": "2014-04-22T21:59:59Z"}, "$gte": {"$date": "2014-04-19T22:00:00Z"}}}',
+    )
+  })
+
+  it('parses dates strictly', () => {
+    assertQuery('code:20140419T224427000X', '{"code": {"$eq": "20140419T224427000X"}}')
+    assertQuery('code:20140419T22442', '{"code": {"$eq": "20140419T22442"}}')
+    assertQuery('code:20141319T224427', '{"code": {"$eq": "20141319T224427"}}')
+  })
+
+  it('converts open ranges', () => {
+    assertQuery('n:[5 TO *]', '{"n": {"$gte": 5}}')
+    assertQuery('n:[* TO 5]', '{"n": {"$lte": 5}}')
+    assertQuery('n:{5 TO *]', '{"n": {"$gt": 5}}')
+    assertQuery('n:[* TO 5}', '{"n": {"$lt": 5}}')
+    assertQuery('n:[5 TO 50]', '{"n": {"$gte": 5, "$lte": 50}}')
+    assertQuery('n:{5 TO 50}', '{"n": {"$gt": 5, "$lt": 50}}')
+    assertQuery('-n:[5 TO *]', '{"$and": [{"n": {"$not": {"$gte": 5}}}]}')
+    assertQuery('d:[2018-01-01T00:00:00Z TO *]', '{"d": {"$gte": {"$date": "2018-01-01T00:00:00Z"}}}')
+    assertQuery('d:[* TO 2018-01-01T00:00:00Z]', '{"d": {"$lte": {"$date": "2018-01-01T00:00:00Z"}}}')
+    assertQuery('n:[* TO *]', '{"n": {"$exists": true}}')
+  })
+
+  it('converts comparison operators', () => {
+    assertQuery('n:>=5', '{"n": {"$gte": 5}}')
+    assertQuery('n:>5', '{"n": {"$gt": 5}}')
+    assertQuery('n:<=5', '{"n": {"$lte": 5}}')
+    assertQuery('n:<5', '{"n": {"$lt": 5}}')
+    assertQuery('n:>=2.5', '{"n": {"$gte": 2.5}}')
+    assertQuery('-n:>=5', '{"$and": [{"n": {"$not": {"$gte": 5}}}]}')
+    assertQuery('n:>=5 AND n:<10', '{"$and": [{"n": {"$gte": 5}}, {"n": {"$lt": 10}}]}')
+    assertQuery('d:>=2018-01-01T00\\:00\\:00Z', '{"d": {"$gte": {"$date": "2018-01-01T00:00:00Z"}}}')
+    // quoted values are exact values
+    assertQuery('n:">=5"', '{"n": {"$eq": ">=5"}}')
+  })
+
+  it('converts exists', () => {
+    assertQuery('_exists_:opt', '{"opt": {"$exists": true}}')
+    assertQuery('-_exists_:opt', '{"$and": [{"opt": {"$exists": false}}]}')
+    assertQuery('NOT _exists_:opt', '{"$and": [{"opt": {"$exists": false}}]}')
+    assertQuery('_exists_:opt AND a:b', '{"$and": [{"opt": {"$exists": true}}, {"a": {"$eq": "b"}}]}')
+    assertQuery('n:*', '{"n": {"$exists": true}}')
+    assertQuery('_id:*', '{"_id": {"$exists": true}}')
+    assertQuery('name:*', '{"name": {"$exists": true}}')
+    assertQuery('-n:*', '{"$and": [{"n": {"$exists": false}}]}')
+  })
+
+  it('matches all documents', () => {
+    assertQuery('*:*', '{}')
+  })
+
+  it('refuses unsupported queries', () => {
+    expect(() => luceneToFilter('name:foo~', 'default')).toThrow('Unsupported lucene query <FuzzyQuery>')
+    expect(() => luceneToFilter('name:foo^2', 'default')).toThrow('Unsupported lucene query <BoostQuery>')
+    expect(() => luceneToFilter('name:/fo.*/', 'default')).toThrow('Unsupported lucene query <RegexpQuery>')
+  })
+
+  // from the search suites: the filters of the boolean combinations
+  it('negates values in braces with $nor (mongodb-driver LuceneSearchSuite)', () => {
+    const expected = '{"$and": [{"$nor": [{"fieldName": {"$eq": "value1"}}, {"fieldName": {"$eq": "value2"}}, {"fieldName": {"$eq": "value2"}}]}]}'
+    assertQuery('NOT fieldName:(\'value1\' OR \'value2\' OR \'value2\')', expected, 'ube')
+    assertQuery('NOT fieldName:(\'value1\' AND \'value2\' AND \'value2\')', expected, 'ube')
+  })
+
+  it('converts values to numbers, booleans and dates only in the form the JVM writes them', () => {
+    assertQuery('a:123 b:1.5 c:true d:0x5 f:TRUE g:1.0', '{"$or": [{"a": {"$eq": 123}}, {"b": {"$eq": 1.5}}, {"c": {"$eq": true}}, {"d": {"$eq": "0x5"}}, {"f": {"$eq": "TRUE"}}, {"g": {"$eq": 1}}]}')
+    // Joda's ISO parser reads a short number as a year: `007` is not the number 7 (the JVM writes 7), it is the date of the year 7
+    withTimeZone('UTC', () => assertQuery('d:007', '{"d": {"$eq": {"$date": "0007-01-01T00:00:00Z"}}}'))
+    expect(luceneToFilter('n:9007199254740993', 'x')).toEqual({ n: { $eq: Long.fromString('9007199254740993') } })
+  })
+
+  it('searches a converted value also as text with searchWithValueAndString', () => {
+    expect(comparable(luceneToFilter('stringNumber: 123', 'id', { searchWithValueAndString: true })))
+      .toEqual({ $or: [{ stringNumber: { $eq: 123 } }, { stringNumber: { $eq: '123' } }] })
+  })
+
+  it('combines clauses like the classic query parser', () => {
+    assertQuery('a:1 b:2', '{"$or": [{"a": {"$eq": 1}}, {"b": {"$eq": 2}}]}')
+    assertQuery('a:1 AND b:2 OR c:3', '{"$and": [{"a": {"$eq": 1}}, {"b": {"$eq": 2}}], "$or": [{"c": {"$eq": 3}}]}')
+    assertQuery('+a:1 -b:2', '{"$and": [{"a": {"$eq": 1}}, {"b": {"$ne": 2}}]}')
+    assertQuery('name: Hallo Welt', '{"$or": [{"name": {"$eq": "Hallo"}}, {"nickname": {"$eq": "Welt"}}]}', 'nickname')
+    assertQuery('(a:1)', '{"a": {"$eq": 1}}')
+    assertQuery('a:\'\'', '{}')
+  })
+})
+
+describe('the filter parameter of the server (LuceneQueryTools)', () => {
+  it('is empty without a query', () => {
+    expect(filterParameter(undefined)).toEqual({})
+    expect(filterParameter(null)).toEqual({})
+  })
+
+  it('becomes a map for the database, terms without a field use the field ""', () => {
+    expect(filterParameter('name:John')).toEqual({ name: { $eq: 'John' } })
+    expect(Object.keys(filterParameter('age:[18 TO 65]'))).toEqual(['age'])
+    expect(filterParameter('John')).toEqual({ '': { $eq: 'John' } })
+  })
+
+  it('keeps a quoted value with special characters one value', () => {
+    expect(filterParameter('city:"x:y"')).toEqual({ city: { $eq: 'x:y' } })
+  })
+
+  it('answers a filter that cannot be parsed or converted as decode failure with the reason', () => {
+    for (const filter of ['name:(unclosed', 'city:(', '']) {
+      try {
+        filterParameter(filter)
+        expect.unreachable(filter)
+      }
+      catch (error) {
+        expect(error).toBeInstanceOf(MongocampError)
+        expect((error as MongocampError).status).toBe(400)
+        expect((error as MongocampError).code).toBe(4001)
+        expect((error as MongocampError).message).toBe('Invalid value for: query parameter filter')
+        expect((error as MongocampError).additionalInfo).toMatch(/^Cannot parse/)
+      }
+    }
+    for (const [filter, kind] of [['word:/pl.*/', 'RegexpQuery'], ['word:plai~', 'FuzzyQuery'], ['word:plain^2', 'BoostQuery']]) {
+      try {
+        filterParameter(filter)
+        expect.unreachable(filter)
+      }
+      catch (error) {
+        expect((error as MongocampError).additionalInfo).toContain(kind)
+      }
+    }
+  })
+
+  it('parses escapes in field names and terms', () => {
+    expect(parseLuceneQuery('my\\ field:a\\:b', '')).toEqual({ type: 'term', field: 'my field', text: 'a:b' })
+  })
+})
