@@ -46,13 +46,14 @@ export interface MongocampServerOptions extends DatabaseOptions {
   shutdown?: (force: boolean) => void | Promise<void>
   /** Interval in milliseconds to read configuration changes of other instances, `false` for none. Default one minute. */
   configRefresh?: number | false
-  /**
-   * The jobs: `false` keeps the scheduler of this instance from running the jobs on their schedule (several instances of an application
-   * need only one that runs them); `handlers` adds job handlers by class name; `refresh` is the interval to read the job changes of other
-   * instances (default one minute, `false` for none).
-   */
   /** Listeners of the events, registered before the start (`server:started`); later ones with `server.events.on(...)`. */
   on?: { [N in EventName]?: EventListener<N> }
+  /**
+   * The jobs: `false` keeps the scheduler of this instance from running the jobs on their schedule (several instances of an application
+   * need only one that runs them; the configuration `JOBS_ENABLED=false` does the same); `handlers` adds job handlers by class name (later
+   * ones with `server.registerJobHandler(...)`); `refresh` is the interval to read the job changes of other instances (default one minute,
+   * `false` for none).
+   */
   jobs?: boolean | { enabled?: boolean, handlers?: Record<string, JobHandler>, refresh?: number | false }
 }
 
@@ -64,6 +65,11 @@ export interface MongocampServer {
   routes: () => string[]
   /** The events of the server (`hookable`): `server.events.on('document:create', event => ...)`. */
   events: EventBus
+  /**
+   * Adds a job handler after the start: the stored jobs with this `className` are scheduled right away. Returns a function that removes the
+   * handler again. A Nuxt application registers its handlers this way in a Nitro plugin (`(await useMongocampCore()).registerJobHandler(...)`).
+   */
+  registerJobHandler: (className: string, handler: JobHandler) => () => void
   close: () => Promise<void>
 }
 
@@ -122,7 +128,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     }],
     ...Object.entries(jobOptions.handlers ?? {}),
   ])
-  const jobs = new JobScheduler(database, events, handlers, { enabled: jobOptions.enabled ?? true, refresh: jobOptions.refresh ?? 60_000 })
+  const jobs = new JobScheduler(database, events, handlers, { enabled: (jobOptions.enabled ?? true) && config.boolean(ConfigKeys.JobsEnabled), refresh: jobOptions.refresh ?? 60_000 })
   try {
     // the stored configurations first: the secret of the tokens is one of them
     await configurations.initialize(options.configRefresh ?? undefined)
@@ -200,6 +206,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     fetch,
     context,
     events,
+    registerJobHandler: (className, handler) => jobs.registerHandler(className, handler),
     routes: () => app['~routes'].filter(route => route.route && route.method).map(route => `${route.method} ${route.route}`),
     close: async () => {
       // the plugins finish their writes before the database client is closed

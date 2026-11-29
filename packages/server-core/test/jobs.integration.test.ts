@@ -121,6 +121,32 @@ describe('job scheduler', () => {
     expect(two.list().some(job => job.name === 'shared')).toBe(false)
   })
 
+  it('schedules the stored jobs of a handler that is registered after the start, and stops them when it is removed', async () => {
+    const Late = 'test.LateJob'
+    const late: string[] = []
+    const jobs = scheduler(true)
+    await jobs.initialize()
+    await jobs.collection.insertOne({ name: 'late', className: Late, description: '', cronExpression: '* * * * * *', group: 'unit', priority: 1 })
+    await jobs.refresh()
+    expect(jobs.list().find(job => job.name === 'late')?.scheduleInformation).toContain('is not available')
+
+    const remove = jobs.registerHandler(Late, (run) => {
+      late.push(run.config.name)
+    })
+    expect(jobs.classes()).toContain(Late)
+    expect(jobs.list().find(job => job.name === 'late')?.scheduleInformation).toBeNull()
+    await new Promise(resolve => setTimeout(resolve, 1500))
+    expect(late.length).toBeGreaterThanOrEqual(1)
+
+    remove()
+    const count = late.length
+    expect(jobs.classes()).not.toContain(Late)
+    expect(jobs.list().find(job => job.name === 'late')?.scheduleInformation).toContain('is not available')
+    await new Promise(resolve => setTimeout(resolve, 1200))
+    expect(late.length).toBe(count)
+    await jobs.collection.deleteOne({ name: 'late' })
+  }, 10_000)
+
   it('publishes the job events', async () => {
     const events = new EventBus()
     const names: string[] = []

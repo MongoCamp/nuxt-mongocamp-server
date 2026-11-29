@@ -98,6 +98,48 @@ describe.runIf(isInProcess())('jobs (JobSuite)', () => {
   })
 })
 
+describe.runIf(isInProcess())('jobs of a host (2.1.0)', () => {
+  it('JOBS_ENABLED=false keeps the instance from running the jobs on their schedule', async () => {
+    const server = await startExtraServer({ JOBS_ENABLED: false }, { jobs: { enabled: true, refresh: false } })
+    try {
+      const token = await loginToken(adminCredentials, server.baseUrl)
+      const list = await apis({ accessToken: token }, server.baseUrl).jobApi.jobsList()
+      expect(list.find(job => job.name === 'CleanUpTokenJob')?.scheduleInformation).toContain('scheduler is disabled')
+    }
+    finally {
+      await server.close()
+    }
+  })
+
+  it('takes a handler after the start with registerJobHandler', async () => {
+    const server = await startExtraServer({}, { jobs: { enabled: true, refresh: false } })
+    const className = `dev.mongocamp.server.test.Late_${suffix}`
+    try {
+      const token = await loginToken(adminCredentials, server.baseUrl)
+      const jobApi = apis({ accessToken: token }, server.baseUrl).jobApi
+      const config = { name: `Late_${suffix}`, className, description: '', cronExpression: '0 0 1 1 *', group: `Late_${suffix}`, priority: 1 }
+      const unknown = await request('/system/jobs', { method: 'PUT', body: JSON.stringify(config), headers: { ...bearer(token), 'content-type': 'application/json' } }, server.baseUrl)
+      expect(unknown.status).toBe(404)
+
+      const runs: boolean[] = []
+      const remove = server.core.registerJobHandler(className, (run) => {
+        runs.push(run.manual)
+      })
+      expect(await jobApi.possibleJobsList()).toContain(className)
+      await jobApi.registerJob({ jobConfig: config })
+      await jobApi.executeJob({ jobGroup: config.group, jobName: config.name })
+      await sleep(100)
+      expect(runs).toEqual([true])
+      await jobApi.deleteJob({ jobGroup: config.group, jobName: config.name })
+      remove()
+      expect(await jobApi.possibleJobsList()).not.toContain(className)
+    }
+    finally {
+      await server.close()
+    }
+  })
+})
+
 describe.runIf(isInProcess())('events', () => {
   it('publishes the events of the routes with the user and the old values', async () => {
     const received: Array<MongocampEvent<EventName>> = []

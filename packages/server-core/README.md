@@ -62,7 +62,13 @@ await createMongocampServer({
     enabled: true, // false: this instance does not run the jobs on their schedule (several instances of one application)
   },
 })
+
+// later, e.g. in a Nuxt application through useMongocampCore(): schedules the stored jobs of the class right away
+const remove = server.registerJobHandler('my.app.CleanupJob', async run => cleanup(run.config))
 ```
+
+`JOBS_ENABLED=false` (environment or `config`, never stored) switches the scheduler of an instance off as well, also for the standalone
+server.
 
 ### Routes
 

@@ -51,9 +51,10 @@ The connection and every other setting use the env variables of the Scala server
 | `AUTH_SECRET` | random, stored | secret of the tokens (stored in `mc_configuration`, shared by all instances) |
 | `AUTH_EXPIRING_DURATION` | `6h` | lifetime of a token |
 | `REQUESTLOGGING_ENABLED`, `METRICS_ENABLED` | `false` | request log and metrics (the former plugins) |
+| `JOBS_ENABLED` | `true` | `false`: this instance does not run the jobs on their schedule (several instances) |
 
 At the first start the user `admin` is created with a random password that is printed to the log (like the Scala server). Further settings
-and the extension points (events, job handlers) are described in [`packages/server-core/README.md`](packages/server-core/README.md). In
+and the extension points (events, job handlers registered with `core.registerJobHandler(...)`) are described in [`packages/server-core/README.md`](packages/server-core/README.md). In
 server code `useMongocampCore()` gives the embedded server, e.g. to listen to its events:
 
 ```ts

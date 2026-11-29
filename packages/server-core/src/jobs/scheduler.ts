@@ -190,6 +190,29 @@ export class JobScheduler {
       .map(entry => this.information(entry))
   }
 
+  /**
+   * Adds the handler of a class name at runtime (a host that gets the server after its start, e.g. a Nuxt application through
+   * `useMongocampCore()`). The stored jobs of that class are scheduled now; the returned function removes the handler again and stops them.
+   */
+  registerHandler(className: string, handler: JobHandler): () => void {
+    this.handlers.set(className, handler)
+    this.rescheduleClass(className)
+    return () => {
+      if (this.handlers.get(className) === handler) {
+        this.handlers.delete(className)
+        this.rescheduleClass(className)
+      }
+    }
+  }
+
+  private rescheduleClass(className: string): void {
+    for (const entry of [...this.entries.values()]) {
+      if (entry.config.className === className) {
+        this.schedule(entry.config, entry.lastRun)
+      }
+    }
+  }
+
   classes(): string[] {
     return [...this.handlers.keys()].sort()
   }
