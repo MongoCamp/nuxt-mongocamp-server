@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { InferDocument, InferDocumentInput } from '../src/collections/declarations'
 import { collections, CollectionRegistry, declare, defineMongocampCollection } from '../src/collections/declarations'
 import type { MongocampContext } from '../src/context'
+import { WriteInterceptors } from '../src/events/interceptors'
 
 // 2.3.0 (plan 03 phase 6): declared collections with a Standard Schema, registered by the feature collections([...])
 
@@ -18,11 +19,13 @@ const orders = defineMongocampCollection({
 })
 
 /** The part of the context the declarations need: the default database is `main`. */
-function context(): Pick<MongocampContext, 'database' | 'config' | 'collections'> {
+function context(): Pick<MongocampContext, 'database' | 'config' | 'collections' | 'interceptors' | 'logger'> {
   return {
     database: { db: (name?: string) => ({ databaseName: name ?? 'main' }) } as unknown as MongocampContext['database'],
     config: { string: () => 'mc_' } as unknown as MongocampContext['config'],
     collections: new CollectionRegistry(),
+    interceptors: new WriteInterceptors(),
+    logger: { info: () => {}, warn: () => {}, error: () => {} },
   }
 }
 
@@ -76,7 +79,9 @@ describe('declared collections', () => {
     expect(feature.name).toBe('collections(orders)')
     const stop = await feature.setup(ctx as MongocampContext)
     expect(ctx.collections.find('main', 'orders')).toBeDefined()
+    expect(ctx.interceptors.has('document:beforeInsert')).toBe(true)
     await stop()
     expect(ctx.collections.size).toBe(0)
+    expect(ctx.interceptors.has('document:beforeInsert')).toBe(false)
   })
 })

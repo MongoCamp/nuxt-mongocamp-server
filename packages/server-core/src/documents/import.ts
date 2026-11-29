@@ -97,14 +97,14 @@ export function parseLine(number: number, text: string): ParsedLine {
  * Changes the valid documents of a batch before they are stored (the before-hooks of the server), keeping their number and order; throwing
  * aborts the import.
  */
-export type BeforeBatch = (documents: Document[]) => Promise<Document[]>
+export type BeforeBatch = (documents: Document[], lines: number[]) => Promise<Document[]>
 
 /** Stores a batch of numbered lines and adds the result to the state. */
 export async function importBatch(collection: Collection, batch: Array<[number, ParsedLine]>, state: ImportState, beforeBatch?: BeforeBatch): Promise<void> {
   const parseErrors = batch.flatMap(([, entry]) => ('error' in entry ? [entry.error] : []))
   let valid = batch.flatMap(([number, entry]): Array<[number, Document]> => ('document' in entry ? [[number, entry.document]] : []))
   if (beforeBatch !== undefined && valid.length > 0) {
-    const changed = await beforeBatch(valid.map(([, document]) => document))
+    const changed = await beforeBatch(valid.map(([, document]) => document), valid.map(([number]) => number))
     valid = valid.map(([number], index) => [number, changed[index]!])
   }
   const databaseErrors: InsertError[] = []

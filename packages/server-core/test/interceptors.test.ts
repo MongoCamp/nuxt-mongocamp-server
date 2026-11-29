@@ -133,3 +133,25 @@ describe('write interceptors as hooks of the host', () => {
       .rejects.toMatchObject({ status: 403 })
   })
 })
+
+describe('the stage validate', () => {
+  it('runs after the interceptors of the stage change and the hooks of the host, whenever it was registered', async () => {
+    const interceptors = new WriteInterceptors()
+    const hooks = createHooks<Record<string, () => void>>()
+    const order: string[] = []
+    interceptors.on('document:beforeInsert', () => {
+      order.push('validate')
+    }, { stage: 'validate' })
+    forwardInterceptorsToHooks({ interceptors }, hooks)
+    hooks.hook('mongocamp:document:beforeInsert', () => {
+      order.push('host')
+    })
+    const remove = interceptors.on('document:beforeInsert', () => {
+      order.push('change')
+    })
+    await interceptors.run('document:beforeInsert', insertPayload())
+    expect(order).toEqual(['change', 'host', 'validate'])
+    remove()
+    expect(interceptors.has('document:beforeInsert')).toBe(true)
+  })
+})

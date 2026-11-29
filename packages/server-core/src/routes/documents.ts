@@ -144,10 +144,10 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
    * The insert hooks: they may change the documents, but not their number (the errors of an insert and of an import name the documents by
    * their position). A hook that does not want a document refuses the write.
    */
-  const interceptInsert = async (user: AuthorizedUser, collection: string, documents: Document[], source: 'insert' | 'insertMany' | 'import') => {
+  const interceptInsert = async (user: AuthorizedUser, collection: string, documents: Document[], source: 'insert' | 'insertMany' | 'import', lines?: number[]) => {
     // the hooks may change the array in place: its length is taken before
     const count = documents.length
-    const payload = await intercept('document:beforeInsert', user, collection, { documents, source })
+    const payload = await intercept('document:beforeInsert', user, collection, lines !== undefined ? { documents, source, lines } : { documents, source })
     if (payload.documents.length !== count) {
       throw new Error(`a document:beforeInsert interceptor changed the number of documents from ${count} to ${payload.documents.length}`)
     }
@@ -370,7 +370,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     // all or nothing (2.0.0): an aborted import deletes what it stored before
     // the hooks see the valid documents of each batch; one that refuses aborts the import, which deletes the batches stored before
     const beforeBatch = interceptors.has('document:beforeInsert')
-      ? async (documents: Document[]) => (await interceptInsert(user, collection, documents, 'import')).documents
+      ? async (documents: Document[], lines: number[]) => (await interceptInsert(user, collection, documents, 'import', lines)).documents
       : undefined
     const state = await importStream(collectionOf(database, collection), event.req.body, maxBytes, beforeBatch)
     // published after the import is complete, an aborted import has no event

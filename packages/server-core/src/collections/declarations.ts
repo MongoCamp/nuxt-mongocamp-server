@@ -1,8 +1,13 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec'
 import type { Document } from 'mongodb'
+import { Double, Int32, Long } from 'mongodb'
+import { isPlainObject } from '../bson/request'
 import { ConfigKeys } from '../config/definitions'
 import type { MongocampContext } from '../context'
+import type { WriteInterceptorPayloads } from '../events/interceptors'
 import type { MongocampFeature } from '../features'
+import type { ValidationIssue } from '../http/errors'
+import { MongocampError } from '../http/errors'
 import { checkName, CollectionSeparator, databaseOf, parseCollectionName } from './names'
 
 /**
@@ -148,16 +153,135 @@ export function declare(context: Pick<MongocampContext, 'database' | 'config'>, 
 }
 
 /**
- * Registers declared collections in the server (`server.use(collections([orders, customers]))`). Several calls with different
- * declarations add up; a collection declared twice stops the feature. Stopped by `server.close()`, which removes the declarations.
+ * The values of the driver as a schema expects them: the API stores whole numbers as `Long`, a schema of `number`s would refuse them, so a
+ * `Long` within the safe integer range becomes a number (larger ones stay `Long`), `Int32` and `Double` become numbers. `ObjectId`, `Date`,
+ * `Decimal128`, `Binary`, ... stay as they are.
+ */
+export function toSchemaValues(value: unknown): unknown {
+  if (value instanceof Long) {
+    return value.greaterThanOrEqual(Number.MIN_SAFE_INTEGER) && value.lessThanOrEqual(Number.MAX_SAFE_INTEGER) ? value.toNumber() : value
+  }
+  if (value instanceof Int32 || value instanceof Double) {
+    return value.valueOf()
+  }
+  if (Array.isArray(value)) {
+    return value.map(toSchemaValues)
+  }
+  if (isPlainObject(value)) {
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, toSchemaValues(entry)]))
+  }
+  return value
+}
+
+/** A path of a Standard Schema issue in dot notation (`items.0.qty`), after the position of the document (`[3].qty`) if given. */
+export function issuePath(path: StandardSchemaV1.Issue['path'], position?: number): string {
+  const segments = (path ?? []).map(segment => String(typeof segment === 'object' && segment !== null ? segment.key : segment))
+  const prefix = position !== undefined ? `[${position}]` : ''
+  const rest = segments.join('.')
+  return prefix === '' ? rest : rest === '' ? prefix : `${prefix}.${rest}`
+}
+
+export type DocumentValidation = { document: Document, issues?: undefined } | { issues: ValidationIssue[] }
+
+/**
+ * Validates a document with the schema of its declaration. A valid document is answered as the schema returns it (defaults and transforms
+ * applied) with the `_id` of the input; `position` starts the paths of the issues.
+ */
+export async function validateDocument(declared: DeclaredCollection, document: Document, position?: number): Promise<DocumentValidation> {
+  const result = await declared.definition.schema['~standard'].validate(toSchemaValues(document))
+  if (result.issues !== undefined) {
+    return { issues: result.issues.map(issue => ({ path: issuePath(issue.path, position), message: issue.message })) }
+  }
+  if (!isPlainObject(result.value)) {
+    return { issues: [{ path: issuePath([], position), message: 'the schema of the collection does not answer an object' }] }
+  }
+  const validated: Document = { ...result.value }
+  if ('_id' in document) {
+    validated._id = document._id
+  }
+  return { document: validated }
+}
+
+const MaxLoggedIssues = 10
+
+function describeIssues(issues: ValidationIssue[]): string {
+  const shown = issues.slice(0, MaxLoggedIssues).map(issue => (issue.path === '' ? issue.message : `${issue.path}: ${issue.message}`))
+  return shown.join('; ') + (issues.length > MaxLoggedIssues ? `; ${issues.length - MaxLoggedIssues} more` : '')
+}
+
+/**
+ * The interceptors that validate the documents of the given declarations (stage `validate`, after every hook that changes them): `error`
+ * refuses invalid documents with 400 and their issues, `warn` logs them and writes them unchanged, valid documents are written as the
+ * schema returns them. Operator updates (`$set`, ...) are not validated here, the validator of MongoDB covers them.
+ */
+function validationInterceptors(context: MongocampContext, own: Set<MongocampCollectionDefinition>): () => void {
+  const declaredFor = (collection: string): DeclaredCollection | undefined => {
+    const declared = context.collections.resolve(context, collection)
+    return declared !== undefined && own.has(declared.definition) && declared.validation !== 'off' ? declared : undefined
+  }
+  const refuseOrWarn = (declared: DeclaredCollection, issues: ValidationIssue[], what: string): void => {
+    const target = `${declared.databaseName}${CollectionSeparator}${declared.definition.name}`
+    if (declared.validation === 'error') {
+      throw MongocampError.validation(issues, `${what} does not match the schema of the collection ${declared.definition.name}`)
+    }
+    context.logger.warn(`[mongocamp] ${what} does not match the schema of the collection ${target}, written anyway (validation warn): ${describeIssues(issues)}`)
+  }
+  const removeInsert = context.interceptors.on('document:beforeInsert', async (event: WriteInterceptorPayloads['document:beforeInsert']) => {
+    const declared = declaredFor(event.collectionName)
+    if (declared === undefined) {
+      return
+    }
+    const issues: ValidationIssue[] = []
+    const documents = [...event.documents]
+    for (const [index, document] of event.documents.entries()) {
+      const position = event.source === 'insert' ? undefined : event.lines?.[index] ?? index
+      const result = await validateDocument(declared, document, position)
+      if (result.issues !== undefined) {
+        issues.push(...result.issues)
+      }
+      else {
+        documents[index] = result.document
+      }
+    }
+    if (issues.length > 0) {
+      const what = event.source === 'insert' ? 'the document' : event.source === 'import' ? 'documents of the import (positions are line numbers)' : 'documents of the request'
+      refuseOrWarn(declared, issues, what)
+    }
+    event.documents = documents
+  }, { stage: 'validate' })
+  const removeReplace = context.interceptors.on('document:beforeReplace', async (event: WriteInterceptorPayloads['document:beforeReplace']) => {
+    const declared = declaredFor(event.collectionName)
+    if (declared === undefined) {
+      return
+    }
+    const result = await validateDocument(declared, event.document)
+    if (result.issues !== undefined) {
+      refuseOrWarn(declared, result.issues, 'the document')
+      return
+    }
+    event.document = result.document
+  }, { stage: 'validate' })
+  return () => {
+    removeInsert()
+    removeReplace()
+  }
+}
+
+/**
+ * Registers declared collections in the server (`server.use(collections([orders, customers]))`) and validates the documents written to
+ * them through the API (see `ValidationMode`). Several calls with different declarations add up; a collection declared twice stops the
+ * feature. Stopped by `server.close()`, which removes the declarations and their validation.
  */
 export function collections(definitions: MongocampCollectionDefinition[]): MongocampFeature {
   const names = definitions.map(definition => (definition.database !== undefined ? `${definition.database}${CollectionSeparator}` : '') + definition.name).sort()
   return {
     name: `collections(${names.join(',')})`,
     setup: (context) => {
-      const remove = context.collections.add(declare(context, definitions))
+      const declared = declare(context, definitions)
+      const remove = context.collections.add(declared)
+      const stopValidation = declared.some(entry => entry.validation !== 'off') ? validationInterceptors(context, new Set(definitions)) : () => {}
       return () => {
+        stopValidation()
         remove()
       }
     },
