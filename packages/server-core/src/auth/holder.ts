@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { Collection, Document, Filter } from 'mongodb'
+import { MongoServerError } from 'mongodb'
 import { ConfigKeys } from '../config/definitions'
 import type { ConfigStore } from '../config/store'
 import type { MongocampDatabase } from '../database'
@@ -38,6 +39,18 @@ export async function findUser(holder: AuthHolder, userId: string): Promise<User
 
 export async function findRole(holder: AuthHolder, name: string): Promise<Role | undefined> {
   return (await holder.findRoles([name]))[0]
+}
+
+/** The index of the api-key lookup: partial on string values, since users without a key store `null`. */
+export const ApiKeyIndex = {
+  key: { apiKey: 1 },
+  partialFilter: { apiKey: { $type: 'string' } },
+  uniqueName: 'apiKey_unique',
+  lookupName: 'apiKey_lookup',
+} as const
+
+function isDuplicateKeyError(error: unknown): boolean {
+  return error instanceof MongoServerError && [11000, 11001].includes(Number(error.code?.valueOf()))
 }
 
 const alphanumeric = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
@@ -91,6 +104,29 @@ export class MongoAuthHolder implements AuthHolder {
     }
     await this.users.createIndex({ userId: 1 }, { unique: true })
     await this.rolesCollection.createIndex({ name: 1 }, { unique: true })
+    await this.createApiKeyIndex()
+  }
+
+  /**
+   * Unique index for the api-key lookup, partial on string values (users without a key store `null`). A database in which two users share
+   * a key (possible with the Scala server, which had no index) gets a non-unique index instead, so the start never fails on old data.
+   */
+  async createApiKeyIndex(warn: (message: string) => void = console.warn): Promise<void> {
+    try {
+      await this.users.createIndex(ApiKeyIndex.key, { name: ApiKeyIndex.uniqueName, unique: true, partialFilterExpression: ApiKeyIndex.partialFilter })
+    }
+    catch (error) {
+      if (!isDuplicateKeyError(error)) {
+        throw error
+      }
+      warn(`users share an apiKey, created the index ${ApiKeyIndex.lookupName} without uniqueness: ${(error as Error).message}`)
+      await this.users.createIndex(ApiKeyIndex.key, { name: ApiKeyIndex.lookupName, partialFilterExpression: ApiKeyIndex.partialFilter })
+      return
+    }
+    // the fallback of an earlier start is no longer needed once the duplicates are gone
+    if (await this.users.indexExists(ApiKeyIndex.lookupName)) {
+      await this.users.dropIndex(ApiKeyIndex.lookupName)
+    }
   }
 
   async allUsers(filter: string | undefined, paging: Paging) {
@@ -115,7 +151,8 @@ export class MongoAuthHolder implements AuthHolder {
   }
 
   async findUserByApiKeyOption(apiKey: string): Promise<UserInformation | undefined> {
-    const document = await this.users.findOne({ apiKey })
+    // the `$type` makes the query match the partial filter of the index, a plain equality would scan the collection
+    const document = await this.users.findOne({ apiKey: { $eq: apiKey, $type: 'string' } })
     return document ? toUserInformation(document) : undefined
   }
 
