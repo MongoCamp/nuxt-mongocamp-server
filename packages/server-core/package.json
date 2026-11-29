@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "api-types": "openapi-typescript ../../openapi/docs.yaml -o src/generated/openapi.ts",
     "operations": "node scripts/operations.mjs",
-    "build": "unbuild"
+    "build": "unbuild",
+    "prepack": "unbuild"
   },
   "dependencies": {
     "@prometheus-io/client": "0.16.1",
