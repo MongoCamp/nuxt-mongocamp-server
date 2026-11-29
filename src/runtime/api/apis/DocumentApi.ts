@@ -14,6 +14,11 @@
 
 import * as runtime from '../runtime';
 import {
+    type AuditEntry,
+    AuditEntryFromJSON,
+    AuditEntryToJSON,
+} from '../models/AuditEntry';
+import {
     type CountRequest,
     CountRequestFromJSON,
     CountRequestToJSON,
@@ -267,6 +272,29 @@ export interface GetDocumentRequest {
      * relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types).
      */
     extendedJson?: GetDocumentExtendedJsonEnum;
+}
+
+export interface GetDocumentHistoryRequest {
+    /**
+     * The name of your MongoDb Collection
+     */
+    collectionName: string;
+    /**
+     * DocumentId of the history
+     */
+    documentId: string;
+    /**
+     * 
+     */
+    rowsPerPage?: number;
+    /**
+     * 
+     */
+    page?: number;
+    /**
+     * relaxed (default), canonical or plain, as for the documents.
+     */
+    extendedJson?: GetDocumentHistoryExtendedJsonEnum;
 }
 
 export interface ImportDocumentsRequest {
@@ -1142,6 +1170,88 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for getDocumentHistory without sending the request
+     */
+    async getDocumentHistoryRequestOpts(requestParameters: GetDocumentHistoryRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['collectionName'] == null) {
+            throw new runtime.RequiredError(
+                'collectionName',
+                'Required parameter "collectionName" was null or undefined when calling getDocumentHistory().'
+            );
+        }
+
+        if (requestParameters['documentId'] == null) {
+            throw new runtime.RequiredError(
+                'documentId',
+                'Required parameter "documentId" was null or undefined when calling getDocumentHistory().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        if (requestParameters['rowsPerPage'] != null) {
+            queryParameters['rowsPerPage'] = requestParameters['rowsPerPage'];
+        }
+
+        if (requestParameters['page'] != null) {
+            queryParameters['page'] = requestParameters['page'];
+        }
+
+        if (requestParameters['extendedJson'] != null) {
+            queryParameters['extendedJson'] = requestParameters['extendedJson'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/mongodb/collections/{collectionName}/documents/{documentId}/history`;
+        urlPath = urlPath.replace('{collectionName}', encodeURIComponent(String(requestParameters['collectionName'])));
+        urlPath = urlPath.replace('{documentId}', encodeURIComponent(String(requestParameters['documentId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * The audit records of a document of a collection declared with audit, newest first (2.4.0). For users who can read the document; administrators of the collection also get the history of deleted documents. 404 for a collection without audit.
+     * History of a Document
+     */
+    async getDocumentHistoryRaw(requestParameters: GetDocumentHistoryRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<AuditEntry>>> {
+        const requestOptions = await this.getDocumentHistoryRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(AuditEntryFromJSON));
+    }
+
+    /**
+     * The audit records of a document of a collection declared with audit, newest first (2.4.0). For users who can read the document; administrators of the collection also get the history of deleted documents. 404 for a collection without audit.
+     * History of a Document
+     */
+    async getDocumentHistory(requestParameters: GetDocumentHistoryRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<AuditEntry>> {
+        const response = await this.getDocumentHistoryRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for importDocuments without sending the request
      */
     async importDocumentsRequestOpts(requestParameters: ImportDocumentsRequest): Promise<runtime.RequestOpts> {
@@ -1916,6 +2026,15 @@ export const GetDocumentExtendedJsonEnum = {
     Plain: 'plain',
 } as const;
 export type GetDocumentExtendedJsonEnum = typeof GetDocumentExtendedJsonEnum[keyof typeof GetDocumentExtendedJsonEnum];
+/**
+ * @export
+ */
+export const GetDocumentHistoryExtendedJsonEnum = {
+    Relaxed: 'relaxed',
+    Canonical: 'canonical',
+    Plain: 'plain',
+} as const;
+export type GetDocumentHistoryExtendedJsonEnum = typeof GetDocumentHistoryExtendedJsonEnum[keyof typeof GetDocumentHistoryExtendedJsonEnum];
 /**
  * @export
  */

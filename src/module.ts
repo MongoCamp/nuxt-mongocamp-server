@@ -9,7 +9,7 @@ import { CollectionFilePattern, collectionDirs, CollectionsVirtualModule, collec
 
 export * from './runtime/api'
 export type { ServerOptions } from './server-options'
-export type { CollectionFindOptions, CollectionPage, DocumentIdentity, MongocampRequestError, PaginatedCollection, TypedCollection } from './runtime/composables/mongocampCollection'
+export type { AuditEntry, CollectionFindOptions, CollectionPage, DocumentIdentity, MongocampRequestError, PaginatedCollection, TypedCollection } from './runtime/composables/mongocampCollection'
 export type { MongocampCollectionName, MongocampDocument, MongocampDocumentInput } from './runtime/types/collections'
 
 export interface ModuleOptions {

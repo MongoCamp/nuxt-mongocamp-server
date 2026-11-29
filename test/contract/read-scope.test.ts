@@ -31,6 +31,7 @@ const scopedReads = new Set([
   'GET /mongodb/collections/:collectionName/schema',
   'GET /mongodb/collections/:collectionName/schema/analysis',
   'GET /mongodb/collections/:collectionName/schema/validator',
+  'GET /mongodb/collections/:collectionName/documents/:documentId/history',
 ])
 const scopedWrites = new Set([
   'DELETE /mongodb/collections/:collectionName/documents/:documentId',
@@ -53,6 +54,7 @@ const notScoped = new Set([
   'PUT /mongodb/collections/:collectionName/documents',
   'PUT /mongodb/collections/:collectionName/documents/many/insert',
   'POST /mongodb/collections/:collectionName/documents/import',
+  'GET /mongodb/collections/:collectionName/history', // audit records (administrate grant)
 ])
 
 describe.runIf(isInProcess())('read scope', () => {

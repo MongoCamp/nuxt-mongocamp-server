@@ -78,6 +78,8 @@ export const operations: Array<[string, string, string, string, string]> = [
   ['PATCH', '/mongodb/collections/:collectionName/documents/:documentId', 'update', 'Document', 'Update Document in Collection'],
   ['PATCH', '/mongodb/collections/:collectionName/documents/:documentId/partial', 'updateDocumentPartial', 'Document', 'Update Document Parts in Collection'],
   ['POST', '/mongodb/collections/:collectionName/documents/:documentId/restore', 'restoreDocument', 'Document', 'Restore a soft-deleted Document'],
+  ['GET', '/mongodb/collections/:collectionName/documents/:documentId/history', 'getDocumentHistory', 'Document', 'History of a Document'],
+  ['GET', '/mongodb/collections/:collectionName/history', 'getCollectionHistory', 'Collection', 'History of a Collection'],
   ['GET', '/mongodb/collections/:collectionName/index', 'listIndices', 'Index', 'List Indices for Collection'],
   ['PUT', '/mongodb/collections/:collectionName/index', 'createIndex', 'Index', 'Create Index for Collection'],
   ['GET', '/mongodb/collections/:collectionName/index/stats', 'indexStats', 'Index', 'Index usage for Collection'],

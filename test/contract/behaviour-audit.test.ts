@@ -8,7 +8,8 @@ import { adminCredentials } from './setup/seed'
 import type { ExtraServer } from './setup/target'
 import { bearer, isInProcess, loginToken, startExtraServer, withDatabase } from './setup/target'
 
-// 2.4.0 (plan 04 phase 9): every write to an audited collection leaves a record with before and after values, user and time
+// 2.4.0 (plan 04 phases 9 and 10): every write to an audited collection leaves a record with before and after values, user and time;
+// the history routes answer them
 
 describe.runIf(isInProcess())('behaviour audit', () => {
   const suffix = randomBytes(3).toString('hex')
@@ -104,5 +105,63 @@ describe.runIf(isInProcess())('behaviour audit', () => {
     const indexes = await withDatabase(db => db.collection(auditName).indexes())
     expect(indexes.find(index => index.name === 'mongocamp_audit_retention')).toMatchObject({ key: { expiresAt: 1 }, expireAfterSeconds: 0 })
     expect(indexes.some(index => index.name === 'mongocamp_audit_history')).toBe(true)
+  })
+
+  describe('history routes', () => {
+    const reader = { user: `audit_reader_${suffix}`, password: 'audit-reader-password' }
+    const role = `audit_role_${suffix}`
+    let readerToken: string
+    const as = (who: string, method: string, path: string) => fetch(`${server.baseUrl}${path}`, { method, headers: bearer(who) })
+
+    beforeAll(async () => {
+      expect((await call('PUT', '/admin/roles', { name: role, isAdmin: false, collectionGrants: [{ name: audited, read: true, write: true, administrate: false, grantType: 'COLLECTION' }] })).status).toBe(200)
+      expect((await call('PUT', '/admin/users', { userId: reader.user, password: reader.password, roles: [role] })).status).toBe(200)
+      readerToken = await loginToken(reader, server.baseUrl)
+    })
+
+    afterAll(async () => {
+      await call('DELETE', `/admin/users/${reader.user}`).catch(() => undefined)
+      await call('DELETE', `/admin/roles/${role}`).catch(() => undefined)
+    })
+
+    it('answers the history of a document newest first, with paging', async () => {
+      const id = (await (await call('PUT', documents(audited), { text: 'h1' })).json()).insertedIds[0] as string
+      await records(audited, 1, { documentId: new ObjectId(id) })
+      await call('PATCH', `${documents(audited)}/${id}/partial`, { text: 'h2' })
+      await records(audited, 2, { documentId: new ObjectId(id) })
+      const response = await as(readerToken, 'GET', `${documents(audited)}/${id}/history`)
+      expect(response.status).toBe(200)
+      const history = await response.json()
+      expect(history.map((entry: { operation: string }) => entry.operation)).toEqual(['update', 'insert'])
+      expect(history[0]).toMatchObject({ user: adminCredentials.user, before: { text: 'h1' }, after: { text: 'h2' } })
+      expect(history[0].at).toHaveProperty('$date')
+      const page = await as(readerToken, 'GET', `${documents(audited)}/${id}/history?rowsPerPage=1&page=2`)
+      expect((await page.json()).map((entry: { operation: string }) => entry.operation)).toEqual(['insert'])
+      expect(page.headers.get('x-pagination-count-rows')).toBe('2')
+    })
+
+    it('answers the history of a deleted document to administrators only', async () => {
+      const id = (await (await call('PUT', documents(audited), { text: 'gone' })).json()).insertedIds[0] as string
+      await call('DELETE', `${documents(audited)}/${id}`)
+      await records(audited, 2, { documentId: new ObjectId(id) })
+      expect((await as(readerToken, 'GET', `${documents(audited)}/${id}/history`)).status).toBe(404)
+      expect((await (await as(token, 'GET', `${documents(audited)}/${id}/history`)).json()).map((entry: { operation: string }) => entry.operation)).toEqual(['softDelete', 'insert'])
+    })
+
+    it('answers the history of a collection to its administrators, with since and operation', async () => {
+      expect((await as(readerToken, 'GET', `/mongodb/collections/${audited}/history`)).status).toBe(403)
+      const all = await (await as(token, 'GET', `/mongodb/collections/${audited}/history?operation=softDelete`)).json()
+      expect(all.length).toBeGreaterThanOrEqual(2)
+      expect(all.every((entry: { operation: string }) => entry.operation === 'softDelete')).toBe(true)
+      const future = await (await as(token, 'GET', `/mongodb/collections/${audited}/history?since=2999-01-01`)).json()
+      expect(future).toEqual([])
+      expect((await as(token, 'GET', `/mongodb/collections/${audited}/history?since=yesterday`)).status).toBe(400)
+    })
+
+    it('answers 404 with the hint to the flag for a collection without audit', async () => {
+      const response = await as(token, 'GET', `${documents(plain)}/${new ObjectId().toHexString()}/history`)
+      expect(response.status).toBe(404)
+      expect(response.headers.get('x-error-message')).toBe(`the collection ${plain} has no audit (declare it with audit: true)`)
+    })
   })
 })

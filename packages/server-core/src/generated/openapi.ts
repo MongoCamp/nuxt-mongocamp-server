@@ -1172,6 +1172,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mongodb/collections/{collectionName}/documents/{documentId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * History of a Document
+         * @description The audit records of a document of a collection declared with audit, newest first (2.4.0). For users who can read the document; administrators of the collection also get the history of deleted documents. 404 for a collection without audit.
+         */
+        get: operations["getDocumentHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mongodb/collections/{collectionName}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * History of a Collection
+         * @description The audit records of a collection declared with audit, newest first (2.4.0); for the administrators of the collection. 404 for a collection without audit.
+         */
+        get: operations["getCollectionHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mongodb/collections/{collectionName}/index": {
         parameters: {
             query?: never;
@@ -2020,6 +2060,33 @@ export interface components {
              */
             sample: number;
             warnings: string[];
+        };
+        /** AuditEntry */
+        AuditEntry: {
+            collection: string;
+            database: string;
+            /** @description The _id of the document; absent on a summary record. */
+            documentId?: unknown;
+            /** @enum {string} */
+            operation: "insert" | "replace" | "update" | "delete" | "softDelete" | "restore";
+            user: string;
+            /** @description The time (Extended JSON date). */
+            at: {
+                [key: string]: unknown;
+            };
+            before?: {
+                [key: string]: unknown;
+            };
+            after?: {
+                [key: string]: unknown;
+            };
+            /** @description A write of many documents: count and recorded. */
+            summary?: {
+                [key: string]: unknown;
+            };
+            expiresAt?: {
+                [key: string]: unknown;
+            };
         };
         /** SchemaAnalysis */
         SchemaAnalysis: {
@@ -6618,6 +6685,130 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpdateResponse"];
+                };
+            };
+            /** @description Invalid value for: body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    getDocumentHistory: {
+        parameters: {
+            query?: {
+                rowsPerPage?: number;
+                page?: number;
+                /** @description relaxed (default), canonical or plain, as for the documents. */
+                extendedJson?: "relaxed" | "canonical" | "plain";
+            };
+            header?: never;
+            path: {
+                /** @description The name of your MongoDb Collection */
+                collectionName: string;
+                /** @description DocumentId of the history */
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntry"][];
+                };
+            };
+            /** @description Invalid value for: body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    getCollectionHistory: {
+        parameters: {
+            query?: {
+                /** @description Only records from this time on (ISO date or time). */
+                since?: string;
+                /** @description Only records of this operation. */
+                operation?: "insert" | "replace" | "update" | "delete" | "softDelete" | "restore";
+                rowsPerPage?: number;
+                page?: number;
+                /** @description relaxed (default), canonical or plain, as for the documents. */
+                extendedJson?: "relaxed" | "canonical" | "plain";
+            };
+            header?: never;
+            path: {
+                /** @description The name of your MongoDb Collection */
+                collectionName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntry"][];
                 };
             };
             /** @description Invalid value for: body */

@@ -31,6 +31,7 @@ const documentApi = {
   update: vi.fn(),
   updateDocumentPartial: vi.fn(),
   _delete: vi.fn(),
+  getDocumentHistory: vi.fn(),
 }
 
 vi.mock('#app', () => ({
@@ -117,6 +118,20 @@ describe('useMongocampCollection', () => {
     documentApi.listDocumentsRaw.mockRejectedValueOnce(errorResponse(403, { code: 4031, msg: 'no grant', additionalInfo: '' }))
     await pages.load()
     expect(pages.error.value).toMatchObject({ status: 403, message: 'no grant' })
+  })
+})
+
+describe('history', () => {
+  it('decodes the audit records of a document, before and after typed as the document', async () => {
+    documentApi.getDocumentHistory.mockResolvedValue([
+      { operation: 'update', user: 'eve', at: { $date: '2026-06-06T00:00:00Z' }, documentId: { $oid: id.toHexString() }, before: wire, after: { ...wire, qty: 3 } },
+    ])
+    const history = await useMongocampCollection('test_orders').history(id, { rowsPerPage: 5 })
+    expect(documentApi.getDocumentHistory).toHaveBeenCalledWith({ collectionName: 'test_orders', documentId: id.toHexString(), page: 1, rowsPerPage: 5 })
+    expect(history[0]!.at).toEqual(new Date('2026-06-06T00:00:00Z'))
+    expect(history[0]!.after!.createdAt).toBeInstanceOf(Date)
+    expect(history[0]!.after!.qty).toBe(3)
+    expectTypeOf(history[0]!.before).toEqualTypeOf<TestOrder | undefined>()
   })
 })
 

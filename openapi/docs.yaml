@@ -5529,6 +5529,193 @@ paths:
       - httpAuth: []
       - httpAuth1: []
       - apiKeyAuth: []
+  /mongodb/collections/{collectionName}/documents/{documentId}/history:
+    get:
+      tags:
+      - Document
+      summary: History of a Document
+      description: 'The audit records of a document of a collection declared with audit, newest first (2.4.0). For users who can read the document; administrators of the collection also get the history of deleted documents. 404 for a collection without audit.'
+      operationId: getDocumentHistory
+      parameters:
+      - name: collectionName
+        in: path
+        description: The name of your MongoDb Collection
+        required: true
+        schema:
+          type: string
+      - name: documentId
+        in: path
+        description: DocumentId of the history
+        required: true
+        schema:
+          type: string
+      - name: rowsPerPage
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: extendedJson
+        in: query
+        description: relaxed (default), canonical or plain, as for the documents.
+        required: false
+        schema:
+          type: string
+          enum:
+          - relaxed
+          - canonical
+          - plain
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuditEntry'
+        '400':
+          description: 'Invalid value for: body'
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
+  /mongodb/collections/{collectionName}/history:
+    get:
+      tags:
+      - Collection
+      summary: History of a Collection
+      description: 'The audit records of a collection declared with audit, newest first (2.4.0); for the administrators of the collection. 404 for a collection without audit.'
+      operationId: getCollectionHistory
+      parameters:
+      - name: collectionName
+        in: path
+        description: The name of your MongoDb Collection
+        required: true
+        schema:
+          type: string
+      - name: since
+        in: query
+        description: Only records from this time on (ISO date or time).
+        required: false
+        schema:
+          type: string
+      - name: operation
+        in: query
+        description: Only records of this operation.
+        required: false
+        schema:
+          type: string
+          enum:
+          - insert
+          - replace
+          - update
+          - delete
+          - softDelete
+          - restore
+      - name: rowsPerPage
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: extendedJson
+        in: query
+        description: relaxed (default), canonical or plain, as for the documents.
+        required: false
+        schema:
+          type: string
+          enum:
+          - relaxed
+          - canonical
+          - plain
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuditEntry'
+        '400':
+          description: 'Invalid value for: body'
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
   /mongodb/collections/{collectionName}/index:
     get:
       tags:
@@ -7750,6 +7937,50 @@ components:
           type: array
           items:
             type: string
+    AuditEntry:
+      title: AuditEntry
+      type: object
+      required:
+      - collection
+      - database
+      - operation
+      - user
+      - at
+      properties:
+        collection:
+          type: string
+        database:
+          type: string
+        documentId:
+          description: The _id of the document; absent on a summary record.
+        operation:
+          type: string
+          enum:
+          - insert
+          - replace
+          - update
+          - delete
+          - softDelete
+          - restore
+        user:
+          type: string
+        at:
+          type: object
+          additionalProperties: true
+          description: The time (Extended JSON date).
+        before:
+          type: object
+          additionalProperties: true
+        after:
+          type: object
+          additionalProperties: true
+        summary:
+          type: object
+          additionalProperties: true
+          description: 'A write of many documents: count and recorded.'
+        expiresAt:
+          type: object
+          additionalProperties: true
     SchemaAnalysis:
       title: SchemaAnalysis
       type: object

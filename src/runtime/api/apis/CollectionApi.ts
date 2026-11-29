@@ -14,6 +14,11 @@
 
 import * as runtime from '../runtime';
 import {
+    type AuditEntry,
+    AuditEntryFromJSON,
+    AuditEntryToJSON,
+} from '../models/AuditEntry';
+import {
     type CollectionOptions,
     CollectionOptionsFromJSON,
     CollectionOptionsToJSON,
@@ -208,6 +213,33 @@ export interface GetCollectionFieldsRequest {
      * Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates.
      */
     sampleSize?: number;
+}
+
+export interface GetCollectionHistoryRequest {
+    /**
+     * The name of your MongoDb Collection
+     */
+    collectionName: string;
+    /**
+     * Only records from this time on (ISO date or time).
+     */
+    since?: string;
+    /**
+     * Only records of this operation.
+     */
+    operation?: GetCollectionHistoryOperationEnum;
+    /**
+     * 
+     */
+    rowsPerPage?: number;
+    /**
+     * 
+     */
+    page?: number;
+    /**
+     * relaxed (default), canonical or plain, as for the documents.
+     */
+    extendedJson?: GetCollectionHistoryExtendedJsonEnum;
 }
 
 export interface GetCollectionInformationRequest {
@@ -855,6 +887,88 @@ export class CollectionApi extends runtime.BaseAPI {
      */
     async getCollectionFields(requestParameters: GetCollectionFieldsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<string>> {
         const response = await this.getCollectionFieldsRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for getCollectionHistory without sending the request
+     */
+    async getCollectionHistoryRequestOpts(requestParameters: GetCollectionHistoryRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['collectionName'] == null) {
+            throw new runtime.RequiredError(
+                'collectionName',
+                'Required parameter "collectionName" was null or undefined when calling getCollectionHistory().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        if (requestParameters['since'] != null) {
+            queryParameters['since'] = requestParameters['since'];
+        }
+
+        if (requestParameters['operation'] != null) {
+            queryParameters['operation'] = requestParameters['operation'];
+        }
+
+        if (requestParameters['rowsPerPage'] != null) {
+            queryParameters['rowsPerPage'] = requestParameters['rowsPerPage'];
+        }
+
+        if (requestParameters['page'] != null) {
+            queryParameters['page'] = requestParameters['page'];
+        }
+
+        if (requestParameters['extendedJson'] != null) {
+            queryParameters['extendedJson'] = requestParameters['extendedJson'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/mongodb/collections/{collectionName}/history`;
+        urlPath = urlPath.replace('{collectionName}', encodeURIComponent(String(requestParameters['collectionName'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * The audit records of a collection declared with audit, newest first (2.4.0); for the administrators of the collection. 404 for a collection without audit.
+     * History of a Collection
+     */
+    async getCollectionHistoryRaw(requestParameters: GetCollectionHistoryRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<AuditEntry>>> {
+        const requestOptions = await this.getCollectionHistoryRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(AuditEntryFromJSON));
+    }
+
+    /**
+     * The audit records of a collection declared with audit, newest first (2.4.0); for the administrators of the collection. 404 for a collection without audit.
+     * History of a Collection
+     */
+    async getCollectionHistory(requestParameters: GetCollectionHistoryRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<AuditEntry>> {
+        const response = await this.getCollectionHistoryRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -1628,3 +1742,24 @@ export const DistinctExtendedJsonEnum = {
     Plain: 'plain',
 } as const;
 export type DistinctExtendedJsonEnum = typeof DistinctExtendedJsonEnum[keyof typeof DistinctExtendedJsonEnum];
+/**
+ * @export
+ */
+export const GetCollectionHistoryOperationEnum = {
+    Insert: 'insert',
+    Replace: 'replace',
+    Update: 'update',
+    Delete: 'delete',
+    SoftDelete: 'softDelete',
+    Restore: 'restore',
+} as const;
+export type GetCollectionHistoryOperationEnum = typeof GetCollectionHistoryOperationEnum[keyof typeof GetCollectionHistoryOperationEnum];
+/**
+ * @export
+ */
+export const GetCollectionHistoryExtendedJsonEnum = {
+    Relaxed: 'relaxed',
+    Canonical: 'canonical',
+    Plain: 'plain',
+} as const;
+export type GetCollectionHistoryExtendedJsonEnum = typeof GetCollectionHistoryExtendedJsonEnum[keyof typeof GetCollectionHistoryExtendedJsonEnum];

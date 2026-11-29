@@ -41,6 +41,16 @@ export interface CollectionPage<T> {
   countPages?: number
 }
 
+/** One change of a document from the audit records (collections declared with `audit`, 2.4.0); before and after decoded and typed. */
+export interface AuditEntry<T> {
+  operation: 'insert' | 'replace' | 'update' | 'delete' | 'softDelete' | 'restore'
+  user: string
+  at: Date
+  documentId?: unknown
+  before?: T
+  after?: T
+}
+
 /** The id of a document: the text of the path, an `ObjectId` or a document with `_id`. */
 export type DocumentIdentity = string | number | { toHexString: () => string } | { _id: unknown }
 
@@ -59,6 +69,8 @@ export interface TypedCollection<T, I = T> {
   remove: (id: DocumentIdentity) => Promise<DeleteResponse>
   /** The pages of a find as reactive state. */
   paginated: (options?: Omit<CollectionFindOptions, 'page'>) => PaginatedCollection<T>
+  /** The changes of a document, newest first (collections declared with `audit`). */
+  history: (id: DocumentIdentity, options?: { page?: number, rowsPerPage?: number }) => Promise<AuditEntry<T>[]>
 }
 
 export interface PaginatedCollection<T> {
@@ -146,6 +158,10 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
     replace: (id, document) => call(() => documentApi.update({ collectionName: name, documentId: documentId(id), requestBody: toExtendedJson(document) })),
     update: (id, changes) => call(() => documentApi.updateDocumentPartial({ collectionName: name, documentId: documentId(id), requestBody: toExtendedJson(changes) })),
     remove: id => call(() => documentApi._delete({ collectionName: name, documentId: documentId(id) })),
+    history: (id, options = {}) => call(async () => {
+      const records = await documentApi.getDocumentHistory({ collectionName: name, documentId: documentId(id), page: options.page ?? 1, rowsPerPage: options.rowsPerPage ?? defaultRows() })
+      return records.map(record => fromExtendedJson<AuditEntry<Record<string, unknown>>>(record))
+    }),
     paginated: (options = {}) => {
       const state: PaginatedCollection<Record<string, unknown>> = {
         documents: ref([]),

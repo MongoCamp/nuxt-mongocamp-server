@@ -12,6 +12,7 @@ apis/SystemApi.ts
 apis/index.ts
 docs/AdminApi.md
 docs/ApplicationApi.md
+docs/AuditEntry.md
 docs/AuthApi.md
 docs/BucketApi.md
 docs/BucketInformation.md
@@ -92,6 +93,7 @@ docs/UserProfile.md
 docs/ValidationIssue.md
 docs/Version.md
 index.ts
+models/AuditEntry.ts
 models/BucketInformation.ts
 models/Capabilities.ts
 models/CapabilityLimits.ts

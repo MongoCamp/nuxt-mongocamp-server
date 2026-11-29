@@ -1,5 +1,6 @@
 /* tslint:disable */
 /* eslint-disable */
+export * from './AuditEntry';
 export * from './BucketInformation';
 export * from './Capabilities';
 export * from './CapabilityLimits';

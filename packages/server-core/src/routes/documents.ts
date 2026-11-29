@@ -1,11 +1,12 @@
 import type { H3, H3Event } from 'h3'
-import type { Document } from 'mongodb'
+import type { Collection, Document } from 'mongodb'
 import { BSON, MongoBulkWriteError, ObjectId } from 'mongodb'
 import { decodeAny, decodeAnyObject, jsonResponse, parseJsonBody } from '../bson/json'
 import { convertFields, convertIdValue, convertToOperationMap, isPlainObject, pathIdFilter } from '../bson/request'
 import type { ExtendedJsonMode } from '../bson/response'
 import { DefaultExtendedJsonMode, documentToJson, idToString, parseExtendedJsonMode } from '../bson/response'
 import { collectionOf, databaseOf, parseCollectionName } from '../collections/names'
+import { auditCollectionOf } from '../collections/audit'
 import { restoreUpdate } from '../collections/soft-delete'
 import { columnNames } from '../collections/schema'
 import { ConfigKeys } from '../config/definitions'
@@ -489,5 +490,55 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const response = updateResponse(result, id)
     events.publish('document:restore', { user: user.user, collectionName: collection, updateResponse: response, oldValues: old })
     return jsonResponse(response)
+  })
+
+  /** The declaration of an audited collection, 404 with the hint to the flag otherwise. */
+  const auditedOf = (collection: string) => {
+    const declared = context.collections.resolve(context, collection)
+    if (declared?.behaviours.audit === undefined) {
+      throw MongocampError.notFound(`the collection ${collection} has no audit (declare it with audit: true)`)
+    }
+    return declared
+  }
+  const auditPage = async (params: URLSearchParams, filter: Document): Promise<Response> => {
+    const page = await paginatedFind(auditCollectionOf(context) as unknown as Collection, { filter, sort: { at: -1, _id: -1 }, projection: {} }, readPaging(params), extendedJsonMode(params), readCountMode(params))
+    return pageResponse(page)
+  }
+
+  // 2.4.0: the audit records of a document, newest first; for the users who can read the document (administrators also of deleted ones)
+  app.get(`${base}/:documentId/history`, async (event) => {
+    const collection = collectionParam(event)
+    const user = await auth.requireCollection(event.req, collection, 'read')
+    const declared = auditedOf(collection)
+    const params = queryParams(event)
+    const idFilter = pathIdFilter(pathParam(event, 'documentId'))
+    const readable = await collectionOf(database, collection).findOne(await scope(user, collection, idFilter, 'get'), { projection: { _id: 1 } })
+    if (readable === null && !user.canAdministrate(collection)) {
+      throw MongocampError.notFound('could not find document')
+    }
+    const documentId = readable !== null ? readable._id : idFilter._id
+    return auditPage(params, { collection: declared.definition.name, database: declared.databaseName, documentId })
+  })
+
+  // 2.4.0: the audit records of a collection, newest first (administrators of the collection); `since` an ISO time, `operation` one kind
+  app.get('/mongodb/collections/:collectionName/history', async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'administrate')
+    const declared = auditedOf(collection)
+    const params = queryParams(event)
+    const filter: Document = { collection: declared.definition.name, database: declared.databaseName }
+    const since = params.get('since')
+    if (since !== null && since !== '') {
+      const time = new Date(since)
+      if (Number.isNaN(time.getTime())) {
+        throw MongocampError.decodeFailure('query parameter since', 'an ISO date or time')
+      }
+      filter.at = { $gte: time }
+    }
+    const operation = params.get('operation')
+    if (operation !== null && operation !== '') {
+      filter.operation = operation
+    }
+    return auditPage(params, filter)
   })
 }
