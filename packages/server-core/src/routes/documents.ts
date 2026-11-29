@@ -1,16 +1,17 @@
 import type { H3, H3Event } from 'h3'
 import type { Document } from 'mongodb'
-import { MongoBulkWriteError, ObjectId } from 'mongodb'
+import { BSON, MongoBulkWriteError, ObjectId } from 'mongodb'
 import { decodeAny, decodeAnyObject, jsonResponse, parseJsonBody } from '../bson/json'
 import { convertFields, convertIdValue, convertToOperationMap, isPlainObject, pathIdFilter } from '../bson/request'
 import type { ExtendedJsonMode } from '../bson/response'
 import { DefaultExtendedJsonMode, documentToJson, idToString, parseExtendedJsonMode } from '../bson/response'
-import { collectionOf } from '../collections/names'
+import { collectionOf, databaseOf, parseCollectionName } from '../collections/names'
 import { columnNames } from '../collections/schema'
 import { ConfigKeys } from '../config/definitions'
 import type { Schemas } from '../api-types'
 import type { AuthorizedUser } from '../auth/model'
 import type { MongocampContext } from '../context'
+import type { InterceptorBase, InterceptorName, WriteInterceptorPayloads } from '../events/interceptors'
 import { ColumnSample, exportCursor, exportFileName, exportStream, parseExportFormat } from '../documents/export'
 import { importStream } from '../documents/import'
 import type { Page } from '../documents/query'
@@ -116,13 +117,36 @@ interface WriteErrorLike {
   message?: string
 }
 
+/** Whether two `_id` values are the same BSON value (canonical Extended JSON), e.g. the `_id` of a body before and after the interceptors. */
+function sameId(before: unknown, after: unknown): boolean {
+  if (before === after) {
+    return true
+  }
+  if (before === undefined || after === undefined) {
+    return false
+  }
+  return BSON.EJSON.stringify({ id: before }, { relaxed: false }) === BSON.EJSON.stringify({ id: after }, { relaxed: false })
+}
+
 function writeErrorsOf(error: MongoBulkWriteError): WriteErrorLike[] {
   const errors = error.writeErrors as unknown
   return (Array.isArray(errors) ? errors : errors ? [errors] : []) as WriteErrorLike[]
 }
 
 export function registerDocumentRoutes(app: H3, context: MongocampContext): void {
-  const { auth, database, events, config } = context
+  const { auth, database, events, config, interceptors } = context
+
+  /**
+   * Runs the before-hooks of a write (after auth and body decoding, before the old values are read and the write is done) and answers the
+   * payload with their changes. A hook that refuses the write throws, the error is answered by `toErrorResponse`.
+   */
+  const intercept = <N extends InterceptorName>(name: N, user: AuthorizedUser, collection: string, fields: Omit<WriteInterceptorPayloads[N], keyof InterceptorBase>): Promise<WriteInterceptorPayloads[N]> => {
+    if (!interceptors.has(name)) {
+      return Promise.resolve({ user: user.user, collectionName: collection, databaseName: '', ...fields } as WriteInterceptorPayloads[N])
+    }
+    const databaseName = databaseOf(database, parseCollectionName(collection)).databaseName
+    return interceptors.run(name, { user: user.user, collectionName: collection, databaseName, ...fields } as WriteInterceptorPayloads[N])
+  }
 
   /** The documents before a change, read only when a listener waits for them (the Scala server always read them); at most `MaxOldValues`. */
   const oldValues = async (name: 'document:update' | 'document:delete', collection: string, filter: Document): Promise<Record<string, unknown>[]> => {
@@ -210,8 +234,11 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
   app.put(base, async (event) => {
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'write')
-    const document = await readDocumentBody(event)
-    const result = await collectionOf(database, collection).insertOne(document)
+    const { documents } = await intercept('document:beforeInsert', user, collection, { documents: [await readDocumentBody(event)], source: 'insert' })
+    if (documents.length !== 1) {
+      throw new Error(`a document:beforeInsert interceptor left ${documents.length} documents for the insert of one document`)
+    }
+    const result = await collectionOf(database, collection).insertOne(documents[0]!)
     return inserted(user, collection, { wasAcknowledged: result.acknowledged, insertedIds: [idToString(result.insertedId)] })
   })
 
@@ -230,7 +257,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
   app.delete(`${base}/:documentId`, async (event) => {
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'write')
-    const filter = pathIdFilter(pathParam(event, 'documentId'))
+    const { filter } = await intercept('document:beforeDelete', user, collection, { filter: pathIdFilter(pathParam(event, 'documentId')), many: false })
     const old = await oldValues('document:delete', collection, filter)
     const result = await collectionOf(database, collection).deleteOne(filter)
     requireMatched(result.deletedCount)
@@ -241,9 +268,16 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'write')
     const id = pathParam(event, 'documentId')
-    const document = await readDocumentBody(event)
-    const old = await oldValues('document:update', collection, pathIdFilter(id))
-    const result = await collectionOf(database, collection).replaceOne(pathIdFilter(id), document)
+    const body = await readDocumentBody(event)
+    // the hooks change the body in place: its id is taken before
+    const bodyId = body._id
+    const { filter, document } = await intercept('document:beforeReplace', user, collection, { filter: pathIdFilter(id), document: body })
+    // the id of the path decides which document is replaced, an interceptor must not change the id of the stored document
+    if (!sameId(bodyId, document._id)) {
+      throw MongocampError.badRequest('an interceptor must not change the _id of a replaced document')
+    }
+    const old = await oldValues('document:update', collection, filter)
+    const result = await collectionOf(database, collection).replaceOne(filter, document)
     requireMatched(result.matchedCount)
     return updated(user, collection, updateResponse(result, id), old.slice(0, 1))
   })
@@ -252,9 +286,9 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'write')
     const id = pathParam(event, 'documentId')
-    const update = convertToOperationMap(await readDocumentBody(event))
-    const old = await oldValues('document:update', collection, pathIdFilter(id))
-    const result = await collectionOf(database, collection).updateOne(pathIdFilter(id), update)
+    const { filter, update } = await intercept('document:beforeUpdate', user, collection, { filter: pathIdFilter(id), update: convertToOperationMap(await readDocumentBody(event)), many: false })
+    const old = await oldValues('document:update', collection, filter)
+    const result = await collectionOf(database, collection).updateOne(filter, update)
     requireMatched(result.matchedCount)
     return updated(user, collection, updateResponse(result, id), old.slice(0, 1))
   })
