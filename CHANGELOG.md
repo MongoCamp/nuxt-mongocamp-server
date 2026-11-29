@@ -1,6 +1,56 @@
 # Changelog
 
 
+## v2.0.0
+
+[compare changes](https://github.com/MongoCamp/mongocamp-nuxt/compare/v1.10.0...v2.0.0)
+
+### 🚀 Enhancements
+
+- **server-core:** Cursor paging for document and file lists ([579220e](https://github.com/MongoCamp/mongocamp-nuxt/commit/579220e))
+- ⚠️  OpenAPI spec 2.0.0 and the 2.0.0 pre-release line ([5cf886d](https://github.com/MongoCamp/mongocamp-nuxt/commit/5cf886d))
+- **server-core:** ⚠️  Lucene filters follow Lucene's boolean rules ([558c66c](https://github.com/MongoCamp/mongocamp-nuxt/commit/558c66c))
+- **server-core:** ⚠️  Type Lucene values as users expect, empty filter matches all ([942452d](https://github.com/MongoCamp/mongocamp-nuxt/commit/942452d))
+- **server-core:** ⚠️  Case-sensitive Lucene wildcards that use indexes ([a448724](https://github.com/MongoCamp/mongocamp-nuxt/commit/a448724))
+- **server-core:** ⚠️  Dates without offset in filters are UTC ([1e7a5ae](https://github.com/MongoCamp/mongocamp-nuxt/commit/1e7a5ae))
+- ⚠️  Relaxed Extended JSON as the default document format ([2b88947](https://github.com/MongoCamp/mongocamp-nuxt/commit/2b88947))
+- **server-core:** ⚠️  Answer missing resources with 404 ([fd36bb7](https://github.com/MongoCamp/mongocamp-nuxt/commit/fd36bb7))
+- **server-core:** ⚠️  An aborted import stores nothing ([59ca37a](https://github.com/MongoCamp/mongocamp-nuxt/commit/59ca37a))
+- **server-core:** ⚠️  Valid JSON schemas and sampled schema analysis ([e112982](https://github.com/MongoCamp/mongocamp-nuxt/commit/e112982))
+- **server-core:** ⚠️  Salted scrypt password hashes, upgraded at login ([9c45d70](https://github.com/MongoCamp/mongocamp-nuxt/commit/9c45d70))
+- **server-core:** ⚠️  Remove the Scala legacy paths ([054727b](https://github.com/MongoCamp/mongocamp-nuxt/commit/054727b))
+
+### 🔥 Performance
+
+- **server-core:** Look up api keys through a partial unique index ([7952c3b](https://github.com/MongoCamp/mongocamp-nuxt/commit/7952c3b))
+- **server-core:** Count paged results in parallel and let clients skip the count ([a7a1fdc](https://github.com/MongoCamp/mongocamp-nuxt/commit/a7a1fdc))
+
+### 🩹 Fixes
+
+- **playground:** Create the administrator of .env in the embedded database ([8507cbc](https://github.com/MongoCamp/mongocamp-nuxt/commit/8507cbc))
+
+### 📖 Documentation
+
+- Migration guide to 2.0 ([282e1aa](https://github.com/MongoCamp/mongocamp-nuxt/commit/282e1aa))
+
+#### ⚠️ Breaking Changes
+
+- ⚠️  OpenAPI spec 2.0.0 and the 2.0.0 pre-release line ([5cf886d](https://github.com/MongoCamp/mongocamp-nuxt/commit/5cf886d))
+- **server-core:** ⚠️  Lucene filters follow Lucene's boolean rules ([558c66c](https://github.com/MongoCamp/mongocamp-nuxt/commit/558c66c))
+- **server-core:** ⚠️  Type Lucene values as users expect, empty filter matches all ([942452d](https://github.com/MongoCamp/mongocamp-nuxt/commit/942452d))
+- **server-core:** ⚠️  Case-sensitive Lucene wildcards that use indexes ([a448724](https://github.com/MongoCamp/mongocamp-nuxt/commit/a448724))
+- **server-core:** ⚠️  Dates without offset in filters are UTC ([1e7a5ae](https://github.com/MongoCamp/mongocamp-nuxt/commit/1e7a5ae))
+- ⚠️  Relaxed Extended JSON as the default document format ([2b88947](https://github.com/MongoCamp/mongocamp-nuxt/commit/2b88947))
+- **server-core:** ⚠️  Answer missing resources with 404 ([fd36bb7](https://github.com/MongoCamp/mongocamp-nuxt/commit/fd36bb7))
+- **server-core:** ⚠️  An aborted import stores nothing ([59ca37a](https://github.com/MongoCamp/mongocamp-nuxt/commit/59ca37a))
+- **server-core:** ⚠️  Valid JSON schemas and sampled schema analysis ([e112982](https://github.com/MongoCamp/mongocamp-nuxt/commit/e112982))
+- **server-core:** ⚠️  Salted scrypt password hashes, upgraded at login ([9c45d70](https://github.com/MongoCamp/mongocamp-nuxt/commit/9c45d70))
+- **server-core:** ⚠️  Remove the Scala legacy paths ([054727b](https://github.com/MongoCamp/mongocamp-nuxt/commit/054727b))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v1.10.0
 
 [compare changes](https://github.com/MongoCamp/mongocamp-nuxt/compare/v1.9.2...v1.10.0)
