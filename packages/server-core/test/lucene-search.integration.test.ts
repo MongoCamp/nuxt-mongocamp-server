@@ -53,8 +53,12 @@ describe('searches on the people of the driver (LuceneSearchSuite)', () => {
   })
 
   it('searches with an extended query', async () => {
-    const search = await find('(favoriteFruit:"apple" AND age:"25") OR name:*Cecile* AND -active:false AND 123', 'id')
-    expect(search.map(person => [person.name, person.age])).toEqual([['Terra Salinas', 25]])
+    // `(fruit AND age) +name:*Cecile* -active:false +id:123`: the group is optional next to the required clauses (2.0.0: the driver
+    // read it as `(group OR name) AND ...` and found Terra Salinas, who matches the group only)
+    expect(await find('(favoriteFruit:"apple" AND age:"25") OR name:*Cecile* AND -active:false AND 123', 'id')).toEqual([])
+    const terra = await find('(favoriteFruit:"apple" AND age:"25") OR (name:*Cecile* AND -active:false AND 123)', 'id')
+    expect(terra.map(person => [person.name, person.age])).toContainEqual(['Terra Salinas', 25])
+    expect(terra.every(person => (person.favoriteFruit === 'apple' && person.age === 25) || String(person.name).includes('Cecile'))).toBe(true)
   })
 
   it('filters numbers between two values', async () => {
@@ -280,12 +284,11 @@ function luceneMatches(query: LuceneQuery, value: string): boolean {
       const must = query.clauses.filter(clause => clause.occur === 'MUST')
       const should = query.clauses.filter(clause => clause.occur === 'SHOULD')
       const mustNot = query.clauses.filter(clause => clause.occur === 'MUST_NOT')
-      if (must.length === 0 && should.length === 0) {
-        return false
-      }
+      // a group of prohibited clauses only matches everything except them (the rule of the converter, like Elasticsearch and Solr;
+      // Lucene itself matches nothing)
       return must.every(clause => luceneMatches(clause.query, value))
         && !mustNot.some(clause => luceneMatches(clause.query, value))
-        && (must.length > 0 || should.some(clause => luceneMatches(clause.query, value)))
+        && (must.length > 0 || should.length === 0 || should.some(clause => luceneMatches(clause.query, value)))
     }
     case 'term':
       return (query.text.includes('*') ? query.text.replace(/\\(.)/g, '$1') : query.text) === value
@@ -342,7 +345,12 @@ describe('same result as Lucene (LuceneConformanceSuite)', () => {
     String.raw`value:d\\temp\\`, String.raw`value:\(1\+1\)\:2`, String.raw`value:a\[b\]c`, String.raw`value:a\{b\}c`, String.raw`value:a\^b`,
     String.raw`value:a\|\|b`, String.raw`value:a\&\&b`, String.raw`value:a\/b`, String.raw`value:a\~b`, String.raw`value:a\!b`, String.raw`value:a\"b`,
     String.raw`value:a\:b`, String.raw`value:a\ b`, String.raw`value:café`, String.raw`value:100`, String.raw`value:\+15551234`, String.raw`value:a-b-c`,
-    String.raw`value:mary\-jane* AND value:*smith`, String.raw`value:*\+1555* OR value:100\*`]
+    String.raw`value:mary\-jane* AND value:*smith`, String.raw`value:*\+1555* OR value:100\*`,
+    // boolean rules (2.0.0): optional clauses next to required ones, prohibited groups, prohibited clauses only
+    String.raw`value:a* AND value:*b OR value:x`, String.raw`value:x OR value:a* AND value:*b`, String.raw`value:a* AND -value:ab`,
+    String.raw`-(value:a* AND value:*b)`, String.raw`-(value:a* OR value:x)`, String.raw`value:x value:ab -value:ab`, String.raw`-value:a*`,
+    String.raw`(value:a* OR value:x) AND -value:a?b`, String.raw`value:a* -(value:*b value:*c)`, String.raw`+value:100 (value:x value:ab)`,
+    String.raw`(value:a* AND value:*b) OR (value:mary* AND -value:*smith)`, String.raw`value:a* AND (value:*b OR value:*c) AND NOT value:a\+b*`]
   let collection: Collection
 
   beforeAll(async () => {
@@ -403,9 +411,9 @@ describe('filter parameter of the server on documents', () => {
     expect(await ids('n:(10 OR 20)')).toEqual(['1', '2', '3', '4'])
   })
 
-  it('keeps the known results of the driver for a negated AND group and number wildcards', async () => {
-    // the driver negates every term of the group ($nor), the server pins this (correct would be 2,3,4,5,6)
-    expect(await ids('-(n:10 AND city:a)')).toEqual(['4', '5', '6'])
+  it('negates an AND group as a whole and keeps the results for number wildcards', async () => {
+    // 2.0.0: "not both" (the driver negated every term of the group and gave 4, 5, 6)
+    expect(await ids('-(n:10 AND city:a)')).toEqual(['2', '3', '4', '5', '6'])
     // a regular expression does not match numbers
     expect(await ids('n:1*')).toEqual([])
     expect(await ids('n:2?')).toEqual([])

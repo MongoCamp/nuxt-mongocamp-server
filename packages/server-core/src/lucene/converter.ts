@@ -3,9 +3,12 @@ import { LuceneQueryError } from './query'
 import { convertTermValue } from './values'
 
 /**
- * A Lucene query as MongoDB filter, ported from `LuceneQueryConverter.scala` of the Scala driver with its results (also where they
- * are surprising, e.g. a negated AND group becomes `$nor` of the terms; the server pins these results in its tests).
+ * A Lucene query as MongoDB filter (from `LuceneQueryConverter.scala` of the Scala driver, with Lucene's boolean rules since 2.0.0).
  *
+ * - a group matches its required clauses (MUST) and none of its prohibited ones (MUST_NOT); its optional clauses (SHOULD) only count
+ *   without a required clause, then one of them has to match, as in Lucene
+ * - a group of prohibited clauses only matches every document except them (like Elasticsearch and Solr, Lucene itself matches nothing)
+ * - a prohibited group is negated as a whole: `-(a AND b)` is "not both", `$nor` of the group
  * - terms are `$eq` / `$ne` with the converted value (number, boolean, date or text)
  * - wildcards and prefixes are anchored, case-insensitive regular expressions that match line breaks (`$options: "is"`)
  * - ranges are `$gte`/`$gt`/`$lte`/`$lt`, `[* TO *]`, `field:*` and `_exists_:field` are `$exists`
@@ -27,8 +30,7 @@ function searchMap(query: LuceneQuery, negated: boolean, both: boolean): Filter 
   const result: Filter = {}
   switch (query.type) {
     case 'boolean':
-      appendBoolean(result, query, both, negated)
-      break
+      return negated ? negate(booleanFilter(query, both)) : booleanFilter(query, both)
     case 'range':
       appendRange(negated, result, query, both)
       break
@@ -42,8 +44,8 @@ function searchMap(query: LuceneQuery, negated: boolean, both: boolean): Filter 
       appendWildcard(negated, result, query.field, query.text)
       break
     case 'matchAll':
-      // matches every document, no filter needed
-      break
+      // matches every document, no filter needed; negated it matches none
+      return negated ? MatchNothing : result
     case 'exists':
       result[query.field] = { $exists: !negated }
       break
@@ -53,28 +55,33 @@ function searchMap(query: LuceneQuery, negated: boolean, both: boolean): Filter 
   return result
 }
 
-function appendBoolean(result: Filter, query: Extract<LuceneQuery, { type: 'boolean' }>, both: boolean, negate: boolean): void {
-  const listOfAnd: Filter[] = []
-  const listOfOr: Filter[] = []
-  let nextTypeAnd = true
-  for (const clause of query.clauses) {
-    const queryMap = searchMap(clause.query, clause.occur === 'MUST_NOT', both)
-    // MUST and MUST_NOT are "and", SHOULD is "or"; a clause after an "or" clause goes to the "or" list
-    const thisTypeAnd = clause.occur !== 'SHOULD'
-    if (nextTypeAnd && thisTypeAnd) {
-      listOfAnd.push(queryMap)
-    }
-    else {
-      listOfOr.push(queryMap)
-    }
-    nextTypeAnd = thisTypeAnd
+/** A filter that no document matches (every document has an `_id`). */
+const MatchNothing: Filter = { _id: { $exists: false } }
+
+/** Not the filter: `$nor` of it; "not any of" for an `$or` keeps its list (`$nor` of the alternatives). */
+function negate(filter: Filter): Filter {
+  const keys = Object.keys(filter)
+  if (keys.length === 0) {
+    return MatchNothing
   }
-  if (listOfAnd.length > 0) {
-    result[negate ? '$nor' : '$and'] = listOfAnd
+  if (keys.length === 1 && keys[0] === '$or') {
+    return { $nor: filter.$or }
   }
-  if (listOfOr.length > 0) {
-    result[negate ? '$nor' : '$or'] = listOfOr
+  return { $nor: [filter] }
+}
+
+/** A group with Lucene's rules (`BooleanQuery` with `Occur`): all MUST, no MUST_NOT, one SHOULD only when there is no MUST. */
+function booleanFilter(query: Extract<LuceneQuery, { type: 'boolean' }>, both: boolean): Filter {
+  const must = query.clauses.filter(clause => clause.occur === 'MUST').map(clause => searchMap(clause.query, false, both))
+  const mustNot = query.clauses.filter(clause => clause.occur === 'MUST_NOT').map(clause => searchMap(clause.query, true, both))
+  const should = query.clauses.filter(clause => clause.occur === 'SHOULD').map(clause => searchMap(clause.query, false, both))
+  const parts = [...must, ...mustNot]
+  if (must.length === 0 && should.length > 0) {
+    // an optional clause without a condition (`{}`, e.g. `*:*`) makes the alternatives match every document
+    parts.unshift(should.some(filter => Object.keys(filter).length === 0) ? {} : should.length === 1 ? should[0]! : { $or: should })
   }
+  const conditions = parts.filter(filter => Object.keys(filter).length > 0)
+  return conditions.length === 0 ? {} : conditions.length === 1 ? conditions[0]! : { $and: conditions }
 }
 
 function appendRange(negated: boolean, result: Filter, query: Extract<LuceneQuery, { type: 'range' }>, both: boolean): void {

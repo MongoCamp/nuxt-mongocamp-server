@@ -50,7 +50,7 @@ describe('Lucene query converter', () => {
     assertQuery('john.doe@example.com', '{"email": {"$eq": "john.doe@example.com"}}', 'email')
     assertQuery('email:john+tag@example.com', '{"email": {"$eq": "john+tag@example.com"}}')
     assertQuery('email:john\\+tag@example.com', '{"email": {"$eq": "john+tag@example.com"}}')
-    assertQuery('-email:john.doe@example.com', '{"$and": [{"email": {"$ne": "john.doe@example.com"}}]}')
+    assertQuery('-email:john.doe@example.com', '{"email": {"$ne": "john.doe@example.com"}}')
     assertQuery('email:\'john.doe@example.com\'', '{"email": {"$eq": "john.doe@example.com"}}')
     assertQuery('email:o\'brien@example.com', '{"email": {"$eq": "o\'brien@example.com"}}')
   })
@@ -59,7 +59,7 @@ describe('Lucene query converter', () => {
     assertQuery('email:*@example.com', '{"email": {"$regex": "^(.*?)@example\\\\.com$", "$options": "is"}}')
     assertQuery('email:*john+tag@example.com', '{"email": {"$regex": "^(.*?)john\\\\+tag@example\\\\.com$", "$options": "is"}}')
     assertQuery('email:john?doe@*.com', '{"email": {"$regex": "^john.doe@(.*?)\\\\.com$", "$options": "is"}}')
-    assertQuery('-email:*@example.com', '{"$and": [{"email": {"$not": {"$regex": "^(.*?)@example\\\\.com$", "$options": "is"}}}]}')
+    assertQuery('-email:*@example.com', '{"email": {"$not": {"$regex": "^(.*?)@example\\\\.com$", "$options": "is"}}}')
   })
 
   it('lets a wildcard query match the whole value', () => {
@@ -86,7 +86,7 @@ describe('Lucene query converter', () => {
     assertQuery('name:"a.b c+d (e)"', '{"name": {"$eq": "a.b c+d (e)"}}')
     assertQuery('name:"\'Hallo Welt\'"', '{"name": {"$eq": "\'Hallo Welt\'"}}')
     assertQuery('name:"Hallo Welt"~2', '{"name": {"$eq": "Hallo Welt"}}')
-    assertQuery('-name:"Hallo Welt"', '{"$and": [{"name": {"$ne": "Hallo Welt"}}]}')
+    assertQuery('-name:"Hallo Welt"', '{"name": {"$ne": "Hallo Welt"}}')
     assertQuery('name:("Hallo Welt" OR "Hello World")', '{"$or": [{"name": {"$eq": "Hallo Welt"}}, {"name": {"$eq": "Hello World"}}]}')
   })
 
@@ -95,7 +95,7 @@ describe('Lucene query converter', () => {
     assertQuery('name:"Latasha *millan"', '{"name": {"$regex": "^Latasha (.*?)millan$", "$options": "is"}}')
     assertQuery('name:"a.b *"', '{"name": {"$regex": "^a\\\\.b (.*?)$", "$options": "is"}}')
     assertQuery('name:"Latasha*millan"', '{"name": {"$regex": "^Latasha(.*?)millan$", "$options": "is"}}')
-    assertQuery('-name:"Latasha*millan"', '{"$and": [{"name": {"$not": {"$regex": "^Latasha(.*?)millan$", "$options": "is"}}}]}')
+    assertQuery('-name:"Latasha*millan"', '{"name": {"$not": {"$regex": "^Latasha(.*?)millan$", "$options": "is"}}}')
   })
 
   it('keeps the offset of a date', () => {
@@ -157,7 +157,7 @@ describe('Lucene query converter', () => {
     assertQuery('n:[* TO 5}', '{"n": {"$lt": 5}}')
     assertQuery('n:[5 TO 50]', '{"n": {"$gte": 5, "$lte": 50}}')
     assertQuery('n:{5 TO 50}', '{"n": {"$gt": 5, "$lt": 50}}')
-    assertQuery('-n:[5 TO *]', '{"$and": [{"n": {"$not": {"$gte": 5}}}]}')
+    assertQuery('-n:[5 TO *]', '{"n": {"$not": {"$gte": 5}}}')
     assertQuery('d:[2018-01-01T00:00:00Z TO *]', '{"d": {"$gte": {"$date": "2018-01-01T00:00:00Z"}}}')
     assertQuery('d:[* TO 2018-01-01T00:00:00Z]', '{"d": {"$lte": {"$date": "2018-01-01T00:00:00Z"}}}')
     assertQuery('n:[* TO *]', '{"n": {"$exists": true}}')
@@ -169,7 +169,7 @@ describe('Lucene query converter', () => {
     assertQuery('n:<=5', '{"n": {"$lte": 5}}')
     assertQuery('n:<5', '{"n": {"$lt": 5}}')
     assertQuery('n:>=2.5', '{"n": {"$gte": 2.5}}')
-    assertQuery('-n:>=5', '{"$and": [{"n": {"$not": {"$gte": 5}}}]}')
+    assertQuery('-n:>=5', '{"n": {"$not": {"$gte": 5}}}')
     assertQuery('n:>=5 AND n:<10', '{"$and": [{"n": {"$gte": 5}}, {"n": {"$lt": 10}}]}')
     assertQuery('d:>=2018-01-01T00\\:00\\:00Z', '{"d": {"$gte": {"$date": "2018-01-01T00:00:00Z"}}}')
     // quoted values are exact values
@@ -178,13 +178,13 @@ describe('Lucene query converter', () => {
 
   it('converts exists', () => {
     assertQuery('_exists_:opt', '{"opt": {"$exists": true}}')
-    assertQuery('-_exists_:opt', '{"$and": [{"opt": {"$exists": false}}]}')
-    assertQuery('NOT _exists_:opt', '{"$and": [{"opt": {"$exists": false}}]}')
+    assertQuery('-_exists_:opt', '{"opt": {"$exists": false}}')
+    assertQuery('NOT _exists_:opt', '{"opt": {"$exists": false}}')
     assertQuery('_exists_:opt AND a:b', '{"$and": [{"opt": {"$exists": true}}, {"a": {"$eq": "b"}}]}')
     assertQuery('n:*', '{"n": {"$exists": true}}')
     assertQuery('_id:*', '{"_id": {"$exists": true}}')
     assertQuery('name:*', '{"name": {"$exists": true}}')
-    assertQuery('-n:*', '{"$and": [{"n": {"$exists": false}}]}')
+    assertQuery('-n:*', '{"n": {"$exists": false}}')
   })
 
   it('matches all documents', () => {
@@ -198,10 +198,13 @@ describe('Lucene query converter', () => {
   })
 
   // from the search suites: the filters of the boolean combinations
-  it('negates values in braces with $nor (mongodb-driver LuceneSearchSuite)', () => {
-    const expected = '{"$and": [{"$nor": [{"fieldName": {"$eq": "value1"}}, {"fieldName": {"$eq": "value2"}}, {"fieldName": {"$eq": "value2"}}]}]}'
-    assertQuery('NOT fieldName:(\'value1\' OR \'value2\' OR \'value2\')', expected, 'ube')
-    assertQuery('NOT fieldName:(\'value1\' AND \'value2\' AND \'value2\')', expected, 'ube')
+  it('negates a group as a whole (2.0.0: the driver negated every term of an AND group)', () => {
+    // not any of the alternatives: $nor of them
+    assertQuery('NOT fieldName:(\'value1\' OR \'value2\' OR \'value2\')', '{"$nor": [{"fieldName": {"$eq": "value1"}}, {"fieldName": {"$eq": "value2"}}, {"fieldName": {"$eq": "value2"}}]}', 'ube')
+    // not all of them: $nor of the group
+    assertQuery('NOT fieldName:(\'value1\' AND \'value2\' AND \'value2\')', '{"$nor": [{"$and": [{"fieldName": {"$eq": "value1"}}, {"fieldName": {"$eq": "value2"}}, {"fieldName": {"$eq": "value2"}}]}]}', 'ube')
+    assertQuery('-(a:1 AND b:2) c:3', '{"$and": [{"c": {"$eq": 3}}, {"$nor": [{"$and": [{"a": {"$eq": 1}}, {"b": {"$eq": 2}}]}]}]}')
+    assertQuery('-(a:1 -b:2)', '{"$nor": [{"$and": [{"a": {"$eq": 1}}, {"b": {"$ne": 2}}]}]}')
   })
 
   it('converts values to numbers, booleans and dates only in the form the JVM writes them', () => {
@@ -218,7 +221,20 @@ describe('Lucene query converter', () => {
 
   it('combines clauses like the classic query parser', () => {
     assertQuery('a:1 b:2', '{"$or": [{"a": {"$eq": 1}}, {"b": {"$eq": 2}}]}')
-    assertQuery('a:1 AND b:2 OR c:3', '{"$and": [{"a": {"$eq": 1}}, {"b": {"$eq": 2}}], "$or": [{"c": {"$eq": 3}}]}')
+    // `+a +b c`: c is optional next to required clauses (2.0.0: the driver required c too)
+    assertQuery('a:1 AND b:2 OR c:3', '{"$and": [{"a": {"$eq": 1}}, {"b": {"$eq": 2}}]}')
+    // `a +b +c`
+    assertQuery('a:1 OR b:2 AND c:3', '{"$and": [{"b": {"$eq": 2}}, {"c": {"$eq": 3}}]}')
+    // optional clauses with a prohibited one: one of the optional ones and not the prohibited one
+    assertQuery('a:1 b:2 -c:3', '{"$and": [{"$or": [{"a": {"$eq": 1}}, {"b": {"$eq": 2}}]}, {"c": {"$ne": 3}}]}')
+    // a group of prohibited clauses only: every document except them
+    assertQuery('-a:1 -b:2', '{"$and": [{"a": {"$ne": 1}}, {"b": {"$ne": 2}}]}')
+    // nested groups keep their own rules
+    assertQuery('(a:1 OR b:2) AND (c:3 OR d:4)', '{"$and": [{"$or": [{"a": {"$eq": 1}}, {"b": {"$eq": 2}}]}, {"$or": [{"c": {"$eq": 3}}, {"d": {"$eq": 4}}]}]}')
+    assertQuery('+a:1 (b:2 c:3)', '{"a": {"$eq": 1}}')
+    // match all as an alternative matches every document, prohibited it matches none
+    assertQuery('*:* OR a:1', '{}')
+    assertQuery('-*:*', '{"_id": {"$exists": false}}')
     assertQuery('+a:1 -b:2', '{"$and": [{"a": {"$eq": 1}}, {"b": {"$ne": 2}}]}')
     assertQuery('name: Hallo Welt', '{"$or": [{"name": {"$eq": "Hallo"}}, {"nickname": {"$eq": "Welt"}}]}', 'nickname')
     assertQuery('(a:1)', '{"a": {"$eq": 1}}')

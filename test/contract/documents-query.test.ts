@@ -332,9 +332,21 @@ describe('Lucene filters on the list (LuceneFilterSuite, LuceneFilterLeftoversSu
     expect(await ids('_exists_:n')).toEqual(['1', '2', '3', '4'])
   })
 
-  it('keeps the pinned results of the driver', async () => {
+  it('combines clauses with Lucene\'s boolean rules (2.0.0)', async () => {
     expect(await ids('(n:10 OR n:20) AND city:a')).toEqual(['1', '3'])
-    expect(await ids('-(n:10 AND city:a)')).toEqual(['4', '5', '6'])
+    // a negated group is "not both" (the driver negated every term: 4, 5, 6)
+    expect(await ids('-(n:10 AND city:a)')).toEqual(['2', '3', '4', '5', '6'])
+    // `+n:10 +city:a word:plane`: the optional clause does not count next to required ones (the driver required it too: none)
+    expect(await ids('n:10 AND city:a OR word:plane')).toEqual(['1'])
+    // `word:plain +n:20 +city:b`
+    expect(await ids('word:plain OR n:20 AND city:b')).toEqual(['4'])
+    expect(await ids('(n:10 AND city:a) OR word:plane')).toEqual(['1', '2'])
+    expect(await ids('-n:10 -city:a')).toEqual(['4', '5', '6'])
+    // `city:a -n:10` is "a and not 10" (the driver read it as "a OR NOT 10": 1, 3, 4, 5, 6)
+    expect(await ids('city:a -n:10')).toEqual(['3'])
+  })
+
+  it('keeps the results of the driver for number wildcards', async () => {
     expect(await ids('n:1*')).toEqual([])
     expect(await ids('word:pla?e')).toEqual(['2'])
   })
