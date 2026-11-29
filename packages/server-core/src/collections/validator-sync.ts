@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { Db, Document } from 'mongodb'
 import { BSON, MongoServerError } from 'mongodb'
 import type { MongocampLogger } from '../logger'
@@ -13,7 +14,9 @@ import { validatorOf } from './mongo-jsonschema'
  *   (every instance of an application runs the sync at its start, the second one changes nothing);
  * - the level is `moderate`: documents that were stored before and do not match can still be changed; the action is the mode (`warn`
  *   logs in MongoDB, `error` refuses);
- * - a validator that was changed outside the declaration (`PUT …/options`, the shell) is replaced and reported as drift;
+ * - the validator carries a hash of its content in the `description` of its root (`[mongocamp <hash>]`): a validator whose content no
+ *   longer matches its hash, or one without hash, was changed outside the declaration (`PATCH …/options`, the shell) and is replaced and
+ *   reported as drift; a validator that matches its hash but not the declaration is from an older version of the declaration;
  * - a failure (missing `collMod` right, a view) is logged and does not stop the start.
  */
 
@@ -41,6 +44,33 @@ function canonical(value: unknown): unknown {
   return value
 }
 
+const MarkerPattern = /\s*\[mongocamp ([0-9a-f]{12})\]$/
+
+/** A short hash of the content of a `$jsonSchema` (keys sorted). */
+function contentHash(jsonSchema: Document): string {
+  return createHash('sha256').update(BSON.EJSON.stringify(canonical(jsonSchema) as Document, { relaxed: false })).digest('hex').slice(0, 12)
+}
+
+/** The `$jsonSchema` with the hash of its content at the end of the `description` of its root. */
+export function markValidator(jsonSchema: Document): Document {
+  const description = typeof jsonSchema.description === 'string' ? `${jsonSchema.description} ` : ''
+  return { ...jsonSchema, description: `${description}[mongocamp ${contentHash(jsonSchema)}]` }
+}
+
+/** Whether a `$jsonSchema` is as the sync wrote it: it has the marker and its content matches the hash of the marker. */
+export function isUntouched(jsonSchema: unknown): boolean {
+  if (jsonSchema === null || typeof jsonSchema !== 'object' || typeof (jsonSchema as Document).description !== 'string') {
+    return false
+  }
+  const { description, ...rest } = jsonSchema as Document
+  const match = MarkerPattern.exec(description as string)
+  if (match === null) {
+    return false
+  }
+  const original = (description as string).slice(0, match.index)
+  return contentHash(original === '' ? rest : { ...rest, description: original }) === match[1]
+}
+
 export function sameValidator(a: unknown, b: unknown): boolean {
   return BSON.EJSON.stringify(canonical(a) as Document, { relaxed: false }) === BSON.EJSON.stringify(canonical(b) as Document, { relaxed: false })
 }
@@ -64,7 +94,7 @@ export async function syncValidator(db: Db, declared: DeclaredCollection, logger
   if (jsonSchema === undefined) {
     return result('skipped', warnings)
   }
-  const target = { validator: { $jsonSchema: jsonSchema }, validationLevel: SyncValidationLevel, validationAction: declared.validation }
+  const target = { validator: { $jsonSchema: markValidator(jsonSchema) }, validationLevel: SyncValidationLevel, validationAction: declared.validation }
   try {
     const name = declared.definition.name
     let entry = (await db.listCollections({ name }, { nameOnly: false }).toArray())[0]
@@ -89,8 +119,12 @@ export async function syncValidator(db: Db, declared: DeclaredCollection, logger
     if (sameValidator(current.validator, target.validator) && current.validationLevel === target.validationLevel && current.validationAction === target.validationAction) {
       return result('unchanged', warnings)
     }
-    const drift = current.validator !== undefined && !sameValidator(current.validator, target.validator)
+    const changed = current.validator !== undefined && !sameValidator(current.validator, target.validator)
+    const drift = changed && !isUntouched((current.validator as Document).$jsonSchema)
     await db.command({ collMod: name, ...target })
+    if (changed && !drift) {
+      logger.info(`[mongocamp] validator of ${collection}: the declaration changed`)
+    }
     return result('replaced', drift ? [...warnings, 'the validator was changed outside the declaration and is replaced'] : warnings)
   }
   catch (error) {

@@ -7,7 +7,7 @@ import { z } from 'zod'
 import type { DeclaredCollection, ValidationMode } from '../src/collections/declarations'
 import { defineMongocampCollection } from '../src/collections/declarations'
 import { validatorOf } from '../src/collections/mongo-jsonschema'
-import { sameValidator, syncValidator } from '../src/collections/validator-sync'
+import { isUntouched, markValidator, sameValidator, syncValidator } from '../src/collections/validator-sync'
 import { orderSchemas } from './fixtures/order-schemas'
 
 // 2.3.0 (plan 03 phase 9): the validator of a declared collection is set at the start, only when it differs, and never for mode off
@@ -47,7 +47,8 @@ describe('validator sync', () => {
     expect(result).toMatchObject({ action: 'created', warnings: [] })
     const created = await options('created')
     expect(created).toMatchObject({ validationLevel: 'moderate', validationAction: 'error' })
-    expect(sameValidator(created.validator, { $jsonSchema: validatorOf(declared('x', 'error').definition).jsonSchema })).toBe(true)
+    expect(sameValidator(created.validator, { $jsonSchema: markValidator(validatorOf(declared('x', 'error').definition).jsonSchema!) })).toBe(true)
+    expect(isUntouched(created.validator.$jsonSchema)).toBe(true)
     expect(logged).toEqual([expect.stringContaining('validator of')])
   })
 
@@ -71,6 +72,15 @@ describe('validator sync', () => {
     const changedMode = await syncValidator(db, declared('drifted', 'error'), logger)
     expect(changedMode).toMatchObject({ action: 'replaced', warnings: [] })
     expect((await options('drifted')).validationAction).toBe('error')
+  })
+
+  it('replaces the validator of an older declaration without reporting drift', async () => {
+    await syncValidator(db, declared('evolved', 'error', z.object({ name: z.string() })), logger)
+    logged.length = 0
+    const result = await syncValidator(db, declared('evolved', 'error', z.object({ name: z.string(), qty: z.int() })), logger)
+    expect(result).toMatchObject({ action: 'replaced', warnings: [] })
+    expect(logged).toEqual(expect.arrayContaining([expect.stringContaining('the declaration changed')]))
+    expect((await options('evolved')).validator.$jsonSchema.required).toEqual(['name', 'qty'])
   })
 
   it('never touches a collection in mode off', async () => {
@@ -106,5 +116,14 @@ describe('validator sync', () => {
     const failing = { databaseName: db.databaseName, listCollections: () => ({ toArray: () => Promise.reject(unauthorized) }) } as unknown as Db
     const result = await syncValidator(failing, declared('secured', 'error'), logger)
     expect(result).toMatchObject({ action: 'failed', warnings: [expect.stringContaining('not authorized')] })
+  })
+
+  it('marks a validator with the hash of its content, keeping a description', () => {
+    const marked = markValidator({ bsonType: 'object', description: 'orders', required: ['a'] })
+    expect(marked.description).toMatch(/^orders \[mongocamp [0-9a-f]{12}\]$/)
+    expect(isUntouched(marked)).toBe(true)
+    expect(isUntouched({ ...marked, required: ['b'] })).toBe(false)
+    expect(isUntouched({ bsonType: 'object' })).toBe(false)
+    expect(isUntouched(markValidator({ bsonType: 'object' }))).toBe(true)
   })
 })
