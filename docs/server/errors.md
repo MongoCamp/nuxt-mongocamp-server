@@ -1,0 +1,53 @@
+# Errors
+
+Every error answers with a JSON `ErrorDescription` body and three headers:
+
+| Header | Content |
+| --- | --- |
+| `x-error-code` | the error code (below, or the error code of the database) |
+| `x-error-message` | a short message |
+| `x-error-additional-info` | details, e.g. why a filter could not be parsed |
+
+Unknown routes answer `404` in the same form, with CORS headers.
+
+## Error codes of the server
+
+| Code | Status | Meaning |
+| --- | --- | --- |
+| `4001` | 400 | A value that could not be decoded (body, query parameter, filter) |
+| `4002` | 400 | Empty batch (e.g. insert many with an empty list) |
+| `4003` | 400 | Empty filter on update/delete many without `matchAll=true` |
+| `4004` | 400 | Filter in the body and as a query parameter |
+| `4005` | 400 | Aggregation filter in front of a stage that must come first |
+| `4006` | 400 | Invalid index key |
+| `4007` | 400 | Invalid collection name |
+| `4008` | — | Import line that is not a document (in the import answer) |
+| `4009` | 400 | Invalid collection options |
+| `4011` | 401 / 403 | User not authorized (see `AUTH_GRANT_DENIED_STATUS`) |
+| `4012` | 401 / 403 | User not authorized for another user |
+| `4031` | 403 | Denied aggregation operator |
+| `4032` | 403 | Aggregation reads a collection without the grant, or another database |
+| `4041` | 404 | Job not found |
+| `4042` | 404 | Job class (handler) not found |
+| `4091` | 409 | Collection (target) exists |
+| `4121` | 412 | Job already added |
+| `4401`, `4402` | 400 | Bad insert request, id missing for replace |
+
+## Errors of the database
+
+A request that the database refuses because of its content gets the status that fits. The `code` is the database error code:
+
+| Status | Cases |
+| --- | --- |
+| `400` | an invalid pipeline, an empty field name in sort or projection, an index without keys, dropping `_id_`, a validator refusing a document |
+| `404` | an index or collection that does not exist |
+| `409` | a duplicate key, also when a unique index is created over duplicate data, or a conflicting index |
+| `500` | everything else, e.g. a lost connection |
+
+Messages do not contain the database, the collection or duplicate values: `E11000 duplicate key error collection: shop.customers index: email_1 dup key: { email: "a@b.c" }` is answered as `E11000 duplicate key error, index: email_1`.
+
+## Missing resources
+
+Since 2.0 a missing resource is `404`, where 1.x answered `200` with `null`, `false` or zeros. This covers indexes, configurations, collections (info, fields, schema, index stats, drop, clear), buckets, files, single documents (delete, patch), databases, users, roles and jobs. The `many/*` routes still answer with their counts.
+
+`GET /mongodb/databases/{db}/collections` for a database that does not exist is `404` for administrators and `[]` for everyone else, so other users cannot find out which databases exist.

@@ -2,6 +2,8 @@
 
 Nuxt module wrapping a generated OpenAPI client for [MongoCamp](https://mongocamp.io), with composables for browser-session auth and server-side API-key/bearer auth.
 
+📖 **Documentation: [mongocamp.github.io/nuxt-mongocamp-server](https://mongocamp.github.io/nuxt-mongocamp-server/)**
+
 ## MongoCamp Server
 
 The module works in two modes:
@@ -67,9 +69,9 @@ export default definePlugin(async () => {
 })
 ```
 
-**Migration to 2.0** (from 1.x or from the Scala server): every change and the checklist are in [`docs/migration-2.0.md`](docs/migration-2.0.md) — documents as Extended JSON, Lucene rules, 404 for missing resources, salted passwords, one start with `MIGRATION_DROP_SCALA_LEFTOVERS=true` on a database of the Scala server.
+**Migration to 2.0** (from 1.x or from the Scala server): every change and the checklist are in [`docs/migration/to-2.0.md`](docs/migration/to-2.0.md) — documents as Extended JSON, Lucene rules, 404 for missing resources, salted passwords, one start with `MIGRATION_DROP_SCALA_LEFTOVERS=true` on a database of the Scala server.
 
-**Migration from the Scala server** (details and all differences: [`docs/migration-from-scala.md`](docs/migration-from-scala.md)): point the embedded server at the same database (the same `CONNECTION_*` and `AUTH_PREFIX`); users,
+**Migration from the Scala server** (details and all differences: [`docs/migration/from-scala.md`](docs/migration/from-scala.md)): point the embedded server at the same database (the same `CONNECTION_*` and `AUTH_PREFIX`); users,
 roles, tokens, the token secret and the stored configurations keep working. Jobs are read from `mc_jobs` with cron expressions in the
 syntax of [croner](https://croner.56k.guru) (`*/5` instead of `0/5`); the Quartz tables `mc_jobs_*` are not read.
 

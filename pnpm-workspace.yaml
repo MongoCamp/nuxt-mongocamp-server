@@ -1,6 +1,7 @@
 packages:
   - packages/*
   - apps/*
+  - docs
 
 allowBuilds:
   '@openapitools/openapi-generator-cli': false

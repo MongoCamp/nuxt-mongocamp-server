@@ -44,7 +44,10 @@
     "api-codegen": "openapi-generator-cli generate -i ./openapi/docs.yaml -g typescript-fetch -o src/runtime/api --additional-properties=typescriptThreePlus=true,supportsES6=true",
     "test:contract": "vitest run --config vitest.contract.config.ts",
     "typecheck:server": "pnpm --filter @sfxcode/mongocamp-server-core typecheck",
-    "sync-versions": "node scripts/sync-versions.mjs"
+    "sync-versions": "node scripts/sync-versions.mjs",
+    "docs:dev": "pnpm --filter mongocamp-docs dev",
+    "docs:build": "pnpm --filter mongocamp-docs build",
+    "docs:preview": "pnpm --filter mongocamp-docs preview"
   },
   "dependencies": {
     "@nuxt/kit": "^4.7.0",

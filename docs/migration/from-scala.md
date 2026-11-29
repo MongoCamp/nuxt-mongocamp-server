@@ -6,7 +6,7 @@ its 1.x releases the same OpenAPI contract (`openapi/docs.yaml`, 93 operations) 
 
 > **2.0 changes the contract** (documents as Extended JSON, Lucene rules, 404 for missing resources, salted password hashes, no Scala
 > leftovers, ...). This page describes the switch from Scala to the compatible 1.x line; every change of 2.0 and the steps for it are
-> in [`migration-2.0.md`](migration-2.0.md). With 2.0, start once with `MIGRATION_DROP_SCALA_LEFTOVERS=true` on a database of the
+> in [Migration to 2.0](./to-2.0). With 2.0, start once with `MIGRATION_DROP_SCALA_LEFTOVERS=true` on a database of the
 > Scala server and do not run a Scala server on it afterwards.
 
 ## Switching
@@ -14,7 +14,7 @@ its 1.x releases the same OpenAPI contract (`openapi/docs.yaml`, 93 operations) 
 1. Stop the Scala server.
 2. Start the new server against **the same database** with the same environment (`CONNECTION_*`, `AUTH_PREFIX`, `AUTH_*`, `CORS_*`):
    - standalone: `docker build -f apps/server/Dockerfile -t mongocamp-nitro-server .` and run it like the Scala image (port `SERVER_PORT`, default 8080), or `node apps/server/.output/server/index.mjs`;
-   - embedded: `mongocamp: { server: { enabled: true } }` in a Nuxt 4.7 application on Nitro 3 (see the README).
+   - embedded: `mongocamp: { server: { enabled: true } }` in a Nuxt 4.7 application on Nitro 3 (see [Getting Started](/guide/getting-started)).
 3. Point the clients at the new url (embedded: the prefix, default `/api/mongocamp-server`).
 
 What keeps working without changes:
@@ -53,7 +53,7 @@ headers and the Extended JSON formats are the same.
   15 keys of the former plugins are registered, so 51 configurations are listed.
 - **Plugins**: the dynamic JVM plugins are gone. Request logging (`REQUESTLOGGING_ENABLED`) and metrics (`METRICS_ENABLED`,
   `/system/monitoring/*`, plus Prometheus text) are part of the core and off by default; the category `jvm` holds Node runtime numbers.
-  Extensions use events, job handlers and host routes (`packages/server-core/README.md`).
+  Extensions use events, job handlers and host routes (see [Extensions](/extensions/)).
 - **Cluster and events**: there is no JGroups cluster; `/system/cluster` lists this process, events are delivered within the instance.
 - **API docs**: `/docs/docs.yaml` (`DOCS_OPENAPI`) is the spec of the contract with the name, version and path of this server;
   `/docs` (`DOCS_SWAGGER`) is a Scalar UI instead of Swagger UI.
@@ -75,7 +75,7 @@ headers and the Extended JSON formats are the same.
 
 In 1.x, quirks that clients may rely on stay as they were, e.g. the JSON schema keeps `objectId` as type name and the Lucene converter
 keeps the behaviour of the Scala `LuceneQueryConverter` (default field `""`, the value conversion of the Scala server). 2.0 fixes them, see
-[`migration-2.0.md`](migration-2.0.md).
+[Migration to 2.0](./to-2.0).
 
 ## Verification
 

@@ -5,7 +5,7 @@ that cost speed or gave surprising results. 2.0 fixes those places in one major 
 lists every change an application can notice, with the action it needs.
 
 It applies to applications that used the Scala server or 1.x of this module, its embedded server or the standalone image. The switch
-from the Scala server itself (same database, same environment) is described in [`migration-from-scala.md`](migration-from-scala.md);
+from the Scala server itself (same database, same environment) is described in [Migration from Scala](./from-scala);
 read that first if you come from Scala.
 
 ## Checklist

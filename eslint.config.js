@@ -13,5 +13,5 @@ export default createConfigForNuxt({
     ],
   },
 }).append({
-  ignores: ['test/__snapshots__/*', 'src/runtime/api', 'packages/server-core/src/generated'],
+  ignores: ['test/__snapshots__/*', 'src/runtime/api', 'packages/server-core/src/generated', 'docs/.vitepress/cache', 'docs/.vitepress/dist'],
 })

@@ -1,0 +1,120 @@
+# Configuration
+
+The settings use the names of the environment variables of the Scala server, so existing deployments keep their environment.
+
+## Where settings come from
+
+Precedence, from lowest to highest:
+
+1. the default
+2. the value stored in the database (`<AUTH_PREFIX>configuration`, persistent settings only)
+3. the programmatic value: `server.config` of the Nuxt module, `config` of `createMongocampServer`
+4. the **environment variable**
+
+Persistent settings can be changed at runtime with `PATCH /system/configurations/{key}`. The value is checked against the type of the setting. A setting that is set by the environment cannot be changed that way (`400`). Environment values are not written into the database.
+
+`GET /system/configurations` lists all settings with their effective value, type and whether a change needs a restart. `CONNECTION_PASSWORD` and `AUTH_SECRET` are answered as `********`.
+
+### Value formats
+
+| Type | Environment format | Example |
+| --- | --- | --- |
+| String | text | `CONNECTION_DATABASE=shop` |
+| Long | whole number | `SERVER_PORT=9000` |
+| Boolean | `true` / `false` | `DOCS_SWAGGER=true` |
+| Duration | number with unit (`ms`, `s`, `m`, `h`, `d`, or words like `hours`) | `AUTH_EXPIRING_DURATION=12h` |
+| List | JSON array, or comma separated | `CORS_ORIGINS_ALLOWED='["https://app.example.com"]'` |
+
+::: tip `$` in lists
+Quote values with `$` for the shell: `AGGREGATION_STAGES_DENIED='["$function","$out"]'`.
+:::
+
+## Connection
+
+Not persistent: these are needed before the database is reachable. A restart is required to change them.
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `CONNECTION_HOST` | `localhost` | MongoDB host |
+| `CONNECTION_PORT` | `27017` | MongoDB port |
+| `CONNECTION_DATABASE` | `mongocamp` | Default database: collections without a `db:` prefix live here, and so do the `mc_*` collections |
+| `CONNECTION_USERNAME` | — | Database user |
+| `CONNECTION_PASSWORD` | — | Password of the database user |
+| `CONNECTION_AUTHDB` | `admin` | Authentication database |
+
+A full connection string (`connectionUri`, or `NUXT_MONGOCAMP_SERVER_CONNECTION_URI` for the Nuxt module) replaces host, port and credentials.
+
+## Auth
+
+| Setting | Default | Persistent | Description |
+| --- | --- | --- | --- |
+| `AUTH_PREFIX` | `mc_` | no | Prefix of the server's collections (`mc_users`, `mc_roles`, `mc_token_cache`, `mc_configuration`, `mc_jobs`, ...) |
+| `AUTH_HANDLER` | `mongo` | yes, restart | `mongo`: users and roles in the database. `static`: from `AUTH_USERS` / `AUTH_ROLES` |
+| `AUTH_USERS` | `[]` | no | Users of the static handler, see [Authentication](/guide/authentication#users-roles-and-grants) |
+| `AUTH_ROLES` | `[]` | no | Roles of the static handler |
+| `AUTH_SECRET` | random, stored | yes | Secret that signs the tokens. Generated at the first start and stored, so all instances and restarts share it |
+| `AUTH_EXPIRING_DURATION` | `6h` | yes | Lifetime of a token |
+| `AUTH_REFRESH_GRACE_DURATION` | `60s` | yes | How long a token stays valid after `/auth/token/refresh` replaced it |
+| `AUTH_CACHE_DB` | `true` | yes | Keeps tokens (as SHA-256) in `mc_token_cache` so they survive restarts and are shared between instances |
+| `AUTH_APIKEYLENGTH` | `32` | yes | Length of generated API keys |
+| `AUTH_GRANT_DENIED_STATUS` | `401` | yes | Status for a logged-in user without the grant: `401` or `403` |
+| `AUTH_BEARER` | `true` | yes, restart | Accept bearer tokens |
+| `AUTH_BASIC` | `true` | yes, restart | Accept Basic auth |
+| `AUTH_TOKEN` | `true` | yes, restart | Accept API keys (`X-AUTH-APIKEY`) |
+
+## Server and CORS
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `SERVER_INTERFACE` | `0.0.0.0` | Listener of the standalone server (restart) |
+| `SERVER_PORT` | `8080` | Port of the standalone server (restart) |
+| `CORS_ORIGINS_ALLOWED` | `["http://localhost:8080"]` | Allowed origins |
+| `CORS_HEADERS_ALLOWED` | `["Authorization", "Content-Type", "X-Requested-With", "X-AUTH-APIKEY"]` | `Access-Control-Allow-Headers` |
+| `CORS_HEADERS_EXPOSED` | `["Content-Type", "x-pagination-rows-per-page", "x-pagination-current-page", "x-pagination-count-rows", "x-pagination-count-pages", "x-pagination-next", "x-request-id"]` | `Access-Control-Expose-Headers` |
+| `DOCS_OPENAPI` | `true` | Serve the spec at `/docs/docs.yaml` (restart) |
+| `DOCS_SWAGGER` | `false` | Serve the Scalar API reference at `/docs` (restart) |
+
+## Documents and filters
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `AGGREGATION_STAGES_DENIED` | `["$function", "$accumulator", "$where", "$out", "$merge", "$currentOp", "$listSessions", "$collStats", "$indexStats"]` | Operators refused anywhere in an aggregation pipeline. See [Aggregation](/server/aggregation) |
+| `FILTER_TIME_ZONE` | `UTC` | Time zone of dates without a zone in Lucene filters: an IANA name (`Europe/Berlin`) or an offset (`+05:30`) |
+| `IMPORT_MAX_BYTES` | `1073741824` (1 GiB) | Largest body of an import, read for every request |
+
+## Files
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `FILE_HANDLER` | `gridfs` | Only `gridfs` is supported (restart) |
+| `FILE_CACHE_AGE` | `7776000` | `max-age` (seconds) of the `cache-control` header of downloads |
+
+## Request logging and metrics
+
+Off by default. A restart is required after a change. See [Request Logging & Metrics](/extensions/monitoring).
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `REQUESTLOGGING_ENABLED` | `false` | Writes every request as a document into `<AUTH_PREFIX>request_logging` |
+| `METRICS_ENABLED` | `false` | Enables `/system/monitoring/*` (including Prometheus text) |
+| `METRICS_MONGODB_DATABASE` | `false` | Database statistics |
+| `METRICS_MONGODB_COLLECTIONS` | `[]` | Collections with statistics |
+| `METRICS_MONGODB_CONNECTIONS`, `METRICS_MONGODB_NETWORK`, `METRICS_MONGODB_OPERATION`, `METRICS_MONGODB_SERVER`, `METRICS_MONGODB_COMMAND`, `METRICS_MONGODB_CONNECTIONPOOL` | `false` | MongoDB metric groups |
+| `LOGGING_METRICS_MONGODB_STEP` | `60m` | Interval of the metric snapshots |
+| `LOGGING_METRICS_MONGODB_JVM`, `LOGGING_METRICS_MONGODB_SYSTEM`, `LOGGING_METRICS_MONGODB_MONGO`, `LOGGING_METRICS_MONGODB_EVENT` | `false` | Write snapshots of a category into `monitoring_*` |
+
+## Jobs
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `JOBS_ENABLED` | `true` | Not persistent, restart. `false`: this instance does not run the [jobs](/extensions/jobs) on their schedule, but still lists them and runs them by request. Use it so that only one of several instances runs the jobs. |
+
+## Migration
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `MIGRATION_DROP_SCALA_LEFTOVERS` | `false` | Not persistent. Set it for **one start** on a database of the Scala server: drops the Quartz collections `mc_jobs_*`, deletes token entries of the old format and rewrites the token cleanup job to croner syntax. Running it again changes nothing. |
+
+## Kept for compatibility
+
+`PLUGINS_IGNORED`, `PLUGINS_URLS`, `PLUGINS_DIRECTORY`, `PLUGINS_MODULES`, `PLUGINS_MAVEN_REPOSITORIES` and `HTTP_CLIENT_HEADERS` are listed so that stored values of the Scala server stay readable. They have no effect, because the JVM plugins are gone. See [Extensions](/extensions/).

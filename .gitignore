@@ -14,6 +14,9 @@ node_modules
 **/.yarn/*state*
 
 **/.vitepress/cache
+**/.vitepress/dist
+# generated from openapi/docs.yaml by docs/scripts/spec.mjs
+docs/public/openapi.json
 
 brain
 
