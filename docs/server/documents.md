@@ -14,7 +14,7 @@ A filter can use ids as `{"_id": "abc"}`, `{"_id": {"$in": ["abc", "507f1f77bcf8
 
 Routes that return documents (list, find, search, get, aggregate, and the json/ndjson export) take the query parameter `extendedJson`:
 
-| | `relaxed` (default) | `canonical` | `plain` (1.x) |
+| | `relaxed` (default) | `canonical` | `plain` |
 | --- | --- | --- | --- |
 | 32-bit integer | `5` | `{"$numberInt": "5"}` | `5` |
 | 64-bit integer ≤ 2^53 | `5` | `{"$numberLong": "5"}` | `5` |

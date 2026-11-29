@@ -18,7 +18,7 @@ Changes to a user apply to tokens that were already issued (`mongo` handler):
 
 ## Passwords
 
-Passwords are stored as salted **scrypt** hashes. SHA-256 hashes from the Scala server still verify and are replaced at the next successful login. After that, a Scala server cannot verify the password any more. Basic auth remembers a verified password for 60 seconds while the stored hash is unchanged.
+Passwords are stored as salted **scrypt** hashes. Hashes of older servers are replaced at the next successful login (see [Migration to 2.0](/migration/to-2.0#users-tokens-and-jobs)). Basic auth remembers a verified password for 60 seconds while the stored hash is unchanged.
 
 ## The first administrator
 

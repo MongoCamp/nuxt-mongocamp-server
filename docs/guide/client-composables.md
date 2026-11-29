@@ -34,7 +34,7 @@ await findAll('books', 2) // page 2 without a filter
 await findByField('books', 'isbn', '978-0261103573')
 ```
 
-`find(collection, filter, page, sort, projection, rowsPerPage, filterCaseInsensitive)`: the filter is a [Lucene query](/server/filters). Sort fields with a leading `-` sort descending. Since 2.0, wildcards match case-sensitively unless `filterCaseInsensitive` is `true`.
+`find(collection, filter, page, sort, projection, rowsPerPage, filterCaseInsensitive)`: the filter is a [Lucene query](/server/filters). Sort fields with a leading `-` sort descending. Wildcards match case-sensitively unless `filterCaseInsensitive` is `true`.
 
 ### `usePaginatedFind(collection, options)`
 

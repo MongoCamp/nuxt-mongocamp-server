@@ -72,7 +72,7 @@ AUTH_USERS='[{"userId":"admin","password":"secret","roles":["admin"]},{"userId":
 AUTH_ROLES='[{"name":"admin","isAdmin":true,"collectionGrants":[]},{"name":"reader","isAdmin":false,"collectionGrants":[{"name":"books","read":true,"write":false,"administrate":false,"grantType":"COLLECTION"}]}]'
 ```
 
-Each entry can be a JSON object or a JSON string holding one (the Scala format). `grantType` is `COLLECTION` (default), `BUCKET` or `BUCKET_META`. Passwords can be plain text or a hash in the new scrypt format.
+Each entry can be a JSON object or a JSON string holding one. `grantType` is `COLLECTION` (default), `BUCKET` or `BUCKET_META`. Passwords can be plain text or a hash in the new scrypt format.
 
 ::: tip Missing grants: 401 or 403
 A logged-in user without the grant for a collection gets the status of `AUTH_GRANT_DENIED_STATUS`, which is `401` by default. Because the client clears the session on `401`, set it to `403` to keep such users logged in.

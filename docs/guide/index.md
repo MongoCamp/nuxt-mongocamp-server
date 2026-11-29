@@ -22,14 +22,9 @@ External:   Browser ──▶ Nuxt app ─────────────�
 
 Both modes use the same composables and the same generated client, so you can switch between them by changing configuration only.
 
-## Where it comes from
+## Upgrading
 
-MongoCamp started as a Scala server ([MongoCamp/mongocamp-server](https://github.com/MongoCamp/mongocamp-server)). The TypeScript core replaced it:
-
-- **1.x** implements the Scala contract exactly (93 operations), so existing clients and databases keep working.
-- **2.0** leaves the Scala contract behind where it was slow or surprising: documents as Extended JSON, Lucene boolean rules, 404 for missing resources, and salted password hashes. See [Migration to 2.0](/migration/to-2.0).
-
-The environment variables (`CONNECTION_*`, `AUTH_*`, `CORS_*`, ...) and the collections in the database (`mc_users`, `mc_roles`, `mc_configuration`, ...) are the same as in the Scala server. An existing deployment can therefore point the new server at its database. See [Migration from Scala](/migration/from-scala).
+Running an older MongoCamp server or a 1.x version of this module? The [migration guides](/migration/to-2.0) list every change and the steps for it.
 
 ## Companion projects
 

@@ -1,6 +1,6 @@
 # Standalone & Docker
 
-`apps/server` is the server without Nuxt: Nitro 3 with the core as its only handler, configured entirely by environment variables. It reports itself as `mongocamp-nitro-server` and replaces the Scala image directly: same port, same environment, same database.
+`apps/server` is the server without Nuxt: Nitro 3 with the core as its only handler, configured entirely by environment variables. It reports itself as `mongocamp-nitro-server`.
 
 ## Docker
 
@@ -67,16 +67,16 @@ Every request is one JSON line on stdout, written by [evlog](https://www.evlog.d
 
 ## Listener
 
-The server listens on `SERVER_INTERFACE:SERVER_PORT` (default `0.0.0.0:8080`), like the Scala server. Nitro's `NITRO_HOST`/`NITRO_PORT` (or `HOST`/`PORT`) win.
+The server listens on `SERVER_INTERFACE:SERVER_PORT` (default `0.0.0.0:8080`). Nitro's `NITRO_HOST`/`NITRO_PORT` (or `HOST`/`PORT`) win.
 
 ## Several instances
 
 Instances can share a database. Users, roles, tokens, the token secret and the stored configurations live in it. Keep in mind:
 
-- **Jobs** run in every instance (Quartz was clustered, croner is not). Set `JOBS_ENABLED=false` on all instances but one. The built-in token cleanup is also safe to run concurrently.
+- **Jobs** run in every instance; there is no lock between instances. Set `JOBS_ENABLED=false` on all instances but one. The built-in token cleanup is also safe to run concurrently.
 - **Events** are delivered within the instance that handled the request.
 - With `AUTH_CACHE_DB`, other instances keep their in-memory copy of a token for up to five minutes after it was revoked.
 
-## Coming from the Scala image
+## Upgrading
 
-Stop the Scala server, start this one with the same environment, and point clients at it. See [Migration from Scala](/migration/from-scala) and [Migration to 2.0](/migration/to-2.0).
+From an older MongoCamp server or image: see the [migration guides](/migration/to-2.0).

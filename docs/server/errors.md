@@ -48,6 +48,6 @@ Messages do not contain the database, the collection or duplicate values: `E1100
 
 ## Missing resources
 
-Since 2.0 a missing resource is `404`, where 1.x answered `200` with `null`, `false` or zeros. This covers indexes, configurations, collections (info, fields, schema, index stats, drop, clear), buckets, files, single documents (delete, patch), databases, users, roles and jobs. The `many/*` routes still answer with their counts.
+A missing resource is `404`. This covers indexes, configurations, collections (info, fields, schema, index stats, drop, clear), buckets, files, single documents (delete, patch), databases, users, roles and jobs. The `many/*` routes answer with their counts.
 
 `GET /mongodb/databases/{db}/collections` for a database that does not exist is `404` for administrators and `[]` for everyone else, so other users cannot find out which databases exist.

@@ -7,7 +7,7 @@ titleTemplate: MongoDB over REST for Nuxt and Node
 hero:
   name: MongoCamp
   text: MongoDB over REST, inside your Nuxt app
-  tagline: A Nuxt module with an embedded REST server for MongoDB, plus the same server standalone. Built on Nitro 3, without the JVM.
+  tagline: A Nuxt module with an embedded REST server for MongoDB, plus the same server standalone. Built on Nitro 3.
   image:
     src: /logo_without_text.png
     alt: MongoCamp
@@ -37,8 +37,8 @@ features:
     details: Relaxed Extended JSON keeps ObjectIds, dates, decimals and big integers intact between server and client. Helpers convert them for you.
   - icon: 🪝
     title: Events and jobs
-    details: Listen to typed events (document updates, logins, jobs) and run your own cron jobs. These replace the dynamic plugins of the Scala server.
+    details: Listen to typed events (document updates, logins, jobs) and run your own cron jobs from your application code.
   - icon: 🐳
     title: Standalone image
-    details: The same server without Nuxt as a small distroless Docker image. It is a drop-in replacement for the Scala image and uses the same environment.
+    details: The same server without Nuxt as a small distroless Docker image, configured entirely by environment variables.
 ---

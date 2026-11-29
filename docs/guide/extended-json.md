@@ -1,6 +1,6 @@
 # Extended JSON
 
-JSON has no ObjectId, no date, no decimal and no 64-bit integer. Since 2.0 the server writes documents as **relaxed MongoDB Extended JSON**, so these types survive the trip to the client and back:
+JSON has no ObjectId, no date, no decimal and no 64-bit integer. The server writes documents as **relaxed MongoDB Extended JSON**, so these types survive the trip to the client and back:
 
 ```jsonc
 {
@@ -48,12 +48,12 @@ Every route that returns documents takes `extendedJson`:
 
 | Value | Output |
 | --- | --- |
-| *(not sent)* / `relaxed` | Relaxed Extended JSON (default since 2.0) |
+| *(not sent)* / `relaxed` | Relaxed Extended JSON (default) |
 | `canonical` | Every number wrapped too (`$numberInt`, `$numberDouble`), so number types survive a `GET` → `PUT` exactly |
-| `plain` | The 1.x format: ids and dates as strings, numbers as numbers |
+| `plain` | ids and dates as strings, numbers as numbers |
 
 ```ts
 await documentApi.listDocuments({ collectionName: 'users', extendedJson: 'plain' })
 ```
 
-Use `plain` as a quick fix for code that was written against 1.x. See [Documents & Types](/server/documents) for every wrapper the server accepts in a request body.
+Use `plain` for code that expects plain JSON (see [Migration to 2.0](/migration/to-2.0#documents-relaxed-extended-json-by-default) for code written against 1.x). See [Documents & Types](/server/documents) for every wrapper the server accepts in a request body.

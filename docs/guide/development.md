@@ -44,7 +44,7 @@ With the embedded server the playground makes sure that the user from `.env` exi
 | --- | --- |
 | `pnpm lint` / `pnpm lint:fix` | ESLint |
 | `pnpm test` | Unit and integration tests (needs MongoDB) |
-| `pnpm test:contract` | The ported suites of the Scala server against the in-process core. With `BASE_URL`, `BASE_PREFIX`, `DATABASE` and `GEODATA_DATABASE` they run against any running server. |
+| `pnpm test:contract` | The contract suites of the REST API against the in-process core. With `BASE_URL`, `BASE_PREFIX`, `DATABASE` and `GEODATA_DATABASE` they run against any running server. |
 | `pnpm typecheck:server` | Type check of the server core |
 | `pnpm api-codegen` | Regenerates the client from `openapi/docs.yaml` |
 | `pnpm --filter @sfxcode/mongocamp-server-core api-types` | Regenerates the server types from the spec |

@@ -108,7 +108,7 @@ async function signIn() {
 </template>
 ```
 
-`useMongocampAuth`, `usePaginatedFind` and `documentId` are auto-imported. Since 2.0 documents arrive as [Extended JSON](/guide/extended-json), so read the id with `documentId(doc)`.
+`useMongocampAuth`, `usePaginatedFind` and `documentId` are auto-imported. Documents arrive as [Extended JSON](/guide/extended-json), so read the id with `documentId(doc)`.
 
 ## Next steps
 
