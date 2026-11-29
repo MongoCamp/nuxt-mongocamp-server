@@ -8,6 +8,9 @@ import type { WriteInterceptorPayloads } from '../events/interceptors'
 import type { MongocampFeature } from '../features'
 import type { ValidationIssue } from '../http/errors'
 import { MongocampError } from '../http/errors'
+import type { BehaviourFlags, DeepPartial, Merge, ResolvedBehaviours, SystemFields } from './behaviours'
+import { resolveBehaviours, schemaClash, systemFields } from './behaviours'
+import { validatorOf } from './mongo-jsonschema'
 import { checkName, CollectionSeparator, databaseOf, parseCollectionName } from './names'
 import type { ValidatorSyncResult } from './validator-sync'
 import { syncValidator } from './validator-sync'
@@ -32,7 +35,11 @@ export type ValidationMode = 'off' | 'warn' | 'error'
 
 export const DefaultValidationMode: ValidationMode = 'warn'
 
-export interface MongocampCollectionDefinition<S extends StandardSchemaV1 = StandardSchemaV1> {
+/**
+ * A declared collection. Behaviours (2.4.0) are flags of the same object: `timestamps`, `owner`, `softDelete`, `versioned`, `audit`,
+ * `protectedFields` (see `BehaviourFlags`).
+ */
+export interface MongocampCollectionDefinition<S extends StandardSchemaV1 = StandardSchemaV1> extends BehaviourFlags {
   /** The name of the collection, without database. */
   name: string
   /** The database of the collection, the default database of the server when omitted. */
@@ -47,11 +54,18 @@ export interface MongocampCollectionDefinition<S extends StandardSchemaV1 = Stan
   source?: string
 }
 
-/** The type of the documents of a declaration: `InferDocument<typeof orders>`. */
-export type InferDocument<D extends MongocampCollectionDefinition> = StandardSchemaV1.InferOutput<D['schema']>
+/** The type of the documents of a declaration, with the fields of its behaviours: `InferDocument<typeof orders>`. */
+export type InferDocument<D extends MongocampCollectionDefinition> = unknown extends SystemFields<D>
+  ? StandardSchemaV1.InferOutput<D['schema']>
+  : Merge<StandardSchemaV1.InferOutput<D['schema']> & SystemFields<D>>
 
-/** The input type of the documents of a declaration (before defaults and transforms of the schema). */
-export type InferDocumentInput<D extends MongocampCollectionDefinition> = StandardSchemaV1.InferInput<D['schema']>
+/**
+ * The input type of the documents of a declaration (before defaults and transforms of the schema). The fields of behaviours are optional:
+ * the server writes them and ignores what a client sends, so a document that was read can be sent back as it is.
+ */
+export type InferDocumentInput<D extends MongocampCollectionDefinition> = unknown extends SystemFields<D>
+  ? StandardSchemaV1.InferInput<D['schema']>
+  : Merge<StandardSchemaV1.InferInput<D['schema']> & DeepPartial<SystemFields<D>>>
 
 const validationModes: readonly ValidationMode[] = ['off', 'warn', 'error']
 
@@ -60,8 +74,8 @@ function isStandardSchema(value: unknown): value is StandardSchemaV1 {
   return props !== undefined && props.version === 1 && typeof props.validate === 'function'
 }
 
-/** Declares a collection; checks the declaration and keeps the type of its schema for `InferDocument`. */
-export function defineMongocampCollection<S extends StandardSchemaV1>(definition: MongocampCollectionDefinition<S>): MongocampCollectionDefinition<S> {
+/** Declares a collection; checks the declaration and keeps the types of its schema and its behaviours for `InferDocument`. */
+export function defineMongocampCollection<const D extends MongocampCollectionDefinition>(definition: D): D {
   const where = definition.source !== undefined ? ` (${definition.source})` : ''
   if (typeof definition.name !== 'string' || definition.name.trim() === '' || definition.name.includes(CollectionSeparator)) {
     throw new Error(`the declared collection needs a name without "${CollectionSeparator}"${where}: ${String(definition.name)}`)
@@ -72,7 +86,26 @@ export function defineMongocampCollection<S extends StandardSchemaV1>(definition
   if (definition.validation !== undefined && !validationModes.includes(definition.validation)) {
     throw new Error(`the validation of the declared collection ${definition.name} must be one of ${validationModes.join(', ')}${where}: ${String(definition.validation)}`)
   }
+  behavioursOf(definition)
   return definition
+}
+
+/** The resolved behaviours of a declaration; a wrong flag or a schema field that a behaviour writes is an error naming the collection. */
+export function behavioursOf(definition: MongocampCollectionDefinition): ResolvedBehaviours {
+  const where = definition.source !== undefined ? ` (${definition.source})` : ''
+  try {
+    const behaviours = resolveBehaviours(definition)
+    if (systemFields(behaviours).length > 0) {
+      const clash = schemaClash(behaviours, validatorOf({ ...definition, validator: undefined }).jsonSchema)
+      if (clash !== undefined) {
+        throw new Error(clash)
+      }
+    }
+    return behaviours
+  }
+  catch (error) {
+    throw new Error(`the declared collection ${definition.name}: ${error instanceof Error ? error.message : String(error)}${where}`, { cause: error })
+  }
 }
 
 /** A registered declaration with its database resolved. */
@@ -80,6 +113,8 @@ export interface DeclaredCollection {
   definition: MongocampCollectionDefinition
   databaseName: string
   validation: ValidationMode
+  /** The behaviours of the declaration with their defaults (2.4.0). */
+  behaviours: ResolvedBehaviours
   /** What the start did with the validator of MongoDB (`collections()` feature). */
   sync?: ValidatorSyncResult
 }
@@ -152,6 +187,7 @@ export function declare(context: Pick<MongocampContext, 'database' | 'config'>, 
       definition,
       databaseName: databaseOf(context.database, { database: definition.database, name: definition.name }).databaseName,
       validation: definition.validation ?? DefaultValidationMode,
+      behaviours: behavioursOf(definition),
     }
   })
 }

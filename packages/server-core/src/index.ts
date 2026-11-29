@@ -24,6 +24,8 @@ export type { EventListener, EventName, EventTarget, MongocampEvent, MongocampEv
 export { WriteInterceptors } from './events/interceptors'
 export { CollectionRegistry, collections, DefaultValidationMode, defineMongocampCollection } from './collections/declarations'
 export type { DeclaredCollection, InferDocument, InferDocumentInput, MongocampCollectionDefinition, ValidationMode } from './collections/declarations'
+export { BehaviourDefaults, resolveBehaviours, systemFields } from './collections/behaviours'
+export type { AuditOptions, BehaviourFlags, OwnerOptions, ReadScope, ResolvedBehaviours, SoftDeleteOptions, SystemFields, TimestampsOptions, VersionedOptions } from './collections/behaviours'
 export type { StandardSchemaV1 } from '@standard-schema/spec'
 export { bsonMarkerOptions, toMongoJsonSchema, validatorOf } from './collections/mongo-jsonschema'
 export type { ConversionResult } from './collections/mongo-jsonschema'

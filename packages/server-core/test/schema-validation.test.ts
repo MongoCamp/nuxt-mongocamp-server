@@ -23,6 +23,7 @@ const declared = (schema: MongocampCollectionDefinition['schema']): DeclaredColl
   definition: defineMongocampCollection({ name: 'orders', schema }),
   databaseName: 'main',
   validation: 'error',
+  behaviours: { protectedFields: [] },
 })
 
 describe('schema values', () => {

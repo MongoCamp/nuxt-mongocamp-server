@@ -1,0 +1,325 @@
+import type { Document } from 'mongodb'
+import type { UserInformation } from '../auth/model'
+
+/**
+ * Behaviours of declared collections (2.4.0): one flag each in `defineMongocampCollection`, with working defaults; an options object
+ * renames the fields (dot paths for nested fields, e.g. `metaData.created`).
+ *
+ *   defineMongocampCollection({ name: 'orders', schema, timestamps: true, owner: true, softDelete: true, versioned: true, audit: true })
+ *
+ * The fields a behaviour writes ("system fields") are not part of the schema: the server writes them, clients cannot, and the document
+ * types and the validator of MongoDB get them added.
+ */
+
+/** `true` for the default name of a field, or its (dot) path. */
+type FieldOption = true | string
+
+export interface TimestampsOptions {
+  /** Default `createdAt`. */
+  createdAt?: FieldOption
+  /** Default `updatedAt`. */
+  updatedAt?: FieldOption
+  /** The user who created the document (`true`: `createdBy`); not written unless set. */
+  createdBy?: FieldOption
+  /** The user of the last change (`true`: `updatedBy`); not written unless set. */
+  updatedBy?: FieldOption
+}
+
+/** The documents a user may read when the read rule is a function: a filter combined with every read (it can only narrow). */
+export type ReadScope = (context: { user: UserInformation, collectionName: string }) => Document | Promise<Document>
+
+export interface OwnerOptions {
+  /** The field with the user id of the owner; default the `createdBy` field of `timestamps`, else `owner`. */
+  field?: string
+  /** Who reads: `own` (default) the owner only, `all` everybody with the read grant, or a function. Writes are always the owner's. */
+  read?: 'own' | 'all' | ReadScope
+  /** Administrators read and write every document (default true). */
+  adminBypass?: boolean
+}
+
+export interface SoftDeleteOptions {
+  /** Default `deletedAt`. */
+  field?: string
+  /** Deletes soft-deleted documents for good after this many days (a TTL index); default never. */
+  purgeAfterDays?: number
+}
+
+export interface VersionedOptions {
+  /** `counter` (default): a number `_v` that every write increases; `timestamp`: the `updatedAt` field of `timestamps` is the version. */
+  mode?: 'counter' | 'timestamp'
+  /** The counter field (mode `counter`), default `_v`. */
+  field?: string
+  /** A replace or partial update without version is refused (428) instead of overwriting (default false). */
+  required?: boolean
+}
+
+export interface AuditOptions {
+  /** How long the audit records are kept, default 365 days. */
+  retentionDays?: number
+}
+
+/** The behaviour flags of a declaration. */
+export interface BehaviourFlags {
+  timestamps?: boolean | TimestampsOptions
+  owner?: boolean | OwnerOptions
+  softDelete?: boolean | SoftDeleteOptions
+  versioned?: boolean | VersionedOptions
+  audit?: boolean | AuditOptions
+  /** Fields clients cannot write (server code and before-hooks can); a replace keeps their stored values. */
+  protectedFields?: readonly string[]
+}
+
+export interface ResolvedBehaviours {
+  timestamps?: { createdAt: string, updatedAt: string, createdBy?: string, updatedBy?: string }
+  owner?: { field: string, read: 'own' | 'all' | ReadScope, adminBypass: boolean }
+  softDelete?: { field: string, purgeAfterDays?: number }
+  versioned?: { mode: 'counter' | 'timestamp', field: string, required: boolean }
+  audit?: { retentionDays: number }
+  protectedFields: string[]
+}
+
+export const BehaviourDefaults = {
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy',
+  owner: 'owner',
+  deletedAt: 'deletedAt',
+  version: '_v',
+  auditRetentionDays: 365,
+} as const
+
+const optionKeys: Record<Exclude<keyof BehaviourFlags, 'protectedFields'>, readonly string[]> = {
+  timestamps: ['createdAt', 'updatedAt', 'createdBy', 'updatedBy'],
+  owner: ['field', 'read', 'adminBypass'],
+  softDelete: ['field', 'purgeAfterDays'],
+  versioned: ['mode', 'field', 'required'],
+  audit: ['retentionDays'],
+}
+
+/** Checks a field path: segments without `$` or empty parts, never `_id`. */
+export function checkFieldPath(path: unknown, what: string): string {
+  if (typeof path !== 'string' || path.trim() === '' || path !== path.trim()) {
+    throw new Error(`${what} must be a field name or a dot path: ${String(path)}`)
+  }
+  const segments = path.split('.')
+  if (segments.some(segment => segment === '' || segment.startsWith('$'))) {
+    throw new Error(`${what} must be a field name or a dot path without empty parts or "$": ${path}`)
+  }
+  if (segments[0] === '_id') {
+    throw new Error(`${what} cannot be _id or a field of it: ${path}`)
+  }
+  return path
+}
+
+function options<T extends object>(flag: boolean | T | undefined, name: keyof typeof optionKeys): T | undefined {
+  if (flag === undefined || flag === false) {
+    return undefined
+  }
+  if (flag === true) {
+    return {} as T
+  }
+  if (typeof flag !== 'object' || flag === null || Array.isArray(flag)) {
+    throw new Error(`${name} must be true, false or an options object`)
+  }
+  const unknown = Object.keys(flag).filter(key => !optionKeys[name].includes(key))
+  if (unknown.length > 0) {
+    throw new Error(`${name} has unknown options ${unknown.join(', ')} (known: ${optionKeys[name].join(', ')})`)
+  }
+  return flag
+}
+
+function field(value: FieldOption | undefined, fallback: string, what: string): string {
+  return value === undefined || value === true ? fallback : checkFieldPath(value, what)
+}
+
+function positiveNumber(value: unknown, what: string): number | undefined {
+  if (value === undefined) {
+    return undefined
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    throw new Error(`${what} must be a positive number: ${String(value)}`)
+  }
+  return value
+}
+
+/** Resolves and checks the behaviour flags of a declaration: defaults, paths, combinations. */
+export function resolveBehaviours(flags: BehaviourFlags): ResolvedBehaviours {
+  const resolved: ResolvedBehaviours = { protectedFields: [] }
+  const timestamps = options<TimestampsOptions>(flags.timestamps, 'timestamps')
+  if (timestamps !== undefined) {
+    resolved.timestamps = {
+      createdAt: field(timestamps.createdAt, BehaviourDefaults.createdAt, 'timestamps.createdAt'),
+      updatedAt: field(timestamps.updatedAt, BehaviourDefaults.updatedAt, 'timestamps.updatedAt'),
+      ...(timestamps.createdBy !== undefined ? { createdBy: field(timestamps.createdBy, BehaviourDefaults.createdBy, 'timestamps.createdBy') } : {}),
+      ...(timestamps.updatedBy !== undefined ? { updatedBy: field(timestamps.updatedBy, BehaviourDefaults.updatedBy, 'timestamps.updatedBy') } : {}),
+    }
+  }
+  const owner = options<OwnerOptions>(flags.owner, 'owner')
+  if (owner !== undefined) {
+    const read = owner.read ?? 'own'
+    if (read !== 'own' && read !== 'all' && typeof read !== 'function') {
+      throw new Error(`owner.read must be 'own', 'all' or a function: ${String(read)}`)
+    }
+    if (owner.adminBypass !== undefined && typeof owner.adminBypass !== 'boolean') {
+      throw new Error('owner.adminBypass must be true or false')
+    }
+    resolved.owner = {
+      field: owner.field !== undefined ? checkFieldPath(owner.field, 'owner.field') : resolved.timestamps?.createdBy ?? BehaviourDefaults.owner,
+      read,
+      adminBypass: owner.adminBypass ?? true,
+    }
+  }
+  const softDelete = options<SoftDeleteOptions>(flags.softDelete, 'softDelete')
+  if (softDelete !== undefined) {
+    const purgeAfterDays = positiveNumber(softDelete.purgeAfterDays, 'softDelete.purgeAfterDays')
+    resolved.softDelete = {
+      field: softDelete.field !== undefined ? checkFieldPath(softDelete.field, 'softDelete.field') : BehaviourDefaults.deletedAt,
+      ...(purgeAfterDays !== undefined ? { purgeAfterDays } : {}),
+    }
+  }
+  const versioned = options<VersionedOptions>(flags.versioned, 'versioned')
+  if (versioned !== undefined) {
+    const mode = versioned.mode ?? 'counter'
+    if (mode !== 'counter' && mode !== 'timestamp') {
+      throw new Error(`versioned.mode must be 'counter' or 'timestamp': ${String(mode)}`)
+    }
+    if (versioned.required !== undefined && typeof versioned.required !== 'boolean') {
+      throw new Error('versioned.required must be true or false')
+    }
+    if (mode === 'timestamp') {
+      if (resolved.timestamps === undefined) {
+        throw new Error('versioned with mode \'timestamp\' uses the updatedAt field of timestamps: set timestamps too')
+      }
+      if (versioned.field !== undefined) {
+        throw new Error('versioned.field is for mode \'counter\'; mode \'timestamp\' uses the updatedAt field of timestamps')
+      }
+    }
+    resolved.versioned = {
+      mode,
+      field: mode === 'timestamp' ? resolved.timestamps!.updatedAt : versioned.field !== undefined ? checkFieldPath(versioned.field, 'versioned.field') : BehaviourDefaults.version,
+      required: versioned.required ?? false,
+    }
+  }
+  const audit = options<AuditOptions>(flags.audit, 'audit')
+  if (audit !== undefined) {
+    resolved.audit = { retentionDays: positiveNumber(audit.retentionDays, 'audit.retentionDays') ?? BehaviourDefaults.auditRetentionDays }
+  }
+  if (flags.protectedFields !== undefined) {
+    if (!Array.isArray(flags.protectedFields)) {
+      throw new TypeError('protectedFields must be a list of field names')
+    }
+    resolved.protectedFields = flags.protectedFields.map(path => checkFieldPath(path, 'a protected field'))
+  }
+  checkOverlaps(resolved)
+  return resolved
+}
+
+/** The fields the behaviours write, with the behaviour that writes them (the version of mode `timestamp` is the updatedAt field). */
+export function systemFields(behaviours: ResolvedBehaviours): Array<{ path: string, by: string }> {
+  const fields: Array<{ path: string, by: string }> = []
+  const { timestamps, owner, softDelete, versioned } = behaviours
+  if (timestamps !== undefined) {
+    for (const key of ['createdAt', 'updatedAt', 'createdBy', 'updatedBy'] as const) {
+      const path = timestamps[key]
+      if (path !== undefined) {
+        fields.push({ path, by: `timestamps.${key}` })
+      }
+    }
+  }
+  if (owner !== undefined && owner.field !== timestamps?.createdBy) {
+    fields.push({ path: owner.field, by: 'owner.field' })
+  }
+  if (softDelete !== undefined) {
+    fields.push({ path: softDelete.field, by: 'softDelete.field' })
+  }
+  if (versioned !== undefined && versioned.mode === 'counter') {
+    fields.push({ path: versioned.field, by: 'versioned.field' })
+  }
+  return fields
+}
+
+function related(a: string, b: string): boolean {
+  return a === b || a.startsWith(`${b}.`) || b.startsWith(`${a}.`)
+}
+
+/** Two behaviours on one field, a field inside another one, or a protected field that is a system field anyway. */
+function checkOverlaps(behaviours: ResolvedBehaviours): void {
+  const fields = systemFields(behaviours)
+  for (const [index, first] of fields.entries()) {
+    for (const second of fields.slice(index + 1)) {
+      if (related(first.path, second.path)) {
+        throw new Error(`${first.by} (${first.path}) and ${second.by} (${second.path}) write the same field; give one of them another name`)
+      }
+    }
+  }
+  for (const path of behaviours.protectedFields) {
+    const system = fields.find(entry => related(entry.path, path))
+    if (system !== undefined) {
+      throw new Error(`the protected field ${path} overlaps ${system.by} (${system.path}); fields of behaviours are protected anyway`)
+    }
+  }
+}
+
+/** The fields of a JSON schema (properties, nested), as dot paths. */
+function schemaPaths(jsonSchema: unknown, prefix = ''): string[] {
+  const properties = (jsonSchema as { properties?: Record<string, unknown> } | undefined)?.properties
+  if (properties === undefined || properties === null || typeof properties !== 'object') {
+    return []
+  }
+  return Object.entries(properties).flatMap(([name, child]) => {
+    const path = prefix === '' ? name : `${prefix}.${name}`
+    return [path, ...schemaPaths(child, path)]
+  })
+}
+
+/**
+ * A field that the schema declares and a behaviour writes: the schema would refuse or strip the value of the server, so the field has
+ * to go from the schema. Answers the message, undefined when there is no clash.
+ */
+export function schemaClash(behaviours: ResolvedBehaviours, jsonSchema: unknown): string | undefined {
+  const declared = new Set(schemaPaths(jsonSchema))
+  const clash = systemFields(behaviours).find(entry => declared.has(entry.path))
+  return clash === undefined ? undefined : `the schema declares ${clash.path}, which ${clash.by} writes: remove it from the schema, the document type gets it from the behaviour`
+}
+
+// ----- types -----
+
+type NameOf<O, K extends string, D extends string> = O extends Record<K, infer V> ? (V extends string ? V : D) : D
+type OptionalNameOf<O, K extends string, D extends string> = O extends Record<K, infer V> ? (V extends string ? V : V extends true ? D : never) : never
+type Enabled<F> = F extends true ? Record<never, never> : F extends object ? F : never
+
+/** `{ a: { b: V } }` for the path `a.b`. */
+type AtPath<P extends string, V> = P extends `${infer Head}.${infer Rest}` ? { [K in Head]: AtPath<Rest, V> } : { [K in P]: V }
+/** `{ a: { b?: V } }` for the path `a.b`. */
+type AtOptionalPath<P extends string, V> = P extends `${infer Head}.${infer Rest}` ? { [K in Head]: AtOptionalPath<Rest, V> } : { [K in P]?: V }
+
+type TimestampFields<F> = [Enabled<F>] extends [never]
+  ? unknown
+  : AtPath<NameOf<Enabled<F>, 'createdAt', 'createdAt'>, Date>
+    & AtPath<NameOf<Enabled<F>, 'updatedAt', 'updatedAt'>, Date>
+    & ([OptionalNameOf<Enabled<F>, 'createdBy', 'createdBy'>] extends [never] ? unknown : AtPath<OptionalNameOf<Enabled<F>, 'createdBy', 'createdBy'>, string>)
+    & ([OptionalNameOf<Enabled<F>, 'updatedBy', 'updatedBy'>] extends [never] ? unknown : AtPath<OptionalNameOf<Enabled<F>, 'updatedBy', 'updatedBy'>, string>)
+
+type OwnerField<F, T> = [Enabled<F>] extends [never]
+  ? unknown
+  : Enabled<F> extends { field: infer P extends string }
+    ? AtPath<P, string>
+    : [OptionalNameOf<Enabled<T>, 'createdBy', 'createdBy'>] extends [never] ? AtPath<'owner', string> : unknown
+
+type SoftDeleteField<F> = [Enabled<F>] extends [never] ? unknown : AtOptionalPath<NameOf<Enabled<F>, 'field', 'deletedAt'>, Date>
+
+type VersionField<F> = [Enabled<F>] extends [never]
+  ? unknown
+  : Enabled<F> extends { mode: 'timestamp' } ? unknown : AtPath<NameOf<Enabled<F>, 'field', '_v'>, number>
+
+/** The fields the behaviours of a declaration add to its documents (`unknown` without behaviours). */
+export type SystemFields<D> = D extends BehaviourFlags
+  ? TimestampFields<D['timestamps']> & OwnerField<D['owner'], D['timestamps']> & SoftDeleteField<D['softDelete']> & VersionField<D['versioned']>
+  : unknown
+
+/** Objects merged and shown as one type (also nested), other values as they are. */
+export type Merge<T> = T extends Date | ((...args: never[]) => unknown) | readonly unknown[] ? T : T extends object ? { [K in keyof T]: Merge<T[K]> } : T
+
+/** Every field optional, also nested. */
+export type DeepPartial<T> = T extends Date | readonly unknown[] ? T : T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } : T
