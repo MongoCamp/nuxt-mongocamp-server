@@ -49,7 +49,7 @@ export function requestLogEntry(fields: HttpRequestFields, date: Date, applicati
 
 /** Starts the request logging; the answer stops it and waits for the writes that are still running. */
 export async function enableRequestLogging(context: MongocampContext): Promise<() => Promise<void>> {
-  const { database, events, version } = context
+  const { database, events, version, logger } = context
   const collection: Collection = database.db().collection(database.internalCollectionName('request_logging'))
   await collection.createIndex({ requestId: 1 })
   // the end of a request waits for the insert of its start
@@ -62,7 +62,7 @@ export async function enableRequestLogging(context: MongocampContext): Promise<(
     return write
   }
   const removeStart = events.on('http:requestStart', (event) => {
-    const insert = track(collection.insertOne(requestLogEntry(event, event.eventDate, version)).catch(error => console.error('could not log the request', error)))
+    const insert = track(collection.insertOne(requestLogEntry(event, event.eventDate, version)).catch(error => logger.error('could not log the request', error)))
     inserts.set(event.requestId, insert)
   })
   const removeCompleted = events.on('http:requestCompleted', async (event) => {

@@ -5,6 +5,8 @@ export default defineNuxtConfig({
   modules: [
     NuxtMongocamp,
     '@unocss/nuxt',
+    // one wide event per request; the embedded MongoCamp API adds its fields under `mongocamp`
+    'evlog/nuxt',
   ],
   ssr: true,
 

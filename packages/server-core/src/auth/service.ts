@@ -1,3 +1,5 @@
+import type { MongocampLogger } from '../logger'
+import { consoleLogger } from '../logger'
 import { createHash } from 'node:crypto'
 import { instantString } from '../bson/iso-instant'
 import { ConfigKeys } from '../config/definitions'
@@ -62,15 +64,17 @@ export class AuthService {
   readonly tokens: TokenCache
   /** Key: SHA-256 of user and password; value: the stored hash that was verified, valid while the user still has it. */
   private readonly basicCache = new Map<string, { hash: string, expires: number }>()
+  /** The user of a request once it is authenticated, for the fields of its wide event (`userOf`). */
+  private readonly requestUsers = new WeakMap<Request, string>()
 
   constructor(private readonly database: MongocampDatabase, private readonly config: ConfigStore, private readonly version: VersionInfo) {
     this.holder = createAuthHolder(database, config)
     this.tokens = new TokenCache(database, config, userId => this.holder.findUserOption(userId))
   }
 
-  async initialize(): Promise<void> {
+  async initialize(logger: MongocampLogger = consoleLogger): Promise<void> {
     if (this.holder instanceof MongoAuthHolder) {
-      await this.holder.createIndicesAndInitData()
+      await this.holder.createIndicesAndInitData(message => logger.info(message), message => logger.warn(message))
     }
     await this.tokens.createIndexes()
   }
@@ -121,7 +125,13 @@ export class AuthService {
   /** The logged in user of a request with the current roles. */
   async authenticate(request: Request): Promise<AuthorizedUser> {
     const user = await this.authenticateUser(readCredentials(request))
+    this.requestUsers.set(request, user.userId)
     return new AuthorizedUser(user, await this.holder.findRoles(user.roles))
+  }
+
+  /** The id of the user a request was authenticated as, `undefined` before (or without) the authentication. */
+  userOf(request: Request): string | undefined {
+    return this.requestUsers.get(request)
   }
 
   /** The error for a logged in user without the grant for a request; the status is `AUTH_GRANT_DENIED_STATUS` (403) or 401. */

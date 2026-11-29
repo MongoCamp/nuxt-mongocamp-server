@@ -1,3 +1,4 @@
+import type { MongocampLogger } from './logger'
 import type { AuthService } from './auth/service'
 import type { ConfigPersistence } from './config/persistence'
 import type { ConfigStore } from './config/store'
@@ -16,6 +17,8 @@ export interface VersionInfo {
 /** Everything a route needs. One instance per server. */
 export interface MongocampContext {
   config: ConfigStore
+  /** The log of the server (option `logger`, `console` by default). */
+  logger: MongocampLogger
   database: MongocampDatabase
   version: VersionInfo
   auth: AuthService

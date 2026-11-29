@@ -325,7 +325,7 @@ export class MongocampMetrics {
     }
     this.timer = setInterval(() => {
       for (const category of enabled) {
-        this.persist(category).catch(error => console.error(`could not write the metrics ${category}`, error))
+        this.persist(category).catch(error => this.context.logger.error(`could not write the metrics ${category}`, error))
       }
     }, Math.max(config.number(ConfigKeys.LoggingMetricsStep), 100))
     this.timer.unref?.()

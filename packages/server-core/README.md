@@ -27,6 +27,13 @@ The keys are the env variables of the Scala server (`CONNECTION_*`, `AUTH_*`, `C
 
 The category `jvm` holds the numbers of the Node runtime (`nodejs_*`).
 
+## Logging
+
+`logger` (`{ info, warn, error }`, default `console`) receives the messages of the server. `server.fetch(request, { log, requestId })`
+adds the fields of the server under `mongocamp` to the wide event of the host (anything with `set(fields)`, e.g. evlog's request logger)
+and uses the host's request id for `x-request-id` and the events. `apps/server` does both with `evlog/nitro/v3`; the Nuxt module passes
+the event of `evlog/nuxt` when the application uses it.
+
 ## Extensions
 
 The dynamic JVM plugins of the Scala server are replaced by three things a host can use.

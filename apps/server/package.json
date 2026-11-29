@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@sfxcode/mongocamp-server-core": "workspace:*",
+    "evlog": "2.37.1",
     "h3": "2.0.8",
     "nitro": "3.0.261103-rc"
   }

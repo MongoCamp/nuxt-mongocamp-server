@@ -12,9 +12,12 @@ import type { EventListener, EventName } from './events/bus'
 import { EventBus } from './events/bus'
 import { newRequestId, preflightResponse, withCommonHeaders } from './http/cors'
 import { toErrorResponse } from './http/errors'
+import { addRequestFields } from './http/request-fields'
 import { RequestEvents } from './http/request-events'
 import type { JobHandler } from './jobs/scheduler'
 import { CleanUpTokenJobClass, JobScheduler } from './jobs/scheduler'
+import type { MongocampLogger, RequestLog } from './logger'
+import { consoleLogger } from './logger'
 import { registerAdminRoutes } from './routes/admin'
 import { registerAggregationRoutes } from './routes/aggregation'
 import { registerAuthRoutes } from './routes/auth'
@@ -46,6 +49,8 @@ export interface MongocampServerOptions extends DatabaseOptions {
   shutdown?: (force: boolean) => void | Promise<void>
   /** Interval in milliseconds to read configuration changes of other instances, `false` for none. Default one minute. */
   configRefresh?: number | false
+  /** The log of the server (start, failed jobs and writes, 5xx errors); `console` when omitted. */
+  logger?: MongocampLogger
   /** Listeners of the events, registered before the start (`server:started`); later ones with `server.events.on(...)`. */
   on?: { [N in EventName]?: EventListener<N> }
   /**
@@ -57,9 +62,20 @@ export interface MongocampServerOptions extends DatabaseOptions {
   jobs?: boolean | { enabled?: boolean, handlers?: Record<string, JobHandler>, refresh?: number | false }
 }
 
+/** Options of one request. */
+export interface FetchOptions {
+  /**
+   * The wide event of the request in the host (e.g. `useLogger(event)` of evlog): the server adds its fields under `mongocamp` (operation,
+   * user, collection or bucket, rows, error code), the host emits it.
+   */
+  log?: RequestLog
+  /** The id of the request in the host (e.g. the one of its wide event), used for `x-request-id` and the events; a new one without. */
+  requestId?: string
+}
+
 export interface MongocampServer {
   /** Web standard handler; paths start at the API root (`/version`, `/auth/login`, ...). */
-  fetch: (request: Request) => Promise<Response>
+  fetch: (request: Request, options?: FetchOptions) => Promise<Response>
   context: MongocampContext
   /** The registered routes as `METHOD /path/:param`, for checks against the OpenAPI spec. */
   routes: () => string[]
@@ -100,12 +116,21 @@ function createApp(context: MongocampContext): H3 {
   const app = new H3({
     // errors are answered and logged (5xx) by toErrorResponse
     silent: true,
-    onError: error => toErrorResponse(error),
+    onError: error => toErrorResponse(error, errorLogger(context.logger)),
   })
   for (const [, register] of routeGroups) {
     register(app, context)
   }
   return app
+}
+
+/** Logs the errors that are answered with a 5xx status. */
+function errorLogger(logger: MongocampLogger) {
+  return (error: unknown, status: number) => {
+    if (status >= 500) {
+      logger.error('[mongocamp]', error)
+    }
+  }
 }
 
 /** Creates and connects a MongoCamp server. */
@@ -115,7 +140,8 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
   await database.connect()
 
   const version = { ...defaultVersion, ...options.version }
-  const events = new EventBus()
+  const logger = options.logger ?? consoleLogger
+  const events = new EventBus((message, error) => logger.error(message, error))
   for (const [name, listener] of Object.entries(options.on ?? {})) {
     events.on(name as EventName, listener as EventListener<EventName>)
   }
@@ -128,16 +154,16 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     }],
     ...Object.entries(jobOptions.handlers ?? {}),
   ])
-  const jobs = new JobScheduler(database, events, handlers, { enabled: (jobOptions.enabled ?? true) && config.boolean(ConfigKeys.JobsEnabled), refresh: jobOptions.refresh ?? 60_000 })
+  const jobs = new JobScheduler(database, events, handlers, { enabled: (jobOptions.enabled ?? true) && config.boolean(ConfigKeys.JobsEnabled), refresh: jobOptions.refresh ?? 60_000 }, logger)
   try {
     // the stored configurations first: the secret of the tokens is one of them
     await configurations.initialize(options.configRefresh ?? undefined)
     if (config.boolean(ConfigKeys.MigrationDropScalaLeftovers)) {
       const leftovers = await dropScalaLeftovers(database)
-      console.info(`[mongocamp] Scala leftovers: dropped ${leftovers.droppedCollections.length} Quartz collections (${leftovers.droppedCollections.join(', ') || '-'}), `
+      logger.info(`[mongocamp] Scala leftovers: dropped ${leftovers.droppedCollections.length} Quartz collections (${leftovers.droppedCollections.join(', ') || '-'}), `
         + `removed ${leftovers.removedTokenEntries} token entries, rewrote ${leftovers.rewrittenJobs} job expressions`)
     }
-    await auth.initialize()
+    await auth.initialize(logger)
     await jobs.initialize()
   }
   catch (error) {
@@ -149,6 +175,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
 
   const context: MongocampContext = {
     config,
+    logger,
     database,
     version,
     auth,
@@ -183,20 +210,23 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
   const app = createApp(context)
   const requestEvents = new RequestEvents(events, auth)
 
-  const fetch = async (request: Request): Promise<Response> => {
+  const fetch = async (request: Request, fetchOptions: FetchOptions = {}): Promise<Response> => {
     if (request.method === 'OPTIONS') {
       return preflightResponse(request, config)
     }
-    const requestId = newRequestId()
+    const requestId = fetchOptions.requestId || newRequestId()
     const start = await requestEvents.started(request, requestId)
     let response: Response
     try {
       response = await app.fetch(request)
     }
     catch (error) {
-      response = toErrorResponse(error)
+      response = toErrorResponse(error, errorLogger(logger))
     }
     requestEvents.completed(start, response)
+    if (fetchOptions.log) {
+      addRequestFields(fetchOptions.log, request, response, start.fields, auth.userOf(request))
+    }
     return withCommonHeaders(response, request, config, context.version, requestId)
   }
 

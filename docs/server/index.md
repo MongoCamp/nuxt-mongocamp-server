@@ -11,6 +11,7 @@ const server = await createMongocampServer({
 })
 
 const response = await server.fetch(new Request('http://localhost/version'))
+// optional per request: { log } adds the fields of the server to a wide event (evlog), { requestId } sets x-request-id
 await server.close()
 ```
 
@@ -30,6 +31,7 @@ It does not depend on a framework, so any runtime that speaks `Request`/`Respons
 | `env` | The environment to read settings from (default `process.env`). |
 | `version` | `{ name, version }` reported by `/version`, the `server` header and the served spec. |
 | `on` | Event listeners that must already be registered at startup (e.g. `server:started`). |
+| `logger` | `{ info, warn, error }` for the messages of the server (default `console`). See [Request Logging & Metrics](/extensions/monitoring#wide-events-evlog). |
 | `jobs` | `false`, or `{ enabled, handlers, refresh }`: see [Jobs](/extensions/jobs). Handlers can also be added later with `server.registerJobHandler()`. |
 | `shutdown` | Called by `DELETE /system`. Without it the route answers 400. |
 | `configRefresh` | How often (ms) persistent settings are re-read from the database, or `false`. |

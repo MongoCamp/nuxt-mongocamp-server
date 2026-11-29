@@ -1,5 +1,6 @@
 import { createMongocampServer } from '@sfxcode/mongocamp-server-core'
-import type { MongocampServer } from '@sfxcode/mongocamp-server-core'
+import type { MongocampLogger, MongocampServer, RequestLog } from '@sfxcode/mongocamp-server-core'
+import { log } from 'evlog'
 // the version of the main package (@sfxcode/nuxt-mongocamp-server), bundled at build time; the embedded server reports the same
 import mainPackage from '../../package.json' with { type: 'json' }
 
@@ -27,8 +28,19 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   })
 }
 
+/** The log of the core on evlog (initialized by the evlog Nitro module): tagged lines, errors as structured fields. */
+const logger: MongocampLogger = {
+  info: message => log.info('mongocamp', message),
+  warn: message => log.warn('mongocamp', message),
+  error: (message, error) => log.error({
+    action: 'mongocamp',
+    message,
+    ...(error === undefined ? {} : { error: error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : error }),
+  }),
+}
+
 function mongocamp(): Promise<MongocampServer> {
-  server ??= createMongocampServer({ version: { name: 'mongocamp-nitro-server', version: mainPackage.version }, shutdown }).catch((error) => {
+  server ??= createMongocampServer({ version: { name: 'mongocamp-nitro-server', version: mainPackage.version }, shutdown, logger }).catch((error) => {
     server = undefined
     throw error
   })
@@ -39,6 +51,13 @@ export default {
   port: Number.parseInt(process.env.SERVER_PORT ?? '', 10) || 8080,
   hostname: process.env.SERVER_INTERFACE || '0.0.0.0',
   async fetch(request: Request): Promise<Response> {
-    return (await mongocamp()).fetch(request)
+    // the wide event of evlog for this request (event.req.context.log): the core adds operation, user, collection, rows and error code
+    const requestLog = (request as Request & { context?: { log?: RequestLog & { getContext?: () => { requestId?: unknown } } } }).context?.log
+    if (!requestLog) {
+      return (await mongocamp()).fetch(request)
+    }
+    // one id for the wide event, the x-request-id header and the events of the core
+    const requestId = requestLog.getContext?.().requestId
+    return (await mongocamp()).fetch(request, { log: requestLog, requestId: typeof requestId === 'string' ? requestId : undefined })
   },
 }

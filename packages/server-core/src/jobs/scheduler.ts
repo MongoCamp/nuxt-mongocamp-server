@@ -1,3 +1,5 @@
+import type { MongocampLogger } from '../logger'
+import { consoleLogger } from '../logger'
 import { Cron } from 'croner'
 import type { Collection, Document } from 'mongodb'
 import { MongoServerError } from 'mongodb'
@@ -81,6 +83,7 @@ export class JobScheduler {
     private readonly events: EventBus,
     private readonly handlers: Map<string, JobHandler>,
     private readonly options: SchedulerOptions,
+    private readonly logger: MongocampLogger = consoleLogger,
   ) {}
 
   get collection(): Collection {
@@ -94,7 +97,7 @@ export class JobScheduler {
     await this.refresh()
     if (this.options.refresh !== false) {
       this.timer = setInterval(() => {
-        this.refresh().catch(error => console.error('could not read the jobs', error))
+        this.refresh().catch(error => this.logger.error('could not read the jobs', error))
       }, this.options.refresh)
       this.timer.unref?.()
     }
@@ -150,7 +153,7 @@ export class JobScheduler {
     }
     catch (error) {
       failure = error
-      console.error(`job ${entry.config.name} in group ${entry.config.group} failed`, error)
+      this.logger.error(`job ${entry.config.name} in group ${entry.config.group} failed`, error)
     }
     this.events.publish('job:executed', {
       jobName: entry.config.name,

@@ -7,7 +7,7 @@ The Scala server loaded JVM plugins at runtime (JARs from a directory, Maven or 
 | React to changes (audit log, cache invalidation, webhooks) | event listener plugin | [Events](/extensions/events): a typed event bus on `hookable` |
 | Scheduled work | Quartz job plugin | [Jobs](/extensions/jobs): handlers by class name, cron in croner syntax |
 | Own endpoints | routes plugin | [Custom routes](/extensions/routes): Nitro or Nuxt routes next to the API |
-| Request log, metrics | request logging and micrometer plugins | [Built in](/extensions/monitoring), off by default |
+| Request log, metrics | request logging and micrometer plugins | [Wide events with evlog](/extensions/monitoring#wide-events-evlog), the database request log and metrics (built in, off by default) |
 | File storage | file plugin | GridFS only |
 
 The `PLUGINS_*` settings are still listed for stored values, but they have no effect.

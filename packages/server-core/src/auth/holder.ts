@@ -87,7 +87,7 @@ export class MongoAuthHolder implements AuthHolder {
   }
 
   /** Creates the indexes and, for an empty user collection, the user `admin` with a random password that is printed once. */
-  async createIndicesAndInitData(log: (message: string) => void = console.log): Promise<void> {
+  async createIndicesAndInitData(log: (message: string) => void = console.info, warn: (message: string) => void = console.warn): Promise<void> {
     if (await this.users.countDocuments({}, { limit: 1 }) === 0) {
       const password = randomAlphanumeric(10)
       await this.users.insertOne({ userId: 'admin', password: await hashPassword(password), apiKey: null, roles: ['adminRole'] })
@@ -105,7 +105,7 @@ export class MongoAuthHolder implements AuthHolder {
     }
     await this.users.createIndex({ userId: 1 }, { unique: true })
     await this.rolesCollection.createIndex({ name: 1 }, { unique: true })
-    await this.createApiKeyIndex()
+    await this.createApiKeyIndex(warn)
   }
 
   /**
