@@ -16,6 +16,7 @@ All URIs are relative to *http://localhost*
 | [**getFieldDetails**](CollectionApi.md#getfielddetails) | **GET** /mongodb/collections/{collectionName}/fields/detail | Fields of a Collection with types |
 | [**getJsonSchema**](CollectionApi.md#getjsonschema) | **GET** /mongodb/collections/{collectionName}/schema | Collection Fields |
 | [**getSchemaAnalysis**](CollectionApi.md#getschemaanalysis) | **GET** /mongodb/collections/{collectionName}/schema/analysis | Collection Fields |
+| [**getSuggestedValidator**](CollectionApi.md#getsuggestedvalidator) | **GET** /mongodb/collections/{collectionName}/schema/validator | Suggested Validator |
 | [**listCollectionInformation**](CollectionApi.md#listcollectioninformation) | **GET** /mongodb/collections/info | Information of all Collections |
 | [**listCollections**](CollectionApi.md#listcollections) | **GET** /mongodb/collections | List of Collections |
 | [**listCollectionsByDatabase**](CollectionApi.md#listcollectionsbydatabase) | **GET** /mongodb/databases/{databaseName}/collections | List of Collections |
@@ -1021,6 +1022,93 @@ example().catch(console.error);
 |-------------|-------------|------------------|
 | **200** |  |  -  |
 | **400** | Invalid value for: query parameter sampleSize, Invalid value for: query parameter depth |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## getSuggestedValidator
+
+> SuggestedValidator getSuggestedValidator(collectionName, sampleSize, depth, requiredThreshold)
+
+Suggested Validator
+
+A $jsonSchema validator made of a sample of the documents (2.3.0): the BSON types per field, nested objects, array items and the required fields. Usable as validator of the collection options or of a declaration. 404 for a collection that does not exist.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  CollectionApi,
+} from '';
+import type { GetSuggestedValidatorRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new CollectionApi(config);
+
+  const body = {
+    // string | The name of your MongoDb Collection
+    collectionName: collectionName_example,
+    // number | Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates. (optional)
+    sampleSize: 1000,
+    // number | How deep nested objects are analysed (optional)
+    depth: 56,
+    // number | The share of the objects (0 to 1) a field has to be in to be required; 1 by default (in every object of the sample). (optional)
+    requiredThreshold: 1.2,
+  } satisfies GetSuggestedValidatorRequest;
+
+  try {
+    const data = await api.getSuggestedValidator(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
+| **sampleSize** | `number` | Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates. | [Optional] [Defaults to `1000`] |
+| **depth** | `number` | How deep nested objects are analysed | [Optional] [Defaults to `3`] |
+| **requiredThreshold** | `number` | The share of the objects (0 to 1) a field has to be in to be required; 1 by default (in every object of the sample). | [Optional] [Defaults to `1`] |
+
+### Return type
+
+[**SuggestedValidator**](SuggestedValidator.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`, `text/plain`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **400** | Invalid value for: query parameter sampleSize, Invalid value for: query parameter depth, Invalid value for: query parameter requiredThreshold |  -  |
 | **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)

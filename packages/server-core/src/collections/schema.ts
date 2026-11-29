@@ -510,3 +510,104 @@ export async function columnNames(collection: Collection, sampleSize = 0): Promi
   const [result] = await collection.aggregate(pipeline, { allowDiskUse: true }).toArray()
   return Array.isArray(result?.keySet) ? (result.keySet as unknown[]).map(String) : []
 }
+
+/** The `$type` names of the analysis as `bsonType` of a `$jsonSchema` validator (unknown or deprecated ones give no condition). */
+const validatorBsonTypes: Record<string, string> = {
+  objectid: 'objectId',
+  string: 'string',
+  int: 'int',
+  long: 'long',
+  double: 'double',
+  decimal: 'decimal',
+  bool: 'bool',
+  date: 'date',
+  timestamp: 'timestamp',
+  null: 'null',
+  object: 'object',
+  array: 'array',
+  bindata: 'binData',
+  regex: 'regex',
+  javascript: 'javascript',
+  minkey: 'minKey',
+  maxkey: 'maxKey',
+}
+
+export interface SuggestedValidator {
+  /** Usable as it is as `validator` of the collection options or of a declaration. */
+  validator: { $jsonSchema: Record<string, unknown> }
+  /** The number of documents of the collection and of the sample the suggestion is made of. */
+  count: number
+  sample: number
+  warnings: string[]
+}
+
+/**
+ * A `$jsonSchema` validator from the analysis of a collection (2.3.0, to start a declaration from existing data): the BSON types seen per
+ * field (`int` and `long` always together: the API stores whole numbers as `long`, schemas write them as `int`), nested objects and the
+ * items of arrays, and `required` for the fields that are in at least `requiredThreshold` (0..1) of the objects they belong to. It describes
+ * the sample: rare values that the sample missed are refused by it.
+ */
+export function mongoJsonSchemaOf(analysis: SchemaAnalysis, options: { requiredThreshold?: number, depth?: number } = {}): SuggestedValidator {
+  const threshold = options.requiredThreshold ?? 1
+  const warnings: string[] = []
+  if (analysis.sample < analysis.count) {
+    warnings.push(`made of a sample of ${analysis.sample} of ${analysis.count} documents, values that are not in the sample are refused`)
+  }
+  const unknownTypes = new Set<string>()
+  const notAnalysed: string[] = []
+
+  const objectSchema = (fields: SchemaAnalysisField[], objectCount: number): Record<string, unknown> => {
+    const properties: Record<string, unknown> = {}
+    const required: string[] = []
+    for (const field of fields) {
+      properties[field.name] = fieldSchema(field)
+      if (objectCount > 0 && field.count / objectCount >= threshold) {
+        required.push(field.name)
+      }
+    }
+    return { ...(fields.length > 0 ? { properties } : {}), ...(required.length > 0 ? { required } : {}) }
+  }
+
+  const fieldSchema = (field: SchemaAnalysisField): Record<string, unknown> => {
+    const types = new Set<string>()
+    for (const fieldType of field.fieldTypes) {
+      const bsonType = validatorBsonTypes[fieldType.fieldType.toLowerCase()]
+      if (bsonType === undefined) {
+        unknownTypes.add(fieldType.fieldType)
+      }
+      else {
+        types.add(bsonType)
+        if (bsonType === 'int' || bsonType === 'long') {
+          types.add('int').add('long')
+        }
+      }
+    }
+    if (types.size === 0) {
+      return {}
+    }
+    const ordered = [...types].sort()
+    const schema: Record<string, unknown> = { bsonType: ordered.length === 1 ? ordered[0] : ordered }
+    const element = field.subFields.find(sub => sub.name === ArrayElementText)
+    const objectFields = field.subFields.filter(sub => sub.name !== ArrayElementText)
+    if (types.has('object')) {
+      const objectCount = field.fieldTypes.find(fieldType => fieldType.fieldType.toLowerCase() === 'object')?.count ?? 0
+      if (objectFields.length === 0 && objectCount > 0) {
+        notAnalysed.push(field.fullName)
+      }
+      Object.assign(schema, objectSchema(objectFields, objectCount))
+    }
+    if (types.has('array') && element !== undefined) {
+      schema.items = fieldSchema(element)
+    }
+    return schema
+  }
+
+  const jsonSchema = { bsonType: 'object', ...objectSchema(analysis.fields, analysis.sample) }
+  if (unknownTypes.size > 0) {
+    warnings.push(`types without validator form are not checked: ${[...unknownTypes].sort().join(', ')}`)
+  }
+  if (notAnalysed.length > 0) {
+    warnings.push(`objects without analysed fields (empty, or deeper than depth${options.depth !== undefined ? ` ${options.depth}` : ''}) are not checked inside: ${notAnalysed.sort().join(', ')}`)
+  }
+  return { validator: { $jsonSchema: jsonSchema }, count: analysis.count, sample: analysis.sample, warnings }
+}

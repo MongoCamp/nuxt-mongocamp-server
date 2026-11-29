@@ -16,7 +16,7 @@ import {
   resolveTarget,
 } from '../collections/names'
 import { checkForCreate, checkForModify, emptyOptions, modifyOptions, readCollectionOptions, readOptions, toCreateCollectionOptions } from '../collections/options'
-import { analyzeSchema, columnNames, DefaultSchemaSampleSize, flattenFields, jsonSchemaOf } from '../collections/schema'
+import { analyzeSchema, columnNames, DefaultSchemaSampleSize, flattenFields, jsonSchemaOf, mongoJsonSchemaOf } from '../collections/schema'
 import { collectionStats, removeServerFields, toCollectionStatus } from '../collections/status'
 import { ConfigKeys } from '../config/definitions'
 import type { MongocampContext } from '../context'
@@ -37,6 +37,19 @@ function sampleSizeQuery(params: URLSearchParams): number | undefined {
     throw MongocampError.badRequest('sampleSize has to be 0 (every document) or greater')
   }
   return size === 0 ? undefined : size
+}
+
+/** `requiredThreshold` of the suggested validator: the share of the objects a field must be in to be required, 0..1, default 1. */
+function requiredThresholdQuery(params: URLSearchParams): number {
+  const text = params.get('requiredThreshold')
+  if (text === null || text.trim() === '') {
+    return 1
+  }
+  const value = Number(text)
+  if (!Number.isFinite(value) || value < 0 || value > 1) {
+    throw MongocampError.decodeFailure('query parameter requiredThreshold', 'a number from 0 to 1')
+  }
+  return value
 }
 
 /**
@@ -139,6 +152,17 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
     await requireExistingCollection(database, collection)
     const params = queryParams(event)
     return jsonResponse(await analyzeSchema(collectionOf(database, collection), intQuery(params, 'depth') ?? 3, sampleSizeQuery(params)))
+  })
+
+  // 2.3.0: a $jsonSchema validator from a sample of the data, to start a declaration or the validator of the collection options
+  app.get('/mongodb/collections/:collectionName/schema/validator', async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'read')
+    await requireExistingCollection(database, collection)
+    const params = queryParams(event)
+    const depth = intQuery(params, 'depth') ?? 3
+    const analysis = await analyzeSchema(collectionOf(database, collection), depth, sampleSizeQuery(params))
+    return jsonResponse(mongoJsonSchemaOf(analysis, { requiredThreshold: requiredThresholdQuery(params), depth }))
   })
 
   app.delete('/mongodb/collections/:collectionName', async (event) => {

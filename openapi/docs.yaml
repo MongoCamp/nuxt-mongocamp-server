@@ -2627,6 +2627,94 @@ paths:
       - httpAuth: []
       - httpAuth1: []
       - apiKeyAuth: []
+  /mongodb/collections/{collectionName}/schema/validator:
+    get:
+      tags:
+      - Collection
+      summary: Suggested Validator
+      description: 'A $jsonSchema validator made of a sample of the documents (2.3.0): the BSON types per field, nested objects, array items and
+        the required fields. Usable as validator of the collection options or of a declaration. 404 for a collection that does not exist.'
+      operationId: getSuggestedValidator
+      parameters:
+      - name: collectionName
+        in: path
+        description: The name of your MongoDb Collection
+        required: true
+        schema:
+          type: string
+      - name: sampleSize
+        in: query
+        description: 'Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every
+          document. With a sample the counts and shares are estimates.'
+        required: false
+        schema:
+          default: 1000
+          minimum: 0
+          type: integer
+          format: int32
+        example: 1000
+      - name: depth
+        in: query
+        description: How deep nested objects are analysed
+        required: false
+        schema:
+          default: 3
+          type: integer
+          format: int32
+      - name: requiredThreshold
+        in: query
+        description: The share of the objects (0 to 1) a field has to be in to be required; 1 by default (in every object of the sample).
+        required: false
+        schema:
+          default: 1
+          minimum: 0
+          maximum: 1
+          type: number
+          format: double
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuggestedValidator'
+        '400':
+          description: 'Invalid value for: query parameter sampleSize, Invalid value
+            for: query parameter depth, Invalid value for: query parameter requiredThreshold'
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
   /mongodb/collections/{collectionName}/rename:
     post:
       tags:
@@ -7500,6 +7588,31 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Grant'
+    SuggestedValidator:
+      title: SuggestedValidator
+      type: object
+      required:
+      - validator
+      - count
+      - sample
+      - warnings
+      properties:
+        validator:
+          description: 'The validator: an object with the key $jsonSchema.'
+          type: object
+          additionalProperties: true
+        count:
+          description: The number of documents of the collection.
+          type: integer
+          format: int64
+        sample:
+          description: The number of documents the suggestion is made of.
+          type: integer
+          format: int64
+        warnings:
+          type: array
+          items:
+            type: string
     SchemaAnalysis:
       title: SchemaAnalysis
       type: object

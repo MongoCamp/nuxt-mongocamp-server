@@ -42,6 +42,11 @@ export function useMongocampApiCollection(collectionName: string) {
     return collectionApi.getSchemaAnalysis({ collectionName })
   }
 
+  /** A `$jsonSchema` validator made of a sample of the documents (2.3.0), to start a declaration or the validator of the collection. */
+  function suggestValidator(options: { sampleSize?: number, depth?: number, requiredThreshold?: number } = {}) {
+    return collectionApi.getSuggestedValidator({ collectionName, ...options })
+  }
+
   function distinct(field: string) {
     return collectionApi.distinct({ collectionName, field })
   }
@@ -50,5 +55,5 @@ export function useMongocampApiCollection(collectionName: string) {
     return collectionApi.clearCollection({ collectionName })
   }
 
-  return { insert, insertMany, update, updatePartial, remove, removeMany, aggregate, information, schemaAnalysis, distinct, clear }
+  return { insert, insertMany, update, updatePartial, remove, removeMany, aggregate, information, schemaAnalysis, suggestValidator, distinct, clear }
 }

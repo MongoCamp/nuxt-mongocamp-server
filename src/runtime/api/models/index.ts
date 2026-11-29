@@ -59,6 +59,7 @@ export * from './SchemaAnalysisField';
 export * from './SchemaAnalysisFieldType';
 export * from './SearchRequest';
 export * from './SettingsResponse';
+export * from './SuggestedValidator';
 export * from './SystemInfo';
 export * from './SystemStats';
 export * from './UpdateFileInformationRequest';

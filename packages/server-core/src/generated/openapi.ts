@@ -616,6 +616,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mongodb/collections/{collectionName}/schema/validator": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggested Validator
+         * @description A $jsonSchema validator made of a sample of the documents (2.3.0): the BSON types per field, nested objects, array items and the required fields. Usable as validator of the collection options or of a declaration. 404 for a collection that does not exist.
+         */
+        get: operations["getSuggestedValidator"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mongodb/collections/{collectionName}/rename": {
         parameters: {
             query?: never;
@@ -1958,6 +1978,24 @@ export interface components {
             name: string;
             isAdmin: boolean;
             collectionGrants?: components["schemas"]["Grant"][];
+        };
+        /** SuggestedValidator */
+        SuggestedValidator: {
+            /** @description The validator: an object with the key $jsonSchema. */
+            validator: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: int64
+             * @description The number of documents of the collection.
+             */
+            count: number;
+            /**
+             * Format: int64
+             * @description The number of documents the suggestion is made of.
+             */
+            sample: number;
+            warnings: string[];
         };
         /** SchemaAnalysis */
         SchemaAnalysis: {
@@ -4307,6 +4345,70 @@ export interface operations {
                 };
             };
             /** @description Invalid value for: query parameter sampleSize, Invalid value for: query parameter depth */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    getSuggestedValidator: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates.
+                 * @example 1000
+                 */
+                sampleSize?: number;
+                /** @description How deep nested objects are analysed */
+                depth?: number;
+                /** @description The share of the objects (0 to 1) a field has to be in to be required; 1 by default (in every object of the sample). */
+                requiredThreshold?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The name of your MongoDb Collection */
+                collectionName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestedValidator"];
+                };
+            };
+            /** @description Invalid value for: query parameter sampleSize, Invalid value for: query parameter depth, Invalid value for: query parameter requiredThreshold */
             400: {
                 headers: {
                     [name: string]: unknown;

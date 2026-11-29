@@ -79,6 +79,7 @@ docs/SchemaAnalysisField.md
 docs/SchemaAnalysisFieldType.md
 docs/SearchRequest.md
 docs/SettingsResponse.md
+docs/SuggestedValidator.md
 docs/SystemApi.md
 docs/SystemInfo.md
 docs/SystemStats.md
@@ -150,6 +151,7 @@ models/SchemaAnalysisField.ts
 models/SchemaAnalysisFieldType.ts
 models/SearchRequest.ts
 models/SettingsResponse.ts
+models/SuggestedValidator.ts
 models/SystemInfo.ts
 models/SystemStats.ts
 models/UpdateFileInformationRequest.ts

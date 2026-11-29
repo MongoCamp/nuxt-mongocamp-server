@@ -43,6 +43,7 @@ export const operations: Array<[string, string, string, string, string]> = [
   ['GET', '/mongodb/collections/:collectionName/fields/detail', 'getFieldDetails', 'Collection', 'Fields of a Collection with types'],
   ['GET', '/mongodb/collections/:collectionName/schema', 'getJsonSchema', 'Collection', 'Collection Fields'],
   ['GET', '/mongodb/collections/:collectionName/schema/analysis', 'getSchemaAnalysis', 'Collection', 'Collection Fields'],
+  ['GET', '/mongodb/collections/:collectionName/schema/validator', 'getSuggestedValidator', 'Collection', 'Suggested Validator'],
   ['POST', '/mongodb/collections/:collectionName/rename', 'renameCollection', 'Collection', 'Rename Collection'],
   ['GET', '/mongodb/collections/:collectionName/options', 'getCollectionOptions', 'Collection', 'Collection Options'],
   ['PATCH', '/mongodb/collections/:collectionName/options', 'modifyCollectionOptions', 'Collection', 'Change the Validation of a Collection'],

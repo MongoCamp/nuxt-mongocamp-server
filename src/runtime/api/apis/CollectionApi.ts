@@ -83,6 +83,11 @@ import {
     SchemaAnalysisFromJSON,
     SchemaAnalysisToJSON,
 } from '../models/SchemaAnalysis';
+import {
+    type SuggestedValidator,
+    SuggestedValidatorFromJSON,
+    SuggestedValidatorToJSON,
+} from '../models/SuggestedValidator';
 
 export interface AggregateRequest {
     /**
@@ -258,6 +263,25 @@ export interface GetSchemaAnalysisRequest {
      * How deep nested objects are analysed
      */
     depth?: number;
+}
+
+export interface GetSuggestedValidatorRequest {
+    /**
+     * The name of your MongoDb Collection
+     */
+    collectionName: string;
+    /**
+     * Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates.
+     */
+    sampleSize?: number;
+    /**
+     * How deep nested objects are analysed
+     */
+    depth?: number;
+    /**
+     * The share of the objects (0 to 1) a field has to be in to be required; 1 by default (in every object of the sample).
+     */
+    requiredThreshold?: number;
 }
 
 export interface ListCollectionInformationRequest {
@@ -1153,6 +1177,80 @@ export class CollectionApi extends runtime.BaseAPI {
      */
     async getSchemaAnalysis(requestParameters: GetSchemaAnalysisRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SchemaAnalysis> {
         const response = await this.getSchemaAnalysisRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for getSuggestedValidator without sending the request
+     */
+    async getSuggestedValidatorRequestOpts(requestParameters: GetSuggestedValidatorRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['collectionName'] == null) {
+            throw new runtime.RequiredError(
+                'collectionName',
+                'Required parameter "collectionName" was null or undefined when calling getSuggestedValidator().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        if (requestParameters['sampleSize'] != null) {
+            queryParameters['sampleSize'] = requestParameters['sampleSize'];
+        }
+
+        if (requestParameters['depth'] != null) {
+            queryParameters['depth'] = requestParameters['depth'];
+        }
+
+        if (requestParameters['requiredThreshold'] != null) {
+            queryParameters['requiredThreshold'] = requestParameters['requiredThreshold'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/mongodb/collections/{collectionName}/schema/validator`;
+        urlPath = urlPath.replace('{collectionName}', encodeURIComponent(String(requestParameters['collectionName'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * A $jsonSchema validator made of a sample of the documents (2.3.0): the BSON types per field, nested objects, array items and the required fields. Usable as validator of the collection options or of a declaration. 404 for a collection that does not exist.
+     * Suggested Validator
+     */
+    async getSuggestedValidatorRaw(requestParameters: GetSuggestedValidatorRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<SuggestedValidator>> {
+        const requestOptions = await this.getSuggestedValidatorRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => SuggestedValidatorFromJSON(jsonValue));
+    }
+
+    /**
+     * A $jsonSchema validator made of a sample of the documents (2.3.0): the BSON types per field, nested objects, array items and the required fields. Usable as validator of the collection options or of a declaration. 404 for a collection that does not exist.
+     * Suggested Validator
+     */
+    async getSuggestedValidator(requestParameters: GetSuggestedValidatorRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SuggestedValidator> {
+        const response = await this.getSuggestedValidatorRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
