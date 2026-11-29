@@ -1,9 +1,11 @@
-import { addImports, addImportsDir, addServerHandler, addServerImports, addServerImportsDir, addServerPlugin, addTypeTemplate, createResolver, defineNuxtModule } from '@nuxt/kit'
+import { isAbsolute, join, resolve as resolvePath } from 'node:path'
+import { addImports, addImportsDir, addServerHandler, addServerImports, addServerImportsDir, addServerPlugin, addServerTemplate, addTypeTemplate, createResolver, defineNuxtModule, resolveFiles, updateTemplates } from '@nuxt/kit'
 import { defu } from 'defu'
 import { consola } from 'consola'
 import { name, version } from '../package.json'
 import type { ResolvedServerOptions, ServerOptions } from './server-options'
 import { resolveClientUrl, resolveServerOptions } from './server-options'
+import { CollectionFilePattern, collectionDirs, CollectionsVirtualModule, collectionsServerTemplate, collectionsTypeTemplate, collectionsVirtualModuleTypes, scanCollections } from './collections-scan'
 
 export * from './runtime/api'
 export type { ServerOptions } from './server-options'
@@ -120,6 +122,30 @@ export default defineNuxtModule<ModuleOptions>({
         ].join('\n'),
       }, { nitro: true, nuxt: true })
       consola.info(`[mongocamp] embedded server at ${server.prefix}`)
+    }
+
+    // declared collections (2.3.0): server/mongocamp/*.ts of the application and its layers; registered in the embedded server, typed for
+    // the client (with an external server only typed, and only when collectionsDir is set)
+    if (server.enabled || options.server?.collectionsDir !== undefined) {
+      const dirs = collectionDirs(nuxt.options._layers, server.collectionsDir)
+      const scan = () => scanCollections(dirs, dir => resolveFiles(dir, CollectionFilePattern))
+      if (server.enabled) {
+        addServerImports([{ name: 'defineMongocampCollection', from: '@sfxcode/mongocamp-server-core' }])
+        addServerTemplate({ filename: CollectionsVirtualModule, getContents: async () => collectionsServerTemplate(await scan(), nuxt.options.rootDir) })
+        addTypeTemplate({ filename: 'types/mongocamp-collections-virtual.d.ts', getContents: () => collectionsVirtualModuleTypes }, { nitro: true })
+      }
+      addTypeTemplate({
+        filename: 'types/mongocamp-collections.d.ts',
+        getContents: async () => collectionsTypeTemplate(await scan(), join(nuxt.options.buildDir, 'types')),
+      }, { nitro: true, nuxt: true })
+      // a declaration that is added or removed in development: new types (the server restarts with the change of a server file)
+      nuxt.hook('builder:watch', async (event, path) => {
+        // the path is relative to srcDir or rootDir depending on the Nuxt version
+        const candidates = isAbsolute(path) ? [path] : [resolvePath(nuxt.options.srcDir, path), resolvePath(nuxt.options.rootDir, path)]
+        if ((event === 'add' || event === 'unlink') && candidates.some(candidate => dirs.some(dir => candidate.startsWith(`${dir}/`)))) {
+          await updateTemplates({ filter: template => template.filename === 'types/mongocamp-collections.d.ts' })
+        }
+      })
     }
 
     consola.success('mongocamp-nuxt available')

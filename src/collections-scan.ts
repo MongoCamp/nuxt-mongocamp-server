@@ -1,0 +1,83 @@
+import { basename, extname, join, relative } from 'node:path'
+
+/**
+ * Declared collections of a Nuxt application (2.3.0): every file of `server/<collectionsDir>/` (default `server/mongocamp/`, in the
+ * application and its layers) exports a `defineMongocampCollection(...)` as default. The module registers them in the embedded server
+ * (Nitro virtual module `#mongocamp/collections`) and types them for the client (`MongocampCollections`, keyed by the file name).
+ */
+
+export interface CollectionFile {
+  /** The name of the file without extension: the key of the type map. */
+  key: string
+  /** The absolute path. */
+  path: string
+}
+
+export const CollectionsVirtualModule = '#mongocamp/collections'
+export const CollectionFilePattern = '*.{ts,mts,js,mjs}'
+
+/** The directories of the declarations: `<serverDir>/<collectionsDir>` of the application and of every layer, the application first. */
+export function collectionDirs(layers: Array<{ config: { rootDir: string, srcDir?: string, serverDir?: string } }>, collectionsDir: string): string[] {
+  return [...new Set(layers.map(({ config }) => join(config.serverDir ?? join(config.srcDir ?? config.rootDir, 'server'), collectionsDir)))]
+}
+
+/**
+ * The declaration files of the directories (`resolve` lists a directory, like `resolveFiles` of `@nuxt/kit`). A key that is declared in
+ * the application and in a layer is the one of the application (the first directory), as with other files of layers.
+ */
+export async function scanCollections(dirs: string[], resolve: (dir: string) => Promise<string[]>): Promise<CollectionFile[]> {
+  const files = new Map<string, CollectionFile>()
+  for (const dir of dirs) {
+    for (const path of (await resolve(dir)).sort()) {
+      if (path.endsWith('.d.ts')) {
+        continue
+      }
+      const key = basename(path, extname(path))
+      if (!files.has(key)) {
+        files.set(key, { key, path })
+      }
+    }
+  }
+  return [...files.values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+}
+
+/** An import path without the extension of a TypeScript file, relative with `./` or `../`. */
+function importPath(from: string, path: string): string {
+  const withoutExtension = /\.m?ts$/.test(path) ? path.replace(/\.m?ts$/, '') : path
+  const relativePath = relative(from, withoutExtension).split('\\').join('/')
+  return relativePath.startsWith('.') ? relativePath : `./${relativePath}`
+}
+
+/** The Nitro virtual module `#mongocamp/collections`: the declarations with their key and source (relative to the root). */
+export function collectionsServerTemplate(files: CollectionFile[], rootDir: string): string {
+  const imports = files.map((file, index) => `import collection${index} from ${JSON.stringify(file.path)}`)
+  const entries = files.map((file, index) => `  { key: ${JSON.stringify(file.key)}, source: ${JSON.stringify(relative(rootDir, file.path).split('\\').join('/'))}, definition: collection${index} },`)
+  return [...imports, '', 'export const declarations = [', ...entries, ']', ''].join('\n')
+}
+
+/** The type map of the declared collections for the client and the server code: `MongocampCollections['orders']`. */
+export function collectionsTypeTemplate(files: CollectionFile[], typesDir: string): string {
+  const entries = files.map(file => `    ${JSON.stringify(file.key)}: InferDocument<typeof import(${JSON.stringify(importPath(typesDir, file.path))}).default>`)
+  return [
+    'import type { InferDocument } from \'@sfxcode/mongocamp-server-core\'',
+    '',
+    'declare global {',
+    '  /** The documents of the declared collections (`server/mongocamp/<name>.ts`), by file name. */',
+    '  interface MongocampCollections {',
+    ...entries,
+    '  }',
+    '}',
+    '',
+    'export {}',
+    '',
+  ].join('\n')
+}
+
+/** The types of the virtual module for the server code. */
+export const collectionsVirtualModuleTypes = [
+  `declare module '${CollectionsVirtualModule}' {`,
+  '  import type { MongocampCollectionDefinition } from \'@sfxcode/mongocamp-server-core\'',
+  '  export const declarations: Array<{ key: string, source: string, definition: MongocampCollectionDefinition }>',
+  '}',
+  '',
+].join('\n')

@@ -4,9 +4,9 @@ import { toCoreRequest } from '../src/runtime/server/mongocamp/core'
 
 describe('option server of the module', () => {
   it('is off by default with the default prefix', () => {
-    expect(resolveServerOptions(undefined)).toEqual({ enabled: false, prefix: DefaultServerPrefix, connectionUri: '', config: {}, jobs: true, requestLogging: false, metrics: false })
+    expect(resolveServerOptions(undefined)).toEqual({ enabled: false, prefix: DefaultServerPrefix, connectionUri: '', config: {}, jobs: true, requestLogging: false, metrics: false, collectionsDir: 'mongocamp' })
     expect(resolveServerOptions({ enabled: true, prefix: 'mongo/', jobs: false, config: { CONNECTION_DATABASE: 'x' } }))
-      .toEqual({ enabled: true, prefix: '/mongo', connectionUri: '', config: { CONNECTION_DATABASE: 'x' }, jobs: false, requestLogging: false, metrics: false })
+      .toEqual({ enabled: true, prefix: '/mongo', connectionUri: '', config: { CONNECTION_DATABASE: 'x' }, jobs: false, requestLogging: false, metrics: false, collectionsDir: 'mongocamp' })
   })
 
   it('normalizes the prefix and refuses the root', () => {

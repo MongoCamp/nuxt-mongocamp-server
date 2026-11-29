@@ -14,6 +14,12 @@ export interface ServerOptions {
   requestLogging?: boolean
   /** Serves `/system/monitoring/*` and writes the metric snapshots of `LOGGING_METRICS_MONGODB_*` (default false). */
   metrics?: boolean
+  /**
+   * The directory of the declared collections in the server directory of the application and its layers (default `mongocamp`, i.e.
+   * `server/mongocamp/*.ts`). Registered in the embedded server and typed for the client; with an external server only typed, and only
+   * when this option is set.
+   */
+  collectionsDir?: string
 }
 
 export interface ResolvedServerOptions {
@@ -24,9 +30,11 @@ export interface ResolvedServerOptions {
   jobs: boolean
   requestLogging: boolean
   metrics: boolean
+  collectionsDir: string
 }
 
 export const DefaultServerPrefix = '/api/mongocamp-server'
+export const DefaultCollectionsDir = 'mongocamp'
 
 /** A path with a leading and without a trailing slash; the root is not allowed (it would catch every route of the application). */
 export function normalizePrefix(prefix: string | undefined): string {
@@ -47,6 +55,7 @@ export function resolveServerOptions(options: ServerOptions | undefined): Resolv
     jobs: options?.jobs ?? true,
     requestLogging: options?.requestLogging ?? false,
     metrics: options?.metrics ?? false,
+    collectionsDir: options?.collectionsDir?.trim().replace(/^\/+|\/+$/g, '') || DefaultCollectionsDir,
   }
 }
 
