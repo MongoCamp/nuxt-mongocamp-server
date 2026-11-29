@@ -53,6 +53,48 @@ remove() // unsubscribe
 Expensive parts of an event, such as the old values of updated documents or the user of an HTTP request, are only read when a hook or listener for that event is registered.
 :::
 
+## Before-hooks
+
+Since 2.3 the document writes have before-hooks. Unlike events they run **before** the write, are awaited, and can change or refuse it:
+
+```ts
+// server/plugins/orders.ts
+import { MongocampError } from '@sfxcode/mongocamp-server-core'
+import { definePlugin } from 'nitro'
+
+export default definePlugin((nitroApp) => {
+  nitroApp.hooks.hook('mongocamp:document:beforeInsert', ({ collectionName, documents, user }) => {
+    if (collectionName === 'orders') {
+      for (const document of documents) {
+        document.createdBy = user.userId
+      }
+    }
+  })
+
+  nitroApp.hooks.hook('mongocamp:document:beforeDelete', ({ collectionName }) => {
+    if (collectionName === 'invoices') {
+      throw MongocampError.forbidden('invoices are never deleted')
+    }
+  })
+})
+```
+
+| Hook | Payload (besides `user`, `collectionName`, `databaseName`) | Routes |
+| --- | --- | --- |
+| `mongocamp:document:beforeInsert` | `documents`, `source` (`insert`, `insertMany`, `import`), `lines` (import) | insert, insert many, import (once per batch of 1000 lines) |
+| `mongocamp:document:beforeReplace` | `filter`, `document` | `PATCH …/documents/{id}` |
+| `mongocamp:document:beforeUpdate` | `filter`, `update` (the operators), `many` | `PATCH …/{id}/partial`, `many/update` |
+| `mongocamp:document:beforeDelete` | `filter`, `many` | `DELETE …/{id}`, `many/delete` |
+
+- They run after the authorization and the decoding of the body; the values are driver values (`ObjectId`, `Date`, whole numbers as `Long`).
+- Change the write in place on the payload (`event.filter = { ...event.filter, tenant }`).
+- Refuse it by throwing: a `MongocampError` is answered with its status (`MongocampError.validation(issues)` for invalid documents, see [Errors](/server/errors#invalid-documents)), any other error with `500`. Nothing is written; a refused import batch rolls back the batches stored before.
+- An insert hook may change the documents but not their number (positions name the documents in errors and import lines).
+- Replacing a document must not change its `_id` (`400`).
+- The schemas of [declared collections](/server/declared-collections) validate after all before-hooks.
+
+Without Nitro: `server.interceptors.on('document:beforeInsert', payload => ...)` or the server option `intercept`. A hook that is never registered costs nothing.
+
 ## Event payload
 
 Every event has `id`, `eventDate` and `name`. Events caused by a user carry `user` (`UserInformation`: `userId`, `roles`, ...).
@@ -88,7 +130,7 @@ Every event has `id`, `eventDate` and `name`. Events caused by a user carry `use
 | `job:delete` | `jobName`, `jobGroup` |
 | `job:executed` | `jobName`, `jobGroup`, `className`, `durationMillis`, `error?` (no `user`) |
 
-The types are exported as `MongocampEvents`, `MongocampEvent<'document:update'>` and `MongocampHooks` (the Nitro hooks) from `@sfxcode/mongocamp-server-core`.
+The types are exported as `MongocampEvents`, `MongocampEvent<'document:update'>`, `WriteInterceptorPayloads` (the before-hooks) and `MongocampHooks` (the Nitro hooks) from `@sfxcode/mongocamp-server-core`.
 
 ## Scope
 

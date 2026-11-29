@@ -49,6 +49,7 @@ A missing `url` without the embedded server fails `nuxi dev`, `nuxi build` and `
 | `server.jobs` | `boolean` | `true` | Runs the [jobs](/extensions/jobs) on their schedule in this instance. With several instances of one application, set it to `false` on all but one (or set `JOBS_ENABLED=false` in their environment). Register handlers with [`registerJobHandler`](/extensions/jobs#handlers-in-a-nuxt-app). |
 | `server.requestLogging` | `boolean` | `false` | Writes every request as a document of `mc_request_logging`. See [Request Logging & Metrics](/extensions/monitoring). |
 | `server.metrics` | `boolean` | `false` | Serves `/system/monitoring/*` (also Prometheus text) and writes the metric snapshots. |
+| `server.collectionsDir` | `string` | `mongocamp` | Directory of the [declared collections](/server/declared-collections) in `server/` of the application and its layers. Registered in the embedded server and typed for the client. With an external server, set it to get the types only. |
 
 ## Environment variables
 

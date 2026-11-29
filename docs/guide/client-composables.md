@@ -53,6 +53,69 @@ await load()
 await nextPage()
 ```
 
+The documents come as the server sends them (relaxed Extended JSON). `usePaginatedFind<Book>('books')` types them; for decoded documents use [`useMongocampCollection`](#typed-collections).
+
+## Typed collections
+
+### `useMongocampCollection(name)`
+
+Since 2.3. For a [declared collection](/server/declared-collections) the documents are typed by its schema; the documents are decoded from Extended JSON (`ObjectId`, `Date`, `Decimal128` as values) and encoded for the requests:
+
+```ts
+// server/mongocamp/orders.ts declares the collection orders
+const orders = useMongocampCollection('orders')
+
+const open = await orders.find({ filter: 'status:open', sort: ['-createdAt'], rowsPerPage: 20 }) // Order[]
+open[0].createdAt.getFullYear() // a Date
+
+const { documents, countRows, countPages } = await orders.findPage({ page: 2 })
+const one = await orders.findById(open[0]._id) // Order | null (null for 404)
+
+await orders.insert({ customer: 'Ada', createdAt: new Date() }) // the input type: qty and status have defaults
+await orders.update(one!._id, { status: 'done' }) // Partial<Order>, sent as $set
+await orders.replace(one!._id, { customer: 'Ada', qty: 2, createdAt: new Date() })
+await orders.remove(one!._id)
+```
+
+Ids can be given as text, `ObjectId` or a document with `_id`. Reads are typed with the stored type of the schema (its output), `insert` and `replace` with the type before defaults (its input).
+
+For other collections pass a type, or get plain records:
+
+```ts
+const notes = useMongocampCollection<{ text: string }>('notes')
+const anything = useMongocampCollection('logs') // Record<string, unknown>
+```
+
+Reactive paging, with the counts of the server:
+
+```ts
+const { documents, page, countRows, pending, error, load, nextPage } = orders.paginated({ filter: 'status:open', rowsPerPage: 25 })
+await load()
+```
+
+A failed request throws a `MongocampRequestError`: an `Error` with `status`, `message`, `additionalInfo` and, for a document that is not valid, `issues` (one per field, for forms):
+
+```ts
+import type { MongocampRequestError } from '@sfxcode/nuxt-mongocamp-server'
+
+try {
+  await orders.insert({ customer: '', createdAt: new Date() })
+}
+catch (e) {
+  for (const issue of (e as MongocampRequestError).issues ?? []) {
+    console.log(issue.path, issue.message) // customer  Too small: expected string to have >=1 characters
+  }
+}
+```
+
+With an external server, the module types collections only when `server.collectionsDir` is set. You can also declare the types yourself:
+
+```ts
+declare global {
+  interface MongocampCollections { orders: Order }
+}
+```
+
 ## Collections and databases
 
 ### `useMongocampApiCollection(name)`
@@ -126,4 +189,4 @@ catch (e) {
 }
 ```
 
-See [Errors](/server/errors) for the codes.
+See [Errors](/server/errors) for the codes. [`useMongocampCollection`](#typed-collections) throws errors with status, message and `issues` already read.

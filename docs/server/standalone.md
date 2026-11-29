@@ -69,12 +69,32 @@ Every request is one JSON line on stdout, written by [evlog](https://www.evlog.d
 
 The server listens on `SERVER_INTERFACE:SERVER_PORT` (default `0.0.0.0:8080`). Nitro's `NITRO_HOST`/`NITRO_PORT` (or `HOST`/`PORT`) win.
 
+## Declared collections
+
+`apps/server/collections/index.ts` exports the [declared collections](/server/declared-collections) of the standalone server; `plugins/collections.ts` registers them. The list is empty; an image built from this app adds its declarations there (and the schema library to the dependencies of `apps/server`):
+
+```ts
+// apps/server/collections/index.ts
+import { ObjectId } from 'mongodb'
+import { z } from 'zod'
+import { defineMongocampCollection } from '@sfxcode/mongocamp-server-core'
+
+export const declarations = [
+  defineMongocampCollection({
+    name: 'orders',
+    schema: z.object({ _id: z.instanceof(ObjectId).optional(), customer: z.string(), qty: z.int().min(1) }),
+    validation: 'error',
+  }),
+]
+```
+
 ## Several instances
 
 Instances can share a database. Users, roles, tokens, the token secret and the stored configurations live in it. Keep in mind:
 
 - **Jobs** run in every instance; there is no lock between instances. Set `JOBS_ENABLED=false` on all instances but one. The built-in token cleanup is also safe to run concurrently.
 - **Events** are delivered within the instance that handled the request.
+- **Declared collections**: every instance syncs the validators at its start; only the first one changes anything.
 - With `AUTH_CACHE_DB`, other instances keep their in-memory copy of a token for up to five minutes after it was revoked.
 
 ## Upgrading

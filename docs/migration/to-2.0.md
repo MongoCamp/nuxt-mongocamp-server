@@ -210,6 +210,21 @@ stored. The rollback deletes documents; it is not a transaction, so readers can 
 | Spec: the schema `UpdateRequest` is `UpdateManyRequest` (the body of `many/update`), `Grant.grantType` is an enum | regenerate clients; the parameter `updateRequest` of `updateMany` keeps its name, `documentApi.update` no longer clashes with the model |
 | `DELETE /admin/users/{id}` of a missing user answers `user <id> does not exist` | none |
 
+## Changes in 2.3
+
+2.3 adds declared collections and before-hooks. Nothing changes for an application that uses neither.
+
+| Change | Action |
+| --- | --- |
+| New: [declared collections](/server/declared-collections) (`server/mongocamp/*.ts`, `defineMongocampCollection`, `collections([...])`): types, validation of API writes, MongoDB validator | none; opt-in per collection. Start with `validation: 'warn'` on collections with data |
+| New: typed client composable [`useMongocampCollection`](/guide/client-composables#typed-collections) | none; the other composables keep their return types |
+| New: [before-hooks](/extensions/events#before-hooks) `mongocamp:document:beforeInsert/Replace/Update/Delete` | none |
+| New: `issues` in the error body of invalid documents (codes `4010` and `121`) | none; read them for form errors |
+| New: `GET /mongodb/collections/{name}/schema/validator` | none |
+| A change of `_id` on replace answers `400` (code `66`) instead of `500` | none |
+| `useMongocampApiCollection` accepts `Record<string, unknown>` documents instead of string maps | none (wider type) |
+| Documents of declared collections are stored as the schema returns them: defaults applied, fields outside a `z.object` dropped, whole numbers as `int` | use `z.looseObject` to keep other fields |
+
 ## nuxt-ui-mongocamp
 
 Places in `nuxt-ui-mongocamp` that need a change for 2.0 (checked against its main branch of 2026-11-09):

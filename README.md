@@ -70,6 +70,33 @@ export default definePlugin((nitroApp) => {
 })
 ```
 
+Before-hooks (`mongocamp:document:beforeInsert`, `…:beforeReplace`, `…:beforeUpdate`, `…:beforeDelete`) are awaited and can change a
+write or refuse it by throwing a `MongocampError`.
+
+### Typed collections
+
+A file in `server/mongocamp/` declares a collection with any Standard Schema library (Zod 4, Valibot, ArkType). The schema types the
+documents on the client, validates the documents written through the API and becomes the `$jsonSchema` validator of the collection in
+MongoDB ([docs](https://mongocamp.github.io/nuxt-mongocamp-server/server/declared-collections)):
+
+```ts
+// server/mongocamp/orders.ts
+import { z } from 'zod'
+
+export default defineMongocampCollection({
+  name: 'orders',
+  schema: z.object({ customer: z.string().min(1), qty: z.int().min(1).default(1), createdAt: z.date() }),
+  validation: 'error', // 'warn' (default) logs invalid documents and writes them, 'off' does nothing
+})
+```
+
+```ts
+// in a component: typed, decoded documents; invalid writes throw with the fields in `issues`
+const orders = useMongocampCollection('orders')
+const open = await orders.find({ filter: 'qty:[2 TO *]' }) // { customer: string, qty: number, createdAt: Date }[]
+await orders.insert({ customer: 'Ada', createdAt: new Date() })
+```
+
 **Upgrading** from an older MongoCamp server or a 1.x version of this module: see the migration guides ([`docs/migration/to-2.0.md`](docs/migration/to-2.0.md), [`docs/migration/from-scala.md`](docs/migration/from-scala.md)).
 
 ### Standalone server
@@ -117,6 +144,7 @@ export default defineNuxtConfig({
 | `server.jobs`           | `boolean` | `true`  | Runs the jobs (token cleanup, ...) on their schedule in this instance.                          |
 | `server.requestLogging` | `boolean` | `false` | Writes every request as a document of `mc_request_logging`.                                     |
 | `server.metrics`        | `boolean` | `false` | Serves `/system/monitoring/*` (also Prometheus text) and writes the metric snapshots.           |
+| `server.collectionsDir` | `string`  | `mongocamp` | Directory of the declared collections in `server/` (app and layers). With an external server: types only, when set. |
 | `apiKey`                | `string`  | —       | Optional. Stored server-side only; picked up automatically by `useMongocampApi(event)`.        |
 | `paginationSize`        | `number`  | `500`   | Default rows per page for search/list composables. Values below 10 fall back to the default.   |
 | `refreshToken`          | `boolean` | `false` | Whether the client auto-refreshes the session token on an interval after login.                |
@@ -136,7 +164,8 @@ A missing `url` throws during `nuxi dev`/`nuxi build`/`nuxi generate` (not durin
 | `useMongocampUrl()`                 | The configured base URL.                                                |
 | `useMongocampSearch()`              | `find`/`findAll`/`findByField` document search helpers. `find(..., filterCaseInsensitive)` makes wildcards of the filter ignore the case (case-sensitive by default). |
 | `usePaginatedFind(collection, opts)`| Reactive pagination wrapper (`page`, `documents`, `pending`, `error`, `nextPage`/`previousPage`/`goToPage`); `opts.filterCaseInsensitive` as for `find`. |
-| `useMongocampApiCollection(name)`   | Per-collection insert/update/delete/aggregate/schema helpers.           |
+| `useMongocampCollection(name)`      | Typed and decoded documents of a declared collection (or `<T>(name)` for any other): `find`, `findPage`, `findById`, `insert`, `replace`, `update`, `remove`, `paginated()`; errors with `status` and `issues`. |
+| `useMongocampApiCollection(name)`   | Per-collection insert/update/delete/aggregate/schema helpers, `suggestValidator()`. |
 | `useMongocampApiCollections()`      | List collections/databases, database info.                             |
 | `useMongocampApiFiles()`            | Bucket and file upload/download/list helpers.                          |
 | `useMongocampApiJobs()`             | List/register/update/execute/delete scheduled jobs.                    |

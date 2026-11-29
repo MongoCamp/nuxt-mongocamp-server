@@ -23,6 +23,7 @@ Unknown routes answer `404` in the same form, with CORS headers.
 | `4007` | 400 | Invalid collection name |
 | `4008` | — | Import line that is not a document (in the import answer) |
 | `4009` | 400 | Invalid collection options |
+| `4010` | 400 | A document that is not valid: refused by the schema of a [declared collection](/server/declared-collections) or by a before-hook (`MongocampError.validation`); the fields are in `issues` |
 | `4011` | 401 / 403 | User not authorized: 401 for a missing or invalid token, 403 for a missing grant (`AUTH_GRANT_DENIED_STATUS`) |
 | `4012` | 401 / 403 | User not authorized for another user |
 | `4031` | 403 | Denied aggregation operator |
@@ -39,12 +40,30 @@ A request that the database refuses because of its content gets the status that 
 
 | Status | Cases |
 | --- | --- |
-| `400` | an invalid pipeline, an empty field name in sort or projection, an index without keys, dropping `_id_`, a validator refusing a document |
+| `400` | an invalid pipeline, an empty field name in sort or projection, an index without keys, dropping `_id_`, a validator refusing a document (code `121`, with `issues`), a change of `_id` (code `66`) |
 | `404` | an index or collection that does not exist |
 | `409` | a duplicate key, also when a unique index is created over duplicate data, or a conflicting index |
 | `500` | everything else, e.g. a lost connection |
 
 Messages do not contain the database, the collection or duplicate values: `E11000 duplicate key error collection: shop.customers index: email_1 dup key: { email: "a@b.c" }` is answered as `E11000 duplicate key error, index: email_1`.
+
+## Invalid documents
+
+Since 2.3 a document that is not valid is answered with `400` and its fields in `issues`, whether the schema of a declared collection (code `4010`), a [before-hook](/extensions/events#before-hooks) or the validator of the collection in MongoDB (code `121`) refuses it:
+
+```json
+{
+  "code": 121,
+  "msg": "Document failed validation",
+  "additionalInfo": "",
+  "issues": [
+    { "path": "items.1.sku", "message": "is required" },
+    { "path": "qty", "message": "minimum: comparison failed (expected minimum 1)" }
+  ]
+}
+```
+
+`path` is in dot notation, empty for the whole document. A request with several documents starts the path with the position (`[3].qty`), an import with the line number. The values that were refused are never part of the answer. Other errors have no `issues`.
 
 ## Missing resources
 

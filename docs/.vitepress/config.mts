@@ -95,6 +95,7 @@ export default defineConfig({
           text: 'API Behaviour',
           items: [
             { text: 'Documents & Types', link: '/server/documents' },
+            { text: 'Declared Collections', link: '/server/declared-collections' },
             { text: 'Lucene Filters', link: '/server/filters' },
             { text: 'Paging & Counting', link: '/server/paging' },
             { text: 'Aggregation', link: '/server/aggregation' },
