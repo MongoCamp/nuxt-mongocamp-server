@@ -3154,6 +3154,11 @@ export interface operations {
                  * @example 1
                  */
                 page?: number;
+                /**
+                 * @description How the result is counted: exact (default) or none (no count headers, no count query)
+                 * @example exact
+                 */
+                count?: "exact" | "none";
             };
             header?: never;
             path: {
@@ -3170,7 +3175,7 @@ export interface operations {
                      * @description count all elements
                      * @example 200
                      */
-                    "x-pagination-count-rows": number;
+                    "x-pagination-count-rows"?: number;
                     /**
                      * @description Count elements per page
                      * @example 20
@@ -3185,7 +3190,7 @@ export interface operations {
                      * @description Count pages
                      * @example 10
                      */
-                    "x-pagination-count-pages": number;
+                    "x-pagination-count-pages"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3302,6 +3307,11 @@ export interface operations {
                  * @example 1
                  */
                 page?: number;
+                /**
+                 * @description How the result is counted: exact (default) or none (no count headers, no count query)
+                 * @example exact
+                 */
+                count?: "exact" | "none";
             };
             header?: never;
             path: {
@@ -3336,7 +3346,7 @@ export interface operations {
                      * @description count all elements
                      * @example 200
                      */
-                    "x-pagination-count-rows": number;
+                    "x-pagination-count-rows"?: number;
                     /**
                      * @description Count elements per page
                      * @example 20
@@ -3351,7 +3361,7 @@ export interface operations {
                      * @description Count pages
                      * @example 10
                      */
-                    "x-pagination-count-pages": number;
+                    "x-pagination-count-pages"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4561,6 +4571,11 @@ export interface operations {
                  * @example 1
                  */
                 page?: number;
+                /**
+                 * @description How the result is counted: exact (default) or none (no count headers, no count query)
+                 * @example exact
+                 */
+                count?: "exact" | "none";
                 /** @description Filter Query like on the list of documents, applied as the first stage of the pipeline. Not possible for a pipeline that starts with $geoNear, $search or $vectorSearch. */
                 filter?: string;
                 /** @description relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before. */
@@ -4585,7 +4600,7 @@ export interface operations {
                      * @description count all elements
                      * @example 200
                      */
-                    "x-pagination-count-rows": number;
+                    "x-pagination-count-rows"?: number;
                     /**
                      * @description Count elements per page
                      * @example 20
@@ -4600,7 +4615,7 @@ export interface operations {
                      * @description Count pages
                      * @example 10
                      */
-                    "x-pagination-count-pages": number;
+                    "x-pagination-count-pages"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4654,6 +4669,11 @@ export interface operations {
                  * @example 1
                  */
                 page?: number;
+                /**
+                 * @description How the result is counted: exact (default) or none (no count headers, no count query)
+                 * @example exact
+                 */
+                count?: "exact" | "none";
             };
             header?: never;
             path: {
@@ -4672,7 +4692,7 @@ export interface operations {
                      * @description count all elements
                      * @example 200
                      */
-                    "x-pagination-count-rows": number;
+                    "x-pagination-count-rows"?: number;
                     /**
                      * @description Count elements per page
                      * @example 20
@@ -4687,7 +4707,7 @@ export interface operations {
                      * @description Count pages
                      * @example 10
                      */
-                    "x-pagination-count-pages": number;
+                    "x-pagination-count-pages"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5213,6 +5233,11 @@ export interface operations {
                  * @example 1
                  */
                 page?: number;
+                /**
+                 * @description How the result is counted: exact (default) or none (no count headers, no count query)
+                 * @example exact
+                 */
+                count?: "exact" | "none";
                 /** @description relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before. */
                 extendedJson?: string;
             };
@@ -5231,7 +5256,7 @@ export interface operations {
                      * @description count all elements
                      * @example 200
                      */
-                    "x-pagination-count-rows": number;
+                    "x-pagination-count-rows"?: number;
                     /**
                      * @description Count elements per page
                      * @example 20
@@ -5246,7 +5271,7 @@ export interface operations {
                      * @description Count pages
                      * @example 10
                      */
-                    "x-pagination-count-pages": number;
+                    "x-pagination-count-pages"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5368,6 +5393,11 @@ export interface operations {
                  * @example 1
                  */
                 page?: number;
+                /**
+                 * @description How the result is counted: exact (default) or none (no count headers, no count query)
+                 * @example exact
+                 */
+                count?: "exact" | "none";
                 /** @description relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before. */
                 extendedJson?: string;
             };
@@ -5405,7 +5435,7 @@ export interface operations {
                      * @description count all elements
                      * @example 200
                      */
-                    "x-pagination-count-rows": number;
+                    "x-pagination-count-rows"?: number;
                     /**
                      * @description Count elements per page
                      * @example 20
@@ -5420,7 +5450,7 @@ export interface operations {
                      * @description Count pages
                      * @example 10
                      */
-                    "x-pagination-count-pages": number;
+                    "x-pagination-count-pages"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5522,6 +5552,11 @@ export interface operations {
                  * @example 1
                  */
                 page?: number;
+                /**
+                 * @description How the result is counted: exact (default) or none (no count headers, no count query)
+                 * @example exact
+                 */
+                count?: "exact" | "none";
                 /** @description relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before. */
                 extendedJson?: string;
             };
@@ -5556,7 +5591,7 @@ export interface operations {
                      * @description count all elements
                      * @example 200
                      */
-                    "x-pagination-count-rows": number;
+                    "x-pagination-count-rows"?: number;
                     /**
                      * @description Count elements per page
                      * @example 20
@@ -5571,7 +5606,7 @@ export interface operations {
                      * @description Count pages
                      * @example 10
                      */
-                    "x-pagination-count-pages": number;
+                    "x-pagination-count-pages"?: number;
                     [name: string]: unknown;
                 };
                 content: {

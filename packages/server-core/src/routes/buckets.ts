@@ -8,7 +8,7 @@ import type { MongocampContext } from '../context'
 import { bucketInformation, bucketNames, bucketOf, chunksCollection, deleteFile, downloadResponse, fileInformation, filesCollection, findFile, findFiles, jsonMapParameter, updateFile, uploadFile } from '../gridfs/files'
 import { readJson } from '../http/body'
 import { MongocampError } from '../http/errors'
-import { paginationHeaders, readPaging } from '../http/paging'
+import { paginationHeaders, readCountMode, readPaging } from '../http/paging'
 import { asObject } from '../http/validate'
 import { pathParam, queryParams } from './params'
 
@@ -71,14 +71,15 @@ export function registerBucketRoutes(app: H3, context: MongocampContext): void {
     const { bucket } = await authorized(event, 'read')
     const params = queryParams(event)
     const request = { filter: jsonMapParameter(params.get('filter')), sort: jsonMapParameter(params.get('sort')), projection: jsonMapParameter(params.get('projection')) }
-    return filesResponse(await findFiles(bucket, request, readPaging(params)))
+    return filesResponse(await findFiles(bucket, request, readPaging(params), readCountMode(params)))
   })
 
   app.post(`${base}/files`, async (event) => {
     const { bucket } = await authorized(event, 'read')
     const body = asObject(await readJson(event))
     const request = { filter: mapField(body, 'filter'), sort: mapField(body, 'sort'), projection: mapField(body, 'projection') }
-    return filesResponse(await findFiles(bucket, request, readPaging(queryParams(event))))
+    const params = queryParams(event)
+    return filesResponse(await findFiles(bucket, request, readPaging(params), readCountMode(params)))
   })
 
   app.put(`${base}/files`, async (event) => {

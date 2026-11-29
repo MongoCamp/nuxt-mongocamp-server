@@ -19,7 +19,7 @@ import { readDocumentBody, readJson } from '../http/body'
 import { removeInternalNames } from '../http/database-errors'
 import { ErrorCodes } from '../http/error-codes'
 import { MongocampError } from '../http/errors'
-import { paginationHeaders, readPaging } from '../http/paging'
+import { paginationHeaders, readCountMode, readPaging } from '../http/paging'
 import { asObject, optionalString } from '../http/validate'
 import { bodyFilter, filterParameter } from '../lucene'
 import { booleanQuery, intQuery, pathParam, queryParams } from './params'
@@ -146,7 +146,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       sort: sortFromList(params.getAll('sort')),
       projection: projectionFromList(params.getAll('projection')),
     }
-    return pageResponse(await paginatedFind(collectionOf(database, collection), request, readPaging(params), extendedJsonMode(params)))
+    return pageResponse(await paginatedFind(collectionOf(database, collection), request, readPaging(params), extendedJsonMode(params), readCountMode(params)))
   })
 
   app.get(`${base}/count`, async (event) => {
@@ -167,7 +167,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       sort: sortFromList(stringListField(body, 'sort')),
       projection: projectionFromList(stringListField(body, 'projection')),
     }
-    return pageResponse(await paginatedFind(collectionOf(database, collection), request, readPaging(params), mode))
+    return pageResponse(await paginatedFind(collectionOf(database, collection), request, readPaging(params), mode, readCountMode(params)))
   })
 
   app.post(base, async (event) => {
@@ -181,7 +181,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       sort: mapField(body, 'sort', true),
       projection: mapField(body, 'projection', true),
     }
-    return pageResponse(await paginatedFind(collectionOf(database, collection), request, readPaging(params), mode))
+    return pageResponse(await paginatedFind(collectionOf(database, collection), request, readPaging(params), mode, readCountMode(params)))
   })
 
   app.put(base, async (event) => {

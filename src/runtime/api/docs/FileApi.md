@@ -96,7 +96,7 @@ example().catch(console.error);
 
 ## findFiles
 
-> Array&lt;FileInformation&gt; findFiles(bucketName, mongoFindRequest, rowsPerPage, page)
+> Array&lt;FileInformation&gt; findFiles(bucketName, mongoFindRequest, rowsPerPage, page, count)
 
 Files in Bucket
 
@@ -133,6 +133,8 @@ async function example() {
     rowsPerPage: 100,
     // number | Requested page of the ResultSets (optional)
     page: 1,
+    // 'exact' | 'none' | How the result is counted: exact (default) or none (no count headers, no count query) (optional)
+    count: exact,
   } satisfies FindFilesRequest;
 
   try {
@@ -156,6 +158,7 @@ example().catch(console.error);
 | **mongoFindRequest** | [MongoFindRequest](MongoFindRequest.md) |  | |
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
 | **page** | `number` | Requested page of the ResultSets | [Optional] [Defaults to `undefined`] |
+| **count** | `exact`, `none` | How the result is counted: exact (default) or none (no count headers, no count query) | [Optional] [Defaults to `&#39;exact&#39;`] [Enum: exact, none] |
 
 ### Return type
 
@@ -430,7 +433,7 @@ example().catch(console.error);
 
 ## listFiles
 
-> Array&lt;FileInformation&gt; listFiles(bucketName, filter, sort, projection, rowsPerPage, page)
+> Array&lt;FileInformation&gt; listFiles(bucketName, filter, sort, projection, rowsPerPage, page, count)
 
 Files in Bucket
 
@@ -471,6 +474,8 @@ async function example() {
     rowsPerPage: 100,
     // number | Requested page of the ResultSets (optional)
     page: 1,
+    // 'exact' | 'none' | How the result is counted: exact (default) or none (no count headers, no count query) (optional)
+    count: exact,
   } satisfies ListFilesRequest;
 
   try {
@@ -496,6 +501,7 @@ example().catch(console.error);
 | **projection** | `string` | MongoDB projection | [Optional] [Defaults to `undefined`] |
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
 | **page** | `number` | Requested page of the ResultSets | [Optional] [Defaults to `undefined`] |
+| **count** | `exact`, `none` | How the result is counted: exact (default) or none (no count headers, no count query) | [Optional] [Defaults to `&#39;exact&#39;`] [Enum: exact, none] |
 
 ### Return type
 

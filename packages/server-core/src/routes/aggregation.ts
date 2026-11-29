@@ -11,7 +11,7 @@ import { checkMatchBefore, checkPipeline, toBsonPipeline } from '../documents/pi
 import { paginatedAggregation } from '../documents/query'
 import { readJson } from '../http/body'
 import { MongocampError } from '../http/errors'
-import { paginationHeaders, readPaging } from '../http/paging'
+import { paginationHeaders, readCountMode, readPaging } from '../http/paging'
 import { asObject, optionalBoolean } from '../http/validate'
 import { filterParameter } from '../lucene'
 import { pathParam, queryParams } from './params'
@@ -43,6 +43,7 @@ export function registerAggregationRoutes(app: H3, context: MongocampContext): v
     const params = queryParams(event)
     const mode = parseExtendedJsonMode(params.get('extendedJson'))
     const paging = readPaging(params)
+    const count = readCountMode(params)
     const matchFilter = filterParameter(params.get('filter'))
     const request = readAggregateRequest(await readJson(event))
     checkPipeline(user, collection, request.pipeline, config.list(ConfigKeys.AggregationStagesDenied))
@@ -53,7 +54,7 @@ export function registerAggregationRoutes(app: H3, context: MongocampContext): v
       prefix.push({ $match: convertFields(matchFilter) })
     }
     const pipeline = [...prefix, ...toBsonPipeline(request.pipeline)]
-    const { documents, info } = await paginatedAggregation(collectionOf(database, collection), pipeline, request.allowDiskUse, paging)
+    const { documents, info } = await paginatedAggregation(collectionOf(database, collection), pipeline, request.allowDiskUse, paging, count)
     return jsonResponse(documents.map(document => documentToJson(document, mode)), { headers: paginationHeaders(info) })
   })
 
@@ -62,7 +63,8 @@ export function registerAggregationRoutes(app: H3, context: MongocampContext): v
     await auth.requireCollection(event.req, collection, 'read')
     const field = `$${pathParam(event, 'field')}`
     const pipeline = [{ $group: { _id: field, field: { $first: field } } }]
-    const { documents, info } = await paginatedAggregation(collectionOf(database, collection), pipeline, true, readPaging(queryParams(event)))
+    const params = queryParams(event)
+    const { documents, info } = await paginatedAggregation(collectionOf(database, collection), pipeline, true, readPaging(params), readCountMode(params))
     return jsonResponse(documents.map(document => legacyValue(document.field)), { headers: paginationHeaders(info) })
   })
 }

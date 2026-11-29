@@ -149,6 +149,10 @@ export interface FindRequest {
      */
     page?: number;
     /**
+     * How the result is counted: exact (default) or none (no count headers, no count query)
+     */
+    count?: FindCountEnum;
+    /**
      * relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before.
      */
     extendedJson?: string;
@@ -232,6 +236,10 @@ export interface ListDocumentsRequest {
      */
     page?: number;
     /**
+     * How the result is counted: exact (default) or none (no count headers, no count query)
+     */
+    count?: ListDocumentsCountEnum;
+    /**
      * relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before.
      */
     extendedJson?: string;
@@ -254,6 +262,10 @@ export interface SearchDocumentsRequest {
      * Requested page of the ResultSets
      */
     page?: number;
+    /**
+     * How the result is counted: exact (default) or none (no count headers, no count query)
+     */
+    count?: SearchDocumentsCountEnum;
     /**
      * relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before.
      */
@@ -648,6 +660,10 @@ export class DocumentApi extends runtime.BaseAPI {
             queryParameters['page'] = requestParameters['page'];
         }
 
+        if (requestParameters['count'] != null) {
+            queryParameters['count'] = requestParameters['count'];
+        }
+
         if (requestParameters['extendedJson'] != null) {
             queryParameters['extendedJson'] = requestParameters['extendedJson'];
         }
@@ -1024,6 +1040,10 @@ export class DocumentApi extends runtime.BaseAPI {
             queryParameters['page'] = requestParameters['page'];
         }
 
+        if (requestParameters['count'] != null) {
+            queryParameters['count'] = requestParameters['count'];
+        }
+
         if (requestParameters['extendedJson'] != null) {
             queryParameters['extendedJson'] = requestParameters['extendedJson'];
         }
@@ -1103,6 +1123,10 @@ export class DocumentApi extends runtime.BaseAPI {
 
         if (requestParameters['page'] != null) {
             queryParameters['page'] = requestParameters['page'];
+        }
+
+        if (requestParameters['count'] != null) {
+            queryParameters['count'] = requestParameters['count'];
         }
 
         if (requestParameters['extendedJson'] != null) {
@@ -1402,3 +1426,28 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
 }
+
+/**
+ * @export
+ */
+export const FindCountEnum = {
+    Exact: 'exact',
+    None: 'none',
+} as const;
+export type FindCountEnum = typeof FindCountEnum[keyof typeof FindCountEnum];
+/**
+ * @export
+ */
+export const ListDocumentsCountEnum = {
+    Exact: 'exact',
+    None: 'none',
+} as const;
+export type ListDocumentsCountEnum = typeof ListDocumentsCountEnum[keyof typeof ListDocumentsCountEnum];
+/**
+ * @export
+ */
+export const SearchDocumentsCountEnum = {
+    Exact: 'exact',
+    None: 'none',
+} as const;
+export type SearchDocumentsCountEnum = typeof SearchDocumentsCountEnum[keyof typeof SearchDocumentsCountEnum];

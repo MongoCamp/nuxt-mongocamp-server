@@ -1255,13 +1255,24 @@ paths:
           type: integer
           format: int64
         example: 1
+      - name: count
+        in: query
+        description: 'How the result is counted: exact (default) or none (no count headers, no count query)'
+        required: false
+        schema:
+          type: string
+          enum:
+          - exact
+          - none
+          default: exact
+        example: exact
       responses:
         '200':
           description: ''
           headers:
             x-pagination-count-rows:
               description: count all elements
-              required: true
+              required: false
               schema:
                 type: integer
                 format: int64
@@ -1282,7 +1293,7 @@ paths:
               example: 1
             x-pagination-count-pages:
               description: Count pages
-              required: true
+              required: false
               schema:
                 type: integer
                 format: int64
@@ -1431,6 +1442,17 @@ paths:
           type: integer
           format: int64
         example: 1
+      - name: count
+        in: query
+        description: 'How the result is counted: exact (default) or none (no count headers, no count query)'
+        required: false
+        schema:
+          type: string
+          enum:
+          - exact
+          - none
+          default: exact
+        example: exact
       requestBody:
         content:
           application/json:
@@ -1451,7 +1473,7 @@ paths:
           headers:
             x-pagination-count-rows:
               description: count all elements
-              required: true
+              required: false
               schema:
                 type: integer
                 format: int64
@@ -1472,7 +1494,7 @@ paths:
               example: 1
             x-pagination-count-pages:
               description: Count pages
-              required: true
+              required: false
               schema:
                 type: integer
                 format: int64
@@ -2920,6 +2942,17 @@ paths:
           type: integer
           format: int64
         example: 1
+      - name: count
+        in: query
+        description: 'How the result is counted: exact (default) or none (no count headers, no count query)'
+        required: false
+        schema:
+          type: string
+          enum:
+          - exact
+          - none
+          default: exact
+        example: exact
       - name: filter
         in: query
         description: Filter Query like on the list of documents, applied as the first
@@ -2949,7 +2982,7 @@ paths:
           headers:
             x-pagination-count-rows:
               description: count all elements
-              required: true
+              required: false
               schema:
                 type: integer
                 format: int64
@@ -2970,7 +3003,7 @@ paths:
               example: 1
             x-pagination-count-pages:
               description: Count pages
-              required: true
+              required: false
               schema:
                 type: integer
                 format: int64
@@ -3054,13 +3087,24 @@ paths:
           type: integer
           format: int64
         example: 1
+      - name: count
+        in: query
+        description: 'How the result is counted: exact (default) or none (no count headers, no count query)'
+        required: false
+        schema:
+          type: string
+          enum:
+          - exact
+          - none
+          default: exact
+        example: exact
       responses:
         '200':
           description: ''
           headers:
             x-pagination-count-rows:
               description: count all elements
-              required: true
+              required: false
               schema:
                 type: integer
                 format: int64
@@ -3081,7 +3125,7 @@ paths:
               example: 1
             x-pagination-count-pages:
               description: Count pages
-              required: true
+              required: false
               schema:
                 type: integer
                 format: int64
@@ -3693,6 +3737,17 @@ paths:
           type: integer
           format: int64
         example: 1
+      - name: count
+        in: query
+        description: 'How the result is counted: exact (default) or none (no count headers, no count query)'
+        required: false
+        schema:
+          type: string
+          enum:
+          - exact
+          - none
+          default: exact
+        example: exact
       - name: extendedJson
         in: query
         description: 'relaxed or canonical: the documents with the types of their
@@ -3708,7 +3763,7 @@ paths:
           headers:
             x-pagination-count-rows:
               description: count all elements
-              required: true
+              required: false
               schema:
                 type: integer
                 format: int64
@@ -3729,7 +3784,7 @@ paths:
               example: 1
             x-pagination-count-pages:
               description: Count pages
-              required: true
+              required: false
               schema:
                 type: integer
                 format: int64
@@ -3875,6 +3930,17 @@ paths:
           type: integer
           format: int64
         example: 1
+      - name: count
+        in: query
+        description: 'How the result is counted: exact (default) or none (no count headers, no count query)'
+        required: false
+        schema:
+          type: string
+          enum:
+          - exact
+          - none
+          default: exact
+        example: exact
       - name: extendedJson
         in: query
         description: 'relaxed or canonical: the documents with the types of their
@@ -3905,7 +3971,7 @@ paths:
           headers:
             x-pagination-count-rows:
               description: count all elements
-              required: true
+              required: false
               schema:
                 type: integer
                 format: int64
@@ -3926,7 +3992,7 @@ paths:
               example: 1
             x-pagination-count-pages:
               description: Count pages
-              required: true
+              required: false
               schema:
                 type: integer
                 format: int64
@@ -4067,6 +4133,17 @@ paths:
           type: integer
           format: int64
         example: 1
+      - name: count
+        in: query
+        description: 'How the result is counted: exact (default) or none (no count headers, no count query)'
+        required: false
+        schema:
+          type: string
+          enum:
+          - exact
+          - none
+          default: exact
+        example: exact
       - name: extendedJson
         in: query
         description: 'relaxed or canonical: the documents with the types of their
@@ -4095,7 +4172,7 @@ paths:
           headers:
             x-pagination-count-rows:
               description: count all elements
-              required: true
+              required: false
               schema:
                 type: integer
                 format: int64
@@ -4116,7 +4193,7 @@ paths:
               example: 1
             x-pagination-count-pages:
               description: Count pages
-              required: true
+              required: false
               schema:
                 type: integer
                 format: int64

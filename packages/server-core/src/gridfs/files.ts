@@ -11,9 +11,9 @@ import { convertFields, isPlainObject } from '../bson/request'
 import { idToString, legacyDocument, legacyValue } from '../bson/response'
 import { BucketChunksSuffix, databaseOf, parseCollectionName } from '../collections/names'
 import type { MongocampDatabase } from '../database'
-import { plainNumbers, readOptions } from '../documents/query'
+import { countMatching, plainNumbers, readOptions } from '../documents/query'
 import { MongocampError } from '../http/errors'
-import type { PaginationInfo, Paging } from '../http/paging'
+import type { CountMode, PaginationInfo, Paging } from '../http/paging'
 import { paginationInfo, resolvePaging } from '../http/paging'
 
 /**
@@ -105,10 +105,9 @@ export interface FileFindRequest {
   projection: Record<string, unknown>
 }
 
-export async function findFiles(bucket: Bucket, request: FileFindRequest, paging: Paging): Promise<{ items: Schemas['FileInformation'][], info: PaginationInfo }> {
+export async function findFiles(bucket: Bucket, request: FileFindRequest, paging: Paging, count: CountMode = 'exact'): Promise<{ items: Schemas['FileInformation'][], info: PaginationInfo }> {
   const collection = filesCollection(bucket)
   const filter = convertFields(request.filter)
-  const count = await collection.countDocuments(filter)
   const { rows, page, skip } = resolvePaging(paging)
   let cursor = collection.find(filter, readOptions)
   if (Object.keys(request.sort).length > 0) {
@@ -117,8 +116,8 @@ export async function findFiles(bucket: Bucket, request: FileFindRequest, paging
   if (Object.keys(request.projection).length > 0) {
     cursor = cursor.project(plainNumbers(request.projection) as Document)
   }
-  const documents = await cursor.skip(skip).limit(rows).toArray()
-  return { items: documents.map(fileInformation), info: paginationInfo(count, rows, page) }
+  const [total, documents] = await Promise.all([countMatching(collection, filter, count), cursor.skip(skip).limit(rows).toArray()])
+  return { items: documents.map(fileInformation), info: paginationInfo(total, rows, page) }
 }
 
 /** The document of a file; the id of a file is always an ObjectId. */

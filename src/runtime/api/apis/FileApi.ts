@@ -77,6 +77,10 @@ export interface FindFilesRequest {
      * Requested page of the ResultSets
      */
     page?: number;
+    /**
+     * How the result is counted: exact (default) or none (no count headers, no count query)
+     */
+    count?: FindFilesCountEnum;
 }
 
 export interface GetFileRequest {
@@ -145,6 +149,10 @@ export interface ListFilesRequest {
      * Requested page of the ResultSets
      */
     page?: number;
+    /**
+     * How the result is counted: exact (default) or none (no count headers, no count query)
+     */
+    count?: ListFilesCountEnum;
 }
 
 export interface UpdateFileInformationOperationRequest {
@@ -263,6 +271,10 @@ export class FileApi extends runtime.BaseAPI {
 
         if (requestParameters['page'] != null) {
             queryParameters['page'] = requestParameters['page'];
+        }
+
+        if (requestParameters['count'] != null) {
+            queryParameters['count'] = requestParameters['count'];
         }
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -595,6 +607,10 @@ export class FileApi extends runtime.BaseAPI {
             queryParameters['page'] = requestParameters['page'];
         }
 
+        if (requestParameters['count'] != null) {
+            queryParameters['count'] = requestParameters['count'];
+        }
+
         const headerParameters: runtime.HTTPHeaders = {};
 
         if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
@@ -725,3 +741,20 @@ export class FileApi extends runtime.BaseAPI {
     }
 
 }
+
+/**
+ * @export
+ */
+export const FindFilesCountEnum = {
+    Exact: 'exact',
+    None: 'none',
+} as const;
+export type FindFilesCountEnum = typeof FindFilesCountEnum[keyof typeof FindFilesCountEnum];
+/**
+ * @export
+ */
+export const ListFilesCountEnum = {
+    Exact: 'exact',
+    None: 'none',
+} as const;
+export type ListFilesCountEnum = typeof ListFilesCountEnum[keyof typeof ListFilesCountEnum];

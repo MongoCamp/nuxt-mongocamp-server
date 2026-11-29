@@ -26,7 +26,7 @@ All URIs are relative to *http://localhost*
 
 ## aggregate
 
-> Array&lt;{ [key: string]: any | null; }&gt; aggregate(collectionName, mongoAggregateRequest, rowsPerPage, page, filter, extendedJson)
+> Array&lt;{ [key: string]: any | null; }&gt; aggregate(collectionName, mongoAggregateRequest, rowsPerPage, page, count, filter, extendedJson)
 
 Aggregate in Collection
 
@@ -63,6 +63,8 @@ async function example() {
     rowsPerPage: 100,
     // number | Requested page of the ResultSets (optional)
     page: 1,
+    // 'exact' | 'none' | How the result is counted: exact (default) or none (no count headers, no count query) (optional)
+    count: exact,
     // string | Filter Query like on the list of documents, applied as the first stage of the pipeline. Not possible for a pipeline that starts with $geoNear, $search or $vectorSearch. (optional)
     filter: filter_example,
     // string | relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({\"$oid\": ...}, {\"$date\": ...}, {\"$numberDecimal\": ...}, canonical also {\"$numberInt\": ...}, {\"$numberLong\": ...} and {\"$numberDouble\": ...}). Without the parameter the documents are returned as before. (optional)
@@ -90,6 +92,7 @@ example().catch(console.error);
 | **mongoAggregateRequest** | [MongoAggregateRequest](MongoAggregateRequest.md) |  | |
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
 | **page** | `number` | Requested page of the ResultSets | [Optional] [Defaults to `undefined`] |
+| **count** | `exact`, `none` | How the result is counted: exact (default) or none (no count headers, no count query) | [Optional] [Defaults to `&#39;exact&#39;`] [Enum: exact, none] |
 | **filter** | `string` | Filter Query like on the list of documents, applied as the first stage of the pipeline. Not possible for a pipeline that starts with $geoNear, $search or $vectorSearch. | [Optional] [Defaults to `undefined`] |
 | **extendedJson** | `string` | relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({\&quot;$oid\&quot;: ...}, {\&quot;$date\&quot;: ...}, {\&quot;$numberDecimal\&quot;: ...}, canonical also {\&quot;$numberInt\&quot;: ...}, {\&quot;$numberLong\&quot;: ...} and {\&quot;$numberDouble\&quot;: ...}). Without the parameter the documents are returned as before. | [Optional] [Defaults to `undefined`] |
 
@@ -435,7 +438,7 @@ example().catch(console.error);
 
 ## distinct
 
-> Array&lt;any&gt; distinct(collectionName, field, rowsPerPage, page)
+> Array&lt;any&gt; distinct(collectionName, field, rowsPerPage, page, count)
 
 Distinct in Collection
 
@@ -472,6 +475,8 @@ async function example() {
     rowsPerPage: 100,
     // number | Requested page of the ResultSets (optional)
     page: 1,
+    // 'exact' | 'none' | How the result is counted: exact (default) or none (no count headers, no count query) (optional)
+    count: exact,
   } satisfies DistinctRequest;
 
   try {
@@ -495,6 +500,7 @@ example().catch(console.error);
 | **field** | `string` | The field for your distinct Request. | [Defaults to `undefined`] |
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
 | **page** | `number` | Requested page of the ResultSets | [Optional] [Defaults to `undefined`] |
+| **count** | `exact`, `none` | How the result is counted: exact (default) or none (no count headers, no count query) | [Optional] [Defaults to `&#39;exact&#39;`] [Enum: exact, none] |
 
 ### Return type
 

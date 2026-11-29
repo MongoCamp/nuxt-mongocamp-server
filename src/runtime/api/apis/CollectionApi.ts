@@ -102,6 +102,10 @@ export interface AggregateRequest {
      */
     page?: number;
     /**
+     * How the result is counted: exact (default) or none (no count headers, no count query)
+     */
+    count?: AggregateCountEnum;
+    /**
      * Filter Query like on the list of documents, applied as the first stage of the pipeline. Not possible for a pipeline that starts with $geoNear, $search or $vectorSearch.
      */
     filter?: string;
@@ -164,6 +168,10 @@ export interface DistinctRequest {
      * Requested page of the ResultSets
      */
     page?: number;
+    /**
+     * How the result is counted: exact (default) or none (no count headers, no count query)
+     */
+    count?: DistinctCountEnum;
 }
 
 export interface GetCollectionFieldsRequest {
@@ -311,6 +319,10 @@ export class CollectionApi extends runtime.BaseAPI {
 
         if (requestParameters['page'] != null) {
             queryParameters['page'] = requestParameters['page'];
+        }
+
+        if (requestParameters['count'] != null) {
+            queryParameters['count'] = requestParameters['count'];
         }
 
         if (requestParameters['filter'] != null) {
@@ -660,6 +672,10 @@ export class CollectionApi extends runtime.BaseAPI {
 
         if (requestParameters['page'] != null) {
             queryParameters['page'] = requestParameters['page'];
+        }
+
+        if (requestParameters['count'] != null) {
+            queryParameters['count'] = requestParameters['count'];
         }
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -1439,3 +1455,20 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
 }
+
+/**
+ * @export
+ */
+export const AggregateCountEnum = {
+    Exact: 'exact',
+    None: 'none',
+} as const;
+export type AggregateCountEnum = typeof AggregateCountEnum[keyof typeof AggregateCountEnum];
+/**
+ * @export
+ */
+export const DistinctCountEnum = {
+    Exact: 'exact',
+    None: 'none',
+} as const;
+export type DistinctCountEnum = typeof DistinctCountEnum[keyof typeof DistinctCountEnum];

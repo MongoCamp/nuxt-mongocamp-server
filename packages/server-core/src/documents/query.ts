@@ -2,7 +2,7 @@ import type { Collection, Document } from 'mongodb'
 import { Double, Int32, Long } from 'mongodb'
 import type { ExtendedJsonMode } from '../bson/response'
 import { documentToJson } from '../bson/response'
-import type { PaginationInfo } from '../http/paging'
+import type { CountMode, PaginationInfo, Paging } from '../http/paging'
 import { paginationInfo, resolvePaging } from '../http/paging'
 
 /**
@@ -48,8 +48,18 @@ export interface Page {
   info: PaginationInfo
 }
 
-export async function paginatedFind(collection: Collection, request: FindRequest, paging: { rowsPerPage?: number, page?: number }, mode?: ExtendedJsonMode): Promise<Page> {
-  const count = await collection.countDocuments(request.filter)
+/**
+ * The number of documents that match the filter, or `undefined` for `count=none`. Without a filter the count comes from the collection
+ * metadata (`estimatedDocumentCount`) instead of a scan of the whole collection.
+ */
+export async function countMatching(collection: Collection, filter: Document, count: CountMode = 'exact'): Promise<number | undefined> {
+  if (count === 'none') {
+    return undefined
+  }
+  return Object.keys(filter).length === 0 ? collection.estimatedDocumentCount() : collection.countDocuments(filter)
+}
+
+export async function paginatedFind(collection: Collection, request: FindRequest, paging: Paging, mode?: ExtendedJsonMode, count: CountMode = 'exact'): Promise<Page> {
   const { rows, page, skip } = resolvePaging(paging)
   let cursor = collection.find(request.filter, readOptions)
   if (Object.keys(request.sort).length > 0) {
@@ -58,8 +68,8 @@ export async function paginatedFind(collection: Collection, request: FindRequest
   if (Object.keys(request.projection).length > 0) {
     cursor = cursor.project(plainNumbers(request.projection) as Document)
   }
-  const documents = await cursor.skip(skip).limit(rows).toArray()
-  return { items: documents.map(document => documentToJson(document, mode)), info: paginationInfo(count, rows, page) }
+  const [total, documents] = await Promise.all([countMatching(collection, request.filter, count), cursor.skip(skip).limit(rows).toArray()])
+  return { items: documents.map(document => documentToJson(document, mode)), info: paginationInfo(total, rows, page) }
 }
 
 function numberOf(value: unknown): number {
@@ -72,17 +82,30 @@ function numberOf(value: unknown): number {
   return 0
 }
 
-/** A pipeline with its page and the total in one `$facet` (the `$count` stage gives no document for an empty result). */
+/**
+ * A pipeline with its page and the total in one `$facet` (the `$count` stage gives no document for an empty result); with `count=none`
+ * just the page (`$skip` and `$limit`), so the server can stop after the page instead of running the whole pipeline.
+ */
 export async function paginatedAggregation(
   collection: Collection,
   pipeline: Document[],
   allowDiskUse: boolean,
-  paging: { rowsPerPage?: number, page?: number },
+  paging: Paging,
+  count: CountMode = 'exact',
 ): Promise<{ documents: Document[], info: PaginationInfo }> {
   const { rows, page, skip } = resolvePaging(paging)
+  if (count === 'none') {
+    const documents = await collection.aggregate(pagedPipeline(pipeline, skip, rows), { allowDiskUse, ...readOptions }).toArray()
+    return { documents, info: paginationInfo(undefined, rows, page) }
+  }
   const facet = { $facet: { metadata: [{ $count: 'total' }], data: [{ $skip: skip }, { $limit: rows }] } }
   const [result] = await collection.aggregate([...pipeline, facet], { allowDiskUse, ...readOptions }).toArray()
   const metadata = Array.isArray(result?.metadata) ? result.metadata as Document[] : []
-  const count = metadata.length === 0 ? 0 : numberOf(metadata[0]!.total)
-  return { documents: Array.isArray(result?.data) ? result.data as Document[] : [], info: paginationInfo(count, rows, page) }
+  const total = metadata.length === 0 ? 0 : numberOf(metadata[0]!.total)
+  return { documents: Array.isArray(result?.data) ? result.data as Document[] : [], info: paginationInfo(total, rows, page) }
+}
+
+/** The pipeline with one page and no count, for `count=none`. */
+export function pagedPipeline(pipeline: Document[], skip: number, rows: number): Document[] {
+  return [...pipeline, ...(skip > 0 ? [{ $skip: skip }] : []), { $limit: rows }]
 }

@@ -16,11 +16,17 @@ export interface Paging {
   page?: number
 }
 
+/** Query parameter `count`: `exact` (default) counts the matching documents, `none` skips the count and its headers. */
+export type CountMode = 'exact' | 'none'
+
+export const CountModes: readonly CountMode[] = ['exact', 'none']
+
+/** `allCount` and `pagesCount` are missing when the count was skipped (`count=none`). */
 export interface PaginationInfo {
-  allCount: number
+  allCount?: number
   perPage: number
   page: number
-  pagesCount: number
+  pagesCount?: number
 }
 
 function longQuery(params: URLSearchParams, name: string): number | undefined {
@@ -40,6 +46,18 @@ export function readPaging(params: URLSearchParams): Paging {
   return { rowsPerPage: longQuery(params, 'rowsPerPage'), page: longQuery(params, 'page') }
 }
 
+/** Reads `count` from the query; anything but `exact` or `none` is a decode failure (400, code 4001). */
+export function readCountMode(params: URLSearchParams): CountMode {
+  const raw = params.get('count')
+  if (raw === null || raw === '') {
+    return 'exact'
+  }
+  if (!(CountModes as readonly string[]).includes(raw)) {
+    throw MongocampError.decodeFailure('query parameter count')
+  }
+  return raw as CountMode
+}
+
 /** Rows per page and page with their defaults; values that are not positive are a bad request. */
 export function resolvePaging(paging: Paging): { rows: number, page: number, skip: number } {
   const rows = paging.rowsPerPage ?? DefaultRowsPerPage
@@ -53,8 +71,8 @@ export function resolvePaging(paging: Paging): { rows: number, page: number, ski
   return { rows, page, skip: (page - 1) * rows }
 }
 
-export function paginationInfo(count: number, rows: number, page: number): PaginationInfo {
-  return { allCount: count, perPage: rows, page, pagesCount: Math.ceil(count / rows) }
+export function paginationInfo(count: number | undefined, rows: number, page: number): PaginationInfo {
+  return count === undefined ? { perPage: rows, page } : { allCount: count, perPage: rows, page, pagesCount: Math.ceil(count / rows) }
 }
 
 /** Pagination of a list that is already in memory (`PaginationResult.listToPaginationResult`). */
@@ -69,9 +87,9 @@ export function paginateList<T>(list: T[], paging: Paging): { items: T[], info: 
 
 export function paginationHeaders(info: PaginationInfo): Record<string, string> {
   return {
-    [PaginationHeaders.countRows]: String(info.allCount),
+    ...(info.allCount === undefined ? {} : { [PaginationHeaders.countRows]: String(info.allCount) }),
     [PaginationHeaders.rowsPerPage]: String(info.perPage),
     [PaginationHeaders.currentPage]: String(info.page),
-    [PaginationHeaders.countPages]: String(info.pagesCount),
+    ...(info.pagesCount === undefined ? {} : { [PaginationHeaders.countPages]: String(info.pagesCount) }),
   }
 }

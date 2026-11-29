@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MongocampError } from '../src/http/errors'
-import { paginateList, paginationHeaders, paginationInfo, readPaging, resolvePaging } from '../src/http/paging'
+import { pagedPipeline } from '../src/documents/query'
+import { paginateList, paginationHeaders, paginationInfo, readCountMode, readPaging, resolvePaging } from '../src/http/paging'
 
 describe('paging (PagingFunctions, MongoPaginatedFilter)', () => {
   it('reads rowsPerPage and page from the query', () => {
@@ -42,5 +43,32 @@ describe('paging (PagingFunctions, MongoPaginatedFilter)', () => {
     const { items, info } = paginateList([1, 2, 3, 4, 5], { rowsPerPage: 2, page: 3 })
     expect(items).toEqual([5])
     expect(info).toEqual({ allCount: 5, perPage: 2, page: 3, pagesCount: 3 })
+  })
+
+  it('reads the count mode, exact by default', () => {
+    expect(readCountMode(new URLSearchParams(''))).toBe('exact')
+    expect(readCountMode(new URLSearchParams('count='))).toBe('exact')
+    expect(readCountMode(new URLSearchParams('count=exact'))).toBe('exact')
+    expect(readCountMode(new URLSearchParams('count=none'))).toBe('none')
+    try {
+      readCountMode(new URLSearchParams('count=estimated'))
+      expect.unreachable()
+    }
+    catch (error) {
+      expect((error as MongocampError).status).toBe(400)
+      expect((error as MongocampError).code).toBe(4001)
+      expect((error as MongocampError).message).toBe('Invalid value for: query parameter count')
+    }
+  })
+
+  it('leaves out the count headers without a count', () => {
+    expect(paginationHeaders(paginationInfo(undefined, 10, 3))).toEqual({ 'x-pagination-rows-per-page': '10', 'x-pagination-current-page': '3' })
+    expect(Object.keys(paginationHeaders(paginationInfo(25, 10, 3)))).toHaveLength(4)
+  })
+
+  it('a page of an aggregation without a count is $skip and $limit only', () => {
+    const match = { $match: { a: 1 } }
+    expect(pagedPipeline([match], 0, 10)).toEqual([match, { $limit: 10 }])
+    expect(pagedPipeline([match], 20, 10)).toEqual([match, { $skip: 20 }, { $limit: 10 }])
   })
 })
