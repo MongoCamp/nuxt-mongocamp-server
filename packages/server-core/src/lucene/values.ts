@@ -3,8 +3,8 @@ import { javaDoubleString } from '../bson/numbers'
 
 /**
  * The value of a term (`LuceneQueryConverter.checkAndConvertValue`): a number or boolean if the text is exactly how the JVM writes it
- * (`5`, `2.5`, `true`, but not `05`, `+5`, `5.0`→ that is the double 5, `TRUE`), else a date if it parses as one, else the text.
- * Dates without a time zone offset are read in the time zone of the process (the default time zone of the JVM in the Scala server).
+ * (`5`, `2.5`, `true`, but not `05`, `+5`, `5.0`→ that is the double 5, `TRUE`), else a date if it is a full date (`parseDate`), else
+ * the text. Dates without a time zone offset are read in the time zone of the process.
  */
 export function convertTermValue(text: string): unknown {
   if (text.trim() !== '') {
@@ -41,10 +41,6 @@ function daysInMonth(year: number, month: number): number {
   const date = new Date(0)
   date.setUTCFullYear(year, month, 0)
   return date.getUTCDate()
-}
-
-function isLeapYear(year: number): boolean {
-  return daysInMonth(year, 2) === 29
 }
 
 function validFields(fields: DateFields): boolean {
@@ -164,63 +160,6 @@ function standardDate(text: string): DateElement | undefined {
   return { year, month, day, end: cursor.position }
 }
 
-function ordinalDate(text: string): DateElement | undefined {
-  const cursor = new Cursor(text)
-  const year = cursor.signedNumber(9)
-  if (year === undefined) {
-    return undefined
-  }
-  const afterYear = cursor.position
-  if (cursor.accept('-')) {
-    const dayOfYear = cursor.number(1, 3)
-    if (dayOfYear !== undefined) {
-      if (dayOfYear < 1 || dayOfYear > (isLeapYear(year) ? 366 : 365)) {
-        return { year, month: 0, day: 0, end: cursor.position }
-      }
-      const date = new Date(0)
-      date.setUTCFullYear(year, 0, dayOfYear)
-      return { year, month: date.getUTCMonth() + 1, day: date.getUTCDate(), end: cursor.position }
-    }
-    cursor.position = afterYear
-  }
-  return { year, month: 1, day: 1, end: cursor.position }
-}
-
-function weekDate(text: string): DateElement | undefined {
-  const cursor = new Cursor(text)
-  const weekYear = cursor.signedNumber(9)
-  if (weekYear === undefined || !cursor.accept('-') || !cursor.accept('W')) {
-    return undefined
-  }
-  const week = cursor.number(1, 2)
-  if (week === undefined) {
-    return undefined
-  }
-  // without a day the day of the week of the base date (1970-01-01, a Thursday) is kept, as in Joda
-  let dayOfWeek = 4
-  const afterWeek = cursor.position
-  if (cursor.accept('-')) {
-    const parsed = cursor.number(1, 1)
-    if (parsed === undefined) {
-      cursor.position = afterWeek
-    }
-    else {
-      dayOfWeek = parsed
-    }
-  }
-  const january4 = new Date(0)
-  january4.setUTCFullYear(weekYear, 0, 4)
-  const mondayOfWeek1 = january4.getTime() - ((january4.getUTCDay() + 6) % 7) * 86_400_000
-  const nextJanuary4 = new Date(0)
-  nextJanuary4.setUTCFullYear(weekYear + 1, 0, 4)
-  const weeksInYear = Math.round((nextJanuary4.getTime() - ((nextJanuary4.getUTCDay() + 6) % 7) * 86_400_000 - mondayOfWeek1) / (7 * 86_400_000))
-  if (week < 1 || week > weeksInYear || dayOfWeek < 1 || dayOfWeek > 7) {
-    return { year: weekYear, month: 0, day: 0, end: cursor.position }
-  }
-  const date = new Date(mondayOfWeek1 + ((week - 1) * 7 + dayOfWeek - 1) * 86_400_000)
-  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate(), end: cursor.position }
-}
-
 /** `fraction = ('.' | ',') digit+` as part of `unitMillis`. */
 function fraction(cursor: Cursor, unitMillis: number): number | undefined {
   const start = cursor.position
@@ -323,34 +262,19 @@ function offset(cursor: Cursor): number | undefined {
 }
 
 /**
- * Joda's `ISODateTimeFormat.dateTimeParser` (what `new DateTime(String, zone)` reads):
- * `time | date-opt-time` with `date-element = std | ordinal | week` (the alternative that reads the most wins) and an optional
- * `'T' [time-element] [offset]`. The whole text has to be read.
+ * Joda's `ISODateTimeFormat.dateTimeParser` (what `new DateTime(String, zone)` reads) for a text that starts with a full date (see
+ * `parseDate`): `date-element ['T' [time-element] [offset]]`. The whole text has to be read.
  */
 function parseJodaIso(text: string): Date | undefined {
-  const cursor = new Cursor(text)
-  let date: DateElement
-  if (text.startsWith('T')) {
-    date = { year: 1970, month: 1, day: 1, end: 0 }
+  const date = standardDate(text)
+  if (!date) {
+    return undefined
   }
-  else {
-    const alternatives = [standardDate(text), ordinalDate(text), weekDate(text)].filter((element): element is DateElement => element !== undefined)
-    if (alternatives.length === 0) {
-      return undefined
-    }
-    date = alternatives.reduce((best, element) => (element.end > best.end ? element : best))
-    cursor.position = date.end
-  }
+  const cursor = new Cursor(text, date.end)
   let time = { hour: 0, minute: 0, second: 0, millis: 0 }
   let zone: number | undefined
   if (cursor.accept('T')) {
-    const parsed = timeElement(cursor)
-    if (parsed) {
-      time = parsed
-    }
-    else if (text.startsWith('T')) {
-      return undefined
-    }
+    time = timeElement(cursor) ?? time
     zone = offset(cursor)
   }
   if (!cursor.done) {
@@ -450,7 +374,14 @@ function parseSimplePatterns(text: string): Date | undefined {
   return undefined
 }
 
-/** `LuceneQueryConverter.parseDate`: Joda's ISO parser first, then the patterns of the driver. */
+/** A full calendar date with a four-digit year, optionally followed by a time: what the ISO parser may read since 2.0.0. */
+const FullIsoDate = /^\d{4}-\d{2}-\d{2}(?:T.*)?$/
+
+/**
+ * A date of a term: a full ISO date (`2014-04-20`, `2014-04-20T10:00`, `2014-04-20T10:00:00+02:00`, read by Joda's ISO parser) or one of
+ * the compact patterns of the driver (`20140420T100000Z`). Since 2.0.0 the partial forms of the ISO parser are no dates: years (`007`,
+ * `+5`), year and month (`2014-04`), week (`2014-W16-7`) and ordinal dates (`2014-110`) and times without a date (`T10:00`) stay text.
+ */
 export function parseDate(text: string): Date | undefined {
-  return parseJodaIso(text) ?? parseSimplePatterns(text)
+  return (FullIsoDate.test(text) ? parseJodaIso(text) : undefined) ?? parseSimplePatterns(text)
 }

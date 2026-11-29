@@ -346,9 +346,21 @@ describe('Lucene filters on the list (LuceneFilterSuite, LuceneFilterLeftoversSu
     expect(await ids('city:a -n:10')).toEqual(['3'])
   })
 
-  it('keeps the results of the driver for number wildcards', async () => {
-    expect(await ids('n:1*')).toEqual([])
+  it('matches numbers by their text with wildcards (2.0.0, the driver matched no number)', async () => {
+    expect(await ids('n:1*')).toEqual(['1', '2'])
+    expect(await ids('n:?0')).toEqual(['1', '2', '3', '4'])
     expect(await ids('word:pla?e')).toEqual(['2'])
+  })
+
+  it('takes an empty filter as no filter (2.0.0, the driver answered 400)', async () => {
+    expect(await ids('')).toEqual(['1', '2', '3', '4', '5', '6'])
+    expect(await ids(' ')).toEqual(['1', '2', '3', '4', '5', '6'])
+    const search = await admin('POST', documentsPath(collection, '/search?rowsPerPage=100'), { filter: '', sort: [], projection: [] })
+    expect(search.body).toHaveLength(6)
+    // update and delete many still need matchAll for a filter that matches everything
+    const remove = await admin('DELETE', documentsPath(collection, '/many/delete?filter='), {})
+    expect([remove.status, remove.headers.get('x-error-code')]).toEqual([400, '4003'])
+    expect(await ids('')).toHaveLength(6)
   })
 
   it('answers regex, fuzzy and boost queries and invalid filters with 400 and the reason', async () => {

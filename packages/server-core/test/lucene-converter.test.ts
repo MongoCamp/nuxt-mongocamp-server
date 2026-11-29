@@ -1,7 +1,7 @@
 import { Long } from 'mongodb'
 import { afterEach, describe, expect, it } from 'vitest'
 import { instantString } from '../src/bson/iso-instant'
-import { filterParameter, luceneToFilter, parseLuceneQuery } from '../src/lucene'
+import { convertTermValue, filterParameter, luceneToFilter, parseLuceneQuery } from '../src/lucene'
 import { MongocampError } from '../src/http/errors'
 
 // ported from mongodb-driver `lucene/LuceneQueryConverterSuite.scala` and mongocamp-server `converter/LuceneQueryToolsSuite.scala`
@@ -28,6 +28,16 @@ function assertQuery(query: string, expectedJson: string, defaultField = 'defaul
 }
 
 const originalTimeZone = process.env.TZ
+
+function numberOrText(field: string, regex: string) {
+  const path = `$${field}`
+  return {
+    $or: [
+      { [field]: { $regex: regex, $options: 'is' } },
+      { $expr: { $cond: [{ $isNumber: path }, { $regexMatch: { input: { $toString: path }, regex, options: 'is' } }, false] } },
+    ],
+  }
+}
 
 function withTimeZone(timeZone: string, body: () => void) {
   process.env.TZ = timeZone
@@ -63,7 +73,7 @@ describe('Lucene query converter', () => {
   })
 
   it('lets a wildcard query match the whole value', () => {
-    assertQuery('name:John*', '{"$and": [{"name": {"$regex": "^John(.*?)$", "$options": "is"}}]}')
+    assertQuery('name:John*', '{"name": {"$regex": "^John(.*?)$", "$options": "is"}}')
     assertQuery('name:*Dowe', '{"name": {"$regex": "^(.*?)Dowe$", "$options": "is"}}')
     assertQuery('name:*John*', '{"name": {"$regex": "^(.*?)John(.*?)$", "$options": "is"}}')
     assertQuery('name:"John Dowe*"', '{"name": {"$regex": "^John Dowe(.*?)$", "$options": "is"}}')
@@ -73,9 +83,10 @@ describe('Lucene query converter', () => {
   })
 
   it('escapes regex characters in prefix queries', () => {
-    assertQuery('email:john.doe@*', '{"$and": [{"email": {"$regex": "^john\\\\.doe@(.*?)$", "$options": "is"}}]}')
-    assertQuery('email:john+tag*', '{"$and": [{"email": {"$regex": "^john\\\\+tag(.*?)$", "$options": "is"}}]}')
-    assertQuery('version:1.2*', '{"$and": [{"version": {"$regex": "^1\\\\.2(.*?)$", "$options": "is"}}]}')
+    assertQuery('email:john.doe@*', '{"email": {"$regex": "^john\\\\.doe@(.*?)$", "$options": "is"}}')
+    assertQuery('email:john+tag*', '{"email": {"$regex": "^john\\\\+tag(.*?)$", "$options": "is"}}')
+    // a pattern of number characters also matches numbers by their text (2.0.0)
+    expect(luceneToFilter('version:1.2*', 'x')).toEqual(numberOrText('version', '^1\\.2(.*?)$'))
   })
 
   it('searches a quoted value as exact value', () => {
@@ -209,9 +220,44 @@ describe('Lucene query converter', () => {
 
   it('converts values to numbers, booleans and dates only in the form the JVM writes them', () => {
     assertQuery('a:123 b:1.5 c:true d:0x5 f:TRUE g:1.0', '{"$or": [{"a": {"$eq": 123}}, {"b": {"$eq": 1.5}}, {"c": {"$eq": true}}, {"d": {"$eq": "0x5"}}, {"f": {"$eq": "TRUE"}}, {"g": {"$eq": 1}}]}')
-    // Joda's ISO parser reads a short number as a year: `007` is not the number 7 (the JVM writes 7), it is the date of the year 7
-    withTimeZone('UTC', () => assertQuery('d:007', '{"d": {"$eq": {"$date": "0007-01-01T00:00:00Z"}}}'))
     expect(luceneToFilter('n:9007199254740993', 'x')).toEqual({ n: { $eq: Long.fromString('9007199254740993') } })
+  })
+
+  // 2.0.0: only full dates are dates; the partial forms of Joda's ISO parser (years, year-month, week and ordinal dates) stay text
+  const values: Array<[string, unknown]> = [
+    ['5', 5],
+    ['-5', -5],
+    ['2.5', 2.5],
+    ['5.0', 5],
+    ['true', true],
+    ['007', '007'],
+    ['05', '05'],
+    ['2014', 2014],
+    ['2014-04', '2014-04'],
+    ['2014-W16-7', '2014-W16-7'],
+    ['2014-110', '2014-110'],
+    ['T10:00', 'T10:00'],
+    ['2014-4-20', '2014-4-20'],
+    ['12345-04-20', '12345-04-20'],
+    ['2014-04-20', new Date('2014-04-20T00:00:00Z')],
+    ['2014-04-20T10:00', new Date('2014-04-20T10:00:00Z')],
+    ['2014-04-20T10:00:00.5+02:00', new Date('2014-04-20T08:00:00.500Z')],
+    ['2014-04-31', '2014-04-31'],
+    ['20140420T100000Z', new Date('2014-04-20T10:00:00Z')],
+    ['20140420', 20140420],
+  ]
+  it.each(values)('reads the term value %s', (text, expected) => {
+    withTimeZone('UTC', () => expect(convertTermValue(text)).toEqual(expected))
+  })
+
+  it('matches numbers by their text for patterns of number characters', () => {
+    expect(luceneToFilter('n:1*', 'x')).toEqual(numberOrText('n', '^1(.*?)$'))
+    expect(luceneToFilter('n:2?5', 'x')).toEqual(numberOrText('n', '^2.5$'))
+    expect(luceneToFilter('n:*.5', 'x')).toEqual(numberOrText('n', '^(.*?)\\.5$'))
+    expect(luceneToFilter('-n:1*', 'x')).toEqual({ $nor: numberOrText('n', '^1(.*?)$').$or })
+    // other characters: text only
+    expect(luceneToFilter('n:1a*', 'x')).toEqual({ n: { $regex: '^1a(.*?)$', $options: 'is' } })
+    expect(luceneToFilter(String.raw`n:\-*`, 'x')).toEqual({ n: { $regex: '^\\-(.*?)$', $options: 'is' } })
   })
 
   it('searches a converted value also as text with searchWithValueAndString', () => {
@@ -259,7 +305,10 @@ describe('the filter parameter of the server (LuceneQueryTools)', () => {
   })
 
   it('answers a filter that cannot be parsed or converted as decode failure with the reason', () => {
-    for (const filter of ['name:(unclosed', 'city:(', '']) {
+    // an empty filter is no filter since 2.0.0 (the driver could not parse it)
+    expect(filterParameter('')).toEqual({})
+    expect(filterParameter(' \t')).toEqual({})
+    for (const filter of ['name:(unclosed', 'city:(']) {
       try {
         filterParameter(filter)
         expect.unreachable(filter)

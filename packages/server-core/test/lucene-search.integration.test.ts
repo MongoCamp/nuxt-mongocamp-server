@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { Collection, Db, Document } from 'mongodb'
-import { BSON, MongoClient } from 'mongodb'
+import { BSON, Decimal128, Double, Int32, Long, MongoClient } from 'mongodb'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { convertFields } from '../src/bson/request'
 import { filterParameter, luceneToFilter, parseLuceneQuery } from '../src/lucene'
@@ -411,12 +411,37 @@ describe('filter parameter of the server on documents', () => {
     expect(await ids('n:(10 OR 20)')).toEqual(['1', '2', '3', '4'])
   })
 
-  it('negates an AND group as a whole and keeps the results for number wildcards', async () => {
+  it('negates an AND group as a whole', async () => {
     // 2.0.0: "not both" (the driver negated every term of the group and gave 4, 5, 6)
     expect(await ids('-(n:10 AND city:a)')).toEqual(['2', '3', '4', '5', '6'])
-    // a regular expression does not match numbers
-    expect(await ids('n:1*')).toEqual([])
-    expect(await ids('n:2?')).toEqual([])
+  })
+
+  it('matches numbers by their decimal text with wildcards (2.0.0, the driver matched no number)', async () => {
+    expect(await ids('n:1*')).toEqual(['1', '2'])
+    expect(await ids('n:2?')).toEqual(['3', '4'])
+    expect(await ids('n:*0')).toEqual(['1', '2', '3', '4'])
+    expect(await ids('-n:1*')).toEqual(['3', '4', '5', '6'])
+    const numbers = await filled('lucene-number-wildcards', [
+      { id: 1, v: new Int32(123) },
+      { id: 2, v: Long.fromString('1234567890123') },
+      { id: 3, v: new Double(1.5) },
+      { id: 4, v: Decimal128.fromString('12.50') },
+      { id: 5, v: '123abc' },
+      { id: 6, v: new Date('2012-01-01T00:00:00Z') },
+      { id: 7, v: { nested: 1 } },
+      { id: 8, v: [12] },
+    ])
+    const found = async (filter: string) => (await numbers.find(filterParameter(filter)).toArray()).map(document => String(document.id)).sort()
+    expect(await found('v:12*')).toEqual(['1', '2', '4', '5'])
+    expect(await found('v:1.5')).toEqual(['3'])
+    expect(await found('v:*.5*')).toEqual(['3', '4'])
+    // a date is no number, an object or array is skipped without an error
+    expect(await found('v:201*')).toEqual([])
+  })
+
+  it('takes an empty or blank filter as no filter (2.0.0, the driver answered 400)', async () => {
+    expect(await ids('')).toEqual(['1', '2', '3', '4', '5', '6'])
+    expect(await ids('   ')).toEqual(['1', '2', '3', '4', '5', '6'])
   })
 
   it('searches text wildcards and phrases', async () => {

@@ -142,8 +142,7 @@ function appendPrefix(negated: boolean, result: Filter, field: string, prefix: s
     result[field] = { $exists: !negated }
     return
   }
-  const searches = [{ [field]: anchoredRegex(`${literalToRegex(prefix)}(.*?)`) }]
-  result[negated ? '$nor' : '$and'] = searches
+  Object.assign(result, textOrNumberMatch(negated, field, anchoredRegex(`${literalToRegex(prefix)}(.*?)`), prefix))
 }
 
 function appendWildcard(negated: boolean, result: Filter, field: string, text: string): void {
@@ -152,8 +151,28 @@ function appendWildcard(negated: boolean, result: Filter, field: string, text: s
     result[field] = { $exists: !negated }
     return
   }
-  const regex = anchoredRegex(wildcardToRegex(text))
-  result[field] = negated ? { $not: regex } : regex
+  const literals = wildcardTokens(text).filter(token => token.literal || (token.char !== '*' && token.char !== '?')).map(token => token.char).join('')
+  Object.assign(result, textOrNumberMatch(negated, field, anchoredRegex(wildcardToRegex(text)), literals))
+}
+
+/** Only characters that the decimal text of a number (`$toString`) can contain, one digit at least: other patterns cannot match one. */
+function couldBeNumberText(literals: string): boolean {
+  return /^[\d.e+-]*$/i.test(literals) && /\d/.test(literals)
+}
+
+/**
+ * A regular expression on the text of a field. When the literal characters of the pattern can be part of a number (`1*`, `2?5`, `*.5`),
+ * numbers match by their decimal text too (2.0.0: `n:1*` finds 10 and 123). Patterns with other characters stay a plain regular
+ * expression, which an index can serve.
+ */
+function textOrNumberMatch(negated: boolean, field: string, regex: { $regex: string, $options: string }, literals: string): Filter {
+  if (!couldBeNumberText(literals)) {
+    return { [field]: negated ? { $not: regex } : regex }
+  }
+  const path = `$${field}`
+  const numberMatch = { $expr: { $cond: [{ $isNumber: path }, { $regexMatch: { input: { $toString: path }, regex: regex.$regex, options: regex.$options } }, false] } }
+  const either = [{ [field]: regex }, numberMatch]
+  return negated ? { $nor: either } : { $or: either }
 }
 
 const regexMetaChars = '\\.[]{}()+-|^$/*?'

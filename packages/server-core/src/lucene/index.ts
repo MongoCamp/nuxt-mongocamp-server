@@ -23,11 +23,12 @@ export function luceneToFilter(input: string, defaultField: string, options: Con
 
 /**
  * The `filter` query parameter of the server (`LuceneQueryTools.parseFilter` + `toFilterMap`): the MongoDB filter of the query, an
- * empty filter without one. A filter that cannot be parsed or converted is a decode failure of the parameter (400, code 4001) with
+ * empty filter without one or for a blank one. A filter that cannot be parsed or converted is a decode failure of the parameter (400, code 4001) with
  * the first line of the reason as additional info. The `_id` and wrapper conversion (`convertFields`) is applied by the routes.
  */
 export function filterParameter(input: string | null | undefined, parameter = 'filter'): Record<string, unknown> {
-  if (input === null || input === undefined) {
+  // an empty or blank filter is no filter (2.0.0; the driver could not parse it: 400)
+  if (input === null || input === undefined || input.trim() === '') {
     return {}
   }
   let query: LuceneQuery
