@@ -101,8 +101,9 @@ describe('validation interceptors of the feature', () => {
   })
 
   it('logs invalid documents in mode warn and writes them unchanged, valid ones validated', async () => {
-    warnings.length = 0
     const context = await setup(defineMongocampCollection({ name: 'orders', schema: schemas.zod }))
+    // the database of this context is a stub: the validator sync of the setup fails and warns, only the warnings of the write count
+    warnings.length = 0
     const result = await context.interceptors.run('document:beforeInsert', insert('orders', [{ customer: 'a', items: [] }, { customer: 1, items: [] }]))
     expect(result.documents).toEqual([{ customer: 'a', qty: 1, items: [] }, { customer: 1, items: [] }])
     expect(warnings).toHaveLength(1)

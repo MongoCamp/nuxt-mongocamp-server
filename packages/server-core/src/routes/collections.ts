@@ -187,6 +187,10 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
     }
     checkForModify(options)
     const modified = await modifyOptions(database, collection, options)
+    const declared = context.collections.resolve(context, collection)
+    if (declared !== undefined && declared.validation !== 'off' && options.validator !== null) {
+      context.logger.warn(`[mongocamp] the validator of the declared collection ${declared.databaseName}:${declared.definition.name} was changed by ${user.user.userId}, the next start replaces it with the one of the declaration`)
+    }
     context.events.publish('collection:modify', { user: user.user, collectionName: fullName(parseCollectionName(collection)) })
     return jsonResponse(modified)
   })

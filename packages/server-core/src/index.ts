@@ -27,6 +27,8 @@ export type { DeclaredCollection, InferDocument, InferDocumentInput, MongocampCo
 export type { StandardSchemaV1 } from '@standard-schema/spec'
 export { bsonMarkerOptions, toMongoJsonSchema, validatorOf } from './collections/mongo-jsonschema'
 export type { ConversionResult } from './collections/mongo-jsonschema'
+export { sameValidator, syncValidator, SyncValidationLevel } from './collections/validator-sync'
+export type { ValidatorSyncAction, ValidatorSyncResult } from './collections/validator-sync'
 export type { InterceptorBase, InterceptorName, InterceptorStage, InterceptorTarget, WriteInterceptor, WriteInterceptorPayloads } from './events/interceptors'
 export { connectHooks, forwardEventsToHooks, forwardInterceptorsToHooks, HookPrefix } from './events/hooks'
 export type { HookSystem, MongocampHooks } from './events/hooks'

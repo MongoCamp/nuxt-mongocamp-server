@@ -9,6 +9,8 @@ import type { MongocampFeature } from '../features'
 import type { ValidationIssue } from '../http/errors'
 import { MongocampError } from '../http/errors'
 import { checkName, CollectionSeparator, databaseOf, parseCollectionName } from './names'
+import type { ValidatorSyncResult } from './validator-sync'
+import { syncValidator } from './validator-sync'
 
 /**
  * Declared collections (2.3.0): a collection with a schema of any Standard Schema library (Zod 4, Valibot, ArkType, ...). One declaration
@@ -78,6 +80,8 @@ export interface DeclaredCollection {
   definition: MongocampCollectionDefinition
   databaseName: string
   validation: ValidationMode
+  /** What the start did with the validator of MongoDB (`collections()` feature). */
+  sync?: ValidatorSyncResult
 }
 
 /** The declarations of a server by database and collection; `context.collections`. */
@@ -268,17 +272,21 @@ function validationInterceptors(context: MongocampContext, own: Set<MongocampCol
 }
 
 /**
- * Registers declared collections in the server (`server.use(collections([orders, customers]))`) and validates the documents written to
- * them through the API (see `ValidationMode`). Several calls with different declarations add up; a collection declared twice stops the
- * feature. Stopped by `server.close()`, which removes the declarations and their validation.
+ * Registers declared collections in the server (`server.use(collections([orders, customers]))`), sets their validator in MongoDB
+ * (`syncValidator`, awaited) and validates the documents written to them through the API (see `ValidationMode`). Several calls with
+ * different declarations add up; a collection declared twice stops the feature. Stopped by `server.close()`, which removes the
+ * declarations and their validation (the validators stay in MongoDB).
  */
 export function collections(definitions: MongocampCollectionDefinition[]): MongocampFeature {
   const names = definitions.map(definition => (definition.database !== undefined ? `${definition.database}${CollectionSeparator}` : '') + definition.name).sort()
   return {
     name: `collections(${names.join(',')})`,
-    setup: (context) => {
+    setup: async (context) => {
       const declared = declare(context, definitions)
       const remove = context.collections.add(declared)
+      for (const entry of declared) {
+        entry.sync = await syncValidator(context.database.db(entry.databaseName), entry, context.logger)
+      }
       const stopValidation = declared.some(entry => entry.validation !== 'off') ? validationInterceptors(context, new Set(definitions)) : () => {}
       return () => {
         stopValidation()

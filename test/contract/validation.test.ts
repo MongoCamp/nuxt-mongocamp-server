@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { Int32, ObjectId } from 'mongodb'
+import { Int32, MongoServerError, ObjectId } from 'mongodb'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { collections, defineMongocampCollection } from '@sfxcode/mongocamp-server-core'
@@ -7,7 +7,8 @@ import { adminCredentials } from './setup/seed'
 import type { ExtraServer } from './setup/target'
 import { bearer, isInProcess, loginToken, startExtraServer, withDatabase } from './setup/target'
 
-// 2.3.0 (plan 03 phase 7): the documents written through the API to a declared collection are validated with its Standard Schema
+// 2.3.0 (plan 03 phases 7 and 9): the documents written through the API to a declared collection are validated with its Standard Schema,
+// and MongoDB gets the converted validator, so other clients are checked too
 
 describe.runIf(isInProcess())('validation of declared collections', () => {
   const suffix = randomBytes(3).toString('hex')
@@ -84,13 +85,16 @@ describe.runIf(isInProcess())('validation of declared collections', () => {
     expect(await stored(strict, { customer: /^imp/ })).toHaveLength(0)
   })
 
-  it('validates a replace, not an operator update (the validator of MongoDB covers that)', async () => {
+  it('validates a replace with the schema, an operator update with the validator of MongoDB', async () => {
     const id = new ObjectId()
     await withDatabase(db => db.collection(strict).insertOne({ _id: id, customer: 'r', qty: 1 }))
     expect((await call('PATCH', `${documents(strict)}/${id.toHexString()}`, { customer: 5 })).status).toBe(400)
     expect((await call('PATCH', `${documents(strict)}/${id.toHexString()}`, { customer: 'r2' })).status).toBe(200)
     expect(await stored(strict, { _id: id })).toMatchObject([{ customer: 'r2', qty: new Int32(1) }])
-    expect((await call('PATCH', `${documents(strict)}/${id.toHexString()}/partial`, { qty: -5 })).status).toBe(200)
+    // not seen by the schema: MongoDB refuses it (code 121) with the same issues shape
+    const partial = await call('PATCH', `${documents(strict)}/${id.toHexString()}/partial`, { qty: -5 })
+    expect(partial.status).toBe(400)
+    expect(await partial.json()).toMatchObject({ code: 121, issues: [{ path: 'qty' }] })
   })
 
   it('stores an invalid document in mode warn and logs it', async () => {
@@ -103,5 +107,26 @@ describe.runIf(isInProcess())('validation of declared collections', () => {
 
   it('leaves undeclared collections alone', async () => {
     expect((await call('PUT', documents(undeclared), { customer: 9, anything: true })).status).toBe(200)
+  })
+
+  it('sets the validator of MongoDB for the declared collections at the start', async () => {
+    const optionsOf = (name: string) => withDatabase(async db => (await db.listCollections({ name }, { nameOnly: false }).toArray())[0]?.options)
+    expect(await optionsOf(strict)).toMatchObject({ validationLevel: 'moderate', validationAction: 'error', validator: { $jsonSchema: { bsonType: 'object', required: ['customer', 'qty'] } } })
+    expect(await optionsOf(lenient)).toMatchObject({ validationAction: 'warn' })
+    const declared = server.core.context.collections.all().map(entry => [entry.definition.name, entry.sync?.action])
+    expect(declared).toEqual(expect.arrayContaining([[strict, 'created'], [lenient, 'created']]))
+  })
+
+  it('makes MongoDB refuse an invalid document of another client in mode error', async () => {
+    const refused = await withDatabase(db => db.collection(strict).insertOne({ customer: 1, qty: 1 })).catch(error => error)
+    expect(refused).toBeInstanceOf(MongoServerError)
+    expect(refused.code).toBe(121)
+  })
+
+  it('warns when the validator of a declared collection is changed through the API', async () => {
+    warnings.length = 0
+    const response = await call('PATCH', `/mongodb/collections/${lenient}/options`, { validator: { $jsonSchema: { required: ['customer'] } } })
+    expect(response.status).toBe(200)
+    expect(warnings).toEqual([expect.stringContaining('the next start replaces it')])
   })
 })
