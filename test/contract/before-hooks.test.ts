@@ -8,7 +8,7 @@ import { adminCredentials } from './setup/seed'
 import type { ExtraServer } from './setup/target'
 import { bearer, isInProcess, loginToken, startExtraServer, target, withDatabase } from './setup/target'
 
-// 2.3.0 (plan 03 phases 2 to 4): before-hooks of the document writes, awaited after auth and body decoding, able to change or refuse a write
+// 2.3.0 (plan 03 phases 2 to 4), 2.4.0 (plan 04 phase 5): before-hooks of the document writes, awaited after auth and body decoding, able to change or refuse a write
 
 describe.runIf(isInProcess())('before-hooks of single-document writes', () => {
   const collection = `before_hooks_${randomBytes(3).toString('hex')}`
@@ -267,5 +267,69 @@ describe.runIf(isInProcess())('before-hooks as Nitro hooks', () => {
       await withDatabase(db => db.collection(collection).drop().catch(() => false))
       await server.close()
     }
+  })
+})
+
+// 2.4.0 (plan 04 phase 5): a delete hook can turn the delete into an update (`instead`)
+describe.runIf(isInProcess())('delete instead', () => {
+  const collection = `delete_instead_${randomBytes(3).toString('hex')}`
+  const documents = `/mongodb/collections/${collection}/documents`
+  let server: ExtraServer
+  let token: string
+  const deleteEvents: Array<{ softDeleted?: boolean, deletedCount?: number }> = []
+
+  const call = (method: string, path: string, body?: unknown) => fetch(`${server.baseUrl}${path}`, {
+    method,
+    headers: { ...bearer(token), 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  const stored = (filter: Record<string, unknown> = {}) => withDatabase(db => db.collection(collection).find(filter).toArray())
+
+  beforeAll(async () => {
+    server = await startExtraServer({}, {
+      featureSwitches: false,
+      on: { 'document:delete': (event) => { deleteEvents.push({ softDeleted: event.softDeleted, deletedCount: event.deleteResponse.deletedCount }) } },
+    })
+    server.core.interceptors.on('document:beforeDelete', (event) => {
+      if (event.collectionName === collection) {
+        event.instead = { update: { $set: { archived: true } } }
+      }
+    })
+    token = await loginToken(adminCredentials, server.baseUrl)
+  })
+
+  afterAll(async () => {
+    await withDatabase(db => db.collection(collection).drop().catch(() => false))
+    await server?.close()
+  })
+
+  it('applies the update instead of deleting one document and answers as a delete', async () => {
+    const id = new ObjectId()
+    await withDatabase(db => db.collection(collection).insertOne({ _id: id, name: 'one' }))
+    const response = await call('DELETE', `${documents}/${id.toHexString()}`)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ deletedCount: 1 })
+    expect(await stored({ _id: id })).toMatchObject([{ name: 'one', archived: true }])
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(deleteEvents.at(-1)).toEqual({ softDeleted: true, deletedCount: 1 })
+    expect((await call('DELETE', `${documents}/${new ObjectId().toHexString()}`)).status).toBe(404)
+  })
+
+  it('applies the update instead of deleting many documents, counting the matched ones', async () => {
+    await withDatabase(db => db.collection(collection).insertMany([{ group: 'many', n: 1 }, { group: 'many', n: 2 }]))
+    const response = await call('DELETE', `${documents}/many/delete`, { group: 'many' })
+    expect(await response.json()).toMatchObject({ deletedCount: 2 })
+    expect((await stored({ group: 'many', archived: true })).length).toBe(2)
+  })
+
+  it('deletes as before without instead', async () => {
+    const id = new ObjectId()
+    const other = `${collection}_plain`
+    await withDatabase(db => db.collection(other).insertOne({ _id: id }))
+    expect((await call('DELETE', `/mongodb/collections/${other}/documents/${id.toHexString()}`)).status).toBe(200)
+    expect(await withDatabase(db => db.collection(other).countDocuments())).toBe(0)
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(deleteEvents.at(-1)).toEqual({ softDeleted: undefined, deletedCount: 1 })
+    await withDatabase(db => db.collection(other).drop().catch(() => false))
   })
 })

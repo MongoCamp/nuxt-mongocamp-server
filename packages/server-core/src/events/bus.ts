@@ -62,7 +62,8 @@ export interface MongocampEvents {
   'document:create': ByUser<{ collectionName: string, insertResponse: Schemas['InsertResponse'] }>
   /** `oldValues` are read only when a listener is registered for the hook. */
   'document:update': ByUser<{ collectionName: string, updateResponse: Schemas['UpdateResponse'], oldValues: Document[] }>
-  'document:delete': ByUser<{ collectionName: string, deleteResponse: Schemas['DeleteResponse'], oldValues: Document[] }>
+  /** `softDeleted` (2.4.0): a before-hook turned the delete into an update (`instead`), the documents are still stored. */
+  'document:delete': ByUser<{ collectionName: string, deleteResponse: Schemas['DeleteResponse'], oldValues: Document[], softDeleted?: boolean }>
 
   'bucket:drop': ByUser<{ bucketName: string }>
   'bucket:clear': ByUser<{ bucketName: string }>

@@ -37,8 +37,11 @@ export interface WriteInterceptorPayloads {
   'document:beforeReplace': InterceptorBase & { filter: Document, document: Document }
   /** An operator update (`$set`, ...) for the documents matched by `filter`; `many` for `updateMany`. */
   'document:beforeUpdate': InterceptorBase & { filter: Document, update: Document, many: boolean }
-  /** A delete of the documents matched by `filter`; `many` for `deleteMany`. */
-  'document:beforeDelete': InterceptorBase & { filter: Document, many: boolean }
+  /**
+   * A delete of the documents matched by `filter`; `many` for `deleteMany`. A hook that sets `instead` (2.4.0) turns the delete into this
+   * update (e.g. a deleted mark); the request is answered as a delete with the number of matched documents.
+   */
+  'document:beforeDelete': InterceptorBase & { filter: Document, many: boolean, instead?: { update: Document } }
   /**
    * Every read of documents (2.4.0) and the target of every update, replace and delete: a hook narrows what the request may see by pushing
    * conditions to `scopes` (`event.scopes.push({ tenant: 'a' })`); they are combined with the filter of the client by `$and`, so no client

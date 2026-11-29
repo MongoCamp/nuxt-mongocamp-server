@@ -180,9 +180,19 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     events.publish('document:update', { user: user.user, collectionName: collection, updateResponse: response, oldValues: old })
     return jsonResponse(response)
   }
-  const deleted = (user: AuthorizedUser, collection: string, response: Schemas['DeleteResponse'], old: Record<string, unknown>[]): Response => {
-    events.publish('document:delete', { user: user.user, collectionName: collection, deleteResponse: response, oldValues: old })
+  const deleted = (user: AuthorizedUser, collection: string, response: Schemas['DeleteResponse'], old: Record<string, unknown>[], softDeleted = false): Response => {
+    events.publish('document:delete', { user: user.user, collectionName: collection, deleteResponse: response, oldValues: old, ...(softDeleted ? { softDeleted } : {}) })
     return jsonResponse(response)
+  }
+  /** Deletes the documents of the filter, or applies the update of a before-hook instead (soft delete); answers the number of documents. */
+  const deleteOrInstead = async (collection: string, filter: Document, many: boolean, instead: { update: Document } | undefined): Promise<{ acknowledged: boolean, count: number }> => {
+    const target = collectionOf(database, collection)
+    if (instead !== undefined) {
+      const result = many ? await target.updateMany(filter, instead.update) : await target.updateOne(filter, instead.update)
+      return { acknowledged: result.acknowledged, count: result.matchedCount }
+    }
+    const result = many ? await target.deleteMany(filter) : await target.deleteOne(filter)
+    return { acknowledged: result.acknowledged, count: result.deletedCount }
   }
   const base = '/mongodb/collections/:collectionName/documents'
   const collectionParam = (event: H3Event) => pathParam(event, 'collectionName')
@@ -271,11 +281,11 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
   app.delete(`${base}/:documentId`, async (event) => {
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'write')
-    const { filter } = await intercept('document:beforeDelete', user, collection, { filter: await scope(user, collection, pathIdFilter(pathParam(event, 'documentId')), 'write'), many: false })
+    const { filter, instead } = await intercept('document:beforeDelete', user, collection, { filter: await scope(user, collection, pathIdFilter(pathParam(event, 'documentId')), 'write'), many: false })
     const old = await oldValues('document:delete', collection, filter)
-    const result = await collectionOf(database, collection).deleteOne(filter)
-    requireMatched(result.deletedCount)
-    return deleted(user, collection, { wasAcknowledged: result.acknowledged, deletedCount: result.deletedCount }, old.slice(0, result.deletedCount))
+    const result = await deleteOrInstead(collection, filter, false, instead)
+    requireMatched(result.count)
+    return deleted(user, collection, { wasAcknowledged: result.acknowledged, deletedCount: result.count }, old.slice(0, result.count), instead !== undefined)
   })
 
   app.patch(`${base}/:documentId`, async (event) => {
@@ -446,9 +456,9 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const text = await event.req.text()
     const bodyMap = text.trim() === '' ? {} : decodeAnyObject(parseJsonBody(text))
     const params = queryParams(event)
-    const { filter } = await intercept('document:beforeDelete', user, collection, { filter: await scope(user, collection, manyFilter(params, bodyMap, filterOptions(params, config)), 'write'), many: true })
+    const { filter, instead } = await intercept('document:beforeDelete', user, collection, { filter: await scope(user, collection, manyFilter(params, bodyMap, filterOptions(params, config)), 'write'), many: true })
     const old = await oldValues('document:delete', collection, filter)
-    const result = await collectionOf(database, collection).deleteMany(filter)
-    return deleted(user, collection, { wasAcknowledged: result.acknowledged, deletedCount: result.deletedCount }, old)
+    const result = await deleteOrInstead(collection, filter, true, instead)
+    return deleted(user, collection, { wasAcknowledged: result.acknowledged, deletedCount: result.count }, old, instead !== undefined)
   })
 }
