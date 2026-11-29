@@ -289,9 +289,12 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     if (Number.isFinite(length) && length > maxBytes) {
       throw new MongocampError('the body of the request is greater than IMPORT_MAX_BYTES', 413)
     }
+    // all or nothing (2.0.0): an aborted import deletes what it stored before
     const state = await importStream(collectionOf(database, collection), event.req.body, maxBytes)
+    // published after the import is complete, an aborted import has no event
     if (state.storedIds.length > 0) {
-      events.publish('document:create', { user: user.user, collectionName: collection, insertResponse: { wasAcknowledged: true, insertedIds: state.storedIds, insertedCount: state.storedIds.length, errors: [] } })
+      const insertedIds = state.storedIdTexts
+      events.publish('document:create', { user: user.user, collectionName: collection, insertResponse: { wasAcknowledged: true, insertedIds, insertedCount: insertedIds.length, errors: [] } })
     }
     return jsonResponse(state.response satisfies Schemas['ImportResponse'])
   })

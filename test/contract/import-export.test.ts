@@ -235,6 +235,43 @@ describe('import (DocumentImportSuite)', () => {
     }
   })
 
+  it.runIf(isInProcess())('stores nothing when the body grows over IMPORT_MAX_BYTES after several batches (2.0.0)', async () => {
+    const block = (from: number, count: number) => `${Array.from({ length: count }, (_, index) => `{"n": ${from + index}}`).join('\n')}\n`
+    const blocks = [block(0, 1000), block(1000, 1000), block(2000, 500)]
+    const limit = blocks.reduce((sum, text) => sum + Buffer.byteLength(text), 0) + 100
+    const server = await startExtraServer({ IMPORT_MAX_BYTES: limit })
+    try {
+      const token = await loginToken(target().admin, server.baseUrl)
+      const name = `importRollback_${suffix}`
+      const chunks = [...blocks, 'x'.repeat(500)]
+      // one chunk per pull: the server stores the first batches before the body grows over the limit
+      const stream = new ReadableStream({
+        pull(controller) {
+          const next = chunks.shift()
+          if (next === undefined) {
+            controller.close()
+          }
+          else {
+            controller.enqueue(new TextEncoder().encode(next))
+          }
+        },
+      })
+      const response = await fetch(`${server.baseUrl}${documentsPath(name, '/import')}`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}`, 'content-type': 'application/x-ndjson' },
+        body: stream,
+        duplex: 'half',
+      } as RequestInit)
+      expect(response.status).toBe(413)
+      expect(response.headers.get('x-error-additional-info')).toMatch(/^the import was rolled back, the \d+ documents stored before were deleted$/)
+      const counted = await fetch(`${server.baseUrl}${documentsPath(name, '/count')}`, { headers: { Authorization: `Bearer ${token}` } })
+      expect((await counted.json()).count).toBe(0)
+    }
+    finally {
+      await server.close()
+    }
+  })
+
   it('lists at most 1000 errors, counts all failed lines', async () => {
     const response = await importLines(Array.from({ length: 1500 }, (_, index) => `broken ${index + 1}`).join('\n'))
     expect(numbers(response.body)).toEqual([1500, 0, 1500])

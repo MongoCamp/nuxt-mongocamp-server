@@ -11,6 +11,11 @@ import { MongocampError } from '../http/errors'
  * The import of documents, one JSON document per line (`DocumentImportService.scala`, `DocumentImportRoutes.scala`). Every line is read like
  * the body of an insert, the documents are stored in unordered batches, so a line that cannot be stored does not stop the others. The body
  * is read as a stream: the next bytes are read when the batch before is stored.
+ *
+ * Since 2.0.0 an import that is aborted (body too big, a line too long, a database or connection error) stores nothing: the documents
+ * stored before the abort are deleted again (compensation). Lines that cannot be stored (invalid JSON, duplicate key, validator) do not
+ * abort the import, they are reported in `errors`. No transaction: MongoDB aborts a transaction at the first write error, also in an
+ * unordered insert, so one duplicate line would end the whole import instead of being reported.
  */
 
 export const BatchSize = 1000
@@ -38,8 +43,13 @@ export class ImportState {
   failed = 0
   errors: InsertError[] = []
   errorsTruncated = false
-  /** The ids of the documents that were stored, for the events of the caller. */
-  storedIds: string[] = []
+  /** The ids of the documents that were stored, as stored (for the compensation). */
+  storedIds: unknown[] = []
+
+  /** The ids as text, for the events of the caller. */
+  get storedIdTexts(): string[] {
+    return this.storedIds.map(idToString)
+  }
 
   addErrors(errors: InsertError[]): void {
     const room = MaxReportedErrors - this.errors.length
@@ -104,7 +114,7 @@ export async function importBatch(collection: Collection, batch: Array<[number, 
     }
   }
   const failedLines = new Set(databaseErrors.map(error => error.index))
-  const stored = valid.filter(([number]) => !failedLines.has(number)).map(([, document]) => idToString(document._id))
+  const stored = valid.filter(([number]) => !failedLines.has(number)).map(([, document]) => document._id as unknown)
   const errors = [...parseErrors, ...databaseErrors].sort((a, b) => a.index - b.index)
   state.read += batch.length
   state.inserted += stored.length
@@ -113,14 +123,48 @@ export async function importBatch(collection: Collection, batch: Array<[number, 
   state.addErrors(errors)
 }
 
+/** Deletes the documents of an aborted import, in batches; the number deleted. */
+export async function compensate(collection: Collection, ids: unknown[]): Promise<number> {
+  let deleted = 0
+  for (let start = 0; start < ids.length; start += BatchSize) {
+    deleted += (await collection.deleteMany({ _id: { $in: ids.slice(start, start + BatchSize) } } as Document)).deletedCount
+  }
+  return deleted
+}
+
+/** The error of an aborted import with what was done about the documents stored before, in `additionalInfo`. */
+function abortError(error: unknown, info: string): unknown {
+  if (error instanceof MongocampError) {
+    return new MongocampError(error.message, error.status, error.code, [error.additionalInfo, info].filter(part => part !== '').join('; '))
+  }
+  return error
+}
+
 /**
  * Imports the lines of a body stream: LF or CRLF, blank lines are counted but skipped, the last line needs no line break. More than
- * `maxBytes` is 413; what was stored before stays stored.
+ * `maxBytes` is 413. An abort stores nothing: the documents stored before are deleted.
  */
 export async function importStream(collection: Collection, body: ReadableStream<Uint8Array> | null, maxBytes: number): Promise<ImportState> {
   const state = new ImportState()
-  if (!body) {
+  try {
+    await readLines(collection, body, maxBytes, state)
     return state
+  }
+  catch (error) {
+    if (state.storedIds.length === 0) {
+      throw error
+    }
+    const stored = state.storedIds.length
+    const deleted = await compensate(collection, state.storedIds).catch(() => -1)
+    throw abortError(error, deleted === stored
+      ? `the import was rolled back, the ${stored} documents stored before were deleted`
+      : `the import was aborted, deleting the ${stored} documents stored before failed (${Math.max(deleted, 0)} deleted)`)
+  }
+}
+
+async function readLines(collection: Collection, body: ReadableStream<Uint8Array> | null, maxBytes: number, state: ImportState): Promise<void> {
+  if (!body) {
+    return
   }
   const reader = body.getReader()
   const decoder = new TextDecoder()
@@ -174,7 +218,6 @@ export async function importStream(collection: Collection, body: ReadableStream<
     if (batch.length > 0) {
       await importBatch(collection, batch, state)
     }
-    return state
   }
   finally {
     if (!finished) {

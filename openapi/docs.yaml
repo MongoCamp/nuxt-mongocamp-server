@@ -4512,7 +4512,9 @@ paths:
         that cannot be stored does not stop the others: the answer counts what was
         read, stored and failed and names the first failed lines (`errors`, `index`
         is the number of the line). The size of the body is limited by IMPORT_MAX_BYTES
-        (413 above), there is no time limit.'
+        (413 above), there is no time limit. Since 2.0.0 an import that is aborted (413, a line that is too long, a database
+        or connection error) stores nothing: the documents stored before the abort are deleted again, x-error-additional-info
+        says so.'
       operationId: importDocuments
       parameters:
       - name: collectionName
