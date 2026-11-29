@@ -35,7 +35,7 @@ describe('OpenAPI spec and routes', () => {
     expect(response.headers.get('content-type')).toBe('text/yaml')
     const served = parse(await response.text()) as { info: { title: string, version: string }, servers?: Array<{ url: string }>, paths: object }
     expect(Object.keys(served.paths)).toEqual(Object.keys(spec.paths))
-    expect(served.info.title).toBe('mongocamp-server')
+    expect(served.info.title).toBe('mongocamp-nitro-server')
     if (isInProcess()) {
       expect(served.servers).toEqual([{ url: '/api/mongocamp-server' }])
     }

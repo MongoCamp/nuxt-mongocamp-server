@@ -8,7 +8,7 @@ and the generated client of this module work unchanged.
 
 1. Stop the Scala server.
 2. Start the new server against **the same database** with the same environment (`CONNECTION_*`, `AUTH_PREFIX`, `AUTH_*`, `CORS_*`):
-   - standalone: `docker build -f apps/server/Dockerfile -t mongocamp-server .` and run it like the Scala image (port `SERVER_PORT`, default 8080), or `node apps/server/.output/server/index.mjs`;
+   - standalone: `docker build -f apps/server/Dockerfile -t mongocamp-nitro-server .` and run it like the Scala image (port `SERVER_PORT`, default 8080), or `node apps/server/.output/server/index.mjs`;
    - embedded: `mongocamp: { server: { enabled: true } }` in a Nuxt 4.7 application on Nitro 3 (see the README).
 3. Point the clients at the new url (embedded: the prefix, default `/api/mongocamp-server`).
 
@@ -27,6 +27,9 @@ Stored settings apply: a database where the request logging plugin was active (`
 requests. New keys are added to `mc_configuration`, nothing else in it is changed. This was checked on a copy of a database written by
 the Scala server: stored token secret, api key logins, documents, buckets and the migrated cleanup job worked, the Quartz tables stayed
 untouched.
+
+The server reports itself as `mongocamp-nitro-server` (`/version`, the `server` header, the served spec, the issuer of new tokens) with
+the version of the module; existing tokens of the Scala server stay valid (the issuer is not checked).
 
 The `0.0.0.0:8080` listener, CORS headers, error headers (`x-error-code`, `x-error-message`, `x-error-additional-info`), pagination
 headers and the Extended JSON formats are the same.

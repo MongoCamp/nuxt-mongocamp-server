@@ -100,7 +100,7 @@ export default defineNuxtModule<ModuleOptions>({
     addServerImportsDir(resolve(runtimeDir, 'server/composables'))
 
     // private: the connection and the configuration of the embedded server, overridable by NUXT_MONGOCAMP_SERVER_* env variables
-    nuxt.options.runtimeConfig.mongocampServer = defu(nuxt.options.runtimeConfig.mongocampServer, { ...server, version: { name: 'mongocamp-server', version } })
+    nuxt.options.runtimeConfig.mongocampServer = defu(nuxt.options.runtimeConfig.mongocampServer, { ...server, version: { name: 'mongocamp-nitro-server', version } })
     if (server.enabled) {
       addServerHandler({ route: `${server.prefix}/**`, handler: resolve(runtimeDir, 'server/mongocamp/handler') })
       addServerPlugin(resolve(runtimeDir, 'server/mongocamp/plugin'))

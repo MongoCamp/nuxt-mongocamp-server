@@ -67,7 +67,7 @@ export interface MongocampServer {
 }
 
 const defaultVersion: VersionInfo = {
-  name: 'mongocamp-server',
+  name: 'mongocamp-nitro-server',
   version: '0.0.0',
   builtAt: new Date(),
 }

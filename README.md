@@ -76,8 +76,8 @@ syntax of [croner](https://croner.56k.guru) (`*/5` instead of `0/5`); the Quartz
 (default `0.0.0.0:8080`) like the Scala image:
 
 ```bash
-docker build -f apps/server/Dockerfile -t mongocamp-server .
-docker run -p 8080:8080 -e CONNECTION_HOST=host.docker.internal mongocamp-server
+docker build -f apps/server/Dockerfile -t mongocamp-nitro-server .
+docker run -p 8080:8080 -e CONNECTION_HOST=host.docker.internal mongocamp-nitro-server
 ```
 
 The image (distroless Node 24, about 214 MB, the server itself 2.8 MB) stops cleanly on `docker stop` (SIGTERM) and on `DELETE /system`.

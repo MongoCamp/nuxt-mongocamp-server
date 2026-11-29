@@ -28,7 +28,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
 }
 
 function mongocamp(): Promise<MongocampServer> {
-  server ??= createMongocampServer({ version: { name: 'mongocamp-server', version: mainPackage.version }, shutdown }).catch((error) => {
+  server ??= createMongocampServer({ version: { name: 'mongocamp-nitro-server', version: mainPackage.version }, shutdown }).catch((error) => {
     server = undefined
     throw error
   })
