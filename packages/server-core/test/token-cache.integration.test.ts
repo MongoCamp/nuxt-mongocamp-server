@@ -96,13 +96,9 @@ describe('token cache', () => {
     expect(await newCache().validateToken(other)).toBeUndefined()
   })
 
-  it('an entry written before the tokens were hashed is valid until logout', async () => {
+  it('does not find an entry that holds the token itself (2.0.0; written by the Scala server and before 1.9.2)', async () => {
     const legacyToken = `legacy-${randomBytes(8).toString('hex')}`
     await newCache().collection.insertOne({ token: legacyToken, userId: 'admin', validTo: new Date(clock + 3_600_000) })
-    const cache = newCache()
-    expect((await cache.validateToken(legacyToken))?.userId).toBe('admin')
-    await cache.invalidateToken(legacyToken)
-    expect(await cache.validateToken(legacyToken)).toBeUndefined()
-    expect(await cache.collection.findOne({ token: legacyToken })).toBeNull()
+    expect(await newCache().validateToken(legacyToken)).toBeUndefined()
   })
 })

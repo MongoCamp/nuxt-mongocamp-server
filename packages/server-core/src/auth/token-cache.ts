@@ -20,13 +20,9 @@ export function hashToken(token: string): string {
   return createHash('sha256').update(token, 'utf8').digest('hex')
 }
 
-// entries written before 1.9.2 hold the token itself, they are still found until they expire
-function storedTokenValues(token: string): string[] {
-  return [hashToken(token), token]
-}
-
+// 2.0.0: only the hash; entries that hold the token itself (Scala server, before 1.9.2) are not found anymore
 function tokenFilter(token: string) {
-  return { [TokenCacheKeys.token]: { $in: storedTokenValues(token) } }
+  return { [TokenCacheKeys.token]: hashToken(token) }
 }
 
 interface MemoryEntry {
@@ -167,7 +163,7 @@ export class TokenCache {
     }
     if (this.useDatabase) {
       const filter = keep
-        ? { [TokenCacheKeys.userId]: userId, [TokenCacheKeys.token]: { $nin: storedTokenValues(keep) } }
+        ? { [TokenCacheKeys.userId]: userId, [TokenCacheKeys.token]: { $ne: hashToken(keep) } }
         : { [TokenCacheKeys.userId]: userId }
       await this.collection.deleteMany(filter)
     }

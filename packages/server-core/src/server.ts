@@ -1,4 +1,5 @@
 import { H3 } from 'h3'
+import { dropScalaLeftovers } from './system/scala-leftovers'
 import { AuthService } from './auth/service'
 import type { ConfigSources } from './config/store'
 import { ConfigKeys } from './config/definitions'
@@ -125,6 +126,11 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
   try {
     // the stored configurations first: the secret of the tokens is one of them
     await configurations.initialize(options.configRefresh ?? undefined)
+    if (config.boolean(ConfigKeys.MigrationDropScalaLeftovers)) {
+      const leftovers = await dropScalaLeftovers(database)
+      console.info(`[mongocamp] Scala leftovers: dropped ${leftovers.droppedCollections.length} Quartz collections (${leftovers.droppedCollections.join(', ') || '-'}), `
+        + `removed ${leftovers.removedTokenEntries} token entries, rewrote ${leftovers.rewrittenJobs} job expressions`)
+    }
     await auth.initialize()
     await jobs.initialize()
   }

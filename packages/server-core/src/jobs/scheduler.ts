@@ -14,7 +14,7 @@ import { MongocampError } from '../http/errors'
  * year optional), steps as `* /5` without the space, `L`, `W`, `#`, nicknames like `@daily`; 0 is Sunday.
  *
  * Differences to the Scala server (Quartz, clustered JDBC job store in `mc_jobs_*`): the Quartz tables are not read, Quartz expressions
- * like `0 0/5 * ? * * *` are not accepted, and every instance with an active scheduler runs the jobs (the handlers must allow that, the
+ * like `0 0/5 * ? * * *` are not accepted (`MIGRATION_DROP_SCALA_LEFTOVERS` rewrites the one of the token cleanup), and every instance with an active scheduler runs the jobs (the handlers must allow that, the
  * token cleanup does). Changes of another instance are read with the refresh.
  */
 
@@ -35,8 +35,6 @@ export const DefaultJobPriority = 1
 export const CleanUpTokenJobClass = 'dev.mongocamp.server.jobs.CleanUpTokenJob'
 /** The token cleanup that the server registers itself, every five minutes. */
 export const CleanUpTokenJob: JobConfig = { name: 'CleanUpTokenJob', className: CleanUpTokenJobClass, description: '', cronExpression: '0 */5 * * * *', group: 'CleanUp', priority: 10 }
-/** The expression the Scala server stored for the token cleanup (Quartz syntax). */
-const LegacyCleanUpExpression = '0 0/5 * ? * * *'
 
 export interface SchedulerOptions {
   /** Runs the jobs on their schedule; without it the jobs are kept, listed and can be run by request. */
@@ -93,8 +91,6 @@ export class JobScheduler {
     await this.collection.createIndex({ group: 1, name: 1 }, { unique: true })
     const { group, name } = CleanUpTokenJob
     await this.collection.updateOne({ group, name }, { $setOnInsert: { ...CleanUpTokenJob } }, { upsert: true })
-    // the cleanup that the Scala server registered gets the same schedule in the syntax of croner
-    await this.collection.updateOne({ group, name, cronExpression: LegacyCleanUpExpression }, { $set: { cronExpression: CleanUpTokenJob.cronExpression } })
     await this.refresh()
     if (this.options.refresh !== false) {
       this.timer = setInterval(() => {

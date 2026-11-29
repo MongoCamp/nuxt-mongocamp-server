@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { dropScalaLeftovers, QuartzCleanUpExpression } from '../src/system/scala-leftovers'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { UserInformation } from '../src/auth/model'
 import { TokenCache } from '../src/auth/token-cache'
@@ -51,8 +52,7 @@ describe('cron expressions in the syntax of croner', () => {
 })
 
 describe('job scheduler', () => {
-  it('registers the token cleanup once and moves the expression of the Scala server to croner', async () => {
-    await database.db().collection('mc_jobs').insertOne({ ...CleanUpTokenJob, cronExpression: '0 0/5 * ? * * *' })
+  it('registers the token cleanup once', async () => {
     const first = scheduler(false)
     await first.initialize()
     const second = scheduler(false)
@@ -62,6 +62,22 @@ describe('job scheduler', () => {
     expect(cleanup.cronExpression).toBe('0 */5 * * * *')
     // its handler is not in the registry of this test
     expect(cleanup.scheduleInformation).toContain('is not available')
+  })
+
+  it('leaves the Quartz expression of the Scala server alone at the start, the leftover cleanup rewrites it (2.0.0)', async () => {
+    const jobs = database.db().collection('mc_jobs')
+    await jobs.updateOne({ name: 'CleanUpTokenJob' }, { $set: { cronExpression: QuartzCleanUpExpression } })
+    const started = scheduler(false)
+    await started.initialize()
+    expect(started.list().find(job => job.name === 'CleanUpTokenJob')!.cronExpression).toBe(QuartzCleanUpExpression)
+    await database.db().collection('mc_jobs_triggers').insertOne({ quartz: true })
+    await database.db().collection('mc_token_cache').insertMany([{ token: 'header.payload.signature', userId: 'admin' }, { token: 'a'.repeat(64), userId: 'admin' }])
+    const leftovers = await dropScalaLeftovers(database)
+    expect(leftovers).toEqual({ droppedCollections: ['mc_jobs_triggers'], removedTokenEntries: 1, rewrittenJobs: 1 })
+    expect((await jobs.findOne({ name: 'CleanUpTokenJob' }))?.cronExpression).toBe(CleanUpTokenJob.cronExpression)
+    expect(await database.db().collection('mc_token_cache').countDocuments()).toBe(1)
+    // a second run finds nothing
+    expect(await dropScalaLeftovers(database)).toEqual({ droppedCollections: [], removedTokenEntries: 0, rewrittenJobs: 0 })
   })
 
   it('runs a job on its schedule and by request, not on its schedule when disabled', async () => {

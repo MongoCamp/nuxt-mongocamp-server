@@ -214,16 +214,14 @@ describe.runIf(isInProcess())('token cache in the database', () => {
     }
   })
 
-  it('an entry written before the tokens were hashed is valid until logout', async () => {
+  it('does not accept an entry that holds the token itself (2.0.0, one new login)', async () => {
     const client = new MongoClient(target().mongoUrl!)
     try {
       const tokens = client.db(target().database).collection('mc_token_cache')
       const legacyToken = `legacy-${randomBytes(8).toString('hex')}`
       await tokens.insertOne({ token: legacyToken, userId: 'admin', validTo: new Date(Date.now() + 3_600_000) })
-      expect((await request('/auth/authenticated', { headers: bearer(legacyToken) })).status).toBe(200)
-      await apis({ accessToken: legacyToken }).authApi.logout()
       expect((await request('/auth/authenticated', { headers: bearer(legacyToken) })).status).toBe(401)
-      expect(await tokens.findOne({ token: legacyToken })).toBeNull()
+      await tokens.deleteOne({ token: legacyToken })
     }
     finally {
       await client.close()
