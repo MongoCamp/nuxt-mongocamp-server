@@ -81,6 +81,10 @@ export interface FindFilesRequest {
      * How the result is counted: exact (default) or none (no count headers, no count query)
      */
     count?: FindFilesCountEnum;
+    /**
+     * Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends with _id; cannot be combined with page
+     */
+    after?: string;
 }
 
 export interface GetFileRequest {
@@ -153,6 +157,10 @@ export interface ListFilesRequest {
      * How the result is counted: exact (default) or none (no count headers, no count query)
      */
     count?: ListFilesCountEnum;
+    /**
+     * Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends with _id; cannot be combined with page
+     */
+    after?: string;
 }
 
 export interface UpdateFileInformationOperationRequest {
@@ -275,6 +283,10 @@ export class FileApi extends runtime.BaseAPI {
 
         if (requestParameters['count'] != null) {
             queryParameters['count'] = requestParameters['count'];
+        }
+
+        if (requestParameters['after'] != null) {
+            queryParameters['after'] = requestParameters['after'];
         }
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -609,6 +621,10 @@ export class FileApi extends runtime.BaseAPI {
 
         if (requestParameters['count'] != null) {
             queryParameters['count'] = requestParameters['count'];
+        }
+
+        if (requestParameters['after'] != null) {
+            queryParameters['after'] = requestParameters['after'];
         }
 
         const headerParameters: runtime.HTTPHeaders = {};

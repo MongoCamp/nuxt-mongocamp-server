@@ -153,6 +153,10 @@ export interface FindRequest {
      */
     count?: FindCountEnum;
     /**
+     * Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends with _id; cannot be combined with page
+     */
+    after?: string;
+    /**
      * relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before.
      */
     extendedJson?: string;
@@ -240,6 +244,10 @@ export interface ListDocumentsRequest {
      */
     count?: ListDocumentsCountEnum;
     /**
+     * Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends with _id; cannot be combined with page
+     */
+    after?: string;
+    /**
      * relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before.
      */
     extendedJson?: string;
@@ -266,6 +274,10 @@ export interface SearchDocumentsRequest {
      * How the result is counted: exact (default) or none (no count headers, no count query)
      */
     count?: SearchDocumentsCountEnum;
+    /**
+     * Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends with _id; cannot be combined with page
+     */
+    after?: string;
     /**
      * relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before.
      */
@@ -664,6 +676,10 @@ export class DocumentApi extends runtime.BaseAPI {
             queryParameters['count'] = requestParameters['count'];
         }
 
+        if (requestParameters['after'] != null) {
+            queryParameters['after'] = requestParameters['after'];
+        }
+
         if (requestParameters['extendedJson'] != null) {
             queryParameters['extendedJson'] = requestParameters['extendedJson'];
         }
@@ -1044,6 +1060,10 @@ export class DocumentApi extends runtime.BaseAPI {
             queryParameters['count'] = requestParameters['count'];
         }
 
+        if (requestParameters['after'] != null) {
+            queryParameters['after'] = requestParameters['after'];
+        }
+
         if (requestParameters['extendedJson'] != null) {
             queryParameters['extendedJson'] = requestParameters['extendedJson'];
         }
@@ -1127,6 +1147,10 @@ export class DocumentApi extends runtime.BaseAPI {
 
         if (requestParameters['count'] != null) {
             queryParameters['count'] = requestParameters['count'];
+        }
+
+        if (requestParameters['after'] != null) {
+            queryParameters['after'] = requestParameters['after'];
         }
 
         if (requestParameters['extendedJson'] != null) {

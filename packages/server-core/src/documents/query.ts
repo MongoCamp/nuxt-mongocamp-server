@@ -1,7 +1,8 @@
-import type { Collection, Document } from 'mongodb'
+import type { Collection, Document, Sort } from 'mongodb'
 import { Double, Int32, Long } from 'mongodb'
 import type { ExtendedJsonMode } from '../bson/response'
 import { documentToJson } from '../bson/response'
+import { afterFilter, cursorProjection, cursorSort, decodeCursor, encodeCursor, stripAdded } from '../http/cursor'
 import type { CountMode, PaginationInfo, Paging } from '../http/paging'
 import { paginationInfo, resolvePaging } from '../http/paging'
 
@@ -59,17 +60,39 @@ export async function countMatching(collection: Collection, filter: Document, co
   return Object.keys(filter).length === 0 ? collection.estimatedDocumentCount() : collection.countDocuments(filter)
 }
 
-export async function paginatedFind(collection: Collection, request: FindRequest, paging: Paging, mode?: ExtendedJsonMode, count: CountMode = 'exact'): Promise<Page> {
+/** One page of a find with its pagination: by page number (`skip`) or, with `paging.after`, by cursor (`http/cursor.ts`). */
+export async function readPage(collection: Collection, request: FindRequest, paging: Paging, count: CountMode = 'exact'): Promise<{ documents: Document[], info: PaginationInfo }> {
   const { rows, page, skip } = resolvePaging(paging)
-  let cursor = collection.find(request.filter, readOptions)
-  if (Object.keys(request.sort).length > 0) {
-    cursor = cursor.sort(plainNumbers(request.sort) as Record<string, 1 | -1>)
+  const sort = plainNumbers(request.sort) as Record<string, 1 | -1>
+  const projection = plainNumbers(request.projection) as Record<string, unknown>
+  const total = countMatching(collection, request.filter, count)
+  if (paging.after === undefined) {
+    let cursor = collection.find(request.filter, readOptions)
+    if (Object.keys(sort).length > 0) {
+      cursor = cursor.sort(sort)
+    }
+    if (Object.keys(projection).length > 0) {
+      cursor = cursor.project(projection)
+    }
+    const [allCount, documents] = await Promise.all([total, cursor.skip(skip).limit(rows).toArray()])
+    return { documents, info: paginationInfo(allCount, rows, page) }
   }
-  if (Object.keys(request.projection).length > 0) {
-    cursor = cursor.project(plainNumbers(request.projection) as Document)
+  const sortKeys = cursorSort(sort)
+  const after = paging.after === '' ? undefined : afterFilter(sortKeys, decodeCursor(paging.after, sortKeys))
+  const filter = after === undefined ? request.filter : Object.keys(request.filter).length === 0 ? after : { $and: [request.filter, after] }
+  const read = cursorProjection(projection, sortKeys)
+  let cursor = collection.find(filter, readOptions).sort(sortKeys as Sort)
+  if (Object.keys(read.projection).length > 0) {
+    cursor = cursor.project(read.projection)
   }
-  const [total, documents] = await Promise.all([countMatching(collection, request.filter, count), cursor.skip(skip).limit(rows).toArray()])
-  return { items: documents.map(document => documentToJson(document, mode)), info: paginationInfo(total, rows, page) }
+  const [allCount, documents] = await Promise.all([total, cursor.limit(rows).toArray()])
+  const next = documents.length === rows ? encodeCursor(sortKeys, documents.at(-1)!) : undefined
+  return { documents: documents.map(document => stripAdded(document, read.added, projection)), info: paginationInfo(allCount, rows, undefined, next) }
+}
+
+export async function paginatedFind(collection: Collection, request: FindRequest, paging: Paging, mode?: ExtendedJsonMode, count: CountMode = 'exact'): Promise<Page> {
+  const { documents, info } = await readPage(collection, request, paging, count)
+  return { items: documents.map(document => documentToJson(document, mode)), info }
 }
 
 function numberOf(value: unknown): number {

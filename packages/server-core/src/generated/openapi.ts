@@ -3159,6 +3159,11 @@ export interface operations {
                  * @example exact
                  */
                 count?: "exact" | "none";
+                /**
+                 * @description Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends with _id; cannot be combined with page
+                 * @example
+                 */
+                after?: string;
             };
             header?: never;
             path: {
@@ -3191,6 +3196,8 @@ export interface operations {
                      * @example 10
                      */
                     "x-pagination-count-pages"?: number;
+                    /** @description Cursor of the next page (only with the parameter after, missing on the last page) */
+                    "x-pagination-next"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3312,6 +3319,11 @@ export interface operations {
                  * @example exact
                  */
                 count?: "exact" | "none";
+                /**
+                 * @description Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends with _id; cannot be combined with page
+                 * @example
+                 */
+                after?: string;
             };
             header?: never;
             path: {
@@ -3362,6 +3374,8 @@ export interface operations {
                      * @example 10
                      */
                     "x-pagination-count-pages"?: number;
+                    /** @description Cursor of the next page (only with the parameter after, missing on the last page) */
+                    "x-pagination-next"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5238,6 +5252,11 @@ export interface operations {
                  * @example exact
                  */
                 count?: "exact" | "none";
+                /**
+                 * @description Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends with _id; cannot be combined with page
+                 * @example
+                 */
+                after?: string;
                 /** @description relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before. */
                 extendedJson?: string;
             };
@@ -5272,6 +5291,8 @@ export interface operations {
                      * @example 10
                      */
                     "x-pagination-count-pages"?: number;
+                    /** @description Cursor of the next page (only with the parameter after, missing on the last page) */
+                    "x-pagination-next"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5398,6 +5419,11 @@ export interface operations {
                  * @example exact
                  */
                 count?: "exact" | "none";
+                /**
+                 * @description Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends with _id; cannot be combined with page
+                 * @example
+                 */
+                after?: string;
                 /** @description relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before. */
                 extendedJson?: string;
             };
@@ -5451,6 +5477,8 @@ export interface operations {
                      * @example 10
                      */
                     "x-pagination-count-pages"?: number;
+                    /** @description Cursor of the next page (only with the parameter after, missing on the last page) */
+                    "x-pagination-next"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5557,6 +5585,11 @@ export interface operations {
                  * @example exact
                  */
                 count?: "exact" | "none";
+                /**
+                 * @description Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends with _id; cannot be combined with page
+                 * @example
+                 */
+                after?: string;
                 /** @description relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before. */
                 extendedJson?: string;
             };
@@ -5607,6 +5640,8 @@ export interface operations {
                      * @example 10
                      */
                     "x-pagination-count-pages"?: number;
+                    /** @description Cursor of the next page (only with the parameter after, missing on the last page) */
+                    "x-pagination-next"?: string;
                     [name: string]: unknown;
                 };
                 content: {

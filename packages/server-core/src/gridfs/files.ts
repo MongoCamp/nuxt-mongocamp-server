@@ -11,10 +11,9 @@ import { convertFields, isPlainObject } from '../bson/request'
 import { idToString, legacyDocument, legacyValue } from '../bson/response'
 import { BucketChunksSuffix, databaseOf, parseCollectionName } from '../collections/names'
 import type { MongocampDatabase } from '../database'
-import { countMatching, plainNumbers, readOptions } from '../documents/query'
+import { readOptions, readPage } from '../documents/query'
 import { MongocampError } from '../http/errors'
 import type { CountMode, PaginationInfo, Paging } from '../http/paging'
-import { paginationInfo, resolvePaging } from '../http/paging'
 
 /**
  * GridFS buckets (`BucketRoutes.scala`, `BucketFileRoutes.scala`, `GridFsFileAdapter.scala`): a bucket `name` is the pair of collections
@@ -108,16 +107,8 @@ export interface FileFindRequest {
 export async function findFiles(bucket: Bucket, request: FileFindRequest, paging: Paging, count: CountMode = 'exact'): Promise<{ items: Schemas['FileInformation'][], info: PaginationInfo }> {
   const collection = filesCollection(bucket)
   const filter = convertFields(request.filter)
-  const { rows, page, skip } = resolvePaging(paging)
-  let cursor = collection.find(filter, readOptions)
-  if (Object.keys(request.sort).length > 0) {
-    cursor = cursor.sort(plainNumbers(request.sort) as Record<string, 1 | -1>)
-  }
-  if (Object.keys(request.projection).length > 0) {
-    cursor = cursor.project(plainNumbers(request.projection) as Document)
-  }
-  const [total, documents] = await Promise.all([countMatching(collection, filter, count), cursor.skip(skip).limit(rows).toArray()])
-  return { items: documents.map(fileInformation), info: paginationInfo(total, rows, page) }
+  const { documents, info } = await readPage(collection, { ...request, filter }, paging, count)
+  return { items: documents.map(fileInformation), info }
 }
 
 /** The document of a file; the id of a file is always an ObjectId. */

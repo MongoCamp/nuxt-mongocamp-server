@@ -1266,6 +1266,14 @@ paths:
           - none
           default: exact
         example: exact
+      - name: after
+        in: query
+        description: 'Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends
+          with _id; cannot be combined with page'
+        required: false
+        schema:
+          type: string
+        example: ''
       responses:
         '200':
           description: ''
@@ -1298,6 +1306,11 @@ paths:
                 type: integer
                 format: int64
               example: 10
+            x-pagination-next:
+              description: 'Cursor of the next page (only with the parameter after, missing on the last page)'
+              required: false
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -1453,6 +1466,14 @@ paths:
           - none
           default: exact
         example: exact
+      - name: after
+        in: query
+        description: 'Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends
+          with _id; cannot be combined with page'
+        required: false
+        schema:
+          type: string
+        example: ''
       requestBody:
         content:
           application/json:
@@ -1499,6 +1520,11 @@ paths:
                 type: integer
                 format: int64
               example: 10
+            x-pagination-next:
+              description: 'Cursor of the next page (only with the parameter after, missing on the last page)'
+              required: false
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -3748,6 +3774,14 @@ paths:
           - none
           default: exact
         example: exact
+      - name: after
+        in: query
+        description: 'Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends
+          with _id; cannot be combined with page'
+        required: false
+        schema:
+          type: string
+        example: ''
       - name: extendedJson
         in: query
         description: 'relaxed or canonical: the documents with the types of their
@@ -3789,6 +3823,11 @@ paths:
                 type: integer
                 format: int64
               example: 10
+            x-pagination-next:
+              description: 'Cursor of the next page (only with the parameter after, missing on the last page)'
+              required: false
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -3941,6 +3980,14 @@ paths:
           - none
           default: exact
         example: exact
+      - name: after
+        in: query
+        description: 'Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends
+          with _id; cannot be combined with page'
+        required: false
+        schema:
+          type: string
+        example: ''
       - name: extendedJson
         in: query
         description: 'relaxed or canonical: the documents with the types of their
@@ -3997,6 +4044,11 @@ paths:
                 type: integer
                 format: int64
               example: 10
+            x-pagination-next:
+              description: 'Cursor of the next page (only with the parameter after, missing on the last page)'
+              required: false
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -4144,6 +4196,14 @@ paths:
           - none
           default: exact
         example: exact
+      - name: after
+        in: query
+        description: 'Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends
+          with _id; cannot be combined with page'
+        required: false
+        schema:
+          type: string
+        example: ''
       - name: extendedJson
         in: query
         description: 'relaxed or canonical: the documents with the types of their
@@ -4198,6 +4258,11 @@ paths:
                 type: integer
                 format: int64
               example: 10
+            x-pagination-next:
+              description: 'Cursor of the next page (only with the parameter after, missing on the last page)'
+              required: false
+              schema:
+                type: string
           content:
             application/json:
               schema:

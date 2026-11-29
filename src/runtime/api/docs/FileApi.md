@@ -96,7 +96,7 @@ example().catch(console.error);
 
 ## findFiles
 
-> Array&lt;FileInformation&gt; findFiles(bucketName, mongoFindRequest, rowsPerPage, page, count)
+> Array&lt;FileInformation&gt; findFiles(bucketName, mongoFindRequest, rowsPerPage, page, count, after)
 
 Files in Bucket
 
@@ -135,6 +135,8 @@ async function example() {
     page: 1,
     // 'exact' | 'none' | How the result is counted: exact (default) or none (no count headers, no count query) (optional)
     count: exact,
+    // string | Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends with _id; cannot be combined with page (optional)
+    after: ,
   } satisfies FindFilesRequest;
 
   try {
@@ -159,6 +161,7 @@ example().catch(console.error);
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
 | **page** | `number` | Requested page of the ResultSets | [Optional] [Defaults to `undefined`] |
 | **count** | `exact`, `none` | How the result is counted: exact (default) or none (no count headers, no count query) | [Optional] [Defaults to `&#39;exact&#39;`] [Enum: exact, none] |
+| **after** | `string` | Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends with _id; cannot be combined with page | [Optional] [Defaults to `undefined`] |
 
 ### Return type
 
@@ -177,7 +180,7 @@ example().catch(console.error);
 ### HTTP response details
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
-| **200** |  |  * x-pagination-count-rows - count all elements <br>  * x-pagination-rows-per-page - Count elements per page <br>  * x-pagination-current-page - Current page <br>  * x-pagination-count-pages - Count pages <br>  |
+| **200** |  |  * x-pagination-count-rows - count all elements <br>  * x-pagination-rows-per-page - Count elements per page <br>  * x-pagination-current-page - Current page <br>  * x-pagination-count-pages - Count pages <br>  * x-pagination-next - Cursor of the next page (only with the parameter after, missing on the last page) <br>  |
 | **400** | Invalid value for: body, Invalid value for: query parameter rowsPerPage, Invalid value for: query parameter page |  -  |
 | **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
 
@@ -433,7 +436,7 @@ example().catch(console.error);
 
 ## listFiles
 
-> Array&lt;FileInformation&gt; listFiles(bucketName, filter, sort, projection, rowsPerPage, page, count)
+> Array&lt;FileInformation&gt; listFiles(bucketName, filter, sort, projection, rowsPerPage, page, count, after)
 
 Files in Bucket
 
@@ -476,6 +479,8 @@ async function example() {
     page: 1,
     // 'exact' | 'none' | How the result is counted: exact (default) or none (no count headers, no count query) (optional)
     count: exact,
+    // string | Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends with _id; cannot be combined with page (optional)
+    after: ,
   } satisfies ListFilesRequest;
 
   try {
@@ -502,6 +507,7 @@ example().catch(console.error);
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
 | **page** | `number` | Requested page of the ResultSets | [Optional] [Defaults to `undefined`] |
 | **count** | `exact`, `none` | How the result is counted: exact (default) or none (no count headers, no count query) | [Optional] [Defaults to `&#39;exact&#39;`] [Enum: exact, none] |
+| **after** | `string` | Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends with _id; cannot be combined with page | [Optional] [Defaults to `undefined`] |
 
 ### Return type
 
@@ -520,7 +526,7 @@ example().catch(console.error);
 ### HTTP response details
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
-| **200** |  |  * x-pagination-count-rows - count all elements <br>  * x-pagination-rows-per-page - Count elements per page <br>  * x-pagination-current-page - Current page <br>  * x-pagination-count-pages - Count pages <br>  |
+| **200** |  |  * x-pagination-count-rows - count all elements <br>  * x-pagination-rows-per-page - Count elements per page <br>  * x-pagination-current-page - Current page <br>  * x-pagination-count-pages - Count pages <br>  * x-pagination-next - Cursor of the next page (only with the parameter after, missing on the last page) <br>  |
 | **400** | Invalid value for: query parameter rowsPerPage, Invalid value for: query parameter page |  -  |
 | **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
 
