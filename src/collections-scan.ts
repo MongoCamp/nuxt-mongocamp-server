@@ -57,14 +57,18 @@ export function collectionsServerTemplate(files: CollectionFile[], rootDir: stri
 
 /** The type map of the declared collections for the client and the server code: `MongocampCollections['orders']`. */
 export function collectionsTypeTemplate(files: CollectionFile[], typesDir: string): string {
-  const entries = files.map(file => `    ${JSON.stringify(file.key)}: InferDocument<typeof import(${JSON.stringify(importPath(typesDir, file.path))}).default>`)
+  const entries = (type: string) => files.map(file => `    ${JSON.stringify(file.key)}: ${type}<typeof import(${JSON.stringify(importPath(typesDir, file.path))}).default>`)
   return [
-    'import type { InferDocument } from \'@sfxcode/mongocamp-server-core\'',
+    'import type { InferDocument, InferDocumentInput } from \'@sfxcode/mongocamp-server-core\'',
     '',
     'declare global {',
-    '  /** The documents of the declared collections (`server/mongocamp/<name>.ts`), by file name. */',
+    '  /** The documents of the declared collections (`server/mongocamp/<name>.ts`) as they are stored, by file name. */',
     '  interface MongocampCollections {',
-    ...entries,
+    ...entries('InferDocument'),
+    '  }',
+    '  /** The documents of the declared collections as they are written (before the defaults of the schema), by file name. */',
+    '  interface MongocampCollectionInputs {',
+    ...entries('InferDocumentInput'),
     '  }',
     '}',
     '',

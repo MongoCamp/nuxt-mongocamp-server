@@ -5,12 +5,19 @@
  *   declare global { interface MongocampCollections { orders: Order } }
  */
 declare global {
+  /** The documents as they are stored (the output of the schema). */
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface MongocampCollections {}
+  /** The documents as they are written (the input of the schema: fields with a default are optional); falls back to the stored type. */
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface MongocampCollectionInputs {}
 }
 
 /** The names of the declared collections. */
 export type MongocampCollectionName = keyof MongocampCollections & string
 
-/** The document type of a declared collection. */
+/** The stored document type of a declared collection. */
 export type MongocampDocument<N extends MongocampCollectionName> = MongocampCollections[N]
+
+/** The written document type of a declared collection. */
+export type MongocampDocumentInput<N extends MongocampCollectionName> = N extends keyof MongocampCollectionInputs ? MongocampCollectionInputs[N] : MongocampCollections[N]

@@ -1,5 +1,6 @@
 <script setup lang='ts'>
 import { consola } from 'consola'
+import type { MongocampRequestError } from '..'
 
 const url = useMongocampUrl()
 const config = useRuntimeConfig()
@@ -65,6 +66,28 @@ async function selectCollection(name: string) {
   await browser.value.load()
 }
 
+// a declared collection (server/mongocamp/playground_orders.ts): typed and decoded documents, the issues of an invalid insert
+const orders = useMongocampCollection('playground_orders')
+const orderPages = orders.paginated({ rowsPerPage: 5, sort: ['-_id'] })
+const newOrder = reactive({ customer: '', qty: 1 })
+const orderIssues = ref<Array<{ path: string, message: string }>>([])
+const orderError = ref('')
+
+async function addOrder() {
+  orderIssues.value = []
+  orderError.value = ''
+  try {
+    await orders.insert({ customer: newOrder.customer, qty: newOrder.qty })
+    newOrder.customer = ''
+    await orderPages.load()
+  }
+  catch (e) {
+    const error = e as MongocampRequestError
+    orderIssues.value = error.issues ?? []
+    orderError.value = error.message
+  }
+}
+
 async function actionLogin() {
   loginError.value = ''
   loginPending.value = true
@@ -95,6 +118,7 @@ function actionReload() {
 watch(isLoggedIn, (loggedIn) => {
   if (loggedIn) {
     loadCollections()
+    orderPages.load()
   }
   else {
     collections.value = []
@@ -105,7 +129,10 @@ watch(isLoggedIn, (loggedIn) => {
 
 onMounted(() => {
   reloadVersion()
-  if (isLoggedIn.value) loadCollections()
+  if (isLoggedIn.value) {
+    loadCollections()
+    orderPages.load()
+  }
 })
 </script>
 
@@ -300,6 +327,77 @@ onMounted(() => {
               class="pr-4"
             >
               {{ displayValue(row[column]) }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="mt-6 font-semibold">
+      Declared collection playground_orders (typed)
+    </h3>
+    <div
+      v-if="!isLoggedIn"
+      class="text-gray-500"
+    >
+      Log in to see the orders.
+    </div>
+    <div v-else>
+      <form
+        class="flex gap-2 items-center"
+        @submit.prevent="addOrder"
+      >
+        <input
+          v-model="newOrder.customer"
+          placeholder="customer"
+          class="border px-2"
+        >
+        <input
+          v-model.number="newOrder.qty"
+          type="number"
+          class="border px-2 w-20"
+        >
+        <button
+          class="btn-green"
+          type="submit"
+        >
+          Add order
+        </button>
+      </form>
+      <div
+        v-if="orderError"
+        class="mt-2 text-red-500"
+      >
+        {{ orderError }}
+        <ul>
+          <li
+            v-for="issue in orderIssues"
+            :key="issue.path"
+          >
+            {{ issue.path }}: {{ issue.message }}
+          </li>
+        </ul>
+      </div>
+      <div class="mt-2 text-gray-500">
+        {{ orderPages.countRows.value ?? 0 }} orders
+      </div>
+      <table class="text-sm">
+        <tbody>
+          <tr
+            v-for="order in orderPages.documents.value"
+            :key="documentId(order)"
+          >
+            <td class="pr-4">
+              {{ order.customer }}
+            </td>
+            <td class="pr-4">
+              {{ order.qty }}
+            </td>
+            <td class="pr-4">
+              {{ order.status }}
+            </td>
+            <td class="pr-4 text-gray-500">
+              {{ order.createdBy }}
             </td>
           </tr>
         </tbody>

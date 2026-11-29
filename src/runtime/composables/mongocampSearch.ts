@@ -1,3 +1,4 @@
+import type { Ref } from 'vue'
 import { ref } from 'vue'
 import type { FindRequest, MongoFindRequest } from '../api'
 import type { FilterFieldValue } from '../utils/buildFieldFilterExpression'
@@ -45,13 +46,17 @@ export interface PaginatedFindOptions {
   filterCaseInsensitive?: boolean
 }
 
-export function usePaginatedFind(collectionName: string, options: PaginatedFindOptions = {}) {
+/**
+ * The pages of a find; `T` types the documents as the server sends them (default as before). Typed and decoded documents:
+ * `useMongocampCollection(name).paginated()` (2.3.0).
+ */
+export function usePaginatedFind<T = { [key: string]: string }>(collectionName: string, options: PaginatedFindOptions = {}) {
   const { find } = useMongocampSearch()
   const config = useRuntimeConfig()
 
   const page = ref(1)
   const rowsPerPage = ref(options.rowsPerPage ?? config.public.mongocamp?.paginationSize)
-  const documents = ref<Array<{ [key: string]: string }>>([])
+  const documents = ref<T[]>([]) as Ref<T[]>
   const pending = ref(false)
   const error = ref<unknown>(null)
 
@@ -59,7 +64,7 @@ export function usePaginatedFind(collectionName: string, options: PaginatedFindO
     pending.value = true
     error.value = null
     try {
-      documents.value = await find(collectionName, options.filter, page.value, options.sort, options.projection, rowsPerPage.value, options.filterCaseInsensitive)
+      documents.value = await find(collectionName, options.filter, page.value, options.sort, options.projection, rowsPerPage.value, options.filterCaseInsensitive) as T[]
     }
     catch (e) {
       error.value = e

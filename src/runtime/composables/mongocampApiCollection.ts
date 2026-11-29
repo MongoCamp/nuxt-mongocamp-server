@@ -2,23 +2,27 @@ import type { MongoAggregateRequest } from '../api'
 import { useMongocampApi } from './mongocampApi'
 import { useRuntimeConfig } from '#app'
 
+/**
+ * The collection with the generated client, documents as the server sends them. For typed and decoded documents use
+ * `useMongocampCollection(name)` (2.3.0).
+ */
 export function useMongocampApiCollection(collectionName: string) {
   const { documentApi, collectionApi } = useMongocampApi()
   const config = useRuntimeConfig()
 
-  function insert(document: { [key: string]: string }) {
+  function insert(document: Record<string, unknown>) {
     return documentApi.insert({ collectionName, requestBody: document })
   }
 
-  function insertMany(documents: Array<{ [key: string]: string }>) {
+  function insertMany(documents: Array<Record<string, unknown>>) {
     return documentApi.insertMany({ collectionName, requestBody: documents })
   }
 
-  function update(documentId: string, document: { [key: string]: string }) {
+  function update(documentId: string, document: Record<string, unknown>) {
     return documentApi.update({ collectionName, documentId, requestBody: document })
   }
 
-  function updatePartial(documentId: string, document: { [key: string]: string }) {
+  function updatePartial(documentId: string, document: Record<string, unknown>) {
     return documentApi.updateDocumentPartial({ collectionName, documentId, requestBody: document })
   }
 
@@ -26,7 +30,7 @@ export function useMongocampApiCollection(collectionName: string) {
     return documentApi._delete({ collectionName, documentId })
   }
 
-  function removeMany(query: { [key: string]: string }) {
+  function removeMany(query: Record<string, unknown>) {
     return documentApi.deleteMany({ collectionName, requestBody: query })
   }
 
