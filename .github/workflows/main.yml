@@ -26,6 +26,13 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
+    # the integration and contract tests of the server core create and drop their own databases
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+
     steps:
       - uses: actions/checkout@v4
       - run: npm i -g --force corepack && corepack enable
@@ -41,3 +48,6 @@ jobs:
 
       - name: Test
         run: npm run test
+
+      - name: Contract tests
+        run: npm run test:contract
