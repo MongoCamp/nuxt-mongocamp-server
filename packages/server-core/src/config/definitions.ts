@@ -60,6 +60,8 @@ export const ConfigKeys = {
   AuthRefreshGraceDuration: 'AUTH_REFRESH_GRACE_DURATION',
   AuthGrantDeniedStatus: 'AUTH_GRANT_DENIED_STATUS',
   ImportMaxBytes: 'IMPORT_MAX_BYTES',
+  // new in 2.0.0: the time zone of dates without offset in Lucene filters
+  FilterTimeZone: 'FILTER_TIME_ZONE',
   AuthPrefix: 'AUTH_PREFIX',
   AuthBearer: 'AUTH_BEARER',
   AuthBasic: 'AUTH_BASIC',
@@ -133,6 +135,7 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.AuthRefreshGraceDuration, 'Duration', 60_000),
   define(K.AuthGrantDeniedStatus, 'Long', 401),
   define(K.ImportMaxBytes, 'Long', 1_073_741_824),
+  define(K.FilterTimeZone, 'String', 'UTC'),
   define(K.AuthBearer, 'Boolean', true, restart),
   define(K.AuthBasic, 'Boolean', true, restart),
   define(K.AuthToken, 'Boolean', true, restart),

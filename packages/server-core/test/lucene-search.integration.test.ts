@@ -81,9 +81,12 @@ describe('searches on the people of the driver (LuceneSearchSuite)', () => {
     for (const query of ['registered:20140420T004427000\\+0200', 'registered:20140419T224427000Z', 'registered:2014-04-19T22\\:44\\:27Z', 'registered:"2014-04-20T00:44:27+02:00"']) {
       expect((await find(query, 'unbekannt')).map(person => person.name), query).toEqual(['Latasha Mcmillan'])
     }
+    // without offset: UTC by default (2.0.0), the time zone of the process does not count; FILTER_TIME_ZONE picks another one
     process.env.TZ = 'Europe/Berlin'
     try {
-      expect((await find('registered:20140420T004427000', 'unbekannt')).map(person => person.name)).toEqual(['Latasha Mcmillan'])
+      expect((await find('registered:20140419T224427000', 'unbekannt')).map(person => person.name)).toEqual(['Latasha Mcmillan'])
+      expect(await find('registered:20140420T004427000', 'unbekannt')).toEqual([])
+      expect((await find('registered:20140420T004427000', 'unbekannt', { timeZone: 'Europe/Berlin' })).map(person => person.name)).toEqual(['Latasha Mcmillan'])
     }
     finally {
       process.env.TZ = originalTimeZone

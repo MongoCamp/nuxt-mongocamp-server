@@ -4,9 +4,10 @@ import { javaDoubleString } from '../bson/numbers'
 /**
  * The value of a term (`LuceneQueryConverter.checkAndConvertValue`): a number or boolean if the text is exactly how the JVM writes it
  * (`5`, `2.5`, `true`, but not `05`, `+5`, `5.0`→ that is the double 5, `TRUE`), else a date if it is a full date (`parseDate`), else
- * the text. Dates without a time zone offset are read in the time zone of the process.
+ * the text. Dates without a time zone offset are read in `timeZone` (an IANA name, `FILTER_TIME_ZONE`, UTC by default since 2.0.0; 1.x
+ * used the time zone of the process).
  */
-export function convertTermValue(text: string): unknown {
+export function convertTermValue(text: string, timeZone = 'UTC'): unknown {
   if (text.trim() !== '') {
     const double = Number(text)
     if ((!Number.isNaN(double) || text === 'NaN') && javaDoubleString(double) === text) {
@@ -22,7 +23,7 @@ export function convertTermValue(text: string): unknown {
   if (text === 'true' || text === 'false') {
     return text === 'true'
   }
-  return parseDate(text) ?? text
+  return parseDate(text, timeZone) ?? text
 }
 
 interface DateFields {
@@ -33,7 +34,7 @@ interface DateFields {
   minute: number
   second: number
   millis: number
-  /** Offset in minutes; undefined for the local time zone. */
+  /** Offset in minutes; undefined for the time zone of the filter. */
   offset?: number
 }
 
@@ -51,25 +52,75 @@ function validFields(fields: DateFields): boolean {
     && fields.second >= 0 && fields.second <= 59
 }
 
-function toDate(fields: DateFields): Date | undefined {
+/** The fields as if they were UTC, in epoch milliseconds (also for years below 100, which `Date.UTC` would move to 19xx). */
+function utcMillis(fields: Omit<DateFields, 'offset'>): number {
+  const date = new Date(0)
+  date.setUTCFullYear(fields.year, fields.month - 1, fields.day)
+  date.setUTCHours(fields.hour, fields.minute, fields.second, fields.millis)
+  return date.getTime()
+}
+
+const formatters = new Map<string, Intl.DateTimeFormat>()
+
+function formatter(timeZone: string): Intl.DateTimeFormat {
+  let format = formatters.get(timeZone)
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      era: 'short',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    })
+    formatters.set(timeZone, format)
+  }
+  return format
+}
+
+/** True for a time zone name that `Intl` knows (`UTC`, `Europe/Berlin`, `+02:00`). */
+export function isTimeZone(timeZone: string): boolean {
+  try {
+    formatter(timeZone)
+    return true
+  }
+  catch {
+    return false
+  }
+}
+
+/** The offset of the time zone at an instant, in milliseconds east of UTC (to the second: local mean times like +0:53:28 before 1893). */
+function zoneOffset(timeZone: string, epochMillis: number): number {
+  const seconds = Math.floor(epochMillis / 1000) * 1000
+  const parts = Object.fromEntries(formatter(timeZone).formatToParts(new Date(seconds)).map(part => [part.type, part.value]))
+  const year = parts.era === 'BC' || parts.era === 'B' ? 1 - Number(parts.year) : Number(parts.year)
+  const wall = utcMillis({ year, month: Number(parts.month), day: Number(parts.day), hour: Number(parts.hour), minute: Number(parts.minute), second: Number(parts.second), millis: 0 })
+  return wall - seconds
+}
+
+/**
+ * The instant of a wall-clock time in a time zone: the offsets around it are the candidates, one fits unless the time is in the gap of a
+ * daylight saving change (no date, like in Joda); in the overlap the earlier instant wins (like Joda and JavaScript).
+ */
+function zonedMillis(fields: Omit<DateFields, 'offset'>, timeZone: string): number | undefined {
+  const wall = utcMillis(fields)
+  if (timeZone === 'UTC') {
+    return wall
+  }
+  const offsets = new Set([zoneOffset(timeZone, wall - 86_400_000), zoneOffset(timeZone, wall), zoneOffset(timeZone, wall + 86_400_000)])
+  const instants = [...offsets].map(offset => wall - offset).filter(instant => zoneOffset(timeZone, instant) + instant === wall)
+  return instants.length === 0 ? undefined : Math.min(...instants)
+}
+
+function toDate(fields: DateFields, timeZone: string): Date | undefined {
   if (!validFields(fields)) {
     return undefined
   }
-  const date = new Date(0)
-  if (fields.offset !== undefined) {
-    date.setUTCFullYear(fields.year, fields.month - 1, fields.day)
-    date.setUTCHours(fields.hour, fields.minute, fields.second, fields.millis)
-    date.setTime(date.getTime() - fields.offset * 60_000)
-  }
-  else {
-    date.setFullYear(fields.year, fields.month - 1, fields.day)
-    date.setHours(fields.hour, fields.minute, fields.second, fields.millis)
-    // a local time that does not exist (the gap of a daylight saving change) is no date, like in Joda
-    if (date.getHours() !== fields.hour || date.getMinutes() !== fields.minute) {
-      return undefined
-    }
-  }
-  return Number.isNaN(date.getTime()) ? undefined : date
+  const millis = fields.offset !== undefined ? utcMillis(fields) - fields.offset * 60_000 : zonedMillis(fields, timeZone)
+  return millis === undefined || Number.isNaN(millis) ? undefined : new Date(millis)
 }
 
 /** Reads digits at the cursor (between `min` and `max` of them), undefined if there are fewer. */
@@ -265,7 +316,7 @@ function offset(cursor: Cursor): number | undefined {
  * Joda's `ISODateTimeFormat.dateTimeParser` (what `new DateTime(String, zone)` reads) for a text that starts with a full date (see
  * `parseDate`): `date-element ['T' [time-element] [offset]]`. The whole text has to be read.
  */
-function parseJodaIso(text: string): Date | undefined {
+function parseJodaIso(text: string, timeZone: string): Date | undefined {
   const date = standardDate(text)
   if (!date) {
     return undefined
@@ -280,7 +331,7 @@ function parseJodaIso(text: string): Date | undefined {
   if (!cursor.done) {
     return undefined
   }
-  return toDate({ ...date, ...time, offset: zone })
+  return toDate({ ...date, ...time, offset: zone }, timeZone)
 }
 
 /** The `SimpleDateFormat` patterns of `LuceneQueryConverter.datePatterns`, in their order. */
@@ -340,7 +391,7 @@ function compilePattern(pattern: string): RegExp {
 
 const compiledPatterns = datePatterns.map(compilePattern)
 
-function parseSimplePatterns(text: string): Date | undefined {
+function parseSimplePatterns(text: string, timeZone: string): Date | undefined {
   for (const pattern of compiledPatterns) {
     const groups = pattern.exec(text)?.groups
     if (!groups) {
@@ -366,7 +417,7 @@ function parseSimplePatterns(text: string): Date | undefined {
       second: Number(groups.second ?? 0),
       millis: Number(groups.millis ?? 0),
       offset: zone,
-    })
+    }, timeZone)
     if (date) {
       return date
     }
@@ -382,6 +433,6 @@ const FullIsoDate = /^\d{4}-\d{2}-\d{2}(?:T.*)?$/
  * the compact patterns of the driver (`20140420T100000Z`). Since 2.0.0 the partial forms of the ISO parser are no dates: years (`007`,
  * `+5`), year and month (`2014-04`), week (`2014-W16-7`) and ordinal dates (`2014-110`) and times without a date (`T10:00`) stay text.
  */
-export function parseDate(text: string): Date | undefined {
-  return (FullIsoDate.test(text) ? parseJodaIso(text) : undefined) ?? parseSimplePatterns(text)
+export function parseDate(text: string, timeZone = 'UTC'): Date | undefined {
+  return (FullIsoDate.test(text) ? parseJodaIso(text, timeZone) : undefined) ?? parseSimplePatterns(text, timeZone)
 }

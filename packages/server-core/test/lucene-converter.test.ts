@@ -1,7 +1,7 @@
 import { Long } from 'mongodb'
 import { afterEach, describe, expect, it } from 'vitest'
 import { instantString } from '../src/bson/iso-instant'
-import { convertTermValue, filterParameter, luceneToFilter, parseLuceneQuery } from '../src/lucene'
+import { convertTermValue, filterParameter, luceneToFilter, parseDate, parseLuceneQuery } from '../src/lucene'
 import { MongocampError } from '../src/http/errors'
 
 // ported from mongodb-driver `lucene/LuceneQueryConverterSuite.scala` and mongocamp-server `converter/LuceneQueryToolsSuite.scala`
@@ -127,25 +127,53 @@ describe('Lucene query converter', () => {
     })
   })
 
-  it('reads a date without offset in the time zone of the process', () => {
-    withTimeZone('UTC', () => {
-      const expected = '{"registered": {"$eq": {"$date": "2014-04-19T22:44:27Z"}}}'
-      assertQuery('registered:20140419T224427000', expected)
-      assertQuery('registered:20140419T224427', expected)
-      assertQuery('registered:2014-04-19T22\\:44\\:27', expected)
-      assertQuery('registered:20140419T2244', '{"registered": {"$eq": {"$date": "2014-04-19T22:44:00Z"}}}')
-      assertQuery('registered:2014-04-19', '{"registered": {"$eq": {"$date": "2014-04-19T00:00:00Z"}}}')
-    })
-    withTimeZone('Europe/Berlin', () => {
-      const expected = '{"registered": {"$eq": {"$date": "2014-04-19T20:44:27Z"}}}'
-      assertQuery('registered:20140419T224427000', expected)
-      assertQuery('registered:20140419T224427', expected)
-      assertQuery('registered:2014-04-19T22\\:44\\:27', expected)
-      assertQuery('registered:2014-04-19', '{"registered": {"$eq": {"$date": "2014-04-18T22:00:00Z"}}}')
-      // a time zone offset is stronger than the time zone of the process
-      assertQuery('registered:20140419T224427000\\+0200', expected)
-      assertQuery('registered:"2014-04-19T22:44:27+02:00"', expected)
-    })
+  it('reads a date without offset in UTC, whatever the time zone of the process (2.0.0)', () => {
+    for (const processZone of ['UTC', 'Europe/Berlin', 'America/New_York']) {
+      withTimeZone(processZone, () => {
+        const expected = '{"registered": {"$eq": {"$date": "2014-04-19T22:44:27Z"}}}'
+        assertQuery('registered:20140419T224427000', expected)
+        assertQuery('registered:20140419T224427', expected)
+        assertQuery('registered:2014-04-19T22\\:44\\:27', expected)
+        assertQuery('registered:20140419T2244', '{"registered": {"$eq": {"$date": "2014-04-19T22:44:00Z"}}}')
+        assertQuery('registered:2014-04-19', '{"registered": {"$eq": {"$date": "2014-04-19T00:00:00Z"}}}')
+      })
+    }
+  })
+
+  it('reads a date without offset in the time zone of the option (FILTER_TIME_ZONE)', () => {
+    const berlin = (query: string) => comparable(luceneToFilter(query, 'x', { timeZone: 'Europe/Berlin' }))
+    const expected = { registered: { $eq: { $date: '2014-04-19T20:44:27Z' } } }
+    expect(berlin('registered:20140419T224427000')).toEqual(expected)
+    expect(berlin('registered:20140419T224427')).toEqual(expected)
+    expect(berlin('registered:2014-04-19T22\\:44\\:27')).toEqual(expected)
+    expect(berlin('registered:2014-04-19')).toEqual({ registered: { $eq: { $date: '2014-04-18T22:00:00Z' } } })
+    // winter time
+    expect(berlin('registered:2014-01-19')).toEqual({ registered: { $eq: { $date: '2014-01-18T23:00:00Z' } } })
+    // an offset is stronger than the time zone
+    expect(berlin('registered:20140419T224427000\\+0200')).toEqual(expected)
+    expect(berlin('registered:"2014-04-19T22:44:27+02:00"')).toEqual(expected)
+    expect(berlin('registered:2014-04-19T22\\:44\\:27Z')).toEqual({ registered: { $eq: { $date: '2014-04-19T22:44:27Z' } } })
+    // ranges use the time zone too
+    expect(berlin('registered:[2014-04-19 TO 2014-04-20}')).toEqual({ registered: { $lt: { $date: '2014-04-19T22:00:00Z' }, $gte: { $date: '2014-04-18T22:00:00Z' } } })
+    // a fixed offset as zone name
+    expect(comparable(luceneToFilter('registered:2014-04-19', 'x', { timeZone: '+05:30' }))).toEqual({ registered: { $eq: { $date: '2014-04-18T18:30:00Z' } } })
+  })
+
+  it('handles the daylight saving changes of the time zone', () => {
+    const at = (text: string, timeZone: string) => parseDate(text, timeZone)?.toISOString()
+    // the gap (02:00 → 03:00 on 2014-03-30 in Berlin): no date, the value stays text
+    expect(at('2014-03-30T02:30', 'Europe/Berlin')).toBeUndefined()
+    expect(convertTermValue('2014-03-30T02:30', 'Europe/Berlin')).toBe('2014-03-30T02:30')
+    expect(at('2014-03-30T03:30', 'Europe/Berlin')).toBe('2014-03-30T01:30:00.000Z')
+    // the overlap (03:00 → 02:00 on 2014-10-26): the earlier instant, still summer time
+    expect(at('2014-10-26T02:30', 'Europe/Berlin')).toBe('2014-10-26T00:30:00.000Z')
+    expect(at('2014-10-26T03:30', 'Europe/Berlin')).toBe('2014-10-26T02:30:00.000Z')
+    // New York: gap and overlap at 02:00 local time
+    expect(at('2014-03-09T02:30', 'America/New_York')).toBeUndefined()
+    expect(at('2014-11-02T01:30', 'America/New_York')).toBe('2014-11-02T05:30:00.000Z')
+    // years below 100 and the UTC fast path
+    expect(at('0007-01-01', 'UTC')).toBe('0007-01-01T00:00:00.000Z')
+    expect(at('0007-01-01', 'Europe/Berlin')).toBe('0006-12-31T23:06:32.000Z')
   })
 
   it('respects the offset in a date range', () => {

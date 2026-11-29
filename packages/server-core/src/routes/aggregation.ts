@@ -44,7 +44,7 @@ export function registerAggregationRoutes(app: H3, context: MongocampContext): v
     const mode = parseExtendedJsonMode(params.get('extendedJson'))
     const paging = readPaging(params)
     const count = readCountMode(params)
-    const matchFilter = filterParameter(params.get('filter'), filterOptions(params))
+    const matchFilter = filterParameter(params.get('filter'), filterOptions(params, config))
     const request = readAggregateRequest(await readJson(event))
     checkPipeline(user, collection, request.pipeline, config.list(ConfigKeys.AggregationStagesDenied))
     const prefix: Document[] = []

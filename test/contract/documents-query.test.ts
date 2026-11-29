@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { ObjectId } from 'mongodb'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { call, documentsPath } from './setup/http'
-import { apis, geodata, isInProcess, loginToken, target, withDatabase } from './setup/target'
+import { apis, geodata, isInProcess, loginToken, request, startExtraServer, target, withDatabase } from './setup/target'
 
 // ported from mongocamp-server `tests/DocumentManyFilterSuite.scala`, `DocumentInsertManySuite.scala`, `DocumentCountSuite.scala`,
 // `DocumentSearchSuite.scala`, `DocumentDateSuite.scala`, `DocumentExtendedJsonSuite.scala`, `DocumentExtendedJsonReadSuite.scala`,
@@ -389,5 +389,49 @@ describe('Lucene filters on the list (LuceneFilterSuite, LuceneFilterLeftoversSu
       expect(response.headers.get('x-error-additional-info')).toContain(kind)
     }
     expect((await admin('GET', documentsPath(collection, '?filter=city:('))).status).toBe(400)
+  })
+})
+
+describe('dates without offset in filters (2.0.0)', () => {
+  const collection = `filterDates_${suffix}`
+  const dates = (path: string, baseUrl = target().baseUrl, token = adminToken) =>
+    request(documentsPath(collection, path), { headers: { authorization: `Bearer ${token}` } }, baseUrl).then(async response => (await response.json() as Array<{ n: number }>).map(document => document.n).sort())
+
+  beforeAll(async () => {
+    await admin('PUT', documentsPath(collection, '/many/insert'), [
+      { n: 1, at: { $date: '2014-04-19T22:00:00Z' } },
+      { n: 2, at: { $date: '2014-04-20T00:00:00Z' } },
+    ])
+  })
+
+  it('reads them in UTC by default', async () => {
+    expect(await dates(`?filter=${encodeURIComponent('at:2014-04-20')}`)).toEqual([2])
+    expect(await dates(`?filter=${encodeURIComponent('at:"2014-04-20T00:00:00+02:00"')}`)).toEqual([1])
+  })
+
+  it.runIf(isInProcess())('reads them in FILTER_TIME_ZONE', async () => {
+    const server = await startExtraServer({ FILTER_TIME_ZONE: 'Europe/Berlin' })
+    try {
+      const token = await loginToken(target().admin, server.baseUrl)
+      expect(await dates(`?filter=${encodeURIComponent('at:2014-04-20')}`, server.baseUrl, token)).toEqual([1])
+      expect(await dates(`?filter=${encodeURIComponent('at:[2014-04-20 TO 2014-04-21}')}`, server.baseUrl, token)).toEqual([1, 2])
+      expect(await dates(`?filter=${encodeURIComponent('at:2014-04-20T00\\:00\\:00Z')}`, server.baseUrl, token)).toEqual([2])
+    }
+    finally {
+      await server.close()
+    }
+  })
+
+  it.runIf(isInProcess())('answers 500 for a FILTER_TIME_ZONE that is no time zone', async () => {
+    const server = await startExtraServer({ FILTER_TIME_ZONE: 'Mars/Olympus' })
+    try {
+      const token = await loginToken(target().admin, server.baseUrl)
+      const response = await request(documentsPath(collection, `?filter=${encodeURIComponent('at:2014-04-20')}`), { headers: { authorization: `Bearer ${token}` } }, server.baseUrl)
+      expect(response.status).toBe(500)
+      expect(response.headers.get('x-error-message')).toContain('FILTER_TIME_ZONE')
+    }
+    finally {
+      await server.close()
+    }
   })
 })

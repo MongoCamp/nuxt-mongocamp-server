@@ -23,15 +23,19 @@ export interface ConvertOptions {
   searchWithValueAndString?: boolean
   /** Wildcards and prefixes ignore the case (query parameter `filterCaseInsensitive`). */
   caseInsensitive?: boolean
+  /** The time zone of dates without offset (`FILTER_TIME_ZONE`), UTC by default. */
+  timeZone?: string
 }
 
 interface Settings {
   both: boolean
   caseInsensitive: boolean
+  timeZone: string
 }
 
 export function luceneQueryToFilter(query: LuceneQuery, options: ConvertOptions = {}): Filter {
-  return searchMap(query, false, { both: options.searchWithValueAndString ?? false, caseInsensitive: options.caseInsensitive ?? false })
+  const settings = { both: options.searchWithValueAndString ?? false, caseInsensitive: options.caseInsensitive ?? false, timeZone: options.timeZone ?? 'UTC' }
+  return searchMap(query, false, settings)
 }
 
 function searchMap(query: LuceneQuery, negated: boolean, settings: Settings): Filter {
@@ -40,7 +44,7 @@ function searchMap(query: LuceneQuery, negated: boolean, settings: Settings): Fi
     case 'boolean':
       return negated ? negate(booleanFilter(query, settings)) : booleanFilter(query, settings)
     case 'range':
-      appendRange(negated, result, query, settings.both)
+      appendRange(negated, result, query, settings)
       break
     case 'term':
       appendTerm(negated, result, query.field, query.text, settings)
@@ -92,8 +96,10 @@ function booleanFilter(query: Extract<LuceneQuery, { type: 'boolean' }>, setting
   return conditions.length === 0 ? {} : conditions.length === 1 ? conditions[0]! : { $and: conditions }
 }
 
-function appendRange(negated: boolean, result: Filter, query: Extract<LuceneQuery, { type: 'range' }>, both: boolean): void {
+function appendRange(negated: boolean, result: Filter, query: Extract<LuceneQuery, { type: 'range' }>, settings: Settings): void {
   const { field, lower, upper } = query
+  const both = settings.both
+  const convert = (bound: string) => convertTermValue(bound, settings.timeZone)
   if (lower === null && upper === null) {
     // [* TO *] matches every document with a value
     result[field] = { $exists: !negated }
@@ -110,8 +116,8 @@ function appendRange(negated: boolean, result: Filter, query: Extract<LuceneQuer
     }
     return range
   }
-  const searchWithStringValue = both && [lower, upper].some(bound => bound !== null && convertTermValue(bound) !== bound)
-  const inRange = rangeSearch(convertTermValue)
+  const searchWithStringValue = both && [lower, upper].some(bound => bound !== null && convert(bound) !== bound)
+  const inRange = rangeSearch(convert)
   const inStringRange = rangeSearch(bound => bound)
   if (negated) {
     if (searchWithStringValue) {
@@ -136,7 +142,7 @@ function appendTerm(negated: boolean, result: Filter, field: string, termText: s
   }
   const both = settings.both
   const text = termText.includes('*') ? unescape(termText) : termText
-  const value = convertTermValue(text)
+  const value = convertTermValue(text, settings.timeZone)
   const operator = negated ? '$ne' : '$eq'
   if (!both || value === text) {
     result[field] = { [operator]: value }

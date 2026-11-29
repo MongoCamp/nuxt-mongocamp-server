@@ -11,7 +11,7 @@ export { discardEscapeChar, ExistsField, parseLuceneQuery } from './parser'
 export type { LuceneQuery } from './query'
 export { LuceneQueryError } from './query'
 export { tokenize } from './tokenizer'
-export { convertTermValue, parseDate } from './values'
+export { convertTermValue, isTimeZone, parseDate } from './values'
 
 /** The default field of the `filter` parameters of the server: terms without a field search the field `""`. */
 export const FilterDefaultField = ''

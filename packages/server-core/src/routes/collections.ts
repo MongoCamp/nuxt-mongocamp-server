@@ -221,7 +221,7 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
     if (!(await existsIn(source))) {
       throw new MongocampError(`the collection ${fullName(source)} does not exist`, 404, ErrorCodes.invalidCollectionName)
     }
-    const filter = bodyFilter(request.filter, filterOptions(queryParams(event)))
+    const filter = bodyFilter(request.filter, filterOptions(queryParams(event), config))
     const targetExists = await checkTarget(user, target, request.dropTarget)
     const result = await copyCollection(database, source, target, filter, request.withIndexes, targetExists, systemPrefix())
     context.events.publish('collection:copy', { user: user.user, collectionName: fullName(source), newCollectionName: fullName(target) })

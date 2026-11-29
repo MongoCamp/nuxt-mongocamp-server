@@ -21,6 +21,7 @@ import { ErrorCodes } from '../http/error-codes'
 import { MongocampError } from '../http/errors'
 import { paginationHeaders, readCountMode, readPaging } from '../http/paging'
 import { asObject, optionalString } from '../http/validate'
+import type { ConvertOptions } from '../lucene'
 import { bodyFilter, filterParameter } from '../lucene'
 import { booleanQuery, filterOptions, intQuery, pathParam, queryParams } from './params'
 
@@ -83,12 +84,12 @@ function updateResponse(result: UpdateResult, pathId?: string): Schemas['UpdateR
 }
 
 /** The filter of the body or the Lucene filter of the query, not both; an empty filter needs `matchAll=true`. */
-function manyFilter(params: URLSearchParams, bodyFilterMap: Record<string, unknown>): Record<string, unknown> {
+function manyFilter(params: URLSearchParams, bodyFilterMap: Record<string, unknown>, options: ConvertOptions): Record<string, unknown> {
   const lucene = params.get('filter')
   if (lucene !== null && Object.keys(bodyFilterMap).length > 0) {
     throw MongocampError.badRequest('send the filter in the request body or as query parameter filter, not both', ErrorCodes.ambiguousFilter)
   }
-  const filter = convertFields(lucene !== null ? filterParameter(lucene, filterOptions(params)) : bodyFilterMap)
+  const filter = convertFields(lucene !== null ? filterParameter(lucene, options) : bodyFilterMap)
   // an empty filter matches every document, for an HTTP API that is too easy to do by accident (a filter built from an empty list of ids)
   if (Object.keys(filter).length === 0 && !booleanQuery(params, 'matchAll', false)) {
     throw MongocampError.badRequest(
@@ -112,7 +113,7 @@ function writeErrorsOf(error: MongoBulkWriteError): WriteErrorLike[] {
 }
 
 export function registerDocumentRoutes(app: H3, context: MongocampContext): void {
-  const { auth, database, events } = context
+  const { auth, database, events, config } = context
 
   /** The documents before a change, read only when a listener waits for them (the Scala server always read them); at most `MaxOldValues`. */
   const oldValues = async (name: 'document:update' | 'document:delete', collection: string, filter: Document): Promise<Record<string, unknown>[]> => {
@@ -142,7 +143,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
     const request = {
-      filter: convertFields(filterParameter(params.get('filter'), filterOptions(params))),
+      filter: convertFields(filterParameter(params.get('filter'), filterOptions(params, config))),
       sort: sortFromList(params.getAll('sort')),
       projection: projectionFromList(params.getAll('projection')),
     }
@@ -153,7 +154,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const collection = collectionParam(event)
     await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
-    const filter = convertFields(filterParameter(params.get('filter'), filterOptions(params)))
+    const filter = convertFields(filterParameter(params.get('filter'), filterOptions(params, config)))
     return jsonResponse({ count: await collectionOf(database, collection).countDocuments(filter) } satisfies Schemas['CountResponse'])
   })
 
@@ -164,7 +165,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const mode = extendedJsonMode(params)
     const body = asObject(await readJson(event))
     const request = {
-      filter: convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params))),
+      filter: convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params, config))),
       sort: sortFromList(stringListField(body, 'sort')),
       projection: projectionFromList(stringListField(body, 'projection')),
     }
@@ -247,7 +248,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     }
     const projectionFields = params.getAll('projection')
     const query = {
-      filter: convertFields(filterParameter(params.get('filter'), filterOptions(params))),
+      filter: convertFields(filterParameter(params.get('filter'), filterOptions(params, config))),
       sort: sortFromList(params.getAll('sort')),
       projection: projectionFromList(projectionFields),
       limit,
@@ -327,7 +328,8 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const user = await auth.requireCollection(event.req, collection, 'write')
     const body = asObject(await readJson(event))
     const document = mapField(body, 'document', true)
-    const filter = manyFilter(queryParams(event), mapField(body, 'filter'))
+    const params = queryParams(event)
+    const filter = manyFilter(params, mapField(body, 'filter'), filterOptions(params, config))
     const old = await oldValues('document:update', collection, filter)
     const result = await collectionOf(database, collection).updateMany(filter, convertToOperationMap(convertFields(document)))
     return updated(user, collection, updateResponse(result), old)
@@ -338,7 +340,8 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const user = await auth.requireCollection(event.req, collection, 'write')
     const text = await event.req.text()
     const bodyMap = text.trim() === '' ? {} : decodeAnyObject(parseJsonBody(text))
-    const filter = manyFilter(queryParams(event), bodyMap)
+    const params = queryParams(event)
+    const filter = manyFilter(params, bodyMap, filterOptions(params, config))
     const old = await oldValues('document:delete', collection, filter)
     const result = await collectionOf(database, collection).deleteMany(filter)
     return deleted(user, collection, { wasAcknowledged: result.acknowledged, deletedCount: result.deletedCount }, old)
