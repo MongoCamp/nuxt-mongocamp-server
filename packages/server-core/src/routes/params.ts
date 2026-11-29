@@ -1,3 +1,4 @@
+import type { ConvertOptions } from '../lucene'
 import type { H3Event } from 'h3'
 import { getRouterParam } from 'h3'
 import { MongocampError } from '../http/errors'
@@ -34,4 +35,9 @@ export function booleanQuery(params: URLSearchParams, name: string, defaultValue
     throw MongocampError.decodeFailure(`query parameter ${name}`)
   }
   return normalized === 'true'
+}
+
+/** `filterCaseInsensitive=true`: wildcards and prefixes of the Lucene filter ignore the case (the default before 2.0.0). */
+export function filterOptions(params: URLSearchParams): ConvertOptions {
+  return { caseInsensitive: booleanQuery(params, 'filterCaseInsensitive', false) }
 }

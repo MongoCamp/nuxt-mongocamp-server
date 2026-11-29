@@ -10,7 +10,8 @@ import { convertTermValue } from './values'
  * - a group of prohibited clauses only matches every document except them (like Elasticsearch and Solr, Lucene itself matches nothing)
  * - a prohibited group is negated as a whole: `-(a AND b)` is "not both", `$nor` of the group
  * - terms are `$eq` / `$ne` with the converted value (number, boolean, date or text)
- * - wildcards and prefixes are anchored, case-insensitive regular expressions that match line breaks (`$options: "is"`)
+ * - wildcards and prefixes are anchored, case-sensitive regular expressions that match line breaks (`$options: "s"`), so an index on the
+ *   field serves a prefix (`abc*`); `caseInsensitive` adds the option `i` (the behaviour before 2.0.0, which cannot use index bounds)
  * - ranges are `$gte`/`$gt`/`$lte`/`$lt`, `[* TO *]`, `field:*` and `_exists_:field` are `$exists`
  *
  * With `searchWithValueAndString` a value that converts (e.g. the number `123`) is also searched as the text (`"123"`).
@@ -20,28 +21,35 @@ type Filter = Record<string, unknown>
 
 export interface ConvertOptions {
   searchWithValueAndString?: boolean
+  /** Wildcards and prefixes ignore the case (query parameter `filterCaseInsensitive`). */
+  caseInsensitive?: boolean
+}
+
+interface Settings {
+  both: boolean
+  caseInsensitive: boolean
 }
 
 export function luceneQueryToFilter(query: LuceneQuery, options: ConvertOptions = {}): Filter {
-  return searchMap(query, false, options.searchWithValueAndString ?? false)
+  return searchMap(query, false, { both: options.searchWithValueAndString ?? false, caseInsensitive: options.caseInsensitive ?? false })
 }
 
-function searchMap(query: LuceneQuery, negated: boolean, both: boolean): Filter {
+function searchMap(query: LuceneQuery, negated: boolean, settings: Settings): Filter {
   const result: Filter = {}
   switch (query.type) {
     case 'boolean':
-      return negated ? negate(booleanFilter(query, both)) : booleanFilter(query, both)
+      return negated ? negate(booleanFilter(query, settings)) : booleanFilter(query, settings)
     case 'range':
-      appendRange(negated, result, query, both)
+      appendRange(negated, result, query, settings.both)
       break
     case 'term':
-      appendTerm(negated, result, query.field, query.text, both)
+      appendTerm(negated, result, query.field, query.text, settings)
       break
     case 'prefix':
-      appendPrefix(negated, result, query.field, query.text)
+      appendPrefix(negated, result, query.field, query.text, settings.caseInsensitive)
       break
     case 'wildcard':
-      appendWildcard(negated, result, query.field, query.text)
+      appendWildcard(negated, result, query.field, query.text, settings.caseInsensitive)
       break
     case 'matchAll':
       // matches every document, no filter needed; negated it matches none
@@ -71,10 +79,10 @@ function negate(filter: Filter): Filter {
 }
 
 /** A group with Lucene's rules (`BooleanQuery` with `Occur`): all MUST, no MUST_NOT, one SHOULD only when there is no MUST. */
-function booleanFilter(query: Extract<LuceneQuery, { type: 'boolean' }>, both: boolean): Filter {
-  const must = query.clauses.filter(clause => clause.occur === 'MUST').map(clause => searchMap(clause.query, false, both))
-  const mustNot = query.clauses.filter(clause => clause.occur === 'MUST_NOT').map(clause => searchMap(clause.query, true, both))
-  const should = query.clauses.filter(clause => clause.occur === 'SHOULD').map(clause => searchMap(clause.query, false, both))
+function booleanFilter(query: Extract<LuceneQuery, { type: 'boolean' }>, settings: Settings): Filter {
+  const must = query.clauses.filter(clause => clause.occur === 'MUST').map(clause => searchMap(clause.query, false, settings))
+  const mustNot = query.clauses.filter(clause => clause.occur === 'MUST_NOT').map(clause => searchMap(clause.query, true, settings))
+  const should = query.clauses.filter(clause => clause.occur === 'SHOULD').map(clause => searchMap(clause.query, false, settings))
   const parts = [...must, ...mustNot]
   if (must.length === 0 && should.length > 0) {
     // an optional clause without a condition (`{}`, e.g. `*:*`) makes the alternatives match every document
@@ -121,11 +129,12 @@ function appendRange(negated: boolean, result: Filter, query: Extract<LuceneQuer
   }
 }
 
-function appendTerm(negated: boolean, result: Filter, field: string, termText: string, both: boolean): void {
+function appendTerm(negated: boolean, result: Filter, field: string, termText: string, settings: Settings): void {
   if (containsWildcard(termText)) {
-    appendWildcard(negated, result, field, termText)
+    appendWildcard(negated, result, field, termText, settings.caseInsensitive)
     return
   }
+  const both = settings.both
   const text = termText.includes('*') ? unescape(termText) : termText
   const value = convertTermValue(text)
   const operator = negated ? '$ne' : '$eq'
@@ -137,22 +146,22 @@ function appendTerm(negated: boolean, result: Filter, field: string, termText: s
   }
 }
 
-function appendPrefix(negated: boolean, result: Filter, field: string, prefix: string): void {
+function appendPrefix(negated: boolean, result: Filter, field: string, prefix: string, caseInsensitive: boolean): void {
   if (prefix === '') {
     result[field] = { $exists: !negated }
     return
   }
-  Object.assign(result, textOrNumberMatch(negated, field, anchoredRegex(`${literalToRegex(prefix)}(.*?)`), prefix))
+  Object.assign(result, textOrNumberMatch(negated, field, anchoredRegex(`${literalToRegex(prefix)}(.*?)`, caseInsensitive), prefix))
 }
 
-function appendWildcard(negated: boolean, result: Filter, field: string, text: string): void {
+function appendWildcard(negated: boolean, result: Filter, field: string, text: string, caseInsensitive: boolean): void {
   // field:* matches every document with a value in the field, a regular expression would only match text
   if (text === '*') {
     result[field] = { $exists: !negated }
     return
   }
   const literals = wildcardTokens(text).filter(token => token.literal || (token.char !== '*' && token.char !== '?')).map(token => token.char).join('')
-  Object.assign(result, textOrNumberMatch(negated, field, anchoredRegex(wildcardToRegex(text)), literals))
+  Object.assign(result, textOrNumberMatch(negated, field, anchoredRegex(wildcardToRegex(text), caseInsensitive), literals))
 }
 
 /** Only characters that the decimal text of a number (`$toString`) can contain, one digit at least: other patterns cannot match one. */
@@ -177,9 +186,16 @@ function textOrNumberMatch(negated: boolean, field: string, regex: { $regex: str
 
 const regexMetaChars = '\\.[]{}()+-|^$/*?'
 
-// the wildcard value has to match the whole value like in Lucene, the search is case-insensitive and . matches line breaks
-function anchoredRegex(regex: string): { $regex: string, $options: string } {
-  return { $regex: `^${regex}$`, $options: 'is' }
+const AnyTail = '(.*?)'
+
+/**
+ * The wildcard value has to match the whole value like in Lucene: anchored at the start, and at the end unless the pattern ends with `*`
+ * (a pattern that ends with "anything" needs no end anchor, `^abc` is the cheapest prefix for MongoDB). `.` matches line breaks (`s`); the
+ * case only counts without `caseInsensitive` (`i`), which keeps the index bounds of a prefix.
+ */
+function anchoredRegex(regex: string, caseInsensitive: boolean): { $regex: string, $options: string } {
+  const body = regex.endsWith(AnyTail) ? regex.slice(0, -AnyTail.length) : `${regex}$`
+  return { $regex: `^${body}`, $options: caseInsensitive ? 'is' : 's' }
 }
 
 function literalCharToRegex(char: string): string {

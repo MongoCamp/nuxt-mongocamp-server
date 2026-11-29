@@ -14,7 +14,7 @@ import { MongocampError } from '../http/errors'
 import { paginationHeaders, readCountMode, readPaging } from '../http/paging'
 import { asObject, optionalBoolean } from '../http/validate'
 import { filterParameter } from '../lucene'
-import { pathParam, queryParams } from './params'
+import { filterOptions, pathParam, queryParams } from './params'
 
 /** `MongoAggregateRequest`: the stages with any JSON value (decoded like a document: ISO instants are dates, whole numbers 64 bit). */
 function readAggregateRequest(body: unknown): { pipeline: PipelineStage[], allowDiskUse: boolean } {
@@ -44,7 +44,7 @@ export function registerAggregationRoutes(app: H3, context: MongocampContext): v
     const mode = parseExtendedJsonMode(params.get('extendedJson'))
     const paging = readPaging(params)
     const count = readCountMode(params)
-    const matchFilter = filterParameter(params.get('filter'))
+    const matchFilter = filterParameter(params.get('filter'), filterOptions(params))
     const request = readAggregateRequest(await readJson(event))
     checkPipeline(user, collection, request.pipeline, config.list(ConfigKeys.AggregationStagesDenied))
     const prefix: Document[] = []

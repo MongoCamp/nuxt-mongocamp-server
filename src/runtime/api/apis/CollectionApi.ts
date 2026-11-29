@@ -113,6 +113,10 @@ export interface AggregateRequest {
      * relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before.
      */
     extendedJson?: string;
+    /**
+     * true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
+     */
+    filterCaseInsensitive?: boolean;
 }
 
 export interface ClearCollectionRequest {
@@ -131,6 +135,10 @@ export interface CopyCollectionRequest {
      * 
      */
     copyRequest: CopyRequest;
+    /**
+     * true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
+     */
+    filterCaseInsensitive?: boolean;
 }
 
 export interface CreateCollectionRequest {
@@ -333,6 +341,10 @@ export class CollectionApi extends runtime.BaseAPI {
             queryParameters['extendedJson'] = requestParameters['extendedJson'];
         }
 
+        if (requestParameters['filterCaseInsensitive'] != null) {
+            queryParameters['filterCaseInsensitive'] = requestParameters['filterCaseInsensitive'];
+        }
+
         const headerParameters: runtime.HTTPHeaders = {};
 
         headerParameters['Content-Type'] = 'application/json';
@@ -466,6 +478,10 @@ export class CollectionApi extends runtime.BaseAPI {
         }
 
         const queryParameters: any = {};
+
+        if (requestParameters['filterCaseInsensitive'] != null) {
+            queryParameters['filterCaseInsensitive'] = requestParameters['filterCaseInsensitive'];
+        }
 
         const headerParameters: runtime.HTTPHeaders = {};
 

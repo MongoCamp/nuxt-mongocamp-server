@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { ObjectId } from 'mongodb'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { call, documentsPath } from './setup/http'
-import { geodata, isInProcess, loginToken, target, withDatabase } from './setup/target'
+import { apis, geodata, isInProcess, loginToken, target, withDatabase } from './setup/target'
 
 // ported from mongocamp-server `tests/DocumentManyFilterSuite.scala`, `DocumentInsertManySuite.scala`, `DocumentCountSuite.scala`,
 // `DocumentSearchSuite.scala`, `DocumentDateSuite.scala`, `DocumentExtendedJsonSuite.scala`, `DocumentExtendedJsonReadSuite.scala`,
@@ -350,6 +350,24 @@ describe('Lucene filters on the list (LuceneFilterSuite, LuceneFilterLeftoversSu
     expect(await ids('n:1*')).toEqual(['1', '2'])
     expect(await ids('n:?0')).toEqual(['1', '2', '3', '4'])
     expect(await ids('word:pla?e')).toEqual(['2'])
+  })
+
+  it('matches wildcards case-sensitively, filterCaseInsensitive=true ignores the case (2.0.0)', async () => {
+    expect(await ids('word:PLA*')).toEqual([])
+    expect(await ids('word:pla*')).toEqual(['1', '2', '3'])
+    expect(await ids('word:new*')).toEqual([])
+    const insensitive = async (path: string, method = 'GET', body?: unknown) => admin(method, documentsPath(collection, path), body)
+    const list = await insensitive(`?rowsPerPage=100&filterCaseInsensitive=true&filter=${encodeURIComponent('word:PLA*')}`)
+    expect(list.body.map((document: Record<string, unknown>) => String(document.id)).sort()).toEqual(['1', '2', '3'])
+    expect((await insensitive(`/count?filterCaseInsensitive=true&filter=${encodeURIComponent('word:new*')}`)).body.count).toBe(1)
+    expect((await insensitive(`/count?filter=${encodeURIComponent('word:new*')}`)).body.count).toBe(0)
+    const search = await insensitive('/search?filterCaseInsensitive=true', 'POST', { filter: 'word:PLAN?', sort: [], projection: [] })
+    expect(search.body.map((document: Record<string, unknown>) => document.word).sort()).toEqual(['plane', 'plant'])
+    const aggregate = await admin('POST', `/mongodb/collections/${collection}/aggregate?filterCaseInsensitive=true&filter=${encodeURIComponent('word:PLAI*')}`, { pipeline: [] })
+    expect(aggregate.body.map((document: Record<string, unknown>) => document.word)).toEqual(['plain'])
+    // the generated client has the parameter
+    const viaClient = await apis({ accessToken: adminToken }).documentApi.countDocuments({ collectionName: collection, filter: 'word:PLA*', filterCaseInsensitive: true })
+    expect(viaClient.count).toBe(3)
   })
 
   it('takes an empty filter as no filter (2.0.0, the driver answered 400)', async () => {

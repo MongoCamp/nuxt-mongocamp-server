@@ -103,7 +103,7 @@ example().catch(console.error);
 
 ## countDocuments
 
-> CountResponse countDocuments(collectionName, filter)
+> CountResponse countDocuments(collectionName, filter, filterCaseInsensitive)
 
 Count Documents in Collection
 
@@ -136,6 +136,8 @@ async function example() {
     collectionName: collectionName_example,
     // string | Filter Query like on the list of documents, by default all documents are counted (optional)
     filter: filter_example,
+    // boolean | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* (optional)
+    filterCaseInsensitive: false,
   } satisfies CountDocumentsRequest;
 
   try {
@@ -157,6 +159,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **filter** | `string` | Filter Query like on the list of documents, by default all documents are counted | [Optional] [Defaults to `undefined`] |
+| **filterCaseInsensitive** | `boolean` | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* | [Optional] [Defaults to `false`] |
 
 ### Return type
 
@@ -183,7 +186,7 @@ example().catch(console.error);
 
 ## deleteMany
 
-> DeleteResponse deleteMany(collectionName, requestBody, matchAll, filter)
+> DeleteResponse deleteMany(collectionName, requestBody, matchAll, filter, filterCaseInsensitive)
 
 Delete Many in Collection
 
@@ -220,6 +223,8 @@ async function example() {
     matchAll: true,
     // string | Filter Query like on the list of documents, as an alternative to the filter of the request body. Use only one of both. (optional)
     filter: filter_example,
+    // boolean | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* (optional)
+    filterCaseInsensitive: false,
   } satisfies DeleteManyRequest;
 
   try {
@@ -243,6 +248,7 @@ example().catch(console.error);
 | **requestBody** | `{ [key: string]: any | null; }` |  | |
 | **matchAll** | `boolean` | Allow an empty filter, that matches all documents of the collection | [Optional] [Defaults to `false`] |
 | **filter** | `string` | Filter Query like on the list of documents, as an alternative to the filter of the request body. Use only one of both. | [Optional] [Defaults to `undefined`] |
+| **filterCaseInsensitive** | `boolean` | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* | [Optional] [Defaults to `false`] |
 
 ### Return type
 
@@ -270,7 +276,7 @@ example().catch(console.error);
 
 ## exportDocuments
 
-> string exportDocuments(collectionName, format, filter, sort, projection, limit, extendedJson)
+> string exportDocuments(collectionName, format, filter, sort, projection, limit, extendedJson, filterCaseInsensitive)
 
 Export Documents of a Collection
 
@@ -313,6 +319,8 @@ async function example() {
     limit: 56,
     // string | relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({\"$oid\": ...}, {\"$date\": ...}, {\"$numberDecimal\": ...}, canonical also {\"$numberInt\": ...}, {\"$numberLong\": ...} and {\"$numberDouble\": ...}). Without the parameter the documents are returned as before. (optional)
     extendedJson: extendedJson_example,
+    // boolean | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* (optional)
+    filterCaseInsensitive: false,
   } satisfies ExportDocumentsRequest;
 
   try {
@@ -339,6 +347,7 @@ example().catch(console.error);
 | **projection** | `Array<string>` | The fields to export, for csv they are the columns in this order | [Optional] |
 | **limit** | `number` | The greatest number of documents, by default all | [Optional] [Defaults to `undefined`] |
 | **extendedJson** | `string` | relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({\&quot;$oid\&quot;: ...}, {\&quot;$date\&quot;: ...}, {\&quot;$numberDecimal\&quot;: ...}, canonical also {\&quot;$numberInt\&quot;: ...}, {\&quot;$numberLong\&quot;: ...} and {\&quot;$numberDouble\&quot;: ...}). Without the parameter the documents are returned as before. | [Optional] [Defaults to `undefined`] |
+| **filterCaseInsensitive** | `boolean` | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* | [Optional] [Defaults to `false`] |
 
 ### Return type
 
@@ -791,7 +800,7 @@ example().catch(console.error);
 
 ## listDocuments
 
-> Array&lt;{ [key: string]: any | null; }&gt; listDocuments(collectionName, filter, sort, projection, rowsPerPage, page, count, after, extendedJson)
+> Array&lt;{ [key: string]: any | null; }&gt; listDocuments(collectionName, filter, sort, projection, rowsPerPage, page, count, after, extendedJson, filterCaseInsensitive)
 
 Documents in Collection
 
@@ -838,6 +847,8 @@ async function example() {
     after: ,
     // string | relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({\"$oid\": ...}, {\"$date\": ...}, {\"$numberDecimal\": ...}, canonical also {\"$numberInt\": ...}, {\"$numberLong\": ...} and {\"$numberDouble\": ...}). Without the parameter the documents are returned as before. (optional)
     extendedJson: extendedJson_example,
+    // boolean | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* (optional)
+    filterCaseInsensitive: false,
   } satisfies ListDocumentsRequest;
 
   try {
@@ -866,6 +877,7 @@ example().catch(console.error);
 | **count** | `exact`, `none` | How the result is counted: exact (default) or none (no count headers, no count query) | [Optional] [Defaults to `&#39;exact&#39;`] [Enum: exact, none] |
 | **after** | `string` | Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends with _id; cannot be combined with page | [Optional] [Defaults to `undefined`] |
 | **extendedJson** | `string` | relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({\&quot;$oid\&quot;: ...}, {\&quot;$date\&quot;: ...}, {\&quot;$numberDecimal\&quot;: ...}, canonical also {\&quot;$numberInt\&quot;: ...}, {\&quot;$numberLong\&quot;: ...} and {\&quot;$numberDouble\&quot;: ...}). Without the parameter the documents are returned as before. | [Optional] [Defaults to `undefined`] |
+| **filterCaseInsensitive** | `boolean` | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* | [Optional] [Defaults to `false`] |
 
 ### Return type
 
@@ -893,7 +905,7 @@ example().catch(console.error);
 
 ## searchDocuments
 
-> Array&lt;{ [key: string]: any | null; }&gt; searchDocuments(collectionName, searchRequest, rowsPerPage, page, count, after, extendedJson)
+> Array&lt;{ [key: string]: any | null; }&gt; searchDocuments(collectionName, searchRequest, rowsPerPage, page, count, after, extendedJson, filterCaseInsensitive)
 
 Search Documents in Collection
 
@@ -936,6 +948,8 @@ async function example() {
     after: ,
     // string | relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({\"$oid\": ...}, {\"$date\": ...}, {\"$numberDecimal\": ...}, canonical also {\"$numberInt\": ...}, {\"$numberLong\": ...} and {\"$numberDouble\": ...}). Without the parameter the documents are returned as before. (optional)
     extendedJson: extendedJson_example,
+    // boolean | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* (optional)
+    filterCaseInsensitive: false,
   } satisfies SearchDocumentsRequest;
 
   try {
@@ -962,6 +976,7 @@ example().catch(console.error);
 | **count** | `exact`, `none` | How the result is counted: exact (default) or none (no count headers, no count query) | [Optional] [Defaults to `&#39;exact&#39;`] [Enum: exact, none] |
 | **after** | `string` | Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends with _id; cannot be combined with page | [Optional] [Defaults to `undefined`] |
 | **extendedJson** | `string` | relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({\&quot;$oid\&quot;: ...}, {\&quot;$date\&quot;: ...}, {\&quot;$numberDecimal\&quot;: ...}, canonical also {\&quot;$numberInt\&quot;: ...}, {\&quot;$numberLong\&quot;: ...} and {\&quot;$numberDouble\&quot;: ...}). Without the parameter the documents are returned as before. | [Optional] [Defaults to `undefined`] |
+| **filterCaseInsensitive** | `boolean` | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* | [Optional] [Defaults to `false`] |
 
 ### Return type
 
@@ -1157,7 +1172,7 @@ example().catch(console.error);
 
 ## updateMany
 
-> UpdateResponse updateMany(collectionName, updateRequest, matchAll, filter)
+> UpdateResponse updateMany(collectionName, updateRequest, matchAll, filter, filterCaseInsensitive)
 
 Update many in Collection
 
@@ -1194,6 +1209,8 @@ async function example() {
     matchAll: true,
     // string | Filter Query like on the list of documents, as an alternative to the filter of the request body. Use only one of both. (optional)
     filter: filter_example,
+    // boolean | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* (optional)
+    filterCaseInsensitive: false,
   } satisfies UpdateManyRequest;
 
   try {
@@ -1217,6 +1234,7 @@ example().catch(console.error);
 | **updateRequest** | [UpdateRequest](UpdateRequest.md) |  | |
 | **matchAll** | `boolean` | Allow an empty filter, that matches all documents of the collection | [Optional] [Defaults to `false`] |
 | **filter** | `string` | Filter Query like on the list of documents, as an alternative to the filter of the request body. Use only one of both. | [Optional] [Defaults to `undefined`] |
+| **filterCaseInsensitive** | `boolean` | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* | [Optional] [Defaults to `false`] |
 
 ### Return type
 

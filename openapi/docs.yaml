@@ -2829,6 +2829,15 @@ paths:
         required: true
         schema:
           type: string
+      - name: filterCaseInsensitive
+        in: query
+        description: 'true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are
+          case-sensitive, so an index on the field serves a prefix like name:abc*'
+        required: false
+        schema:
+          type: boolean
+          default: false
+        example: false
       requestBody:
         content:
           application/json:
@@ -2996,6 +3005,15 @@ paths:
         required: false
         schema:
           type: string
+      - name: filterCaseInsensitive
+        in: query
+        description: 'true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are
+          case-sensitive, so an index on the field serves a prefix like name:abc*'
+        required: false
+        schema:
+          type: boolean
+          default: false
+        example: false
       requestBody:
         content:
           application/json:
@@ -3791,6 +3809,15 @@ paths:
         required: false
         schema:
           type: string
+      - name: filterCaseInsensitive
+        in: query
+        description: 'true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are
+          case-sensitive, so an index on the field serves a prefix like name:abc*'
+        required: false
+        schema:
+          type: boolean
+          default: false
+        example: false
       responses:
         '200':
           description: ''
@@ -4114,6 +4141,15 @@ paths:
         required: false
         schema:
           type: string
+      - name: filterCaseInsensitive
+        in: query
+        description: 'true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are
+          case-sensitive, so an index on the field serves a prefix like name:abc*'
+        required: false
+        schema:
+          type: boolean
+          default: false
+        example: false
       responses:
         '200':
           description: ''
@@ -4213,6 +4249,15 @@ paths:
         required: false
         schema:
           type: string
+      - name: filterCaseInsensitive
+        in: query
+        description: 'true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are
+          case-sensitive, so an index on the field serves a prefix like name:abc*'
+        required: false
+        schema:
+          type: boolean
+          default: false
+        example: false
       requestBody:
         content:
           application/json:
@@ -4375,6 +4420,15 @@ paths:
         required: false
         schema:
           type: string
+      - name: filterCaseInsensitive
+        in: query
+        description: 'true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are
+          case-sensitive, so an index on the field serves a prefix like name:abc*'
+        required: false
+        schema:
+          type: boolean
+          default: false
+        example: false
       responses:
         '200':
           description: ''
@@ -4596,6 +4650,15 @@ paths:
         required: false
         schema:
           type: string
+      - name: filterCaseInsensitive
+        in: query
+        description: 'true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are
+          case-sensitive, so an index on the field serves a prefix like name:abc*'
+        required: false
+        schema:
+          type: boolean
+          default: false
+        example: false
       requestBody:
         content:
           application/json:
@@ -4674,6 +4737,15 @@ paths:
         required: false
         schema:
           type: string
+      - name: filterCaseInsensitive
+        in: query
+        description: 'true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are
+          case-sensitive, so an index on the field serves a prefix like name:abc*'
+        required: false
+        schema:
+          type: boolean
+          default: false
+        example: false
       requestBody:
         content:
           application/json:

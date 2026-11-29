@@ -126,8 +126,8 @@ A missing `url` throws during `nuxi dev`/`nuxi build`/`nuxi generate` (not durin
 | `useMongocampStorage()`             | The session cookie (`{ token, profile }`) backing auth state; SSR-safe.  |
 | `useMongocampUser()`                | Reactive current user profile, derived from `useMongocampStorage()` (read-only). |
 | `useMongocampUrl()`                 | The configured base URL.                                                |
-| `useMongocampSearch()`              | `find`/`findAll`/`findByField` document search helpers.                 |
-| `usePaginatedFind(collection, opts)`| Reactive pagination wrapper (`page`, `documents`, `pending`, `error`, `nextPage`/`previousPage`/`goToPage`). |
+| `useMongocampSearch()`              | `find`/`findAll`/`findByField` document search helpers. `find(..., filterCaseInsensitive)` makes wildcards of the filter ignore the case (case-sensitive by default since 2.0.0). |
+| `usePaginatedFind(collection, opts)`| Reactive pagination wrapper (`page`, `documents`, `pending`, `error`, `nextPage`/`previousPage`/`goToPage`); `opts.filterCaseInsensitive` as for `find`. |
 | `useMongocampApiCollection(name)`   | Per-collection insert/update/delete/aggregate/schema helpers.           |
 | `useMongocampApiCollections()`      | List collections/databases, database info.                             |
 | `useMongocampApiFiles()`            | Bucket and file upload/download/list helpers.                          |

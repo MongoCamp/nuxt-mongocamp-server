@@ -98,7 +98,7 @@ describe('searches on the people of the driver (LuceneSearchSuite)', () => {
     expect(await find('-name:"Latasha Mcmillan"', 'unbekannt')).toHaveLength(199)
   })
 
-  it('lets a wildcard match the whole value, case-insensitive', async () => {
+  it('lets a wildcard match the whole value, case-insensitive with caseInsensitive', async () => {
     const cases: Record<string, string[]> = {
       'name:"*sha Mcmil*"': ['Latasha Mcmillan'],
       'name:"*SHA MCMIL*"': ['Latasha Mcmillan'],
@@ -114,7 +114,7 @@ describe('searches on the people of the driver (LuceneSearchSuite)', () => {
       '"Latasha *millan"': ['Latasha Mcmillan'],
     }
     for (const [query, expected] of Object.entries(cases)) {
-      expect((await find(query, 'name')).map(person => person.name), query).toEqual(expected)
+      expect((await find(query, 'name', { caseInsensitive: true })).map(person => person.name), query).toEqual(expected)
     }
     for (const query of ['-name:*Mcmillan', '-name:*Mcmil*', '-name:"Latasha*millan"']) {
       expect(await find(query, 'ube'), query).toHaveLength(199)
@@ -206,7 +206,24 @@ describe('search cases (LuceneSearchCasesSuite)', () => {
     collection = await filled('search-cases', documents.map(document => ({ ...document })))
   })
 
+  // the table of the driver, with its case-insensitive wildcards (`filterCaseInsensitive=true` since 2.0.0)
   it.each(cases)('%s (%s)', async (query, expected) => {
+    const result = await collection.find(luceneToFilter(query, 'nickname', { caseInsensitive: true })).toArray()
+    expect(result.map(document => document.name as string).sort()).toEqual([...expected].sort())
+  })
+
+  // 2.0.0: wildcards are case-sensitive by default, `john dowe` is no longer found by John*
+  const startsWithCapitalJohn = startsWithJohn.filter(name => name !== 'john dowe')
+  const caseSensitive: Array<[string, string[]]> = [
+    ['name:John*', startsWithCapitalJohn],
+    ['name:john*', ['john dowe']],
+    ['name:*Dowe', ['John W. Dowe', 'JohnDowe', 'John Dowe', 'Big John W. Dowe', 'Jane Dowe']],
+    ['name:"John*Dowe"', ['John W. Dowe', 'JohnDowe', 'John Dowe']],
+    ['name:J?hn*', startsWithCapitalJohn],
+    ['-name:John*', allExcept(startsWithCapitalJohn)],
+    ['name:"John Dowe"', ['John Dowe']],
+  ]
+  it.each(caseSensitive)('case-sensitive by default: %s', async (query, expected) => {
     const result = await collection.find(luceneToFilter(query, 'nickname')).toArray()
     expect(result.map(document => document.name as string).sort()).toEqual([...expected].sort())
   })
@@ -246,8 +263,9 @@ describe('escaped characters (LuceneEscapeSearchSuite)', () => {
     ['path:*C\\\\temp*', ['C\\temp']],
     ['NOT name:*Mary\\-Jane*', allExcept(['Mary-Jane Smith', 'Mary-Jane'])],
     ['-name:*Mary\\-Jane*', allExcept(['Mary-Jane Smith', 'Mary-Jane'])],
-    ['name:*mary\\-jane*', ['Mary-Jane Smith', 'Mary-Jane']],
-    ['name:*MARY\\-JANE*', ['Mary-Jane Smith', 'Mary-Jane']],
+    // 2.0.0: case-sensitive by default (see below for filterCaseInsensitive)
+    ['name:*mary\\-jane*', []],
+    ['name:*MARY\\-JANE*', []],
     ['name:(*Mary\\-Jane* OR Peter)', ['Mary-Jane Smith', 'Mary-Jane', 'Peter']],
     ['name:Mary\\-Jane* AND NOT name:*Smith', ['Mary-Jane']],
     ['name:Mary\\-Ja*', ['Mary-Jane Smith', 'Mary-Jane']],
@@ -271,6 +289,13 @@ describe('escaped characters (LuceneEscapeSearchSuite)', () => {
   it.each(cases)('%s', async (query, expected) => {
     const result = await collection.find(luceneToFilter(query, 'label')).toArray()
     expect(result.map(document => document.label as string).sort()).toEqual([...expected].sort())
+  })
+
+  it('ignores the case of escaped patterns with caseInsensitive', async () => {
+    for (const query of ['name:*mary\\-jane*', 'name:*MARY\\-JANE*', 'name:MARY\\-ja*']) {
+      const result = await collection.find(luceneToFilter(query, 'label', { caseInsensitive: true })).toArray()
+      expect(result.map(document => document.label as string).sort(), query).toEqual(['Mary-Jane', 'Mary-Jane Smith'])
+    }
   })
 })
 
@@ -372,6 +397,36 @@ describe('same result as Lucene (LuceneConformanceSuite)', () => {
 })
 
 // mongocamp-server `tests/LuceneFilterSuite.scala` and `tests/LuceneFilterLeftoversSuite.scala`, through the filter parameter of the routes
+describe('index use of wildcards (2.0.0)', () => {
+  let collection: Collection
+
+  beforeAll(async () => {
+    collection = await filled('lucene-index', Array.from({ length: 2000 }, (_, index) => ({ name: `name${index}`, other: index })))
+    await collection.createIndex({ name: 1 })
+  })
+
+  async function keysExamined(filter: Document) {
+    const explain = await collection.find(filter).explain('executionStats')
+    return { keys: explain.executionStats.totalKeysExamined as number, returned: explain.executionStats.nReturned as number, plan: JSON.stringify(explain.queryPlanner.winningPlan) }
+  }
+
+  it('answers a case-sensitive prefix with index bounds, a case-insensitive one scans the index', async () => {
+    const sensitive = await keysExamined(filterParameter('name:name12*'))
+    expect(sensitive.plan).toContain('IXSCAN')
+    expect(sensitive.returned).toBe(111)
+    expect(sensitive.keys).toBeLessThanOrEqual(112)
+    const insensitive = await keysExamined(filterParameter('name:name12*', { caseInsensitive: true }))
+    expect(insensitive.returned).toBe(111)
+    expect(insensitive.keys).toBe(2000)
+  })
+
+  it('uses the bounds of the literal start of a wildcard in the middle', async () => {
+    const middle = await keysExamined(filterParameter('name:name1*5'))
+    expect(middle.returned).toBe(111)
+    expect(middle.keys).toBeLessThanOrEqual(1112)
+  })
+})
+
 describe('filter parameter of the server on documents', () => {
   let collection: Collection
   const ids = async (filter: string) =>

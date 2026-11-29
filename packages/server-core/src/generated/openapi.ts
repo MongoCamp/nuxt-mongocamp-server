@@ -4487,7 +4487,13 @@ export interface operations {
     };
     copyCollection: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
+                 * @example false
+                 */
+                filterCaseInsensitive?: boolean;
+            };
             header?: never;
             path: {
                 /** @description The name of your MongoDb Collection */
@@ -4618,6 +4624,11 @@ export interface operations {
                 filter?: string;
                 /** @description relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before. */
                 extendedJson?: string;
+                /**
+                 * @description true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
+                 * @example false
+                 */
+                filterCaseInsensitive?: boolean;
             };
             header?: never;
             path: {
@@ -5283,6 +5294,11 @@ export interface operations {
                 after?: string;
                 /** @description relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before. */
                 extendedJson?: string;
+                /**
+                 * @description true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
+                 * @example false
+                 */
+                filterCaseInsensitive?: boolean;
             };
             header?: never;
             path: {
@@ -5548,6 +5564,11 @@ export interface operations {
             query?: {
                 /** @description Filter Query like on the list of documents, by default all documents are counted */
                 filter?: string;
+                /**
+                 * @description true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
+                 * @example false
+                 */
+                filterCaseInsensitive?: boolean;
             };
             header?: never;
             path: {
@@ -5616,6 +5637,11 @@ export interface operations {
                 after?: string;
                 /** @description relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before. */
                 extendedJson?: string;
+                /**
+                 * @description true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
+                 * @example false
+                 */
+                filterCaseInsensitive?: boolean;
             };
             header?: never;
             path: {
@@ -5721,6 +5747,11 @@ export interface operations {
                 limit?: number;
                 /** @description relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before. */
                 extendedJson?: string;
+                /**
+                 * @description true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
+                 * @example false
+                 */
+                filterCaseInsensitive?: boolean;
             };
             header?: never;
             path: {
@@ -5900,6 +5931,11 @@ export interface operations {
                 matchAll?: boolean;
                 /** @description Filter Query like on the list of documents, as an alternative to the filter of the request body. Use only one of both. */
                 filter?: string;
+                /**
+                 * @description true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
+                 * @example false
+                 */
+                filterCaseInsensitive?: boolean;
             };
             header?: never;
             path: {
@@ -5963,6 +5999,11 @@ export interface operations {
                 matchAll?: boolean;
                 /** @description Filter Query like on the list of documents, as an alternative to the filter of the request body. Use only one of both. */
                 filter?: string;
+                /**
+                 * @description true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
+                 * @example false
+                 */
+                filterCaseInsensitive?: boolean;
             };
             header?: never;
             path: {

@@ -22,7 +22,7 @@ import { MongocampError } from '../http/errors'
 import { paginationHeaders, readCountMode, readPaging } from '../http/paging'
 import { asObject, optionalString } from '../http/validate'
 import { bodyFilter, filterParameter } from '../lucene'
-import { booleanQuery, intQuery, pathParam, queryParams } from './params'
+import { booleanQuery, filterOptions, intQuery, pathParam, queryParams } from './params'
 
 /** `DocumentRoutes.scala` and `DocumentManyRoutes.scala`: the documents of a collection with the read and write grants. */
 
@@ -88,7 +88,7 @@ function manyFilter(params: URLSearchParams, bodyFilterMap: Record<string, unkno
   if (lucene !== null && Object.keys(bodyFilterMap).length > 0) {
     throw MongocampError.badRequest('send the filter in the request body or as query parameter filter, not both', ErrorCodes.ambiguousFilter)
   }
-  const filter = convertFields(lucene !== null ? filterParameter(lucene) : bodyFilterMap)
+  const filter = convertFields(lucene !== null ? filterParameter(lucene, filterOptions(params)) : bodyFilterMap)
   // an empty filter matches every document, for an HTTP API that is too easy to do by accident (a filter built from an empty list of ids)
   if (Object.keys(filter).length === 0 && !booleanQuery(params, 'matchAll', false)) {
     throw MongocampError.badRequest(
@@ -142,7 +142,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
     const request = {
-      filter: convertFields(filterParameter(params.get('filter'))),
+      filter: convertFields(filterParameter(params.get('filter'), filterOptions(params))),
       sort: sortFromList(params.getAll('sort')),
       projection: projectionFromList(params.getAll('projection')),
     }
@@ -152,7 +152,8 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
   app.get(`${base}/count`, async (event) => {
     const collection = collectionParam(event)
     await auth.requireCollection(event.req, collection, 'read')
-    const filter = convertFields(filterParameter(queryParams(event).get('filter')))
+    const params = queryParams(event)
+    const filter = convertFields(filterParameter(params.get('filter'), filterOptions(params)))
     return jsonResponse({ count: await collectionOf(database, collection).countDocuments(filter) } satisfies Schemas['CountResponse'])
   })
 
@@ -163,7 +164,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const mode = extendedJsonMode(params)
     const body = asObject(await readJson(event))
     const request = {
-      filter: convertFields(bodyFilter(optionalString(body, 'filter'))),
+      filter: convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params))),
       sort: sortFromList(stringListField(body, 'sort')),
       projection: projectionFromList(stringListField(body, 'projection')),
     }
@@ -246,7 +247,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     }
     const projectionFields = params.getAll('projection')
     const query = {
-      filter: convertFields(filterParameter(params.get('filter'))),
+      filter: convertFields(filterParameter(params.get('filter'), filterOptions(params))),
       sort: sortFromList(params.getAll('sort')),
       projection: projectionFromList(projectionFields),
       limit,

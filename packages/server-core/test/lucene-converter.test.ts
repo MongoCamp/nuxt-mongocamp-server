@@ -29,12 +29,12 @@ function assertQuery(query: string, expectedJson: string, defaultField = 'defaul
 
 const originalTimeZone = process.env.TZ
 
-function numberOrText(field: string, regex: string) {
+function numberOrText(field: string, regex: string, options = 's') {
   const path = `$${field}`
   return {
     $or: [
-      { [field]: { $regex: regex, $options: 'is' } },
-      { $expr: { $cond: [{ $isNumber: path }, { $regexMatch: { input: { $toString: path }, regex, options: 'is' } }, false] } },
+      { [field]: { $regex: regex, $options: options } },
+      { $expr: { $cond: [{ $isNumber: path }, { $regexMatch: { input: { $toString: path }, regex, options } }, false] } },
     ],
   }
 }
@@ -66,27 +66,27 @@ describe('Lucene query converter', () => {
   })
 
   it('escapes regex characters in wildcard queries', () => {
-    assertQuery('email:*@example.com', '{"email": {"$regex": "^(.*?)@example\\\\.com$", "$options": "is"}}')
-    assertQuery('email:*john+tag@example.com', '{"email": {"$regex": "^(.*?)john\\\\+tag@example\\\\.com$", "$options": "is"}}')
-    assertQuery('email:john?doe@*.com', '{"email": {"$regex": "^john.doe@(.*?)\\\\.com$", "$options": "is"}}')
-    assertQuery('-email:*@example.com', '{"email": {"$not": {"$regex": "^(.*?)@example\\\\.com$", "$options": "is"}}}')
+    assertQuery('email:*@example.com', '{"email": {"$regex": "^(.*?)@example\\\\.com$", "$options": "s"}}')
+    assertQuery('email:*john+tag@example.com', '{"email": {"$regex": "^(.*?)john\\\\+tag@example\\\\.com$", "$options": "s"}}')
+    assertQuery('email:john?doe@*.com', '{"email": {"$regex": "^john.doe@(.*?)\\\\.com$", "$options": "s"}}')
+    assertQuery('-email:*@example.com', '{"email": {"$not": {"$regex": "^(.*?)@example\\\\.com$", "$options": "s"}}}')
   })
 
   it('lets a wildcard query match the whole value', () => {
-    assertQuery('name:John*', '{"name": {"$regex": "^John(.*?)$", "$options": "is"}}')
-    assertQuery('name:*Dowe', '{"name": {"$regex": "^(.*?)Dowe$", "$options": "is"}}')
-    assertQuery('name:*John*', '{"name": {"$regex": "^(.*?)John(.*?)$", "$options": "is"}}')
-    assertQuery('name:"John Dowe*"', '{"name": {"$regex": "^John Dowe(.*?)$", "$options": "is"}}')
-    assertQuery('name:"*John Dowe"', '{"name": {"$regex": "^(.*?)John Dowe$", "$options": "is"}}')
-    assertQuery('name:"*John Dowe*"', '{"name": {"$regex": "^(.*?)John Dowe(.*?)$", "$options": "is"}}')
-    assertQuery('name:J?hn', '{"name": {"$regex": "^J.hn$", "$options": "is"}}')
+    assertQuery('name:John*', '{"name": {"$regex": "^John", "$options": "s"}}')
+    assertQuery('name:*Dowe', '{"name": {"$regex": "^(.*?)Dowe$", "$options": "s"}}')
+    assertQuery('name:*John*', '{"name": {"$regex": "^(.*?)John", "$options": "s"}}')
+    assertQuery('name:"John Dowe*"', '{"name": {"$regex": "^John Dowe", "$options": "s"}}')
+    assertQuery('name:"*John Dowe"', '{"name": {"$regex": "^(.*?)John Dowe$", "$options": "s"}}')
+    assertQuery('name:"*John Dowe*"', '{"name": {"$regex": "^(.*?)John Dowe", "$options": "s"}}')
+    assertQuery('name:J?hn', '{"name": {"$regex": "^J.hn$", "$options": "s"}}')
   })
 
   it('escapes regex characters in prefix queries', () => {
-    assertQuery('email:john.doe@*', '{"email": {"$regex": "^john\\\\.doe@(.*?)$", "$options": "is"}}')
-    assertQuery('email:john+tag*', '{"email": {"$regex": "^john\\\\+tag(.*?)$", "$options": "is"}}')
+    assertQuery('email:john.doe@*', '{"email": {"$regex": "^john\\\\.doe@", "$options": "s"}}')
+    assertQuery('email:john+tag*', '{"email": {"$regex": "^john\\\\+tag", "$options": "s"}}')
     // a pattern of number characters also matches numbers by their text (2.0.0)
-    expect(luceneToFilter('version:1.2*', 'x')).toEqual(numberOrText('version', '^1\\.2(.*?)$'))
+    expect(luceneToFilter('version:1.2*', 'x')).toEqual(numberOrText('version', '^1\\.2'))
   })
 
   it('searches a quoted value as exact value', () => {
@@ -103,10 +103,10 @@ describe('Lucene query converter', () => {
 
   it('makes a quoted value with * a wildcard query, ? stays literal', () => {
     assertQuery('name:"Wie geht\'s?"', '{"name": {"$eq": "Wie geht\'s?"}}')
-    assertQuery('name:"Latasha *millan"', '{"name": {"$regex": "^Latasha (.*?)millan$", "$options": "is"}}')
-    assertQuery('name:"a.b *"', '{"name": {"$regex": "^a\\\\.b (.*?)$", "$options": "is"}}')
-    assertQuery('name:"Latasha*millan"', '{"name": {"$regex": "^Latasha(.*?)millan$", "$options": "is"}}')
-    assertQuery('-name:"Latasha*millan"', '{"name": {"$not": {"$regex": "^Latasha(.*?)millan$", "$options": "is"}}}')
+    assertQuery('name:"Latasha *millan"', '{"name": {"$regex": "^Latasha (.*?)millan$", "$options": "s"}}')
+    assertQuery('name:"a.b *"', '{"name": {"$regex": "^a\\\\.b ", "$options": "s"}}')
+    assertQuery('name:"Latasha*millan"', '{"name": {"$regex": "^Latasha(.*?)millan$", "$options": "s"}}')
+    assertQuery('-name:"Latasha*millan"', '{"name": {"$not": {"$regex": "^Latasha(.*?)millan$", "$options": "s"}}}')
   })
 
   it('keeps the offset of a date', () => {
@@ -250,14 +250,34 @@ describe('Lucene query converter', () => {
     withTimeZone('UTC', () => expect(convertTermValue(text)).toEqual(expected))
   })
 
+  it('makes wildcards case-sensitive by default and ignores the case on request (2.0.0)', () => {
+    // a prefix is ^ and the literal text, which MongoDB answers with index bounds
+    expect(luceneToFilter('name:Joh*', 'x')).toEqual({ name: { $regex: '^Joh', $options: 's' } })
+    expect(luceneToFilter('name:Joh*', 'x', { caseInsensitive: true })).toEqual({ name: { $regex: '^Joh', $options: 'is' } })
+    // a pattern that does not end with * keeps the end anchor
+    expect(luceneToFilter('name:J*n', 'x')).toEqual({ name: { $regex: '^J(.*?)n$', $options: 's' } })
+    expect(luceneToFilter('name:J?hn', 'x', { caseInsensitive: true })).toEqual({ name: { $regex: '^J.hn$', $options: 'is' } })
+    // a leading wildcard cannot use index bounds, the text is still matched as a whole
+    expect(luceneToFilter('name:*ohn', 'x')).toEqual({ name: { $regex: '^(.*?)ohn$', $options: 's' } })
+    expect(luceneToFilter('name:*oh*', 'x')).toEqual({ name: { $regex: '^(.*?)oh', $options: 's' } })
+    // escaped metacharacters stay literal, also at the end of a prefix
+    expect(luceneToFilter(String.raw`name:a\.b\(*`, 'x')).toEqual({ name: { $regex: String.raw`^a\.b\(`, $options: 's' } })
+    // a literal * is no character of a number: no number branch
+    expect(luceneToFilter(String.raw`name:100\**`, 'x')).toEqual({ name: { $regex: String.raw`^100\*`, $options: 's' } })
+    expect(luceneToFilter(String.raw`name:a\\*`, 'x')).toEqual({ name: { $regex: '^a\\\\', $options: 's' } })
+    // the number branch takes the same options
+    expect(luceneToFilter('n:1*', 'x', { caseInsensitive: true })).toEqual(numberOrText('n', '^1', 'is'))
+    expect(luceneToFilter('-name:Joh*', 'x', { caseInsensitive: true })).toEqual({ name: { $not: { $regex: '^Joh', $options: 'is' } } })
+  })
+
   it('matches numbers by their text for patterns of number characters', () => {
-    expect(luceneToFilter('n:1*', 'x')).toEqual(numberOrText('n', '^1(.*?)$'))
+    expect(luceneToFilter('n:1*', 'x')).toEqual(numberOrText('n', '^1'))
     expect(luceneToFilter('n:2?5', 'x')).toEqual(numberOrText('n', '^2.5$'))
     expect(luceneToFilter('n:*.5', 'x')).toEqual(numberOrText('n', '^(.*?)\\.5$'))
-    expect(luceneToFilter('-n:1*', 'x')).toEqual({ $nor: numberOrText('n', '^1(.*?)$').$or })
+    expect(luceneToFilter('-n:1*', 'x')).toEqual({ $nor: numberOrText('n', '^1').$or })
     // other characters: text only
-    expect(luceneToFilter('n:1a*', 'x')).toEqual({ n: { $regex: '^1a(.*?)$', $options: 'is' } })
-    expect(luceneToFilter(String.raw`n:\-*`, 'x')).toEqual({ n: { $regex: '^\\-(.*?)$', $options: 'is' } })
+    expect(luceneToFilter('n:1a*', 'x')).toEqual({ n: { $regex: '^1a', $options: 's' } })
+    expect(luceneToFilter(String.raw`n:\-*`, 'x')).toEqual({ n: { $regex: '^\\-', $options: 's' } })
   })
 
   it('searches a converted value also as text with searchWithValueAndString', () => {

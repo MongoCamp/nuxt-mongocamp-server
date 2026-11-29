@@ -79,6 +79,10 @@ export interface CountDocumentsRequest {
      * Filter Query like on the list of documents, by default all documents are counted
      */
     filter?: string;
+    /**
+     * true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
+     */
+    filterCaseInsensitive?: boolean;
 }
 
 export interface DeleteManyRequest {
@@ -98,6 +102,10 @@ export interface DeleteManyRequest {
      * Filter Query like on the list of documents, as an alternative to the filter of the request body. Use only one of both.
      */
     filter?: string;
+    /**
+     * true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
+     */
+    filterCaseInsensitive?: boolean;
 }
 
 export interface ExportDocumentsRequest {
@@ -129,6 +137,10 @@ export interface ExportDocumentsRequest {
      * relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before.
      */
     extendedJson?: string;
+    /**
+     * true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
+     */
+    filterCaseInsensitive?: boolean;
 }
 
 export interface FindRequest {
@@ -251,6 +263,10 @@ export interface ListDocumentsRequest {
      * relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before.
      */
     extendedJson?: string;
+    /**
+     * true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
+     */
+    filterCaseInsensitive?: boolean;
 }
 
 export interface SearchDocumentsRequest {
@@ -282,6 +298,10 @@ export interface SearchDocumentsRequest {
      * relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before.
      */
     extendedJson?: string;
+    /**
+     * true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
+     */
+    filterCaseInsensitive?: boolean;
 }
 
 export interface UpdateRequest {
@@ -331,6 +351,10 @@ export interface UpdateManyRequest {
      * Filter Query like on the list of documents, as an alternative to the filter of the request body. Use only one of both.
      */
     filter?: string;
+    /**
+     * true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
+     */
+    filterCaseInsensitive?: boolean;
 }
 
 /**
@@ -425,6 +449,10 @@ export class DocumentApi extends runtime.BaseAPI {
             queryParameters['filter'] = requestParameters['filter'];
         }
 
+        if (requestParameters['filterCaseInsensitive'] != null) {
+            queryParameters['filterCaseInsensitive'] = requestParameters['filterCaseInsensitive'];
+        }
+
         const headerParameters: runtime.HTTPHeaders = {};
 
         if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
@@ -500,6 +528,10 @@ export class DocumentApi extends runtime.BaseAPI {
 
         if (requestParameters['filter'] != null) {
             queryParameters['filter'] = requestParameters['filter'];
+        }
+
+        if (requestParameters['filterCaseInsensitive'] != null) {
+            queryParameters['filterCaseInsensitive'] = requestParameters['filterCaseInsensitive'];
         }
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -589,6 +621,10 @@ export class DocumentApi extends runtime.BaseAPI {
 
         if (requestParameters['extendedJson'] != null) {
             queryParameters['extendedJson'] = requestParameters['extendedJson'];
+        }
+
+        if (requestParameters['filterCaseInsensitive'] != null) {
+            queryParameters['filterCaseInsensitive'] = requestParameters['filterCaseInsensitive'];
         }
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -1068,6 +1104,10 @@ export class DocumentApi extends runtime.BaseAPI {
             queryParameters['extendedJson'] = requestParameters['extendedJson'];
         }
 
+        if (requestParameters['filterCaseInsensitive'] != null) {
+            queryParameters['filterCaseInsensitive'] = requestParameters['filterCaseInsensitive'];
+        }
+
         const headerParameters: runtime.HTTPHeaders = {};
 
         if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
@@ -1155,6 +1195,10 @@ export class DocumentApi extends runtime.BaseAPI {
 
         if (requestParameters['extendedJson'] != null) {
             queryParameters['extendedJson'] = requestParameters['extendedJson'];
+        }
+
+        if (requestParameters['filterCaseInsensitive'] != null) {
+            queryParameters['filterCaseInsensitive'] = requestParameters['filterCaseInsensitive'];
         }
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -1395,6 +1439,10 @@ export class DocumentApi extends runtime.BaseAPI {
 
         if (requestParameters['filter'] != null) {
             queryParameters['filter'] = requestParameters['filter'];
+        }
+
+        if (requestParameters['filterCaseInsensitive'] != null) {
+            queryParameters['filterCaseInsensitive'] = requestParameters['filterCaseInsensitive'];
         }
 
         const headerParameters: runtime.HTTPHeaders = {};

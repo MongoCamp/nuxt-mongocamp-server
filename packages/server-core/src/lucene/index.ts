@@ -26,7 +26,7 @@ export function luceneToFilter(input: string, defaultField: string, options: Con
  * empty filter without one or for a blank one. A filter that cannot be parsed or converted is a decode failure of the parameter (400, code 4001) with
  * the first line of the reason as additional info. The `_id` and wrapper conversion (`convertFields`) is applied by the routes.
  */
-export function filterParameter(input: string | null | undefined, parameter = 'filter'): Record<string, unknown> {
+export function filterParameter(input: string | null | undefined, options: ConvertOptions = {}, parameter = 'filter'): Record<string, unknown> {
   // an empty or blank filter is no filter (2.0.0; the driver could not parse it: 400)
   if (input === null || input === undefined || input.trim() === '') {
     return {}
@@ -34,7 +34,7 @@ export function filterParameter(input: string | null | undefined, parameter = 'f
   let query: LuceneQuery
   try {
     query = parseLuceneQuery(input, FilterDefaultField)
-    return luceneQueryToFilter(query)
+    return luceneQueryToFilter(query, options)
   }
   catch (error) {
     const message = error instanceof LuceneQueryError || error instanceof Error ? error.message : ''
@@ -47,12 +47,12 @@ export function filterParameter(input: string | null | undefined, parameter = 'f
  * A Lucene filter in a request body (search, copy): blank is no filter, a filter that cannot be parsed is 400 / 4001 "Invalid value for:
  * filter" with the reason, the same answer as for the query parameter.
  */
-export function bodyFilter(input: string | null | undefined): Record<string, unknown> {
+export function bodyFilter(input: string | null | undefined, options: ConvertOptions = {}): Record<string, unknown> {
   if (input === null || input === undefined || input.trim() === '') {
     return {}
   }
   try {
-    return filterParameter(input)
+    return filterParameter(input, options)
   }
   catch (error) {
     throw new MongocampError('Invalid value for: filter', 400, 4001, error instanceof MongocampError ? error.additionalInfo : '')

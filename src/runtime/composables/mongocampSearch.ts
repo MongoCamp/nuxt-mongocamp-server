@@ -19,8 +19,9 @@ export function useMongocampSearch() {
     return <FindRequest>{ collectionName: collection, mongoFindRequest: searchParameter, rowsPerPage: rows, page: actualPage } as FindRequest
   }
 
-  function find(collectionName: string, filter: string | undefined, page = 1, sort: string[] | undefined = undefined, projection: string[] | undefined = undefined, rowsPerPage: number = config.public.mongocamp?.paginationSize) {
-    return documentApi.listDocuments({ collectionName, filter, sort, projection, page, rowsPerPage })
+  /** `filterCaseInsensitive`: wildcards of the filter ignore the case (server 2.0.0 matches them case-sensitively by default). */
+  function find(collectionName: string, filter: string | undefined, page = 1, sort: string[] | undefined = undefined, projection: string[] | undefined = undefined, rowsPerPage: number = config.public.mongocamp?.paginationSize, filterCaseInsensitive?: boolean) {
+    return documentApi.listDocuments({ collectionName, filter, sort, projection, page, rowsPerPage, filterCaseInsensitive })
   }
 
   function findAll(collectionName: string, page = 1, sort: string[] | undefined = undefined, projection: string[] | undefined = undefined, rowsPerPage: number = config.public.mongocamp?.paginationSize) {
@@ -40,6 +41,8 @@ export interface PaginatedFindOptions {
   sort?: string[]
   projection?: string[]
   rowsPerPage?: number
+  /** Wildcards of the filter ignore the case (server 2.0.0 matches them case-sensitively by default). */
+  filterCaseInsensitive?: boolean
 }
 
 export function usePaginatedFind(collectionName: string, options: PaginatedFindOptions = {}) {
@@ -56,7 +59,7 @@ export function usePaginatedFind(collectionName: string, options: PaginatedFindO
     pending.value = true
     error.value = null
     try {
-      documents.value = await find(collectionName, options.filter, page.value, options.sort, options.projection, rowsPerPage.value)
+      documents.value = await find(collectionName, options.filter, page.value, options.sort, options.projection, rowsPerPage.value, options.filterCaseInsensitive)
     }
     catch (e) {
       error.value = e

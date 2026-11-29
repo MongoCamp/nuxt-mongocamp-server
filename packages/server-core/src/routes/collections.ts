@@ -24,7 +24,7 @@ import { ErrorCodes } from '../http/error-codes'
 import { MongocampError } from '../http/errors'
 import { asObject, optionalBoolean, optionalString, requiredString } from '../http/validate'
 import { bodyFilter } from '../lucene'
-import { booleanQuery, intQuery, pathParam, queryParams } from './params'
+import { booleanQuery, filterOptions, intQuery, pathParam, queryParams } from './params'
 
 /**
  * `CollectionRoutes.scala`: the collections of the default database (`name`) and of other databases (`database:name`) with the read,
@@ -221,7 +221,7 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
     if (!(await existsIn(source))) {
       throw new MongocampError(`the collection ${fullName(source)} does not exist`, 404, ErrorCodes.invalidCollectionName)
     }
-    const filter = bodyFilter(request.filter)
+    const filter = bodyFilter(request.filter, filterOptions(queryParams(event)))
     const targetExists = await checkTarget(user, target, request.dropTarget)
     const result = await copyCollection(database, source, target, filter, request.withIndexes, targetExists, systemPrefix())
     context.events.publish('collection:copy', { user: user.user, collectionName: fullName(source), newCollectionName: fullName(target) })

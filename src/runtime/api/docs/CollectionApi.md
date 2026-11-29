@@ -26,7 +26,7 @@ All URIs are relative to *http://localhost*
 
 ## aggregate
 
-> Array&lt;{ [key: string]: any | null; }&gt; aggregate(collectionName, mongoAggregateRequest, rowsPerPage, page, count, filter, extendedJson)
+> Array&lt;{ [key: string]: any | null; }&gt; aggregate(collectionName, mongoAggregateRequest, rowsPerPage, page, count, filter, extendedJson, filterCaseInsensitive)
 
 Aggregate in Collection
 
@@ -69,6 +69,8 @@ async function example() {
     filter: filter_example,
     // string | relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({\"$oid\": ...}, {\"$date\": ...}, {\"$numberDecimal\": ...}, canonical also {\"$numberInt\": ...}, {\"$numberLong\": ...} and {\"$numberDouble\": ...}). Without the parameter the documents are returned as before. (optional)
     extendedJson: extendedJson_example,
+    // boolean | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* (optional)
+    filterCaseInsensitive: false,
   } satisfies AggregateRequest;
 
   try {
@@ -95,6 +97,7 @@ example().catch(console.error);
 | **count** | `exact`, `none` | How the result is counted: exact (default) or none (no count headers, no count query) | [Optional] [Defaults to `&#39;exact&#39;`] [Enum: exact, none] |
 | **filter** | `string` | Filter Query like on the list of documents, applied as the first stage of the pipeline. Not possible for a pipeline that starts with $geoNear, $search or $vectorSearch. | [Optional] [Defaults to `undefined`] |
 | **extendedJson** | `string` | relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({\&quot;$oid\&quot;: ...}, {\&quot;$date\&quot;: ...}, {\&quot;$numberDecimal\&quot;: ...}, canonical also {\&quot;$numberInt\&quot;: ...}, {\&quot;$numberLong\&quot;: ...} and {\&quot;$numberDouble\&quot;: ...}). Without the parameter the documents are returned as before. | [Optional] [Defaults to `undefined`] |
+| **filterCaseInsensitive** | `boolean` | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* | [Optional] [Defaults to `false`] |
 
 ### Return type
 
@@ -199,7 +202,7 @@ example().catch(console.error);
 
 ## copyCollection
 
-> CopyResponse copyCollection(collectionName, copyRequest)
+> CopyResponse copyCollection(collectionName, copyRequest, filterCaseInsensitive)
 
 Copy Collection
 
@@ -232,6 +235,8 @@ async function example() {
     collectionName: collectionName_example,
     // CopyRequest
     copyRequest: {"target":"copyOfCollection","filter":"type:company","withIndexes":true,"dropTarget":false},
+    // boolean | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* (optional)
+    filterCaseInsensitive: false,
   } satisfies CopyCollectionRequest;
 
   try {
@@ -253,6 +258,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **copyRequest** | [CopyRequest](CopyRequest.md) |  | |
+| **filterCaseInsensitive** | `boolean` | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* | [Optional] [Defaults to `false`] |
 
 ### Return type
 
