@@ -3048,6 +3048,13 @@ paths:
         are refused with 403.
       operationId: aggregate
       parameters:
+      - name: withDeleted
+        in: query
+        description: 'Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.'
+        required: false
+        schema:
+          default: false
+          type: boolean
       - name: collectionName
         in: path
         description: The name of your MongoDb Collection
@@ -3201,6 +3208,13 @@ paths:
       description: Distinct for Field in a given Collection
       operationId: distinct
       parameters:
+      - name: withDeleted
+        in: query
+        description: 'Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.'
+        required: false
+        schema:
+          default: false
+          type: boolean
       - name: collectionName
         in: path
         description: The name of your MongoDb Collection
@@ -3843,6 +3857,13 @@ paths:
       description: Get Documents paginated from given Collection
       operationId: listDocuments
       parameters:
+      - name: withDeleted
+        in: query
+        description: 'Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.'
+        required: false
+        schema:
+          default: false
+          type: boolean
       - name: collectionName
         in: path
         description: The name of your MongoDb Collection
@@ -4089,6 +4110,13 @@ paths:
         Length
       operationId: find
       parameters:
+      - name: withDeleted
+        in: query
+        description: 'Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.'
+        required: false
+        schema:
+          default: false
+          type: boolean
       - name: collectionName
         in: path
         description: The name of your MongoDb Collection
@@ -4248,6 +4276,13 @@ paths:
         without loading them
       operationId: countDocuments
       parameters:
+      - name: withDeleted
+        in: query
+        description: 'Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.'
+        required: false
+        schema:
+          default: false
+          type: boolean
       - name: collectionName
         in: path
         description: The name of your MongoDb Collection
@@ -4315,6 +4350,13 @@ paths:
         without loading them
       operationId: countDocumentsByBody
       parameters:
+      - name: withDeleted
+        in: query
+        description: 'Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.'
+        required: false
+        schema:
+          default: false
+          type: boolean
       - name: collectionName
         in: path
         description: The name of your MongoDb Collection
@@ -4387,6 +4429,13 @@ paths:
         headers are the same.'
       operationId: searchDocuments
       parameters:
+      - name: withDeleted
+        in: query
+        description: 'Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.'
+        required: false
+        schema:
+          default: false
+          type: boolean
       - name: collectionName
         in: path
         description: The name of your MongoDb Collection
@@ -4560,6 +4609,13 @@ paths:
         for an end marker. POST takes the filter in the body (no URL limit).'
       operationId: exportDocuments
       parameters:
+      - name: withDeleted
+        in: query
+        description: 'Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.'
+        required: false
+        schema:
+          default: false
+          type: boolean
       - name: collectionName
         in: path
         description: The name of your MongoDb Collection
@@ -4701,6 +4757,13 @@ paths:
         for an end marker. POST takes the filter in the body (no URL limit).'
       operationId: exportDocumentsByBody
       parameters:
+      - name: withDeleted
+        in: query
+        description: 'Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.'
+        required: false
+        schema:
+          default: false
+          type: boolean
       - name: collectionName
         in: path
         description: The name of your MongoDb Collection
@@ -5140,6 +5203,13 @@ paths:
       description: Get one Document from given Collection
       operationId: getDocument
       parameters:
+      - name: withDeleted
+        in: query
+        description: 'Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.'
+        required: false
+        schema:
+          default: false
+          type: boolean
       - name: collectionName
         in: path
         description: The name of your MongoDb Collection
@@ -5353,6 +5423,69 @@ paths:
             schema:
               $ref: '#/components/schemas/Map_Any'
         required: true
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateResponse'
+        '400':
+          description: 'Invalid value for: body'
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
+  /mongodb/collections/{collectionName}/documents/{documentId}/restore:
+    post:
+      tags:
+      - Document
+      summary: Restore a soft-deleted Document
+      description: 'Removes the deleted mark of a document of a collection declared with softDelete (2.4.0). 404 for a collection without soft delete and for a document that is missing or not deleted.'
+      operationId: restoreDocument
+      parameters:
+      - name: collectionName
+        in: path
+        description: The name of your MongoDb Collection
+        required: true
+        schema:
+          type: string
+      - name: documentId
+        in: path
+        description: DocumentId to restore
+        required: true
+        schema:
+          type: string
       responses:
         '200':
           description: ''

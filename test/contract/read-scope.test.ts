@@ -38,6 +38,7 @@ const scopedWrites = new Set([
   'PATCH /mongodb/collections/:collectionName/documents/:documentId/partial',
   'PATCH /mongodb/collections/:collectionName/documents/many/update',
   'DELETE /mongodb/collections/:collectionName/documents/many/delete',
+  'POST /mongodb/collections/:collectionName/documents/:documentId/restore',
 ])
 /** Routes that do not read documents (inserts, indexes, options) or act on the whole collection with the administrate grant. */
 const notScoped = new Set([

@@ -45,13 +45,14 @@ export interface WriteInterceptorPayloads {
   /**
    * Every read of documents (2.4.0) and the target of every update, replace and delete: a hook narrows what the request may see by pushing
    * conditions to `scopes` (`event.scopes.push({ tenant: 'a' })`); they are combined with the filter of the client by `$and`, so no client
-   * filter widens them. `filter` is the filter of the client (to look at, changing it has no effect).
+   * filter widens them. `filter` is the filter of the client (to look at, changing it has no effect). `withDeleted`: an administrator asked
+   * for soft-deleted documents too (`withDeleted=true`).
    */
-  'document:beforeRead': InterceptorBase & { filter: Document, operation: ReadOperation, scopes: Document[] }
+  'document:beforeRead': InterceptorBase & { filter: Document, operation: ReadOperation, scopes: Document[], withDeleted: boolean }
 }
 
 /** The kind of request a `document:beforeRead` scopes; `write` for the target of an update, replace or delete. */
-export type ReadOperation = 'list' | 'search' | 'count' | 'get' | 'export' | 'distinct' | 'aggregate' | 'schema' | 'write'
+export type ReadOperation = 'list' | 'search' | 'count' | 'get' | 'export' | 'distinct' | 'aggregate' | 'schema' | 'write' | 'restore'
 
 export type InterceptorName = keyof WriteInterceptorPayloads
 export type WriteInterceptor<N extends InterceptorName> = (payload: WriteInterceptorPayloads[N]) => void | Promise<void>

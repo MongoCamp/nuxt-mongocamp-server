@@ -1152,6 +1152,26 @@ export interface paths {
         patch: operations["updateDocumentPartial"];
         trace?: never;
     };
+    "/mongodb/collections/{collectionName}/documents/{documentId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a soft-deleted Document
+         * @description Removes the deleted mark of a document of a collection declared with softDelete (2.4.0). 404 for a collection without soft delete and for a document that is missing or not deleted.
+         */
+        post: operations["restoreDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mongodb/collections/{collectionName}/index": {
         parameters: {
             query?: never;
@@ -4729,6 +4749,8 @@ export interface operations {
     aggregate: {
         parameters: {
             query?: {
+                /** @description Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. */
+                withDeleted?: boolean;
                 /**
                  * @description Count elements per page
                  * @example 100
@@ -4832,6 +4854,8 @@ export interface operations {
     distinct: {
         parameters: {
             query?: {
+                /** @description Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. */
+                withDeleted?: boolean;
                 /**
                  * @description Count elements per page
                  * @example 100
@@ -5386,6 +5410,8 @@ export interface operations {
     listDocuments: {
         parameters: {
             query?: {
+                /** @description Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. */
+                withDeleted?: boolean;
                 /** @description MongoDB filter query, all documents by default */
                 filter?: string;
                 /**
@@ -5570,6 +5596,8 @@ export interface operations {
     find: {
         parameters: {
             query?: {
+                /** @description Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. */
+                withDeleted?: boolean;
                 /**
                  * @description Count elements per page
                  * @example 100
@@ -5688,6 +5716,8 @@ export interface operations {
     countDocuments: {
         parameters: {
             query?: {
+                /** @description Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. */
+                withDeleted?: boolean;
                 /** @description Filter Query like on the list of documents, by default all documents are counted */
                 filter?: string;
                 /**
@@ -5741,6 +5771,8 @@ export interface operations {
     countDocumentsByBody: {
         parameters: {
             query?: {
+                /** @description Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. */
+                withDeleted?: boolean;
                 /**
                  * @description true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
                  * @example false
@@ -5801,6 +5833,8 @@ export interface operations {
     searchDocuments: {
         parameters: {
             query?: {
+                /** @description Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. */
+                withDeleted?: boolean;
                 /**
                  * @description Count elements per page
                  * @example 100
@@ -5921,6 +5955,8 @@ export interface operations {
     exportDocuments: {
         parameters: {
             query?: {
+                /** @description Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. */
+                withDeleted?: boolean;
                 /** @description ndjson (one JSON document per line), json (one array) or csv */
                 format?: string;
                 /** @description Filter Query like on the list of documents, by default all documents are exported */
@@ -5999,6 +6035,8 @@ export interface operations {
     exportDocumentsByBody: {
         parameters: {
             query?: {
+                /** @description Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. */
+                withDeleted?: boolean;
                 /** @description ndjson (one JSON document per line), json (one array) or csv */
                 format?: string;
                 /** @description relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types). The default of a csv export is plain. */
@@ -6340,6 +6378,8 @@ export interface operations {
     getDocument: {
         parameters: {
             query?: {
+                /** @description Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. */
+                withDeleted?: boolean;
                 /** @description relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types). */
                 extendedJson?: "relaxed" | "canonical" | "plain";
             };
@@ -6511,6 +6551,62 @@ export interface operations {
                 "application/json": components["schemas"]["Map_Any"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateResponse"];
+                };
+            };
+            /** @description Invalid value for: body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    restoreDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The name of your MongoDb Collection */
+                collectionName: string;
+                /** @description DocumentId to restore */
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

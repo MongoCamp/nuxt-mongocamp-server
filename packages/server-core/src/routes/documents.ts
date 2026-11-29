@@ -6,6 +6,7 @@ import { convertFields, convertIdValue, convertToOperationMap, isPlainObject, pa
 import type { ExtendedJsonMode } from '../bson/response'
 import { DefaultExtendedJsonMode, documentToJson, idToString, parseExtendedJsonMode } from '../bson/response'
 import { collectionOf, databaseOf, parseCollectionName } from '../collections/names'
+import { restoreUpdate } from '../collections/soft-delete'
 import { columnNames } from '../collections/schema'
 import { ConfigKeys } from '../config/definitions'
 import type { Schemas } from '../api-types'
@@ -16,7 +17,8 @@ import { ColumnSample, exportCursor, exportFileName, exportStream, parseExportFo
 import { importStream } from '../documents/import'
 import type { Page } from '../documents/query'
 import { paginatedFind, projectionFromList, readOptions, sortFromList } from '../documents/query'
-import { readScope, readScopeParts } from '../documents/scope'
+import type { ScopeOptions } from '../documents/scope'
+import { readScope, readScopeParts, withDeletedOf } from '../documents/scope'
 import { referencesSecret, secretFieldsOf, withoutSecrets } from '../documents/secrets'
 import { readDocumentBody, readJson } from '../http/body'
 import { removeInternalNames } from '../http/database-errors'
@@ -137,7 +139,7 @@ function writeErrorsOf(error: MongoBulkWriteError): WriteErrorLike[] {
 export function registerDocumentRoutes(app: H3, context: MongocampContext): void {
   const { auth, database, events, config, interceptors } = context
   /** The filter of a request with the scopes of the `document:beforeRead` hooks (soft delete, owner, ...); unchanged without hooks. */
-  const scope = (user: AuthorizedUser, collection: string, filter: Document, operation: ReadOperation) => readScope(context, user, collection, filter, operation)
+  const scope = (user: AuthorizedUser, collection: string, filter: Document, operation: ReadOperation, options: ScopeOptions = {}) => readScope(context, user, collection, filter, operation, options)
 
   /**
    * Runs the before-hooks of a write (after auth and body decoding, before the old values are read and the write is done) and answers the
@@ -202,7 +204,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
     const request = {
-      filter: await scope(user, collection, convertFields(filterParameter(params.get('filter'), filterOptions(params, config))), 'list'),
+      filter: await scope(user, collection, convertFields(filterParameter(params.get('filter'), filterOptions(params, config))), 'list', withDeletedOf(params, user, collection)),
       sort: sortFromList(params.getAll('sort')),
       projection: projectionFromList(params.getAll('projection')),
     }
@@ -213,7 +215,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
-    const filter = await scope(user, collection, convertFields(filterParameter(params.get('filter'), filterOptions(params, config))), 'count')
+    const filter = await scope(user, collection, convertFields(filterParameter(params.get('filter'), filterOptions(params, config))), 'count', withDeletedOf(params, user, collection))
     return jsonResponse({ count: await collectionOf(database, collection).countDocuments(filter) } satisfies Schemas['CountResponse'])
   })
 
@@ -222,7 +224,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
     const body = asObject(await readJson(event))
-    const filter = await scope(user, collection, convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params, config))), 'count')
+    const filter = await scope(user, collection, convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params, config))), 'count', withDeletedOf(params, user, collection))
     return jsonResponse({ count: await collectionOf(database, collection).countDocuments(filter) } satisfies Schemas['CountResponse'])
   })
 
@@ -233,7 +235,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const mode = extendedJsonMode(params)
     const body = asObject(await readJson(event))
     const request = {
-      filter: await scope(user, collection, convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params, config))), 'search'),
+      filter: await scope(user, collection, convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params, config))), 'search', withDeletedOf(params, user, collection)),
       sort: sortFromList(stringListField(body, 'sort')),
       projection: projectionFromList(stringListField(body, 'projection')),
     }
@@ -247,7 +249,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const mode = extendedJsonMode(params)
     const body = asObject(await readJson(event))
     const request = {
-      filter: await scope(user, collection, convertFields(mapField(body, 'filter', true)), 'search'),
+      filter: await scope(user, collection, convertFields(mapField(body, 'filter', true)), 'search', withDeletedOf(params, user, collection)),
       sort: mapField(body, 'sort', true),
       projection: mapField(body, 'projection', true),
     }
@@ -268,9 +270,10 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
   app.get(`${base}/:documentId`, async (event) => {
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'read')
-    const mode = extendedJsonMode(queryParams(event))
+    const params = queryParams(event)
+    const mode = extendedJsonMode(params)
     // not by the ObjectId only: a document can have any value as id
-    const filter = await scope(user, collection, pathIdFilter(pathParam(event, 'documentId')), 'get')
+    const filter = await scope(user, collection, pathIdFilter(pathParam(event, 'documentId')), 'get', withDeletedOf(params, user, collection))
     const document = await collectionOf(database, collection).findOne(filter, readOptions)
     if (!document) {
       throw MongocampError.notFound('could not find document')
@@ -326,7 +329,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     if (request.limit !== undefined && request.limit <= 0) {
       throw MongocampError.badRequest('limit has to be greater than 0')
     }
-    const scoped = await readScopeParts(context, user, collection, convertFields(request.filter), 'export')
+    const scoped = await readScopeParts(context, user, collection, convertFields(request.filter), 'export', withDeletedOf(params, user, collection))
     const query = {
       filter: scoped.filter,
       sort: sortFromList(request.sort),
@@ -460,5 +463,25 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const old = await oldValues('document:delete', collection, filter)
     const result = await deleteOrInstead(collection, filter, true, instead)
     return deleted(user, collection, { wasAcknowledged: result.acknowledged, deletedCount: result.count }, old, instead !== undefined)
+  })
+
+  // 2.4.0: a soft-deleted document back (collections declared with softDelete)
+  app.post(`${base}/:documentId/restore`, async (event) => {
+    const collection = collectionParam(event)
+    const user = await auth.requireCollection(event.req, collection, 'write')
+    const declared = context.collections.resolve(context, collection)
+    if (declared?.behaviours.softDelete === undefined) {
+      throw MongocampError.notFound(`the collection ${collection} has no soft delete (declare it with softDelete: true)`)
+    }
+    const id = pathParam(event, 'documentId')
+    const filter = await scope(user, collection, pathIdFilter(id), 'restore')
+    const old = events.has('document:restore') ? await collectionOf(database, collection).find(filter).limit(1).toArray() : []
+    const result = await collectionOf(database, collection).updateOne(filter, restoreUpdate(declared.behaviours, { now: new Date(), userId: user.user.userId }))
+    if (result.matchedCount === 0) {
+      throw MongocampError.notFound('could not find a deleted document with this id')
+    }
+    const response = updateResponse(result, id)
+    events.publish('document:restore', { user: user.user, collectionName: collection, updateResponse: response, oldValues: old })
+    return jsonResponse(response)
   })
 }

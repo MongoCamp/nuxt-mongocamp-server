@@ -64,6 +64,8 @@ export interface MongocampEvents {
   'document:update': ByUser<{ collectionName: string, updateResponse: Schemas['UpdateResponse'], oldValues: Document[] }>
   /** `softDeleted` (2.4.0): a before-hook turned the delete into an update (`instead`), the documents are still stored. */
   'document:delete': ByUser<{ collectionName: string, deleteResponse: Schemas['DeleteResponse'], oldValues: Document[], softDeleted?: boolean }>
+  /** A soft-deleted document was restored (2.4.0); `oldValues` as for updates. */
+  'document:restore': ByUser<{ collectionName: string, updateResponse: Schemas['UpdateResponse'], oldValues: Document[] }>
 
   'bucket:drop': ByUser<{ bucketName: string }>
   'bucket:clear': ByUser<{ bucketName: string }>

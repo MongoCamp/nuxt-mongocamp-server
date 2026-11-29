@@ -9,7 +9,7 @@ import type { MongocampContext } from '../context'
 import type { PipelineStage } from '../documents/pipeline-guard'
 import { checkMatchBefore, checkPipeline, toBsonPipeline } from '../documents/pipeline-guard'
 import { paginatedAggregation } from '../documents/query'
-import { readScope } from '../documents/scope'
+import { readScope, withDeletedOf } from '../documents/scope'
 import { secretFieldsOf, withoutSecrets } from '../documents/secrets'
 import { readJson } from '../http/body'
 import { ErrorCodes } from '../http/error-codes'
@@ -69,7 +69,7 @@ export function registerAggregationRoutes(app: H3, context: MongocampContext): v
       prefix.unshift({ $unset: [...secrets] })
     }
     // the documents the request may read (2.4.0, `document:beforeRead`): first, before every stage of the client
-    const scoped = await readScope(context, user, collection, {}, 'aggregate')
+    const scoped = await readScope(context, user, collection, {}, 'aggregate', withDeletedOf(params, user, collection))
     if (Object.keys(scoped).length > 0) {
       prefix.unshift({ $match: scoped })
     }
@@ -86,7 +86,7 @@ export function registerAggregationRoutes(app: H3, context: MongocampContext): v
       throw MongocampError.badRequest(`the field ${fieldName} of the users collection cannot be read`)
     }
     const field = `$${fieldName}`
-    const scoped = await readScope(context, user, collection, {}, 'distinct')
+    const scoped = await readScope(context, user, collection, {}, 'distinct', withDeletedOf(queryParams(event), user, collection))
     const pipeline: Document[] = [...(Object.keys(scoped).length > 0 ? [{ $match: scoped }] : []), { $group: { _id: field, field: { $first: field } } }]
     const params = queryParams(event)
     const { documents, info } = await paginatedAggregation(collectionOf(database, collection), pipeline, true, readPaging(params), readCountMode(params))

@@ -27,7 +27,7 @@ All URIs are relative to *http://localhost*
 
 ## aggregate
 
-> Array&lt;{ [key: string]: any | null; }&gt; aggregate(collectionName, mongoAggregateRequest, rowsPerPage, page, count, filter, extendedJson, filterCaseInsensitive)
+> Array&lt;{ [key: string]: any | null; }&gt; aggregate(collectionName, mongoAggregateRequest, withDeleted, rowsPerPage, page, count, filter, extendedJson, filterCaseInsensitive)
 
 Aggregate in Collection
 
@@ -60,6 +60,8 @@ async function example() {
     collectionName: collectionName_example,
     // MongoAggregateRequest
     mongoAggregateRequest: ...,
+    // boolean | Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. (optional)
+    withDeleted: true,
     // number | Count elements per page (optional)
     rowsPerPage: 100,
     // number | Requested page of the ResultSets (optional)
@@ -93,6 +95,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **mongoAggregateRequest** | [MongoAggregateRequest](MongoAggregateRequest.md) |  | |
+| **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
 | **page** | `number` | Requested page of the ResultSets | [Optional] [Defaults to `undefined`] |
 | **count** | `exact`, `none` | How the result is counted: exact (default) or none (no count headers, no count query) | [Optional] [Defaults to `&#39;exact&#39;`] [Enum: exact, none] |
@@ -445,7 +448,7 @@ example().catch(console.error);
 
 ## distinct
 
-> Array&lt;any&gt; distinct(collectionName, field, rowsPerPage, page, count, extendedJson)
+> Array&lt;any&gt; distinct(collectionName, field, withDeleted, rowsPerPage, page, count, extendedJson)
 
 Distinct in Collection
 
@@ -478,6 +481,8 @@ async function example() {
     collectionName: collectionName_example,
     // string | The field for your distinct Request.
     field: field_example,
+    // boolean | Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. (optional)
+    withDeleted: true,
     // number | Count elements per page (optional)
     rowsPerPage: 100,
     // number | Requested page of the ResultSets (optional)
@@ -507,6 +512,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **field** | `string` | The field for your distinct Request. | [Defaults to `undefined`] |
+| **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
 | **page** | `number` | Requested page of the ResultSets | [Optional] [Defaults to `undefined`] |
 | **count** | `exact`, `none` | How the result is counted: exact (default) or none (no count headers, no count query) | [Optional] [Defaults to `&#39;exact&#39;`] [Enum: exact, none] |

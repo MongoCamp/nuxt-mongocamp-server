@@ -99,6 +99,10 @@ export interface AggregateRequest {
      */
     mongoAggregateRequest: MongoAggregateRequest;
     /**
+     * Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.
+     */
+    withDeleted?: boolean;
+    /**
      * Count elements per page
      */
     rowsPerPage?: number;
@@ -173,6 +177,10 @@ export interface DistinctRequest {
      * The field for your distinct Request.
      */
     field: string;
+    /**
+     * Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.
+     */
+    withDeleted?: boolean;
     /**
      * Count elements per page
      */
@@ -348,6 +356,10 @@ export class CollectionApi extends runtime.BaseAPI {
         }
 
         const queryParameters: any = {};
+
+        if (requestParameters['withDeleted'] != null) {
+            queryParameters['withDeleted'] = requestParameters['withDeleted'];
+        }
 
         if (requestParameters['rowsPerPage'] != null) {
             queryParameters['rowsPerPage'] = requestParameters['rowsPerPage'];
@@ -709,6 +721,10 @@ export class CollectionApi extends runtime.BaseAPI {
         }
 
         const queryParameters: any = {};
+
+        if (requestParameters['withDeleted'] != null) {
+            queryParameters['withDeleted'] = requestParameters['withDeleted'];
+        }
 
         if (requestParameters['rowsPerPage'] != null) {
             queryParameters['rowsPerPage'] = requestParameters['rowsPerPage'];

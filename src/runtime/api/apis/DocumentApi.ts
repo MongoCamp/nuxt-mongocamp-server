@@ -86,6 +86,10 @@ export interface CountDocumentsRequest {
      */
     collectionName: string;
     /**
+     * Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.
+     */
+    withDeleted?: boolean;
+    /**
      * Filter Query like on the list of documents, by default all documents are counted
      */
     filter?: string;
@@ -104,6 +108,10 @@ export interface CountDocumentsByBodyRequest {
      * 
      */
     countRequest: CountRequest;
+    /**
+     * Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.
+     */
+    withDeleted?: boolean;
     /**
      * true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
      */
@@ -138,6 +146,10 @@ export interface ExportDocumentsRequest {
      * The name of your MongoDb Collection
      */
     collectionName: string;
+    /**
+     * Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.
+     */
+    withDeleted?: boolean;
     /**
      * ndjson (one JSON document per line), json (one array) or csv
      */
@@ -182,6 +194,10 @@ export interface ExportDocumentsByBodyRequest {
      */
     exportRequest: ExportRequest;
     /**
+     * Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.
+     */
+    withDeleted?: boolean;
+    /**
      * ndjson (one JSON document per line), json (one array) or csv
      */
     format?: string;
@@ -208,6 +224,10 @@ export interface FindRequest {
      * 
      */
     mongoFindRequest: MongoFindRequest;
+    /**
+     * Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.
+     */
+    withDeleted?: boolean;
     /**
      * Count elements per page
      */
@@ -239,6 +259,10 @@ export interface GetDocumentRequest {
      * DocumentId to read
      */
     documentId: string;
+    /**
+     * Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.
+     */
+    withDeleted?: boolean;
     /**
      * relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types).
      */
@@ -288,6 +312,10 @@ export interface ListDocumentsRequest {
      */
     collectionName: string;
     /**
+     * Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.
+     */
+    withDeleted?: boolean;
+    /**
      * MongoDB filter query, all documents by default
      */
     filter?: string;
@@ -325,6 +353,17 @@ export interface ListDocumentsRequest {
     filterCaseInsensitive?: boolean;
 }
 
+export interface RestoreDocumentRequest {
+    /**
+     * The name of your MongoDb Collection
+     */
+    collectionName: string;
+    /**
+     * DocumentId to restore
+     */
+    documentId: string;
+}
+
 export interface SearchDocumentsRequest {
     /**
      * The name of your MongoDb Collection
@@ -334,6 +373,10 @@ export interface SearchDocumentsRequest {
      * 
      */
     searchRequest: SearchRequest;
+    /**
+     * Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.
+     */
+    withDeleted?: boolean;
     /**
      * Count elements per page
      */
@@ -501,6 +544,10 @@ export class DocumentApi extends runtime.BaseAPI {
 
         const queryParameters: any = {};
 
+        if (requestParameters['withDeleted'] != null) {
+            queryParameters['withDeleted'] = requestParameters['withDeleted'];
+        }
+
         if (requestParameters['filter'] != null) {
             queryParameters['filter'] = requestParameters['filter'];
         }
@@ -577,6 +624,10 @@ export class DocumentApi extends runtime.BaseAPI {
         }
 
         const queryParameters: any = {};
+
+        if (requestParameters['withDeleted'] != null) {
+            queryParameters['withDeleted'] = requestParameters['withDeleted'];
+        }
 
         if (requestParameters['filterCaseInsensitive'] != null) {
             queryParameters['filterCaseInsensitive'] = requestParameters['filterCaseInsensitive'];
@@ -731,6 +782,10 @@ export class DocumentApi extends runtime.BaseAPI {
 
         const queryParameters: any = {};
 
+        if (requestParameters['withDeleted'] != null) {
+            queryParameters['withDeleted'] = requestParameters['withDeleted'];
+        }
+
         if (requestParameters['format'] != null) {
             queryParameters['format'] = requestParameters['format'];
         }
@@ -836,6 +891,10 @@ export class DocumentApi extends runtime.BaseAPI {
 
         const queryParameters: any = {};
 
+        if (requestParameters['withDeleted'] != null) {
+            queryParameters['withDeleted'] = requestParameters['withDeleted'];
+        }
+
         if (requestParameters['format'] != null) {
             queryParameters['format'] = requestParameters['format'];
         }
@@ -928,6 +987,10 @@ export class DocumentApi extends runtime.BaseAPI {
 
         const queryParameters: any = {};
 
+        if (requestParameters['withDeleted'] != null) {
+            queryParameters['withDeleted'] = requestParameters['withDeleted'];
+        }
+
         if (requestParameters['rowsPerPage'] != null) {
             queryParameters['rowsPerPage'] = requestParameters['rowsPerPage'];
         }
@@ -1019,6 +1082,10 @@ export class DocumentApi extends runtime.BaseAPI {
         }
 
         const queryParameters: any = {};
+
+        if (requestParameters['withDeleted'] != null) {
+            queryParameters['withDeleted'] = requestParameters['withDeleted'];
+        }
 
         if (requestParameters['extendedJson'] != null) {
             queryParameters['extendedJson'] = requestParameters['extendedJson'];
@@ -1300,6 +1367,10 @@ export class DocumentApi extends runtime.BaseAPI {
 
         const queryParameters: any = {};
 
+        if (requestParameters['withDeleted'] != null) {
+            queryParameters['withDeleted'] = requestParameters['withDeleted'];
+        }
+
         if (requestParameters['filter'] != null) {
             queryParameters['filter'] = requestParameters['filter'];
         }
@@ -1386,6 +1457,76 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for restoreDocument without sending the request
+     */
+    async restoreDocumentRequestOpts(requestParameters: RestoreDocumentRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['collectionName'] == null) {
+            throw new runtime.RequiredError(
+                'collectionName',
+                'Required parameter "collectionName" was null or undefined when calling restoreDocument().'
+            );
+        }
+
+        if (requestParameters['documentId'] == null) {
+            throw new runtime.RequiredError(
+                'documentId',
+                'Required parameter "documentId" was null or undefined when calling restoreDocument().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/mongodb/collections/{collectionName}/documents/{documentId}/restore`;
+        urlPath = urlPath.replace('{collectionName}', encodeURIComponent(String(requestParameters['collectionName'])));
+        urlPath = urlPath.replace('{documentId}', encodeURIComponent(String(requestParameters['documentId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Removes the deleted mark of a document of a collection declared with softDelete (2.4.0). 404 for a collection without soft delete and for a document that is missing or not deleted.
+     * Restore a soft-deleted Document
+     */
+    async restoreDocumentRaw(requestParameters: RestoreDocumentRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<UpdateResponse>> {
+        const requestOptions = await this.restoreDocumentRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => UpdateResponseFromJSON(jsonValue));
+    }
+
+    /**
+     * Removes the deleted mark of a document of a collection declared with softDelete (2.4.0). 404 for a collection without soft delete and for a document that is missing or not deleted.
+     * Restore a soft-deleted Document
+     */
+    async restoreDocument(requestParameters: RestoreDocumentRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<UpdateResponse> {
+        const response = await this.restoreDocumentRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for searchDocuments without sending the request
      */
     async searchDocumentsRequestOpts(requestParameters: SearchDocumentsRequest): Promise<runtime.RequestOpts> {
@@ -1404,6 +1545,10 @@ export class DocumentApi extends runtime.BaseAPI {
         }
 
         const queryParameters: any = {};
+
+        if (requestParameters['withDeleted'] != null) {
+            queryParameters['withDeleted'] = requestParameters['withDeleted'];
+        }
 
         if (requestParameters['rowsPerPage'] != null) {
             queryParameters['rowsPerPage'] = requestParameters['rowsPerPage'];

@@ -12,6 +12,7 @@ import type { BehaviourFlags, DeepPartial, Merge, ResolvedBehaviours, SystemFiel
 import { resolveBehaviours, schemaClash, systemFields } from './behaviours'
 import { validatorOf } from './mongo-jsonschema'
 import { guardedPaths, registerGuard } from './protect'
+import { registerSoftDelete, syncPurgeIndex } from './soft-delete'
 import { registerTimestamps } from './timestamps'
 import { checkName, CollectionSeparator, databaseOf, parseCollectionName } from './names'
 import type { ValidatorSyncResult } from './validator-sync'
@@ -324,6 +325,9 @@ export function collections(definitions: MongocampCollectionDefinition[]): Mongo
       const remove = context.collections.add(declared)
       for (const entry of declared) {
         entry.sync = await syncValidator(context.database.db(entry.databaseName), entry, context.logger)
+        if (entry.behaviours.softDelete !== undefined) {
+          await syncPurgeIndex(context.database.db(entry.databaseName), entry, context.logger)
+        }
       }
       const own = new Set<MongocampCollectionDefinition>(definitions)
       const stopValidation = declared.some(entry => entry.validation !== 'off') ? validationInterceptors(context, own) : () => {}
@@ -334,7 +338,9 @@ export function collections(definitions: MongocampCollectionDefinition[]): Mongo
       // the guard first: its interceptor of the stage system puts the stored values of a replace back before the behaviours write theirs
       const stopGuard = guarded ? registerGuard(context, own) : () => {}
       const stopTimestamps = declared.some(entry => entry.behaviours.timestamps !== undefined) ? registerTimestamps(context, own) : () => {}
+      const stopSoftDelete = declared.some(entry => entry.behaviours.softDelete !== undefined) ? registerSoftDelete(context, own) : () => {}
       return () => {
+        stopSoftDelete()
         stopTimestamps()
         stopGuard()
         stopValidation()
