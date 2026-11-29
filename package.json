@@ -32,7 +32,7 @@
     "dev": "nuxi dev playground",
     "dev:build": "nuxi build playground",
     "dev:prepare": "nuxt-module-build build --stub && nuxt-module-build prepare && nuxi prepare playground",
-    "release": "npm run lint && npm run test && npm run prepack && changelogen --patch --release && npm publish --access public && git push --follow-tags",
+    "release": "npm run lint && npm run test && npm run prepack && changelogen --patch --release --no-commit --no-tag && node scripts/sync-versions.mjs --commit && npm publish --access public && git push --follow-tags",
     "lint": "eslint .",
     "lint:fix": "eslint --fix .",
     "test": "vitest run",
@@ -42,7 +42,8 @@
     "test:update:watch": "vitest run --update --watch",
     "api-codegen": "openapi-generator-cli generate -i ./openapi/docs.yaml -g typescript-fetch -o src/runtime/api --additional-properties=typescriptThreePlus=true,supportsES6=true",
     "test:contract": "vitest run --config vitest.contract.config.ts",
-    "typecheck:server": "pnpm --filter @sfxcode/mongocamp-server-core typecheck"
+    "typecheck:server": "pnpm --filter @sfxcode/mongocamp-server-core typecheck",
+    "sync-versions": "node scripts/sync-versions.mjs"
   },
   "dependencies": {
     "@nuxt/kit": "^4.7.0",
