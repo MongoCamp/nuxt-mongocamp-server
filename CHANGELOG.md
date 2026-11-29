@@ -1,6 +1,43 @@
 # Changelog
 
 
+## v1.10.0
+
+[compare changes](https://github.com/MongoCamp/mongocamp-nuxt/compare/v1.9.2...v1.10.0)
+
+### 🚀 Enhancements
+
+- **server:** Workspace, server core and contract harness for the Nitro server ([dcd71e4](https://github.com/MongoCamp/mongocamp-nuxt/commit/dcd71e4))
+- **server:** Extended JSON, error model, CORS and pagination for the Nitro server ([b18d484](https://github.com/MongoCamp/mongocamp-nuxt/commit/b18d484))
+- **server:** Authentication, token cache, grants and the Auth/Admin routes for the Nitro server ([d028a36](https://github.com/MongoCamp/mongocamp-nuxt/commit/d028a36))
+- **server:** Lucene query parser and converter to MongoDB filters for the Nitro server ([1ddc411](https://github.com/MongoCamp/mongocamp-nuxt/commit/1ddc411))
+- **server:** Database and collection routes with schema analysis for the Nitro server ([446b535](https://github.com/MongoCamp/mongocamp-nuxt/commit/446b535))
+- **server:** Document routes, aggregation with pipeline guard and distinct for the Nitro server ([c2fed26](https://github.com/MongoCamp/mongocamp-nuxt/commit/c2fed26))
+- **server:** Streamed document export and import for the Nitro server ([881ccab](https://github.com/MongoCamp/mongocamp-nuxt/commit/881ccab))
+- **server:** Index routes for the Nitro server ([5ace8f6](https://github.com/MongoCamp/mongocamp-nuxt/commit/5ace8f6))
+- **server:** GridFS bucket and file routes for the Nitro server ([ef57089](https://github.com/MongoCamp/mongocamp-nuxt/commit/ef57089))
+- **server:** System, settings and stored configurations for the Nitro server ([798b1dd](https://github.com/MongoCamp/mongocamp-nuxt/commit/798b1dd))
+- **server:** Jobs on croner and server events for the Nitro server ([6276764](https://github.com/MongoCamp/mongocamp-nuxt/commit/6276764))
+- **server:** Request logging and metrics for the Nitro server ([bb1e32a](https://github.com/MongoCamp/mongocamp-nuxt/commit/bb1e32a))
+- **module:** Embedded MongoCamp server on Nitro 3 and h3 2 ([7ec1b57](https://github.com/MongoCamp/mongocamp-nuxt/commit/7ec1b57))
+- **server:** Cutover — API docs, OpenAPI route check, Docker image, publishable core ([cdd0506](https://github.com/MongoCamp/mongocamp-nuxt/commit/cdd0506))
+- **server:** The server reports itself as mongocamp-nitro-server ([ca053d0](https://github.com/MongoCamp/mongocamp-nuxt/commit/ca053d0))
+
+### 🩹 Fixes
+
+- **server:** Stop the standalone server on SIGTERM and SIGINT ([a7e1d16](https://github.com/MongoCamp/mongocamp-nuxt/commit/a7e1d16))
+- **server:** Standalone server reports the version of the main package ([649c953](https://github.com/MongoCamp/mongocamp-nuxt/commit/649c953))
+- **release:** Build and publish the server core and the module with pnpm ([a22f5e3](https://github.com/MongoCamp/mongocamp-nuxt/commit/a22f5e3))
+
+### 🏡 Chore
+
+- The core and the standalone server carry the version of the main package ([794cb13](https://github.com/MongoCamp/mongocamp-nuxt/commit/794cb13))
+- Release as minor version and publish the server core ([610101b](https://github.com/MongoCamp/mongocamp-nuxt/commit/610101b))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v1.9.2
 
 [compare changes](https://github.com/MongoCamp/mongocamp-nuxt/compare/v1.9.1...v1.9.2)
