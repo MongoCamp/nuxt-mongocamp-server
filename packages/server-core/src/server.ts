@@ -29,8 +29,8 @@ import { registerDocumentRoutes } from './routes/documents'
 import { registerIndexRoutes } from './routes/indexes'
 import { registerJobRoutes } from './routes/jobs'
 import { registerMonitoringRoutes } from './routes/monitoring'
-import { MongocampMetrics } from './plugins/metrics'
-import { enableRequestLogging } from './plugins/request-logging'
+import type { MongocampFeature } from './features'
+import { metrics, requestLogging } from './features'
 import { registerInformationRoutes } from './routes/information'
 import { registerConfigurationRoutes, registerSystemRoutes } from './routes/system'
 import { buildInfoCache } from './system/info'
@@ -49,6 +49,11 @@ export interface MongocampServerOptions extends DatabaseOptions {
   shutdown?: (force: boolean) => void | Promise<void>
   /** Interval in milliseconds to read configuration changes of other instances, `false` for none. Default one minute. */
   configRefresh?: number | false
+  /**
+   * Deprecated (removed in 3.0): switches request logging and metrics on from `REQUESTLOGGING_ENABLED` / `METRICS_ENABLED` (default true).
+   * A host that adds them itself with `server.use(requestLogging())` / `server.use(metrics())` passes false.
+   */
+  featureSwitches?: boolean
   /** The log of the server (start, failed jobs and writes, 5xx errors); `console` when omitted. */
   logger?: MongocampLogger
   /** Listeners of the events, registered before the start (`server:started`); later ones with `server.events.on(...)`. */
@@ -86,6 +91,11 @@ export interface MongocampServer {
    * handler again. A Nuxt application registers its handlers this way in a Nitro plugin (`(await useMongocampCore()).registerJobHandler(...)`).
    */
   registerJobHandler: (className: string, handler: JobHandler) => () => void
+  /**
+   * Switches an optional part on (`requestLogging()`, `metrics()`), typically from a Nitro plugin on `mongocamp:ready`. A feature with the
+   * same name is used once; it is stopped by `close`.
+   */
+  use: (feature: MongocampFeature) => Promise<void>
   close: () => Promise<void>
 }
 
@@ -95,21 +105,21 @@ const defaultVersion: VersionInfo = {
   builtAt: new Date(),
 }
 
-const routeGroups: Array<[string, (app: H3, context: MongocampContext) => void]> = [
-  ['InformationRoutes', registerInformationRoutes],
-  ['AuthRoutes', registerAuthRoutes],
-  ['AdminRoutes', registerAdminRoutes],
-  ['ConfigurationRoutes', registerConfigurationRoutes],
-  ['SystemRoutes', registerSystemRoutes],
-  ['JobRoutes', registerJobRoutes],
-  ['MetricsRoutes', registerMonitoringRoutes],
-  ['ApiDocsRoutes', registerDocsRoutes],
-  ['DatabaseRoutes', registerDatabaseRoutes],
-  ['CollectionRoutes', registerCollectionRoutes],
-  ['AggregationRoutes', registerAggregationRoutes],
-  ['DocumentRoutes', registerDocumentRoutes],
-  ['IndexRoutes', registerIndexRoutes],
-  ['BucketRoutes', registerBucketRoutes],
+const routeGroups: Array<(app: H3, context: MongocampContext) => void> = [
+  registerInformationRoutes,
+  registerAuthRoutes,
+  registerAdminRoutes,
+  registerConfigurationRoutes,
+  registerSystemRoutes,
+  registerJobRoutes,
+  registerMonitoringRoutes,
+  registerDocsRoutes,
+  registerDatabaseRoutes,
+  registerCollectionRoutes,
+  registerAggregationRoutes,
+  registerDocumentRoutes,
+  registerIndexRoutes,
+  registerBucketRoutes,
 ]
 
 function createApp(context: MongocampContext): H3 {
@@ -118,7 +128,7 @@ function createApp(context: MongocampContext): H3 {
     silent: true,
     onError: error => toErrorResponse(error, errorLogger(context.logger)),
   })
-  for (const [, register] of routeGroups) {
+  for (const register of routeGroups) {
     register(app, context)
   }
   return app
@@ -161,7 +171,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     if (config.boolean(ConfigKeys.MigrationDropScalaLeftovers)) {
       const leftovers = await dropScalaLeftovers(database)
       logger.info(`[mongocamp] Scala leftovers: dropped ${leftovers.droppedCollections.length} Quartz collections (${leftovers.droppedCollections.join(', ') || '-'}), `
-        + `removed ${leftovers.removedTokenEntries} token entries, rewrote ${leftovers.rewrittenJobs} job expressions`)
+        + `removed ${leftovers.removedTokenEntries} token entries, rewrote ${leftovers.rewrittenJobs} job expressions, removed ${leftovers.removedSettings} plugin settings`)
     }
     await auth.initialize(logger)
     await jobs.initialize()
@@ -184,18 +194,24 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     jobs,
     systemInfo: buildInfoCache(database.db()),
     shutdown: options.shutdown,
-    routeGroups: routeGroups.map(([name]) => name),
   }
   const cleanups: Array<() => void | Promise<void>> = []
-  try {
-    if (config.boolean(ConfigKeys.RequestLoggingEnabled)) {
-      cleanups.push(await enableRequestLogging(context))
+  const used = new Set<string>()
+  const use = async (feature: MongocampFeature): Promise<void> => {
+    if (used.has(feature.name)) {
+      return
     }
-    if (config.boolean(ConfigKeys.MetricsEnabled)) {
-      const metrics = new MongocampMetrics(context)
-      context.metrics = metrics
-      metrics.startPersistence()
-      cleanups.push(() => metrics.close())
+    used.add(feature.name)
+    cleanups.push(await feature.setup(context))
+  }
+  try {
+    if (options.featureSwitches !== false) {
+      for (const [key, feature] of [[ConfigKeys.RequestLoggingEnabled, requestLogging()], [ConfigKeys.MetricsEnabled, metrics()]] as const) {
+        if (config.boolean(key)) {
+          logger.warn(`[mongocamp] ${key} is deprecated for embedding hosts (removed in 3.0): add the feature with server.use(${feature.name}()), e.g. in a Nitro plugin on mongocamp:ready`)
+          await use(feature)
+        }
+      }
     }
   }
   catch (error) {
@@ -205,8 +221,6 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     await database.close()
     throw error
   }
-  const routeGroupNames = routeGroups.filter(([name]) => name !== 'MetricsRoutes' || context.metrics).map(([name]) => name)
-  context.routeGroups = routeGroupNames
   const app = createApp(context)
   const requestEvents = new RequestEvents(events, auth)
 
@@ -237,9 +251,10 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     context,
     events,
     registerJobHandler: (className, handler) => jobs.registerHandler(className, handler),
+    use,
     routes: () => app['~routes'].filter(route => route.route && route.method).map(route => `${route.method} ${route.route}`),
     close: async () => {
-      // the plugins finish their writes before the database client is closed
+      // the features finish their writes before the database client is closed
       await Promise.allSettled(cleanups.map(cleanup => cleanup()))
       jobs.close()
       configurations.close()

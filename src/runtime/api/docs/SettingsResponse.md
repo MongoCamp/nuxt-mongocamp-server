@@ -6,9 +6,6 @@
 
 Name | Type
 ------------ | -------------
-`routesPlugins` | Array&lt;string&gt;
-`filePlugins` | Array&lt;string&gt;
-`ignoredPlugins` | Array&lt;string&gt;
 `configurations` | { [key: string]: any | null; }
 
 ## Example
@@ -18,9 +15,6 @@ import type { SettingsResponse } from ''
 
 // TODO: Update the object below with actual values
 const example = {
-  "routesPlugins": null,
-  "filePlugins": null,
-  "ignoredPlugins": null,
   "configurations": null,
 } satisfies SettingsResponse
 

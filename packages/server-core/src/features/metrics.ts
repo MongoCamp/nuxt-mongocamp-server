@@ -9,17 +9,18 @@ import type { MongocampContext } from '../context'
 
 /**
  * `mongocamp-plugin-micrometer` on `@prometheus-io/client` (the successor of prom-client): four categories with the endpoints
- * `/system/monitoring/{jvm,system,mongodb,events}` in the `Metric` / `Measurement` shape of the plugin, a Prometheus text endpoint, and
+ * `/system/monitoring/{runtime,system,mongodb,events}` in the `Metric` / `Measurement` shape of the plugin, a Prometheus text endpoint, and
  * snapshots in the collections `monitoring_*` every `LOGGING_METRICS_MONGODB_STEP` (the document shape of micrometer-mongodb).
  *
- * The category `jvm` keeps its name for the clients and holds the numbers of the Node runtime (`nodejs_*`): heap, event loop, gc, handles.
+ * The category `runtime` holds the numbers of the Node runtime (`nodejs_*`): heap, event loop, gc, handles. Until 2.1.0 it was named `jvm`;
+ * `/system/monitoring/jvm` and `LOGGING_METRICS_MONGODB_JVM` stay as deprecated aliases until 3.0.
  */
 
-export type MetricCategory = 'jvm' | 'system' | 'mongodb' | 'events'
-export const MetricCategories: MetricCategory[] = ['jvm', 'system', 'mongodb', 'events']
+export type MetricCategory = 'runtime' | 'system' | 'mongodb' | 'events'
+export const MetricCategories: MetricCategory[] = ['runtime', 'system', 'mongodb', 'events']
 
 /** The collections of the snapshots, as the Scala plugin named them (without prefix). */
-export const MonitoringCollections: Record<MetricCategory, string> = { jvm: 'monitoring_jvm', system: 'monitoring_system', mongodb: 'monitoring_mongo_db', events: 'monitoring_event' }
+export const MonitoringCollections: Record<MetricCategory, string> = { runtime: 'monitoring_runtime', system: 'monitoring_system', mongodb: 'monitoring_mongo_db', events: 'monitoring_event' }
 
 export interface Measurement {
   statisticType: string
@@ -295,7 +296,7 @@ export class MongocampMetrics {
 
   async json(category: MetricCategory): Promise<Metric[]> {
     switch (category) {
-      case 'jvm':
+      case 'runtime':
         return toMetrics((await this.runtime.getMetricsAsJSON()).filter(entry => entry.name.startsWith('nodejs_')))
       case 'system':
         return toMetrics((await this.runtime.getMetricsAsJSON()).filter(entry => !entry.name.startsWith('nodejs_')))
@@ -314,12 +315,14 @@ export class MongocampMetrics {
   /** Writes a snapshot of the enabled categories every `LOGGING_METRICS_MONGODB_STEP`. */
   startPersistence(): void {
     const { config } = this.context
-    const enabled = MetricCategories.filter(category => config.boolean({
-      jvm: ConfigKeys.LoggingMetricsJvm,
-      system: ConfigKeys.LoggingMetricsSystem,
-      mongodb: ConfigKeys.LoggingMetricsMongo,
-      events: ConfigKeys.LoggingMetricsEvent,
-    }[category]))
+    const enabled = MetricCategories.filter(category => category === 'runtime'
+      // the deprecated LOGGING_METRICS_MONGODB_JVM switches the runtime snapshots on as well
+      ? config.boolean(ConfigKeys.LoggingMetricsRuntime) || config.boolean(ConfigKeys.LoggingMetricsJvm)
+      : config.boolean({
+          system: ConfigKeys.LoggingMetricsSystem,
+          mongodb: ConfigKeys.LoggingMetricsMongo,
+          events: ConfigKeys.LoggingMetricsEvent,
+        }[category]))
     if (enabled.length === 0) {
       return
     }

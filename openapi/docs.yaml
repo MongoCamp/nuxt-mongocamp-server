@@ -7343,22 +7343,6 @@ components:
       required:
       - configurations
       properties:
-        routesPlugins:
-          type: array
-          items:
-            type: string
-        filePlugins:
-          deprecated: true
-          description: 'Deprecated: plugin system of the Scala server, always [GridFsFileAdapter]'
-          type: array
-          items:
-            type: string
-        ignoredPlugins:
-          deprecated: true
-          description: 'Deprecated: plugin system of the Scala server, the value of PLUGINS_IGNORED'
-          type: array
-          items:
-            type: string
         configurations:
           $ref: '#/components/schemas/Map_Any'
     SystemInfo:

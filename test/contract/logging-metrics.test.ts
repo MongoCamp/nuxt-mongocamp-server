@@ -32,6 +32,7 @@ describe.runIf(isInProcess())('request logging and metrics', () => {
       METRICS_MONGODB_COMMAND: true,
       METRICS_MONGODB_CONNECTIONPOOL: true,
       LOGGING_METRICS_MONGODB_STEP: '300ms',
+      // the deprecated alias of LOGGING_METRICS_MONGODB_RUNTIME still switches the runtime snapshots on
       LOGGING_METRICS_MONGODB_JVM: true,
       LOGGING_METRICS_MONGODB_SYSTEM: true,
       LOGGING_METRICS_MONGODB_MONGO: true,
@@ -93,14 +94,14 @@ describe.runIf(isInProcess())('request logging and metrics', () => {
   it('gives the metrics of the four categories in the shape of the plugin (MetricsSuite)', async () => {
     await call(token, 'GET', '/version')
     const sizes: Record<string, number> = {}
-    for (const category of ['jvm', 'system', 'mongodb', 'events']) {
+    for (const category of ['runtime', 'system', 'mongodb', 'events']) {
       const response = await get(`/system/monitoring/${category}`)
       expect(response.status, category).toBe(200)
       const metrics = await response.json() as Array<{ name: string, metricsType: string, description: string, baseUnit: string, measurements: Array<{ statisticType: string, value: number }> }>
       sizes[category] = metrics.length
       expect(metrics.every(metric => typeof metric.name === 'string' && typeof metric.metricsType === 'string' && Array.isArray(metric.measurements)), category).toBe(true)
     }
-    expect(sizes.jvm).toBeGreaterThan(15)
+    expect(sizes.runtime).toBeGreaterThan(15)
     expect(sizes.system).toBeGreaterThan(5)
     expect(sizes.mongodb).toBeGreaterThanOrEqual(20)
     expect(sizes.events).toBeGreaterThan(1)
@@ -111,6 +112,16 @@ describe.runIf(isInProcess())('request logging and metrics', () => {
     expect(mongo.some(metric => metric.name === 'mongodb_driver_commands_seconds')).toBe(true)
   })
 
+  it('answers the deprecated /system/monitoring/jvm with the runtime metrics and the successor (2.1.0)', async () => {
+    const response = await get('/system/monitoring/jvm')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('deprecation')).toBe('true')
+    expect(response.headers.get('link')).toBe('</system/monitoring/runtime>; rel="successor-version"')
+    const names = (await response.json() as Array<{ name: string }>).map(metric => metric.name)
+    expect(names.length).toBeGreaterThan(15)
+    expect(names.every(name => name.startsWith('nodejs_'))).toBe(true)
+  })
+
   it('gives the Prometheus text and the metrics only to admins', async () => {
     const response = await get('/system/monitoring/prometheus')
     expect(response.headers.get('content-type')).toContain('text/plain')
@@ -118,15 +129,16 @@ describe.runIf(isInProcess())('request logging and metrics', () => {
     expect(text).toContain('# TYPE event_http_request_completed_seconds histogram')
     expect(text).toContain('nodejs_heap_size_used_bytes')
     const user = await loginToken(target().testUser, server.baseUrl)
+    expect((await request('/system/monitoring/runtime', { headers: bearer(user) }, server.baseUrl)).status).toBe(401)
     expect((await request('/system/monitoring/jvm', { headers: bearer(user) }, server.baseUrl)).status).toBe(401)
   })
 
   it('writes snapshots of the categories into the monitoring collections (PersistenceSuite)', async () => {
     await sleep(700)
     const latest = (collection: string) => db(main => main.collection(collection).find().sort({ date: -1 }).limit(1).next())
-    const jvm = await latest('monitoring_jvm')
-    expect(jvm?.nodejs_heap_size_used_bytes).toMatchObject({ metricType: 'gauge' })
-    expect(jvm?.date).toBeInstanceOf(Date)
+    const runtime = await latest('monitoring_runtime')
+    expect(runtime?.nodejs_heap_size_used_bytes).toMatchObject({ metricType: 'gauge' })
+    expect(runtime?.date).toBeInstanceOf(Date)
     const system = await latest('monitoring_system')
     expect(system?.process_uptime_seconds?.value).toBeGreaterThan(0)
     const mongo = await latest('monitoring_mongo_db')

@@ -10,7 +10,7 @@
 | `GET /system/configurations`, `PATCH .../{key}` | admin | [configuration](/server/configuration) |
 | `GET /system/cluster` | admin | this process (there is no cluster) |
 | `/system/jobs/*` | admin | [jobs](/extensions/jobs) |
-| `/system/monitoring/*` | admin | [metrics](/extensions/monitoring), with `METRICS_ENABLED` |
+| `/system/monitoring/*` | admin | [metrics](/extensions/monitoring), with the feature `metrics()` (404 without) |
 | `DELETE /system` | admin | stops the standalone server. An embedded server answers `400` |
 | `GET /docs/docs.yaml` | public | the OpenAPI spec with the name, version and path of this server (`DOCS_OPENAPI`) |
 | `GET /docs` | public | Scalar API reference (`DOCS_SWAGGER`) |

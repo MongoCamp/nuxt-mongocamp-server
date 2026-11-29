@@ -1977,17 +1977,6 @@ export interface components {
         };
         /** SettingsResponse */
         SettingsResponse: {
-            routesPlugins?: string[];
-            /**
-             * @deprecated
-             * @description Deprecated: plugin system of the Scala server, always [GridFsFileAdapter]
-             */
-            filePlugins?: string[];
-            /**
-             * @deprecated
-             * @description Deprecated: plugin system of the Scala server, the value of PLUGINS_IGNORED
-             */
-            ignoredPlugins?: string[];
             configurations: components["schemas"]["Map_Any"];
         };
         /** SystemInfo */

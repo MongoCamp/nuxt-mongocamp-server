@@ -1,5 +1,6 @@
 import type { MongocampServer } from '@sfxcode/mongocamp-server-core'
-import { createMongocampServer } from '@sfxcode/mongocamp-server-core'
+import { connectHooks, createMongocampServer } from '@sfxcode/mongocamp-server-core'
+import { useNitroApp } from 'nitro/app'
 import { useRuntimeConfig } from 'nitro/runtime-config'
 
 /** The settings of the embedded server in the private runtime config (`runtimeConfig.mongocampServer`). */
@@ -9,6 +10,8 @@ export interface EmbeddedServerConfig {
   connectionUri: string
   config: Record<string, unknown>
   jobs: boolean
+  requestLogging?: boolean
+  metrics?: boolean
   version: { name: string, version: string }
 }
 
@@ -27,6 +30,13 @@ export function useMongocampCore(settings: EmbeddedServerConfig = useRuntimeConf
     config: settings.config,
     jobs: settings.jobs,
     version: settings.version,
+  }).then(async (created) => {
+    // the events as Nitro hooks (`mongocamp:document:update`, ...) and `mongocamp:ready` for the Nitro plugins of the application
+    const hooks = useNitroApp().hooks
+    if (hooks) {
+      await connectHooks(created, hooks)
+    }
+    return created
   }).catch((error) => {
     server = undefined
     throw error

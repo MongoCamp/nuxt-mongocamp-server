@@ -49,7 +49,8 @@ read that first if you come from Scala.
   ignored (depth 3 applies). Client: `getSchemaAnalysis({ collectionName, depth })`.
 - `GET /mongodb/collections/{collectionName}/fields`: the query parameter `sample size` is now `sampleSize`.
 - Deprecated, still filled, to be removed in a later major: `ClusterMemberInformation.siteMaster`, `siteAddress`, `multicast` (always
-  `false`), `SettingsResponse.filePlugins` and `ignoredPlugins`, `IndexOptionsRequest.background` (ignored by MongoDB since 4.2).
+  `false`), `IndexOptionsRequest.background` (ignored by MongoDB since 4.2). See [Changes in 2.1](#changes-in-2-1) for what 2.1 removed
+  and deprecated.
 
 ## Documents: relaxed Extended JSON by default
 
@@ -184,6 +185,19 @@ stored. The rollback deletes documents; it is not a transaction, so readers can 
 - Cursor paging on the document and file lists: send `after=` for the first page and the `x-pagination-next` header of the answer for the
   next one; deep pages cost the same as the first.
 - Api-key logins are found through an index.
+
+## Changes in 2.1
+
+2.1 drops the plugin model of the Scala server: extensions, request logging and metrics are Nitro 3 plugins.
+
+| Change | Action |
+| --- | --- |
+| Removed: the settings `PLUGINS_IGNORED`, `PLUGINS_URLS`, `PLUGINS_DIRECTORY`, `PLUGINS_MODULES`, `PLUGINS_MAVEN_REPOSITORIES`, `HTTP_CLIENT_HEADERS` (49 configurations are listed) | none; stored values are ignored, a start with `MIGRATION_DROP_SCALA_LEFTOVERS=true` deletes them |
+| Removed: `SettingsResponse.routesPlugins`, `filePlugins`, `ignoredPlugins` of `GET /system/settings` | clients that read them use `configurations` only (the generated client is updated) |
+| Deprecated (3.0): an embedded server switches request logging and metrics on from `REQUESTLOGGING_ENABLED` / `METRICS_ENABLED`, with a warning | Nuxt: `mongocamp.server.requestLogging` / `metrics`; own host: `server.use(requestLogging())` / `server.use(metrics())`. The standalone server keeps the two settings |
+| Deprecated (3.0): `GET /system/monitoring/jvm` (answers with `Deprecation: true`) and `LOGGING_METRICS_MONGODB_JVM` | `/system/monitoring/runtime` and `LOGGING_METRICS_MONGODB_RUNTIME`; new snapshots go to `monitoring_runtime`, `monitoring_jvm` is left as it is |
+| Monitoring routes are always registered and answer 404 while metrics are off | none |
+| New: the events are Nitro hooks (`mongocamp:<event>`), `mongocamp:ready` hands over the server | listeners can move from `useMongocampCore()` + `core.events.on` to a Nitro plugin; both keep working |
 
 ## nuxt-ui-mongocamp
 

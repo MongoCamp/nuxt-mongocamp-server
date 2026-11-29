@@ -36,39 +36,32 @@ interface MongocampServer {
   events: EventBus // typed events, see Extensions → Events
   context: MongocampContext // configuration, database, auth holder, scheduler
   registerJobHandler: (className: string, handler: JobHandler) => () => void // see Extensions → Jobs
+  use: (feature: MongocampFeature) => Promise<void> // requestLogging(), metrics()
   routes: () => string[]
   close: () => Promise<void>
 }
 ```
 
-Typical use is a Nitro plugin that listens to [events](/extensions/events):
-
-```ts
-// server/plugins/audit.ts
-import { definePlugin } from 'nitro'
-
-export default definePlugin(async () => {
-  const core = await useMongocampCore()
-  core.events.on('document:delete', (event) => {
-    console.info(event.user.userId, event.collectionName, event.oldValues)
-  })
-})
-```
-
-`context` gives direct access when the REST API is not enough, e.g. seeding users at startup:
+Use it in server routes and utilities. For startup work and [events](/extensions/events), write a Nitro plugin on the `mongocamp:*` hooks instead; it gets the same server on `mongocamp:ready`:
 
 ```ts
 // server/plugins/seed-admin.ts
 import { definePlugin } from 'nitro'
 
-export default definePlugin(async () => {
-  const core = await useMongocampCore()
-  const holder = core.context.auth.mongoHolder // undefined with AUTH_HANDLER=static
-  if (holder && !(await holder.findUserOption('ops'))) {
-    await holder.addUser({ userId: 'ops', password: process.env.OPS_PASSWORD!, apiKey: null, roles: ['adminRole'] })
-  }
+export default definePlugin((nitroApp) => {
+  nitroApp.hooks.hook('mongocamp:ready', async (server) => {
+    const holder = server.context.auth.mongoHolder // undefined with AUTH_HANDLER=static
+    if (holder && !(await holder.findUserOption('ops'))) {
+      await holder.addUser({ userId: 'ops', password: process.env.OPS_PASSWORD!, apiKey: null, roles: ['adminRole'] })
+    }
+  })
+  nitroApp.hooks.hook('mongocamp:document:delete', (event) => {
+    console.info(event.user.userId, event.collectionName, event.oldValues)
+  })
 })
 ```
+
+`context` gives direct access when the REST API is not enough (configuration, database, auth holder, scheduler).
 
 ::: warning
 `useMongocampCore()` rejects when the embedded server is not enabled. The server is created once per Nitro instance, on the first call or request, and closed when Nitro stops.

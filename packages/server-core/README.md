@@ -1,8 +1,8 @@
 # @sfxcode/mongocamp-server-core
 
 The MongoCamp REST API (`openapi/docs.yaml`) as a framework-neutral core: `createMongocampServer()` returns a web standard
-`fetch(Request): Promise<Response>` handler. It replaces the Scala `mongocamp-server` and is hosted by `apps/server` (Nitro 3,
-standalone) or embedded in a Nuxt application.
+`fetch(Request): Promise<Response>` handler. It is hosted by `apps/server` (Nitro 3, standalone) or embedded in a Nuxt
+application.
 
 ```ts
 import { createMongocampServer } from '@sfxcode/mongocamp-server-core'
@@ -17,15 +17,22 @@ await server.close()
 
 ## Configuration
 
-The keys are the env variables of the Scala server (`CONNECTION_*`, `AUTH_*`, `CORS_*`, ...). Persistent keys live in
-`<AUTH_PREFIX>configuration` and can be changed with `PATCH /system/configurations/{key}`; env and programmatic values win.
+The keys are env variables (`CONNECTION_*`, `AUTH_*`, `CORS_*`, ...). Persistent keys live in `<AUTH_PREFIX>configuration` and can be
+changed with `PATCH /system/configurations/{key}`; env and programmatic values win.
 
-| Plugin of the Scala server | Keys |
+## Features
+
+Optional parts that a host switches on with `server.use(...)`, in Nitro from a plugin on `mongocamp:ready`:
+
+| Feature | Content |
 | --- | --- |
-| request logging | `REQUESTLOGGING_ENABLED` — every request is a document of `<AUTH_PREFIX>request_logging` |
-| micrometer | `METRICS_ENABLED` — `GET /system/monitoring/{jvm,system,mongodb,events,prometheus}`; `METRICS_MONGODB_*` select the MongoDB metrics, `LOGGING_METRICS_MONGODB_*` write snapshots into `monitoring_*` every `LOGGING_METRICS_MONGODB_STEP` |
+| `requestLogging()` | every request is a document of `<AUTH_PREFIX>request_logging` |
+| `metrics()` | `GET /system/monitoring/{runtime,system,mongodb,events,prometheus}` (404 while off); `METRICS_MONGODB_*` select the MongoDB metrics, `LOGGING_METRICS_MONGODB_*` write snapshots into `monitoring_*` every `LOGGING_METRICS_MONGODB_STEP` |
 
-The category `jvm` holds the numbers of the Node runtime (`nodejs_*`).
+`REQUESTLOGGING_ENABLED` / `METRICS_ENABLED` still switch them on in the core with a deprecation warning (removed in 3.0); `featureSwitches:
+false` turns that off. `apps/server` reads the two settings in its own Nitro plugin.
+
+The category `runtime` holds the numbers of the Node runtime (`nodejs_*`).
 
 ## Logging
 
@@ -36,7 +43,17 @@ the event of `evlog/nuxt` when the application uses it.
 
 ## Extensions
 
-The dynamic JVM plugins of the Scala server are replaced by three things a host can use.
+In Nitro, extensions are Nitro 3 plugins: `connectHooks(server, nitroApp.hooks)` (done by `apps/server` and the Nuxt module) calls
+`mongocamp:ready` with the started server and forwards every event as a hook `mongocamp:<event>`:
+
+```ts
+export default definePlugin((nitroApp) => {
+  nitroApp.hooks.hook('mongocamp:ready', server => server.use(metrics()))
+  nitroApp.hooks.hook('mongocamp:document:update', event => audit(event))
+})
+```
+
+Expensive parts of an event are only read for hooks with a listener. Without Nitro, a host uses the server directly:
 
 ### Events
 

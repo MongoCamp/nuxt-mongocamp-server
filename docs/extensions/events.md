@@ -1,23 +1,27 @@
 # Events
 
-The server publishes typed events on a [hookable](https://github.com/unjs/hookable) bus, the hook system of Nitro and Nuxt. Events are notifications only:
+The server publishes typed events. In Nitro they are hooks named `mongocamp:<event>`. Events are notifications only:
 
 - a listener never changes the answer of a request,
 - a failing listener is logged and does not turn a successful request into an error.
 
 ## Listening
 
-In a Nuxt app with the embedded server:
+A Nitro plugin of the application (Nuxt with the embedded server, or the standalone server):
 
 ```ts
 // server/plugins/audit.ts
+import type { MongocampServer } from '@sfxcode/mongocamp-server-core'
 import { definePlugin } from 'nitro'
 
-export default definePlugin(async () => {
-  const core = await useMongocampCore()
+export default definePlugin((nitroApp) => {
+  let server: MongocampServer
+  nitroApp.hooks.hook('mongocamp:ready', (ready) => {
+    server = ready
+  })
 
-  core.events.on('document:update', async (event) => {
-    await core.context.database.db().collection('audit').insertOne({
+  nitroApp.hooks.hook('mongocamp:document:update', async (event) => {
+    await server.context.database.db().collection('audit').insertOne({
       at: event.eventDate,
       user: event.user.userId,
       collection: event.collectionName,
@@ -28,7 +32,9 @@ export default definePlugin(async () => {
 })
 ```
 
-With your own host:
+Register the hooks when the plugin runs (at startup), as above. The server checks for listeners per event, so a hook that is never registered costs nothing.
+
+With your own host, without Nitro:
 
 ```ts
 import { createMongocampServer } from '@sfxcode/mongocamp-server-core'
@@ -44,7 +50,7 @@ remove() // unsubscribe
 `server.events.observe((name, payload) => ...)` sees every event without counting as a listener (e.g. for metrics).
 
 ::: tip Cost
-Expensive parts of an event, such as the old values of updated documents or the user of an HTTP request, are only read when a listener for that event is registered.
+Expensive parts of an event, such as the old values of updated documents or the user of an HTTP request, are only read when a hook or listener for that event is registered.
 :::
 
 ## Event payload
@@ -82,7 +88,7 @@ Every event has `id`, `eventDate` and `name`. Events caused by a user carry `use
 | `job:delete` | `jobName`, `jobGroup` |
 | `job:executed` | `jobName`, `jobGroup`, `className`, `durationMillis`, `error?` (no `user`) |
 
-The types are exported as `MongocampEvents` and `MongocampEvent<'document:update'>` from `@sfxcode/mongocamp-server-core`.
+The types are exported as `MongocampEvents`, `MongocampEvent<'document:update'>` and `MongocampHooks` (the Nitro hooks) from `@sfxcode/mongocamp-server-core`.
 
 ## Scope
 

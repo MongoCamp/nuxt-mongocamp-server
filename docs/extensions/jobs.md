@@ -25,7 +25,7 @@ The syntax is that of [croner](https://croner.56k.guru), with an optional second
 | `@daily`, `@hourly` | shortcuts |
 | `0 0 12 * * 5L` | 12:00 on the last Friday of the month |
 
-Quartz syntax (`0 0/5 * ? * * *`) from the Scala server is not accepted. Stored jobs with a Quartz expression are listed as not scheduled, with the reason. Update them with `PATCH /system/jobs/{group}/{name}`. An invalid expression answers `400`.
+An invalid expression answers `400`. A stored job whose expression croner does not accept is listed as not scheduled, with the reason. Fix it with `PATCH /system/jobs/{group}/{name}`.
 
 ## Handlers
 
@@ -52,16 +52,17 @@ The server registers one job itself: **`CleanUpTokenJob`** (class `dev.mongocamp
 
 ### Handlers in a Nuxt app
 
-The embedded server is created by the module, so register handlers after its start with `registerJobHandler`. Do this in a Nitro plugin:
+The embedded server is created by the module, so register handlers in a Nitro plugin on `mongocamp:ready`:
 
 ```ts
 // server/plugins/jobs.ts
 import { definePlugin } from 'nitro'
 
-export default definePlugin(async () => {
-  const core = await useMongocampCore()
-  core.registerJobHandler('my.app.ReportJob', async ({ startedAt }) => {
-    await sendReport(startedAt)
+export default definePlugin((nitroApp) => {
+  nitroApp.hooks.hook('mongocamp:ready', (server) => {
+    server.registerJobHandler('my.app.ReportJob', async ({ startedAt }) => {
+      await sendReport(startedAt)
+    })
   })
 })
 ```
@@ -70,7 +71,7 @@ Registering a handler schedules the stored jobs of that class right away, and ad
 
 ## Several instances
 
-Every instance with an active scheduler runs the jobs. Quartz was clustered, croner is not. Switch the scheduler off in all but one instance, or write handlers that can run concurrently:
+Every instance with an active scheduler runs the jobs; there is no lock between instances. Switch the scheduler off in all but one instance, or write handlers that can run concurrently:
 
 | Host | Switch |
 | --- | --- |

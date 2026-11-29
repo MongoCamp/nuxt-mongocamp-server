@@ -24,7 +24,7 @@ export default defineHandler(async (event) => {
 })
 ```
 
-For direct database access, use `(await useMongocampCore()).context.database.db()` (a MongoDB `Db`; pass a name for another database).
+For direct database access in a route, use `(await useMongocampCore()).context.database.db()` (a MongoDB `Db`; pass a name for another database).
 
 ## In your own host
 

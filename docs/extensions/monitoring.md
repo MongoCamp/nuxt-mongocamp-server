@@ -1,10 +1,12 @@
 # Request Logging & Metrics
 
-Three things, from modern to compatible:
+Three independent options:
 
 - **Wide events with [evlog](https://www.evlog.dev)**: one structured event per request, with the fields of the server. The standalone server always has it, and Nuxt apps opt in.
-- **Request logging** into the database, in the format of the Scala plugin (`REQUESTLOGGING_ENABLED`)
-- **Metrics** for Prometheus (`METRICS_ENABLED`)
+- **Request logging** into a collection of the database
+- **Metrics** for Prometheus
+
+Request logging and metrics are features that are switched on per host, see [Switching the features on](#switching-the-features-on).
 
 ## Wide events (evlog)
 
@@ -92,29 +94,47 @@ export default {
 
 `apps/server/server.ts` is the complete example on Nitro 3 with `evlog/nitro/v3`. Without `logger` the core writes to `console`.
 
-## Request logging
+## Switching the features on
 
-Off by default; a restart is needed after a change.
+| Host | Request logging | Metrics |
+| --- | --- | --- |
+| Nuxt module | `mongocamp.server.requestLogging: true` | `mongocamp.server.metrics: true` |
+| Standalone server | `REQUESTLOGGING_ENABLED=true` | `METRICS_ENABLED=true` |
+| Any Nitro plugin | `server.use(requestLogging())` on `mongocamp:ready` | `server.use(metrics())` on `mongocamp:ready` |
 
-```bash
-REQUESTLOGGING_ENABLED=true
+```ts
+// server/plugins/monitoring.ts: the same as the module options, by hand
+import { metrics, requestLogging } from '@sfxcode/mongocamp-server-core'
+import { definePlugin } from 'nitro'
+
+export default definePlugin((nitroApp) => {
+  nitroApp.hooks.hook('mongocamp:ready', async (server) => {
+    await server.use(requestLogging())
+    if (process.env.NODE_ENV === 'production')
+      await server.use(metrics())
+  })
+})
 ```
 
-Every request is written as a document into `<AUTH_PREFIX>request_logging` (`mc_request_logging`), in the same shape as the Scala plugin. A database where the plugin was active keeps logging, because the stored setting applies.
+Both are off by default. The standalone server reads the two settings in its own Nitro plugin (`apps/server/plugins/features.ts`); a value stored in the database switches them on there as well.
+
+::: warning Deprecated for embedding hosts
+An embedded server (Nuxt module, own host) still switches the features on from `REQUESTLOGGING_ENABLED` / `METRICS_ENABLED` and logs a deprecation warning. This ends in 3.0: use the module options or a plugin. A host that handles the settings itself passes `featureSwitches: false` to `createMongocampServer`.
+:::
+
+## Request logging
+
+Every request is written as a document into `<AUTH_PREFIX>request_logging` (`mc_request_logging`).
 
 For your own log format, listen to `http:requestCompleted` instead (see [Events](/extensions/events)).
 
 ## Metrics
 
-Off by default; a restart is needed after a change.
-
-```bash
-METRICS_ENABLED=true
-```
+The routes answer `404` while the feature is off.
 
 | Route | Content |
 | --- | --- |
-| `GET /system/monitoring/jvm` | Node.js runtime metrics (`nodejs_*`). The name is kept from the JVM era |
+| `GET /system/monitoring/runtime` | Node.js runtime metrics (`nodejs_*`) |
 | `GET /system/monitoring/system` | process and host metrics |
 | `GET /system/monitoring/mongodb` | MongoDB metrics selected by `METRICS_MONGODB_*` |
 | `GET /system/monitoring/events` | counters of the events |
@@ -139,4 +159,4 @@ Select the groups with `METRICS_MONGODB_DATABASE`, `_COLLECTIONS` (a list of nam
 
 ### Snapshots in the database
 
-`LOGGING_METRICS_MONGODB_JVM`, `_SYSTEM`, `_MONGO` and `_EVENT` write a snapshot of their category into `monitoring_*` collections every `LOGGING_METRICS_MONGODB_STEP` (default 60 minutes).
+`LOGGING_METRICS_MONGODB_RUNTIME`, `_SYSTEM`, `_MONGO` and `_EVENT` write a snapshot of their category into `monitoring_*` collections every `LOGGING_METRICS_MONGODB_STEP` (default 60 minutes).

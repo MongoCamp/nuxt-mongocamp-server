@@ -22,20 +22,6 @@ export interface SettingsResponse {
     /**
      * 
      */
-    routesPlugins?: Array<string>;
-    /**
-     * Deprecated: plugin system of the Scala server, always [GridFsFileAdapter]
-     * @deprecated
-     */
-    filePlugins?: Array<string>;
-    /**
-     * Deprecated: plugin system of the Scala server, the value of PLUGINS_IGNORED
-     * @deprecated
-     */
-    ignoredPlugins?: Array<string>;
-    /**
-     * 
-     */
     configurations: { [key: string]: any | null; };
 }
 
@@ -57,9 +43,6 @@ export function SettingsResponseFromJSONTyped(json: any, ignoreDiscriminator: bo
     }
     return {
         
-        'routesPlugins': json['routesPlugins'] == null ? undefined : json['routesPlugins'],
-        'filePlugins': json['filePlugins'] == null ? undefined : json['filePlugins'],
-        'ignoredPlugins': json['ignoredPlugins'] == null ? undefined : json['ignoredPlugins'],
         'configurations': json['configurations'],
     };
 }
@@ -75,9 +58,6 @@ export function SettingsResponseToJSONTyped(value?: SettingsResponse | null, ign
 
     return {
         
-        'routesPlugins': value['routesPlugins'],
-        'filePlugins': value['filePlugins'],
-        'ignoredPlugins': value['ignoredPlugins'],
         'configurations': value['configurations'],
     };
 }

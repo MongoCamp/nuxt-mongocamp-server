@@ -1,6 +1,6 @@
 # Configuration
 
-The settings use the names of the environment variables of the Scala server, so existing deployments keep their environment.
+Every setting is an environment variable. Most of them can also be stored in the database and changed at runtime.
 
 ## Where settings come from
 
@@ -91,17 +91,17 @@ A full connection string (`connectionUri`, or `NUXT_MONGOCAMP_SERVER_CONNECTION_
 
 ## Request logging and metrics
 
-Off by default. A restart is required after a change. See [Request Logging & Metrics](/extensions/monitoring).
+Off by default. A restart is required after a change. How the features are switched on per host is in [Request Logging & Metrics](/extensions/monitoring#switching-the-features-on).
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `REQUESTLOGGING_ENABLED` | `false` | Writes every request as a document into `<AUTH_PREFIX>request_logging` |
-| `METRICS_ENABLED` | `false` | Enables `/system/monitoring/*` (including Prometheus text) |
+| `REQUESTLOGGING_ENABLED` | `false` | Standalone server: writes every request as a document into `<AUTH_PREFIX>request_logging`. Embedded: deprecated, see [Switching the features on](/extensions/monitoring#switching-the-features-on) |
+| `METRICS_ENABLED` | `false` | Standalone server: enables `/system/monitoring/*` (including Prometheus text). Embedded: deprecated, as above |
 | `METRICS_MONGODB_DATABASE` | `false` | Database statistics |
 | `METRICS_MONGODB_COLLECTIONS` | `[]` | Collections with statistics |
 | `METRICS_MONGODB_CONNECTIONS`, `METRICS_MONGODB_NETWORK`, `METRICS_MONGODB_OPERATION`, `METRICS_MONGODB_SERVER`, `METRICS_MONGODB_COMMAND`, `METRICS_MONGODB_CONNECTIONPOOL` | `false` | MongoDB metric groups |
 | `LOGGING_METRICS_MONGODB_STEP` | `60m` | Interval of the metric snapshots |
-| `LOGGING_METRICS_MONGODB_JVM`, `LOGGING_METRICS_MONGODB_SYSTEM`, `LOGGING_METRICS_MONGODB_MONGO`, `LOGGING_METRICS_MONGODB_EVENT` | `false` | Write snapshots of a category into `monitoring_*` |
+| `LOGGING_METRICS_MONGODB_RUNTIME`, `LOGGING_METRICS_MONGODB_SYSTEM`, `LOGGING_METRICS_MONGODB_MONGO`, `LOGGING_METRICS_MONGODB_EVENT` | `false` | Write snapshots of a category into `monitoring_*` |
 
 ## Jobs
 
@@ -113,8 +113,4 @@ Off by default. A restart is required after a change. See [Request Logging & Met
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `MIGRATION_DROP_SCALA_LEFTOVERS` | `false` | Not persistent. Set it for **one start** on a database of the Scala server: drops the Quartz collections `mc_jobs_*`, deletes token entries of the old format and rewrites the token cleanup job to croner syntax. Running it again changes nothing. |
-
-## Kept for compatibility
-
-`PLUGINS_IGNORED`, `PLUGINS_URLS`, `PLUGINS_DIRECTORY`, `PLUGINS_MODULES`, `PLUGINS_MAVEN_REPOSITORIES` and `HTTP_CLIENT_HEADERS` are listed so that stored values of the Scala server stay readable. They have no effect, because the JVM plugins are gone. See [Extensions](/extensions/).
+| `MIGRATION_DROP_SCALA_LEFTOVERS` | `false` | Not persistent. Set it for **one start** when upgrading the database of an older MongoCamp server; what it changes is described in [Migration to 2.0](/migration/to-2.0#users-tokens-and-jobs). Running it again changes nothing. |

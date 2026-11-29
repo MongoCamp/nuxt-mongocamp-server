@@ -72,12 +72,13 @@ describe('job scheduler', () => {
     expect(started.list().find(job => job.name === 'CleanUpTokenJob')!.cronExpression).toBe(QuartzCleanUpExpression)
     await database.db().collection('mc_jobs_triggers').insertOne({ quartz: true })
     await database.db().collection('mc_token_cache').insertMany([{ token: 'header.payload.signature', userId: 'admin' }, { token: 'a'.repeat(64), userId: 'admin' }])
+    await database.db().collection('mc_configuration').insertMany([{ key: 'PLUGINS_IGNORED', value: [] }, { key: 'HTTP_CLIENT_HEADERS', value: '{}' }])
     const leftovers = await dropScalaLeftovers(database)
-    expect(leftovers).toEqual({ droppedCollections: ['mc_jobs_triggers'], removedTokenEntries: 1, rewrittenJobs: 1 })
+    expect(leftovers).toEqual({ droppedCollections: ['mc_jobs_triggers'], removedTokenEntries: 1, rewrittenJobs: 1, removedSettings: 2 })
     expect((await jobs.findOne({ name: 'CleanUpTokenJob' }))?.cronExpression).toBe(CleanUpTokenJob.cronExpression)
     expect(await database.db().collection('mc_token_cache').countDocuments()).toBe(1)
     // a second run finds nothing
-    expect(await dropScalaLeftovers(database)).toEqual({ droppedCollections: [], removedTokenEntries: 0, rewrittenJobs: 0 })
+    expect(await dropScalaLeftovers(database)).toEqual({ droppedCollections: [], removedTokenEntries: 0, rewrittenJobs: 0, removedSettings: 0 })
   })
 
   it('runs a job on its schedule and by request, not on its schedule when disabled', async () => {

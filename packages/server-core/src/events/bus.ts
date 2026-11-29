@@ -86,10 +86,20 @@ type HookMap = { [N in EventName]: EventListener<N> }
 /** Sees every published event, also without a listener; it does not count as listener, so no expensive payload is read for it. */
 export type EventObserver = (name: EventName, payload: MongocampEvents[EventName]) => void
 
+/**
+ * A hook system of the host that receives the events, e.g. the hooks of a Nitro app (`mongocamp:document:update`). `listens` tells whether
+ * the host has a listener for an event, so that its expensive parts are only read when somebody waits for them.
+ */
+export interface EventTarget {
+  listens: (name: EventName) => boolean
+  call: (name: EventName, event: MongocampEvent<EventName>) => unknown
+}
+
 export class EventBus {
   readonly hooks = createHooks<HookMap>()
   private readonly listeners = new Map<EventName, number>()
   private readonly observers = new Set<EventObserver>()
+  private readonly targets = new Set<EventTarget>()
 
   constructor(private readonly log: (message: string, error: unknown) => void = (message, error) => console.error(message, error)) {}
 
@@ -115,9 +125,28 @@ export class EventBus {
     }
   }
 
+  /** Sends the events to a hook system of the host (`forwardToNitro`); the returned function stops it. */
+  forward(target: EventTarget): () => void {
+    this.targets.add(target)
+    return () => {
+      this.targets.delete(target)
+    }
+  }
+
+  private targetsFor(name: EventName): EventTarget[] {
+    return [...this.targets].filter((target) => {
+      try {
+        return target.listens(name)
+      }
+      catch {
+        return true
+      }
+    })
+  }
+
   /** Whether anybody listens, so that an expensive payload (old values of documents) is only read when needed. */
   has(name: EventName): boolean {
-    return (this.listeners.get(name) ?? 0) > 0
+    return (this.listeners.get(name) ?? 0) > 0 || this.targetsFor(name).length > 0
   }
 
   /** Sends an event without waiting for the listeners; a failure of a listener is logged. */
@@ -130,10 +159,22 @@ export class EventBus {
         this.log(`an observer failed for event <${name}>`, error)
       }
     }
-    if (!this.has(name)) {
+    const targets = this.targetsFor(name)
+    if ((this.listeners.get(name) ?? 0) === 0 && targets.length === 0) {
       return
     }
     const event = { ...payload, id: randomUUID(), eventDate: new Date(), name } as MongocampEvent<N>
+    for (const target of targets) {
+      try {
+        Promise.resolve(target.call(name, event as MongocampEvent<EventName>)).catch(error => this.log(`a hook failed for event <${name}>`, error))
+      }
+      catch (error) {
+        this.log(`a hook failed for event <${name}>`, error)
+      }
+    }
+    if ((this.listeners.get(name) ?? 0) === 0) {
+      return
+    }
     try {
       // callHook takes the arguments of the listener
       const result = (this.hooks.callHook as (name: N, event: MongocampEvent<N>) => Promise<unknown>)(name, event)

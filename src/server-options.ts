@@ -10,6 +10,10 @@ export interface ServerOptions {
   config?: Record<string, unknown>
   /** Runs the jobs (token cleanup, ...) on their schedule in this instance (default true). */
   jobs?: boolean
+  /** Writes every request as a document of `<AUTH_PREFIX>request_logging` (default false). */
+  requestLogging?: boolean
+  /** Serves `/system/monitoring/*` and writes the metric snapshots of `LOGGING_METRICS_MONGODB_*` (default false). */
+  metrics?: boolean
 }
 
 export interface ResolvedServerOptions {
@@ -18,6 +22,8 @@ export interface ResolvedServerOptions {
   connectionUri: string
   config: Record<string, unknown>
   jobs: boolean
+  requestLogging: boolean
+  metrics: boolean
 }
 
 export const DefaultServerPrefix = '/api/mongocamp-server'
@@ -39,6 +45,8 @@ export function resolveServerOptions(options: ServerOptions | undefined): Resolv
     connectionUri: options?.connectionUri ?? '',
     config: options?.config ?? {},
     jobs: options?.jobs ?? true,
+    requestLogging: options?.requestLogging ?? false,
+    metrics: options?.metrics ?? false,
   }
 }
 

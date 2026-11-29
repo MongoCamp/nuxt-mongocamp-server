@@ -15,7 +15,7 @@ const response = await server.fetch(new Request('http://localhost/version'))
 await server.close()
 ```
 
-It does not depend on a framework, so any runtime that speaks `Request`/`Response` can host it. This repository hosts it in two ways:
+It does not depend on a framework, so any runtime that speaks `Request`/`Response` can host it. In Nitro, `connectHooks(server, nitroApp.hooks)` makes its events [`mongocamp:*` hooks](/extensions/) for the Nitro plugins of the application. This repository hosts it in two ways:
 
 | Host | How |
 | --- | --- |
@@ -33,6 +33,7 @@ It does not depend on a framework, so any runtime that speaks `Request`/`Respons
 | `on` | Event listeners that must already be registered at startup (e.g. `server:started`). |
 | `logger` | `{ info, warn, error }` for the messages of the server (default `console`). See [Request Logging & Metrics](/extensions/monitoring#wide-events-evlog). |
 | `jobs` | `false`, or `{ enabled, handlers, refresh }`: see [Jobs](/extensions/jobs). Handlers can also be added later with `server.registerJobHandler()`. |
+| `featureSwitches` | Deprecated (removed in 3.0): `false` stops `REQUESTLOGGING_ENABLED` / `METRICS_ENABLED` from switching the features on. Add them with `server.use(requestLogging())` / `server.use(metrics())` |
 | `shutdown` | Called by `DELETE /system`. Without it the route answers 400. |
 | `configRefresh` | How often (ms) persistent settings are re-read from the database, or `false`. |
 

@@ -1,6 +1,7 @@
-import { createMongocampServer } from '@sfxcode/mongocamp-server-core'
+import { connectHooks, createMongocampServer } from '@sfxcode/mongocamp-server-core'
 import type { MongocampLogger, MongocampServer, RequestLog } from '@sfxcode/mongocamp-server-core'
 import { log } from 'evlog'
+import { useNitroApp } from 'nitro/app'
 // the version of the main package (@sfxcode/nuxt-mongocamp-server), bundled at build time; the embedded server reports the same
 import mainPackage from '../../package.json' with { type: 'json' }
 
@@ -40,7 +41,14 @@ const logger: MongocampLogger = {
 }
 
 function mongocamp(): Promise<MongocampServer> {
-  server ??= createMongocampServer({ version: { name: 'mongocamp-nitro-server', version: mainPackage.version }, shutdown, logger }).catch((error) => {
+  // the features are switched on by the Nitro plugins (plugins/features.ts) on mongocamp:ready, not by the core
+  server ??= createMongocampServer({ version: { name: 'mongocamp-nitro-server', version: mainPackage.version }, shutdown, logger, featureSwitches: false }).then(async (created) => {
+    const hooks = useNitroApp().hooks
+    if (hooks) {
+      await connectHooks(created, hooks)
+    }
+    return created
+  }).catch((error) => {
     server = undefined
     throw error
   })

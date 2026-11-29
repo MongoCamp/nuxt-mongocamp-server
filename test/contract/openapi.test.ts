@@ -53,6 +53,7 @@ describe('OpenAPI spec and routes', () => {
         'GET /system/monitoring/jvm',
         'GET /system/monitoring/mongodb',
         'GET /system/monitoring/prometheus',
+        'GET /system/monitoring/runtime',
         'GET /system/monitoring/system',
       ])
       const page = await request('/docs', {}, server.baseUrl)

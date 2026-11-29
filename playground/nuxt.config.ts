@@ -26,6 +26,7 @@ export default defineNuxtConfig({
     server: {
       enabled: process.env.MONGOCAMP_EXTERNAL !== 'true',
       config: { CONNECTION_DATABASE: 'mongocamp-playground' },
+      metrics: true,
     },
     apiKey: process.env.NITRO_MONGOCAMP_API_KEY,
     refreshToken: true,

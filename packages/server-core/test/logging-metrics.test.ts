@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { controllerName, findOperation } from '../src/http/operations'
 import { remoteAddressOf } from '../src/http/request-events'
-import { snapshotDocument, toMetrics } from '../src/plugins/metrics'
-import { requestLogEntry } from '../src/plugins/request-logging'
+import { snapshotDocument, toMetrics } from '../src/features/metrics'
+import { requestLogEntry } from '../src/features/request-logging'
 
 // the pure parts of mongocamp-plugin-requestlogging (`DatabaseRequestLoggingElement`) and mongocamp-plugin-micrometer (`Metric`)
 

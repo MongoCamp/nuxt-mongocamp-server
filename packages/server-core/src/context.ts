@@ -5,7 +5,7 @@ import type { ConfigStore } from './config/store'
 import type { MongocampDatabase } from './database'
 import type { EventBus } from './events/bus'
 import type { JobScheduler } from './jobs/scheduler'
-import type { MongocampMetrics } from './plugins/metrics'
+import type { MongocampMetrics } from './features/metrics'
 import type { InfoCache, SystemInfo } from './system/info'
 
 export interface VersionInfo {
@@ -31,6 +31,4 @@ export interface MongocampContext {
   systemInfo: InfoCache<SystemInfo>
   /** Stops the process (`DELETE /system`); not set when the server is embedded in an application. */
   shutdown?: (force: boolean) => void | Promise<void>
-  /** The names of the route groups (`SettingsResponse.routesPlugins`). */
-  routeGroups: string[]
 }

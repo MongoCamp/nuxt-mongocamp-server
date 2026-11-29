@@ -18,6 +18,8 @@ export default defineNuxtConfig({
       connectionUri: '',
       config: {},
       jobs: true,
+      requestLogging: false,
+      metrics: false,
     },
   },
 })
@@ -45,6 +47,8 @@ A missing `url` without the embedded server fails `nuxi dev`, `nuxi build` and `
 | `server.connectionUri` | `string` | — | MongoDB connection string. Prefer the env variable `NUXT_MONGOCAMP_SERVER_CONNECTION_URI`. Without it the `CONNECTION_*` settings apply. |
 | `server.config` | `object` | `{}` | [Server settings](/server/configuration) by key (`CONNECTION_DATABASE`, `AUTH_EXPIRING_DURATION`, ...). Environment variables win. |
 | `server.jobs` | `boolean` | `true` | Runs the [jobs](/extensions/jobs) on their schedule in this instance. With several instances of one application, set it to `false` on all but one (or set `JOBS_ENABLED=false` in their environment). Register handlers with [`registerJobHandler`](/extensions/jobs#handlers-in-a-nuxt-app). |
+| `server.requestLogging` | `boolean` | `false` | Writes every request as a document of `mc_request_logging`. See [Request Logging & Metrics](/extensions/monitoring). |
+| `server.metrics` | `boolean` | `false` | Serves `/system/monitoring/*` (also Prometheus text) and writes the metric snapshots. |
 
 ## Environment variables
 
@@ -56,4 +60,4 @@ Nuxt's runtime config overrides apply:
 | `NUXT_MONGOCAMP_API_KEY` | `apiKey` |
 | `NUXT_MONGOCAMP_SERVER_CONNECTION_URI` | `server.connectionUri` |
 
-The embedded server also reads its own environment variables directly (`CONNECTION_HOST`, `AUTH_SECRET`, ...). They win over `server.config`. See [Configuration](/server/configuration).
+Extensions of the embedded server are [Nitro plugins on the `mongocamp:*` hooks](/extensions/). The embedded server also reads its own environment variables directly (`CONNECTION_HOST`, `AUTH_SECRET`, ...). They win over `server.config`. See [Configuration](/server/configuration).

@@ -1,4 +1,4 @@
-import { addImports, addImportsDir, addServerHandler, addServerImports, addServerImportsDir, addServerPlugin, createResolver, defineNuxtModule } from '@nuxt/kit'
+import { addImports, addImportsDir, addServerHandler, addServerImports, addServerImportsDir, addServerPlugin, addTypeTemplate, createResolver, defineNuxtModule } from '@nuxt/kit'
 import { defu } from 'defu'
 import { consola } from 'consola'
 import { name, version } from '../package.json'
@@ -108,6 +108,17 @@ export default defineNuxtModule<ModuleOptions>({
       addServerPlugin(resolve(runtimeDir, 'server/mongocamp/plugin'))
       // the core of the embedded server for the server code of the application (events, job handlers, direct access)
       addServerImports([{ name: 'useMongocampCore', from: resolve(runtimeDir, 'server/mongocamp/core') }])
+      // the typed hooks of the embedded server for the Nitro plugins of the application: nitroApp.hooks.hook('mongocamp:ready', ...)
+      addTypeTemplate({
+        filename: 'types/mongocamp-hooks.d.ts',
+        getContents: () => [
+          'import type { MongocampHooks } from \'@sfxcode/mongocamp-server-core\'',
+          'declare module \'nitro/types\' {',
+          '  interface NitroRuntimeHooks extends MongocampHooks {}',
+          '}',
+          'export {}',
+        ].join('\n'),
+      }, { nitro: true, nuxt: true })
       consola.info(`[mongocamp] embedded server at ${server.prefix}`)
     }
 

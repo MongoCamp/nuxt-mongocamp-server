@@ -1,7 +1,6 @@
 import type { H3 } from 'h3'
 import type { Schemas } from '../api-types'
 import { decodeAny, jsonResponse } from '../bson/json'
-import { ConfigKeys } from '../config/definitions'
 import type { ConfigKey } from '../config/definitions'
 import { SecretKeys, SecretMask, toStored } from '../config/persistence'
 import type { MongocampContext } from '../context'
@@ -27,9 +26,6 @@ export function registerConfigurationRoutes(app: H3, context: MongocampContext):
       })
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
     return jsonResponse({
-      routesPlugins: context.routeGroups,
-      filePlugins: ['GridFsFileAdapter'],
-      ignoredPlugins: config.list(ConfigKeys.PluginsIgnored),
       configurations: values,
     } satisfies Schemas['SettingsResponse'])
   })
