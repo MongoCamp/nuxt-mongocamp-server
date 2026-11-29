@@ -1,5 +1,6 @@
 import type { MongocampLogger } from './logger'
 import type { AuthService } from './auth/service'
+import type { CollectionRegistry } from './collections/declarations'
 import type { ConfigPersistence } from './config/persistence'
 import type { ConfigStore } from './config/store'
 import type { MongocampDatabase } from './database'
@@ -27,6 +28,8 @@ export interface MongocampContext {
   events: EventBus
   /** The before-hooks of the document writes (awaited, may change or refuse a write). */
   interceptors: WriteInterceptors
+  /** The declared collections (`server.use(collections([...]))`), empty without. */
+  collections: CollectionRegistry
   jobs: JobScheduler
   /** The metrics, with `METRICS_ENABLED` only. */
   metrics?: MongocampMetrics

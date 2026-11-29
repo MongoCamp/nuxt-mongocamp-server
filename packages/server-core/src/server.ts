@@ -12,6 +12,7 @@ import type { EventListener, EventName } from './events/bus'
 import { EventBus } from './events/bus'
 import type { InterceptorName, WriteInterceptor } from './events/interceptors'
 import { WriteInterceptors } from './events/interceptors'
+import { CollectionRegistry } from './collections/declarations'
 import { newRequestId, preflightResponse, withCommonHeaders } from './http/cors'
 import { toErrorResponse } from './http/errors'
 import { addRequestFields } from './http/request-fields'
@@ -205,6 +206,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     configurations,
     events,
     interceptors,
+    collections: new CollectionRegistry(),
     jobs,
     systemInfo: buildInfoCache(database.db()),
     shutdown: options.shutdown,
