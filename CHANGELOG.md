@@ -1,6 +1,27 @@
 # Changelog
 
 
+## v2.2.0
+
+[compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.1.0...v2.2.0)
+
+### 🚀 Enhancements
+
+- Nitro 3 plugins instead of the Scala plugin model ([e71a8c6](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/e71a8c6))
+- Fix the open caveats of nuxt-ui-mongocamp ([7e01653](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/7e01653))
+
+### 🩹 Fixes
+
+- **docs:** Own tsconfig for the VitePress build ([304f784](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/304f784))
+
+### 📖 Documentation
+
+- Describe the server without the Scala and JVM history ([964efa6](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/964efa6))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v2.1.0
 
 [compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.0.0...v2.1.0)
