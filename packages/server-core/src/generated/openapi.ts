@@ -117,7 +117,7 @@ export interface paths {
         };
         /**
          * User Profile
-         * @description Return the User Profile of loggedin user
+         * @description Return the User Profile of the logged in user
          */
         get: operations["userProfile"];
         put?: never;
@@ -137,7 +137,7 @@ export interface paths {
         };
         /**
          * Collection permissions
-         * @description Return the resolved rights (read, write, administrate) of the loggedin user for the collections of the default database
+         * @description Return the resolved rights (read, write, administrate) of the logged in user for the collections of the default database
          */
         get: operations["userPermissions"];
         put?: never;
@@ -157,7 +157,7 @@ export interface paths {
         };
         /**
          * Check Authentication
-         * @description Check a given Login for is authenticated
+         * @description Check whether the request is authenticated
          */
         get: operations["isAuthenticated"];
         put?: never;
@@ -207,7 +207,7 @@ export interface paths {
         head?: never;
         /**
          * Update ApiKey
-         * @description Generate an new APIkey for the user
+         * @description Generate a new API key for the user
          */
         patch: operations["gnerateNewApiKeyForUser"];
         trace?: never;
@@ -379,7 +379,7 @@ export interface paths {
         head?: never;
         /**
          * Update FileInformation in Bucket
-         * @description Replace MetaData and potential update FileName
+         * @description Replace the metadata and optionally the file name
          */
         patch: operations["updateFileInformation"];
         trace?: never;
@@ -692,7 +692,7 @@ export interface paths {
         post?: never;
         /**
          * Clear Collection
-         * @description Delete all Document in Collection
+         * @description Delete all Documents in Collection
          */
         delete: operations["clearCollection"];
         options?: never;
@@ -1051,7 +1051,7 @@ export interface paths {
         head?: never;
         /**
          * Update many in Collection
-         * @description Update many Document in given Collection
+         * @description Update many Documents in given Collection
          */
         patch: operations["updateMany"];
         trace?: never;
@@ -1068,7 +1068,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Many in Collection
-         * @description Delete many Document in given Collection
+         * @description Delete many Documents in given Collection
          */
         delete: operations["deleteMany"];
         options?: never;
@@ -1326,7 +1326,7 @@ export interface paths {
         get: operations["jobsList"];
         /**
          * Register Job
-         * @description Register an Job and return the JobInformation with next schedule information
+         * @description Register a Job and return the JobInformation with next schedule information
          */
         put: operations["registerJob"];
         post?: never;
@@ -1502,8 +1502,20 @@ export interface components {
         /** ClusterMemberInformation */
         ClusterMemberInformation: {
             name: string;
+            /**
+             * @deprecated
+             * @description Deprecated: JGroups cluster of the Scala server, always false
+             */
             siteMaster: boolean;
+            /**
+             * @deprecated
+             * @description Deprecated: JGroups cluster of the Scala server, always false
+             */
             siteAddress: boolean;
+            /**
+             * @deprecated
+             * @description Deprecated: JGroups cluster of the Scala server, always false
+             */
             multicast: boolean;
             coordinator: boolean;
         };
@@ -1719,6 +1731,10 @@ export interface components {
         /** IndexOptionsRequest */
         IndexOptionsRequest: {
             name?: string;
+            /**
+             * @deprecated
+             * @description Deprecated: ignored by MongoDB since 4.2
+             */
             background?: boolean;
             defaultLanguage?: string;
             /** Format: int32 */
@@ -1962,7 +1978,15 @@ export interface components {
         /** SettingsResponse */
         SettingsResponse: {
             routesPlugins?: string[];
+            /**
+             * @deprecated
+             * @description Deprecated: plugin system of the Scala server, always [GridFsFileAdapter]
+             */
             filePlugins?: string[];
+            /**
+             * @deprecated
+             * @description Deprecated: plugin system of the Scala server, the value of PLUGINS_IGNORED
+             */
             ignoredPlugins?: string[];
             configurations: components["schemas"]["Map_Any"];
         };
@@ -2452,7 +2476,7 @@ export interface operations {
     listUsers: {
         parameters: {
             query?: {
-                /** @description filter after userId by contains */
+                /** @description Filter by a part of the userId */
                 filter?: string;
                 /**
                  * @description Count elements per page
@@ -2842,7 +2866,7 @@ export interface operations {
     listRoles: {
         parameters: {
             query?: {
-                /** @description filter after userId by contains */
+                /** @description Filter by a part of the userId */
                 filter?: string;
                 /**
                  * @description Count elements per page
@@ -3130,7 +3154,7 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description MongoDB Filter Query by Default all filter
+                 * @description MongoDB filter query, all documents by default
                  * @example {}
                  */
                 filter?: string;
@@ -3251,7 +3275,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description Request um neue Einträge mittels einer Datei anzulegen */
+        /** @description Request to create new entries from a file */
         requestBody: {
             content: {
                 /** @example Part(file,FileRange(/tmp/prefix8894699850730298430suffix,None),Map(filename -> prefix8894699850730298430suffix),List(Content-Type: application/octet-stream)) */
@@ -4116,7 +4140,7 @@ export interface operations {
                  * @example 1000
                  */
                 sampleSize?: number;
-                /** @description How deep should the objects extracted */
+                /** @description How deep nested objects are analysed */
                 depth?: number;
             };
             header?: never;
@@ -4178,8 +4202,8 @@ export interface operations {
                  * @example 5000
                  */
                 sampleSize?: number;
-                /** @description How deep should the objects extracted */
-                deepth?: number;
+                /** @description How deep nested objects are analysed */
+                depth?: number;
             };
             header?: never;
             path: {
@@ -4198,7 +4222,7 @@ export interface operations {
                     "application/json": components["schemas"]["JsonSchema"];
                 };
             };
-            /** @description Invalid value for: query parameter sampleSize, Invalid value for: query parameter deepth */
+            /** @description Invalid value for: query parameter sampleSize, Invalid value for: query parameter depth */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4240,8 +4264,8 @@ export interface operations {
                  * @example 5000
                  */
                 sampleSize?: number;
-                /** @description How deep should the objects extracted */
-                deepth?: number;
+                /** @description How deep nested objects are analysed */
+                depth?: number;
             };
             header?: never;
             path: {
@@ -4260,7 +4284,7 @@ export interface operations {
                     "application/json": components["schemas"]["SchemaAnalysis"];
                 };
             };
-            /** @description Invalid value for: query parameter sampleSize, Invalid value for: query parameter deepth */
+            /** @description Invalid value for: query parameter sampleSize, Invalid value for: query parameter depth */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4952,7 +4976,7 @@ export interface operations {
     shutdown: {
         parameters: {
             query?: {
-                /** @description Shutdown Server and don`t send reboot event. */
+                /** @description Shutdown Server and don't send reboot event. */
                 force?: boolean;
             };
             header?: never;
@@ -5225,7 +5249,7 @@ export interface operations {
     listDocuments: {
         parameters: {
             query?: {
-                /** @description MongoDB Filter Query by Default all filter */
+                /** @description MongoDB filter query, all documents by default */
                 filter?: string;
                 /**
                  * @description MongoDB sorting
@@ -6637,7 +6661,7 @@ export interface operations {
                 collectionName: string;
                 /** @description The field Name for your index */
                 fieldName: string;
-                /** @description Expiring Duration in format 15d (https://www.scala-lang.org/api/2.13.7/scala/concurrent/duration/Duration.html) */
+                /** @description Expiring duration: a number with a unit, e.g. 15d, 6h, 30m, 90s or 1.5 minutes */
                 duration: string;
             };
             cookie?: never;

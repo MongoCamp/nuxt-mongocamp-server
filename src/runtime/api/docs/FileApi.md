@@ -467,7 +467,7 @@ async function example() {
   const body = {
     // string | The name of your MongoDb Collection
     bucketName: bucketName_example,
-    // string | MongoDB Filter Query by Default all filter (optional)
+    // string | MongoDB filter query, all documents by default (optional)
     filter: {},
     // string | MongoDB sorting (optional)
     sort: {},
@@ -501,7 +501,7 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **bucketName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
-| **filter** | `string` | MongoDB Filter Query by Default all filter | [Optional] [Defaults to `undefined`] |
+| **filter** | `string` | MongoDB filter query, all documents by default | [Optional] [Defaults to `undefined`] |
 | **sort** | `string` | MongoDB sorting | [Optional] [Defaults to `undefined`] |
 | **projection** | `string` | MongoDB projection | [Optional] [Defaults to `undefined`] |
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
@@ -539,7 +539,7 @@ example().catch(console.error);
 
 Update FileInformation in Bucket
 
-Replace MetaData and potential update FileName
+Replace the metadata and optionally the file name
 
 ### Example
 

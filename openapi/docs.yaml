@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: mongocamp-library
-  version: 1.9.1
+  version: 2.0.0
 paths:
   /auth/login:
     post:
@@ -303,7 +303,7 @@ paths:
       tags:
       - Auth
       summary: User Profile
-      description: Return the User Profile of loggedin user
+      description: Return the User Profile of the logged in user
       operationId: userProfile
       responses:
         '200':
@@ -347,7 +347,7 @@ paths:
       tags:
       - Auth
       summary: Collection permissions
-      description: Return the resolved rights (read, write, administrate) of the loggedin
+      description: Return the resolved rights (read, write, administrate) of the logged in
         user for the collections of the default database
       operationId: userPermissions
       parameters:
@@ -402,7 +402,7 @@ paths:
       tags:
       - Auth
       summary: Check Authentication
-      description: Check a given Login for is authenticated
+      description: Check whether the request is authenticated
       operationId: isAuthenticated
       responses:
         '200':
@@ -451,7 +451,7 @@ paths:
       parameters:
       - name: filter
         in: query
-        description: filter after userId by contains
+        description: Filter by a part of the userId
         required: false
         schema:
           type: string
@@ -606,7 +606,7 @@ paths:
       tags:
       - Admin
       summary: Update ApiKey
-      description: Generate an new APIkey for the user
+      description: Generate a new API key for the user
       operationId: gnerateNewApiKeyForUser
       parameters:
       - name: userId
@@ -891,7 +891,7 @@ paths:
       parameters:
       - name: filter
         in: query
-        description: filter after userId by contains
+        description: Filter by a part of the userId
         required: false
         schema:
           type: string
@@ -1220,7 +1220,7 @@ paths:
           type: string
       - name: filter
         in: query
-        description: MongoDB Filter Query by Default all filter
+        description: MongoDB filter query, all documents by default
         required: false
         schema:
           type: string
@@ -1374,7 +1374,7 @@ paths:
         schema:
           type: string
       requestBody:
-        description: Request um neue Einträge mittels einer Datei anzulegen
+        description: Request to create new entries from a file
         content:
           multipart/form-data:
             schema:
@@ -1685,7 +1685,7 @@ paths:
       tags:
       - File
       summary: Update FileInformation in Bucket
-      description: Replace MetaData and potential update FileName
+      description: Replace the metadata and optionally the file name
       operationId: updateFileInformation
       parameters:
       - name: bucketName
@@ -2420,7 +2420,7 @@ paths:
         example: 1000
       - name: depth
         in: query
-        description: How deep should the objects extracted
+        description: How deep nested objects are analysed
         required: false
         schema:
           default: 3
@@ -2495,9 +2495,9 @@ paths:
           type: integer
           format: int32
         example: 5000
-      - name: deepth
+      - name: depth
         in: query
-        description: How deep should the objects extracted
+        description: How deep nested objects are analysed
         required: false
         schema:
           default: 3
@@ -2512,7 +2512,7 @@ paths:
                 $ref: '#/components/schemas/JsonSchema'
         '400':
           description: 'Invalid value for: query parameter sampleSize, Invalid value
-            for: query parameter deepth'
+            for: query parameter depth'
           content:
             text/plain:
               schema:
@@ -2570,9 +2570,9 @@ paths:
           type: integer
           format: int32
         example: 5000
-      - name: deepth
+      - name: depth
         in: query
-        description: How deep should the objects extracted
+        description: How deep nested objects are analysed
         required: false
         schema:
           default: 3
@@ -2587,7 +2587,7 @@ paths:
                 $ref: '#/components/schemas/SchemaAnalysis'
         '400':
           description: 'Invalid value for: query parameter sampleSize, Invalid value
-            for: query parameter deepth'
+            for: query parameter depth'
           content:
             text/plain:
               schema:
@@ -2888,7 +2888,7 @@ paths:
       tags:
       - Collection
       summary: Clear Collection
-      description: Delete all Document in Collection
+      description: Delete all Documents in Collection
       operationId: clearCollection
       parameters:
       - name: collectionName
@@ -3412,7 +3412,7 @@ paths:
       parameters:
       - name: force
         in: query
-        description: Shutdown Server and don`t send reboot event.
+        description: Shutdown Server and don't send reboot event.
         required: false
         schema:
           default: false
@@ -3723,7 +3723,7 @@ paths:
           type: string
       - name: filter
         in: query
-        description: MongoDB Filter Query by Default all filter
+        description: MongoDB filter query, all documents by default
         required: false
         schema:
           type: string
@@ -4573,7 +4573,7 @@ paths:
       tags:
       - Document
       summary: Update many in Collection
-      description: Update many Document in given Collection
+      description: Update many Documents in given Collection
       operationId: updateMany
       parameters:
       - name: collectionName
@@ -4651,7 +4651,7 @@ paths:
       tags:
       - Document
       summary: Delete Many in Collection
-      description: Delete many Document in given Collection
+      description: Delete many Documents in given Collection
       operationId: deleteMany
       parameters:
       - name: collectionName
@@ -5498,7 +5498,7 @@ paths:
           type: string
       - name: duration
         in: path
-        description: Expiring Duration in format 15d (https://www.scala-lang.org/api/2.13.7/scala/concurrent/duration/Duration.html)
+        description: 'Expiring duration: a number with a unit, e.g. 15d, 6h, 30m, 90s or 1.5 minutes'
         required: true
         schema:
           default: 15d
@@ -5718,7 +5718,7 @@ paths:
       tags:
       - Jobs
       summary: Register Job
-      description: Register an Job and return the JobInformation with next schedule
+      description: Register a Job and return the JobInformation with next schedule
         information
       operationId: registerJob
       requestBody:
@@ -6266,10 +6266,16 @@ components:
         name:
           type: string
         siteMaster:
+          deprecated: true
+          description: 'Deprecated: JGroups cluster of the Scala server, always false'
           type: boolean
         siteAddress:
+          deprecated: true
+          description: 'Deprecated: JGroups cluster of the Scala server, always false'
           type: boolean
         multicast:
+          deprecated: true
+          description: 'Deprecated: JGroups cluster of the Scala server, always false'
           type: boolean
         coordinator:
           type: boolean
@@ -6717,6 +6723,8 @@ components:
         name:
           type: string
         background:
+          deprecated: true
+          description: 'Deprecated: ignored by MongoDB since 4.2'
           type: boolean
         defaultLanguage:
           type: string
@@ -7234,10 +7242,14 @@ components:
           items:
             type: string
         filePlugins:
+          deprecated: true
+          description: 'Deprecated: plugin system of the Scala server, always [GridFsFileAdapter]'
           type: array
           items:
             type: string
         ignoredPlugins:
+          deprecated: true
+          description: 'Deprecated: plugin system of the Scala server, the value of PLUGINS_IGNORED'
           type: array
           items:
             type: string

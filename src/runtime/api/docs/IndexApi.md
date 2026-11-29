@@ -52,7 +52,7 @@ async function example() {
     collectionName: collectionName_example,
     // string | The field Name for your index
     fieldName: fieldName_example,
-    // string | Expiring Duration in format 15d (https://www.scala-lang.org/api/2.13.7/scala/concurrent/duration/Duration.html)
+    // string | Expiring duration: a number with a unit, e.g. 15d, 6h, 30m, 90s or 1.5 minutes
     duration: duration_example,
     // boolean | Sort your index ascending (optional)
     sortAscending: true,
@@ -79,7 +79,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **fieldName** | `string` | The field Name for your index | [Defaults to `undefined`] |
-| **duration** | `string` | Expiring Duration in format 15d (https://www.scala-lang.org/api/2.13.7/scala/concurrent/duration/Duration.html) | [Defaults to `&#39;15d&#39;`] |
+| **duration** | `string` | Expiring duration: a number with a unit, e.g. 15d, 6h, 30m, 90s or 1.5 minutes | [Defaults to `&#39;15d&#39;`] |
 | **sortAscending** | `boolean` | Sort your index ascending | [Optional] [Defaults to `true`] |
 | **name** | `string` | Name for your index | [Optional] [Defaults to `undefined`] |
 

@@ -91,7 +91,7 @@ This endpoint does not need any parameter.
 
 Check Authentication
 
-Check a given Login for is authenticated
+Check whether the request is authenticated
 
 ### Example
 
@@ -514,7 +514,7 @@ example().catch(console.error);
 
 Collection permissions
 
-Return the resolved rights (read, write, administrate) of the loggedin user for the collections of the default database
+Return the resolved rights (read, write, administrate) of the logged in user for the collections of the default database
 
 ### Example
 
@@ -591,7 +591,7 @@ example().catch(console.error);
 
 User Profile
 
-Return the User Profile of loggedin user
+Return the User Profile of the logged in user
 
 ### Example
 

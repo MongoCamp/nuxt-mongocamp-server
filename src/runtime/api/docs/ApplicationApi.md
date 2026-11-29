@@ -258,7 +258,7 @@ async function example() {
   const api = new ApplicationApi(config);
 
   const body = {
-    // boolean | Shutdown Server and don`t send reboot event. (optional)
+    // boolean | Shutdown Server and don\'t send reboot event. (optional)
     force: true,
   } satisfies ShutdownRequest;
 
@@ -279,7 +279,7 @@ example().catch(console.error);
 
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
-| **force** | `boolean` | Shutdown Server and don&#x60;t send reboot event. | [Optional] [Defaults to `false`] |
+| **force** | `boolean` | Shutdown Server and don\&#39;t send reboot event. | [Optional] [Defaults to `false`] |
 
 ### Return type
 

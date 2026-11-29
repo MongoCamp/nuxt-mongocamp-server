@@ -126,7 +126,7 @@ example().catch(console.error);
 
 Clear Collection
 
-Delete all Document in Collection
+Delete all Documents in Collection
 
 ### Example
 
@@ -800,7 +800,7 @@ async function example() {
     collectionName: collectionName_example,
     // number | Number of documents that are analysed, 1000 by default. A greater sample is more exact and slower on big collections. (optional)
     sampleSize: 1000,
-    // number | How deep should the objects extracted (optional)
+    // number | How deep nested objects are analysed (optional)
     depth: 56,
   } satisfies GetFieldDetailsRequest;
 
@@ -823,7 +823,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **sampleSize** | `number` | Number of documents that are analysed, 1000 by default. A greater sample is more exact and slower on big collections. | [Optional] [Defaults to `1000`] |
-| **depth** | `number` | How deep should the objects extracted | [Optional] [Defaults to `3`] |
+| **depth** | `number` | How deep nested objects are analysed | [Optional] [Defaults to `3`] |
 
 ### Return type
 
@@ -851,7 +851,7 @@ example().catch(console.error);
 
 ## getJsonSchema
 
-> JsonSchema getJsonSchema(collectionName, sampleSize, deepth)
+> JsonSchema getJsonSchema(collectionName, sampleSize, depth)
 
 Collection Fields
 
@@ -884,8 +884,8 @@ async function example() {
     collectionName: collectionName_example,
     // number | Use sample size greater 0 (e.g. 5000) for better performance on big collections (optional)
     sampleSize: 5000,
-    // number | How deep should the objects extracted (optional)
-    deepth: 56,
+    // number | How deep nested objects are analysed (optional)
+    depth: 56,
   } satisfies GetJsonSchemaRequest;
 
   try {
@@ -907,7 +907,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **sampleSize** | `number` | Use sample size greater 0 (e.g. 5000) for better performance on big collections | [Optional] [Defaults to `undefined`] |
-| **deepth** | `number` | How deep should the objects extracted | [Optional] [Defaults to `3`] |
+| **depth** | `number` | How deep nested objects are analysed | [Optional] [Defaults to `3`] |
 
 ### Return type
 
@@ -927,7 +927,7 @@ example().catch(console.error);
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
 | **200** |  |  -  |
-| **400** | Invalid value for: query parameter sampleSize, Invalid value for: query parameter deepth |  -  |
+| **400** | Invalid value for: query parameter sampleSize, Invalid value for: query parameter depth |  -  |
 | **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
@@ -935,7 +935,7 @@ example().catch(console.error);
 
 ## getSchemaAnalysis
 
-> SchemaAnalysis getSchemaAnalysis(collectionName, sampleSize, deepth)
+> SchemaAnalysis getSchemaAnalysis(collectionName, sampleSize, depth)
 
 Collection Fields
 
@@ -968,8 +968,8 @@ async function example() {
     collectionName: collectionName_example,
     // number | Use sample size greater 0 (e.g. 5000) for better performance on big collections (optional)
     sampleSize: 5000,
-    // number | How deep should the objects extracted (optional)
-    deepth: 56,
+    // number | How deep nested objects are analysed (optional)
+    depth: 56,
   } satisfies GetSchemaAnalysisRequest;
 
   try {
@@ -991,7 +991,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **sampleSize** | `number` | Use sample size greater 0 (e.g. 5000) for better performance on big collections | [Optional] [Defaults to `undefined`] |
-| **deepth** | `number` | How deep should the objects extracted | [Optional] [Defaults to `3`] |
+| **depth** | `number` | How deep nested objects are analysed | [Optional] [Defaults to `3`] |
 
 ### Return type
 
@@ -1011,7 +1011,7 @@ example().catch(console.error);
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
 | **200** |  |  -  |
-| **400** | Invalid value for: query parameter sampleSize, Invalid value for: query parameter deepth |  -  |
+| **400** | Invalid value for: query parameter sampleSize, Invalid value for: query parameter depth |  -  |
 | **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)

@@ -317,7 +317,7 @@ This endpoint does not need any parameter.
 
 Register Job
 
-Register an Job and return the JobInformation with next schedule information
+Register a Job and return the JobInformation with next schedule information
 
 ### Example
 

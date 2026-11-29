@@ -489,7 +489,7 @@ example().catch(console.error);
 
 Update ApiKey
 
-Generate an new APIkey for the user
+Generate a new API key for the user
 
 ### Example
 
@@ -591,7 +591,7 @@ async function example() {
   const api = new AdminApi(config);
 
   const body = {
-    // string | filter after userId by contains (optional)
+    // string | Filter by a part of the userId (optional)
     filter: filter_example,
     // number | Count elements per page (optional)
     rowsPerPage: 100,
@@ -616,7 +616,7 @@ example().catch(console.error);
 
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
-| **filter** | `string` | filter after userId by contains | [Optional] [Defaults to `undefined`] |
+| **filter** | `string` | Filter by a part of the userId | [Optional] [Defaults to `undefined`] |
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
 | **page** | `number` | Requested page of the ResultSets | [Optional] [Defaults to `undefined`] |
 
@@ -675,7 +675,7 @@ async function example() {
   const api = new AdminApi(config);
 
   const body = {
-    // string | filter after userId by contains (optional)
+    // string | Filter by a part of the userId (optional)
     filter: filter_example,
     // number | Count elements per page (optional)
     rowsPerPage: 100,
@@ -700,7 +700,7 @@ example().catch(console.error);
 
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
-| **filter** | `string` | filter after userId by contains | [Optional] [Defaults to `undefined`] |
+| **filter** | `string` | Filter by a part of the userId | [Optional] [Defaults to `undefined`] |
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
 | **page** | `number` | Requested page of the ResultSets | [Optional] [Defaults to `undefined`] |
 

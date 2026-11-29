@@ -207,6 +207,15 @@ describe.runIf(isInProcess())('field details (FieldDetailsSuite)', () => {
     expect((await byPath('?sampleSize=5')).name).toEqual({ string: 5 })
   })
 
+  it('limits the nested fields of the schema analysis and the JSON schema by depth (spec v2, was deepth)', async () => {
+    const address = async (depth?: number) => (await admin().getSchemaAnalysis({ collectionName: collection, depth })).fields?.find(field => field.name === 'address')
+    expect((await address())?.subFields?.length).toBeGreaterThan(0)
+    expect((await address(0))?.subFields ?? []).toEqual([])
+    const propertyCount = async (depth?: number) => Object.values((await admin().getJsonSchema({ collectionName: collection, depth })).definitions ?? {})
+      .reduce((sum, definition) => sum + Object.keys(definition.properties ?? {}).length, 0)
+    expect(await propertyCount(0)).toBeLessThan(await propertyCount())
+  })
+
   it('does not round the share of the analysed documents down to 0 for a sample', async () => {
     const sample = await admin().getSchemaAnalysis({ collectionName: collection, sampleSize: 5 })
     expect([sample.count, sample.sample, sample.percentageOfAnalysed]).toEqual([20, 5, 0.25])

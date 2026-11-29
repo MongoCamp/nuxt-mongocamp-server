@@ -187,7 +187,7 @@ example().catch(console.error);
 
 Delete Many in Collection
 
-Delete many Document in given Collection
+Delete many Documents in given Collection
 
 ### Example
 
@@ -822,7 +822,7 @@ async function example() {
   const body = {
     // string | The name of your MongoDb Collection
     collectionName: collectionName_example,
-    // string | MongoDB Filter Query by Default all filter (optional)
+    // string | MongoDB filter query, all documents by default (optional)
     filter: filter_example,
     // Array<string> | MongoDB sorting (optional)
     sort: [],
@@ -858,7 +858,7 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
-| **filter** | `string` | MongoDB Filter Query by Default all filter | [Optional] [Defaults to `undefined`] |
+| **filter** | `string` | MongoDB filter query, all documents by default | [Optional] [Defaults to `undefined`] |
 | **sort** | `Array<string>` | MongoDB sorting | [Optional] |
 | **projection** | `Array<string>` | MongoDB projection | [Optional] |
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
@@ -1161,7 +1161,7 @@ example().catch(console.error);
 
 Update many in Collection
 
-Update many Document in given Collection
+Update many Documents in given Collection
 
 ### Example
 

@@ -113,7 +113,7 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
     const collection = collectionParam(event)
     await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
-    const analysis = await analyzeSchema(collectionOf(database, collection), intQuery(params, 'deepth') ?? 3, intQuery(params, 'sampleSize'))
+    const analysis = await analyzeSchema(collectionOf(database, collection), intQuery(params, 'depth') ?? 3, intQuery(params, 'sampleSize'))
     return jsonResponse(jsonSchemaOf(collection, analysis))
   })
 
@@ -121,7 +121,7 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
     const collection = collectionParam(event)
     await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
-    return jsonResponse(await analyzeSchema(collectionOf(database, collection), intQuery(params, 'deepth') ?? 3, intQuery(params, 'sampleSize')))
+    return jsonResponse(await analyzeSchema(collectionOf(database, collection), intQuery(params, 'depth') ?? 3, intQuery(params, 'sampleSize')))
   })
 
   app.delete('/mongodb/collections/:collectionName', async (event) => {
