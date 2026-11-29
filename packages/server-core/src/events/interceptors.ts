@@ -1,0 +1,76 @@
+import { createHooks } from 'hookable'
+import type { UserInformation } from '../auth/model'
+
+/**
+ * Before-hooks of the document writes. Unlike the events of the `EventBus` (notifications after a write, not awaited, failures only logged),
+ * an interceptor runs before the write, is awaited, and may change the write or refuse it:
+ *
+ * - the listeners run one after another in the order they were registered, each one sees the changes of the ones before;
+ * - a listener changes the write in place on the payload (`event.documents.push(...)`, `event.filter = {...}`); the route reads the payload
+ *   back after all listeners ran;
+ * - a listener refuses the write by throwing: a `MongocampError` is answered with its status (e.g. `MongocampError.badRequest(...)`), any
+ *   other error with 500 (and logged). Nothing is written then.
+ */
+
+type Document = Record<string, unknown>
+
+/** The fields of every interceptor payload. */
+export interface InterceptorBase {
+  user: UserInformation
+  /** The collection as given in the path (`orders`, or `otherdb:orders` for another database). */
+  collectionName: string
+  /** The database of the collection, resolved (the default database when the path names none). */
+  databaseName: string
+}
+
+export interface WriteInterceptorPayloads {
+  /** Documents to insert: one for `PUT …/documents`, all of the request for `insertMany`, one batch for an import. */
+  'document:beforeInsert': InterceptorBase & { documents: Document[], source: 'insert' | 'insertMany' | 'import' }
+  /** A document that replaces the one matched by `filter` (`PATCH …/documents/{id}`). */
+  'document:beforeReplace': InterceptorBase & { filter: Document, document: Document }
+  /** An operator update (`$set`, ...) for the documents matched by `filter`; `many` for `updateMany`. */
+  'document:beforeUpdate': InterceptorBase & { filter: Document, update: Document, many: boolean }
+  /** A delete of the documents matched by `filter`; `many` for `deleteMany`. */
+  'document:beforeDelete': InterceptorBase & { filter: Document, many: boolean }
+}
+
+export type InterceptorName = keyof WriteInterceptorPayloads
+export type WriteInterceptor<N extends InterceptorName> = (payload: WriteInterceptorPayloads[N]) => void | Promise<void>
+
+type InterceptorMap = { [N in InterceptorName]: WriteInterceptor<N> }
+
+export class WriteInterceptors {
+  private readonly hooks = createHooks<InterceptorMap>()
+  private readonly listeners = new Map<InterceptorName, number>()
+
+  /** Registers an interceptor; the returned function removes it. */
+  on<N extends InterceptorName>(name: N, interceptor: WriteInterceptor<N>): () => void {
+    this.listeners.set(name, (this.listeners.get(name) ?? 0) + 1)
+    const remove = this.hooks.hook(name, interceptor as InterceptorMap[N])
+    let removed = false
+    return () => {
+      if (!removed) {
+        removed = true
+        this.listeners.set(name, (this.listeners.get(name) ?? 1) - 1)
+        remove()
+      }
+    }
+  }
+
+  /** Whether an interceptor is registered, so that a route builds no payload when nobody waits for it. */
+  has(name: InterceptorName): boolean {
+    return (this.listeners.get(name) ?? 0) > 0
+  }
+
+  /**
+   * Runs the interceptors one after another and answers the payload with their changes. Rejects with the error of the first interceptor
+   * that throws; the later ones do not run.
+   */
+  async run<N extends InterceptorName>(name: N, payload: WriteInterceptorPayloads[N]): Promise<WriteInterceptorPayloads[N]> {
+    if (this.has(name)) {
+      // callHook of hookable runs the hooks serially and awaits each one
+      await (this.hooks.callHook as (name: N, payload: WriteInterceptorPayloads[N]) => Promise<unknown>)(name, payload)
+    }
+    return payload
+  }
+}

@@ -10,6 +10,8 @@ import type { DatabaseOptions } from './database'
 import { MongocampDatabase } from './database'
 import type { EventListener, EventName } from './events/bus'
 import { EventBus } from './events/bus'
+import type { InterceptorName, WriteInterceptor } from './events/interceptors'
+import { WriteInterceptors } from './events/interceptors'
 import { newRequestId, preflightResponse, withCommonHeaders } from './http/cors'
 import { toErrorResponse } from './http/errors'
 import { addRequestFields } from './http/request-fields'
@@ -58,6 +60,8 @@ export interface MongocampServerOptions extends DatabaseOptions {
   logger?: MongocampLogger
   /** Listeners of the events, registered before the start (`server:started`); later ones with `server.events.on(...)`. */
   on?: { [N in EventName]?: EventListener<N> }
+  /** Before-hooks of the document writes, registered before the start; later ones with `server.interceptors.on(...)`. */
+  intercept?: { [N in InterceptorName]?: WriteInterceptor<N> }
   /**
    * The jobs: `false` keeps the scheduler of this instance from running the jobs on their schedule (several instances of an application
    * need only one that runs them; the configuration `JOBS_ENABLED=false` does the same); `handlers` adds job handlers by class name (later
@@ -86,6 +90,11 @@ export interface MongocampServer {
   routes: () => string[]
   /** The events of the server (`hookable`): `server.events.on('document:create', event => ...)`. */
   events: EventBus
+  /**
+   * The before-hooks of the document writes, awaited and able to change or refuse a write:
+   * `server.interceptors.on('document:beforeInsert', ({ documents }) => ...)`.
+   */
+  interceptors: WriteInterceptors
   /**
    * Adds a job handler after the start: the stored jobs with this `className` are scheduled right away. Returns a function that removes the
    * handler again. A Nuxt application registers its handlers this way in a Nitro plugin (`(await useMongocampCore()).registerJobHandler(...)`).
@@ -155,6 +164,10 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
   for (const [name, listener] of Object.entries(options.on ?? {})) {
     events.on(name as EventName, listener as EventListener<EventName>)
   }
+  const interceptors = new WriteInterceptors()
+  for (const [name, interceptor] of Object.entries(options.intercept ?? {})) {
+    interceptors.on(name as InterceptorName, interceptor as WriteInterceptor<InterceptorName>)
+  }
   const configurations = new ConfigPersistence(database, config, events)
   const auth = new AuthService(database, config, version)
   const jobOptions = typeof options.jobs === 'object' ? options.jobs : { enabled: options.jobs ?? true }
@@ -191,6 +204,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     auth,
     configurations,
     events,
+    interceptors,
     jobs,
     systemInfo: buildInfoCache(database.db()),
     shutdown: options.shutdown,
@@ -250,6 +264,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     fetch,
     context,
     events,
+    interceptors,
     registerJobHandler: (className, handler) => jobs.registerHandler(className, handler),
     use,
     routes: () => app['~routes'].filter(route => route.route && route.method).map(route => `${route.method} ${route.route}`),

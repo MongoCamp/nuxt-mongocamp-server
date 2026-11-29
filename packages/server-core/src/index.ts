@@ -21,6 +21,8 @@ export { filterParameter, FilterDefaultField, luceneQueryToFilter, luceneToFilte
 export type { ConvertOptions, LuceneQuery } from './lucene'
 export { EventBus } from './events/bus'
 export type { EventListener, EventName, EventTarget, MongocampEvent, MongocampEvents } from './events/bus'
+export { WriteInterceptors } from './events/interceptors'
+export type { InterceptorBase, InterceptorName, WriteInterceptor, WriteInterceptorPayloads } from './events/interceptors'
 export { connectHooks, forwardEventsToHooks, HookPrefix } from './events/hooks'
 export type { HookSystem, MongocampHooks } from './events/hooks'
 export { metrics, requestLogging } from './features'

@@ -4,6 +4,7 @@ import type { ConfigPersistence } from './config/persistence'
 import type { ConfigStore } from './config/store'
 import type { MongocampDatabase } from './database'
 import type { EventBus } from './events/bus'
+import type { WriteInterceptors } from './events/interceptors'
 import type { JobScheduler } from './jobs/scheduler'
 import type { MongocampMetrics } from './features/metrics'
 import type { InfoCache, SystemInfo } from './system/info'
@@ -24,6 +25,8 @@ export interface MongocampContext {
   auth: AuthService
   configurations: ConfigPersistence
   events: EventBus
+  /** The before-hooks of the document writes (awaited, may change or refuse a write). */
+  interceptors: WriteInterceptors
   jobs: JobScheduler
   /** The metrics, with `METRICS_ENABLED` only. */
   metrics?: MongocampMetrics
