@@ -1,6 +1,51 @@
 # Changelog
 
 
+## v2.3.0
+
+[compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.2.0...v2.3.0)
+
+### 🚀 Enhancements
+
+- **server-core:** Awaited write interceptors for document writes ([7034b0f](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/7034b0f))
+- **server-core:** Before-hooks in the single-document routes ([3ea9e95](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/3ea9e95))
+- **server-core:** Before-hooks in the many-document routes and the import ([872abbe](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/872abbe))
+- Before-hooks as Nitro hooks mongocamp:document:before* ([808ea31](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/808ea31))
+- Validation errors name the refused fields in issues ([474e9d7](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/474e9d7))
+- **server-core:** Declared collections with a Standard Schema ([6cc056d](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/6cc056d))
+- **server-core:** Validate documents of declared collections ([f88f54b](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/f88f54b))
+- **server-core:** Convert declared schemas to MongoDB $jsonSchema ([c15d1be](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/c15d1be))
+- **server-core:** Set the MongoDB validator of declared collections at start ([c605bd7](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/c605bd7))
+- Suggest a MongoDB validator from the data of a collection ([2f9dce2](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/2f9dce2))
+- Declared collections from server/mongocamp in the Nuxt module ([7e2c0a1](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/7e2c0a1))
+- Typed collection composable useMongocampCollection ([982df76](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/982df76))
+- **server-core:** Behaviour flags of declared collections ([bbac0e1](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/bbac0e1))
+- **server-core:** Guard stage for fields of behaviours and protected fields ([778b9ba](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/778b9ba))
+- **server-core:** Timestamps behaviour ([eb5219a](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/eb5219a))
+- **server-core:** Document:beforeRead scopes every read and write target ([0e81ea2](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/0e81ea2))
+- **server-core:** A delete hook can update instead of delete ([ff1e327](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/ff1e327))
+- Soft delete behaviour ([ea64db2](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/ea64db2))
+- **server-core:** Owner behaviour ([8e55d43](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/8e55d43))
+- Versioned writes with 409 and the stored document ([9971724](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/9971724))
+- **server-core:** Audit behaviour ([c1f03e4](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/c1f03e4))
+- History of documents and collections from the audit records ([a41e3e9](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/a41e3e9))
+- Live updates as Server-Sent Events on change streams ([44ea72d](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/44ea72d))
+- UseMongocampLive, a live list in one line ([14aaf0e](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/14aaf0e))
+- Behaviours in the typed composable ([1819974](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/1819974))
+
+### 🩹 Fixes
+
+- **server-core:** Tell a changed declaration from a manual validator change ([0b30925](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/0b30925))
+
+### 📖 Documentation
+
+- Declared collections, before-hooks and typed composable; standalone declarations ([e6412cf](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/e6412cf))
+- Behaviours, live updates and Coming from Mongoose; replica set in CI ([156f804](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/156f804))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v2.2.0
 
 [compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.1.0...v2.2.0)
