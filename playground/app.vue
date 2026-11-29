@@ -69,6 +69,8 @@ async function selectCollection(name: string) {
 // a declared collection (server/mongocamp/playground_orders.ts): typed and decoded documents, the issues of an invalid insert
 const orders = useMongocampCollection('playground_orders')
 const orderPages = orders.paginated({ rowsPerPage: 5, sort: ['-_id'] })
+// the same collection live: other tabs and other clients change it (replica set: Server-Sent Events, else polling)
+const liveOrders = useMongocampLive('playground_orders', { immediate: false })
 const newOrder = reactive({ customer: '', qty: 1 })
 const orderIssues = ref<Array<{ path: string, message: string }>>([])
 const orderError = ref('')
@@ -119,6 +121,7 @@ watch(isLoggedIn, (loggedIn) => {
   if (loggedIn) {
     loadCollections()
     orderPages.load()
+    liveOrders.start()
   }
   else {
     collections.value = []
@@ -132,6 +135,7 @@ onMounted(() => {
   if (isLoggedIn.value) {
     loadCollections()
     orderPages.load()
+    liveOrders.start()
   }
 })
 </script>
@@ -380,6 +384,14 @@ onMounted(() => {
       </div>
       <div class="mt-2 text-gray-500">
         {{ orderPages.countRows.value ?? 0 }} orders
+      </div>
+      <div class="mt-2 text-gray-500">
+        live: {{ liveOrders.status.value }} · {{ liveOrders.documents.value.length }} orders
+        <span
+          v-for="order in liveOrders.documents.value"
+          :key="documentId(order)"
+          class="ml-2"
+        >{{ order.customer }} ({{ order.qty }})</span>
       </div>
       <table class="text-sm">
         <tbody>
