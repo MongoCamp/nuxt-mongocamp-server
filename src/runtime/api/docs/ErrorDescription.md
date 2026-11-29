@@ -9,6 +9,7 @@ Name | Type
 `code` | number
 `msg` | string
 `additionalInfo` | string
+`issues` | [Array&lt;ValidationIssue&gt;](ValidationIssue.md)
 
 ## Example
 
@@ -20,6 +21,7 @@ const example = {
   "code": null,
   "msg": null,
   "additionalInfo": null,
+  "issues": null,
 } satisfies ErrorDescription
 
 console.log(example)

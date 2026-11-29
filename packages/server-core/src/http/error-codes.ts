@@ -10,6 +10,8 @@ export const ErrorCodes = {
   invalidCollectionName: 4007,
   invalidImportLine: 4008,
   invalidCollectionOptions: 4009,
+  /** A document that a schema or a before-hook refuses; `ErrorDescription.issues` names the fields (the validator of MongoDB answers 121). */
+  validationFailed: 4010,
   collectionExists: 4091,
   badInsertRequest: 4401,
   idMissingForReplace: 4402,

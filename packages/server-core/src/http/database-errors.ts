@@ -7,7 +7,7 @@ import {
   MongoServerSelectionError,
   MongoTopologyClosedError,
 } from 'mongodb'
-import type { ErrorDescription } from './errors'
+import type { ErrorDescription, ValidationIssue } from './errors'
 
 /**
  * Describes errors of the database driver for the clients of the API (`DatabaseErrorDescription.scala`).
@@ -56,6 +56,7 @@ const badRequestCodes = new Set([
   14, // TypeMismatch
   40, // ConflictingUpdateOperators
   52, // DollarPrefixedFieldName
+  66, // ImmutableField: an update or replace that changes the _id
   67, // CannotCreateIndex
   72, // InvalidOptions
   73, // InvalidNamespace
@@ -66,6 +67,8 @@ const locationCodeName = /^Location\d+$/
 
 interface WriteErrorLike {
   code?: unknown
+  index?: unknown
+  errInfo?: unknown
 }
 
 function writeErrorsOf(error: MongoError): WriteErrorLike[] {
@@ -135,10 +138,129 @@ export function describeDatabaseError(error: MongoError): ErrorDescription {
     return { code: -1, msg: ConnectionErrorMessage, additionalInfo: '' }
   }
   const code = numericCode(error)
-  return {
+  const description: ErrorDescription = {
     code: code !== undefined && code > 0 ? code : -1,
     msg: removeInternalDetails(error.message || 'Error on database request'),
     additionalInfo: '',
+  }
+  const issues = validationIssuesOf(error)
+  if (issues !== undefined) {
+    description.issues = issues
+  }
+  return description
+}
+
+const DocumentValidationFailure = 121
+const MaxIssues = 100
+
+/**
+ * The fields of a document that the validator of the collection refuses (code 121), from the `errInfo.details` of the server (MongoDB 5+):
+ * the names of the fields and the rules they break, never the values that were considered. For a bulk write the path starts with the
+ * position of the document (`[3].qty`). Undefined for other errors; a validator without details gives one issue for the whole document.
+ */
+export function validationIssuesOf(error: MongoError): ValidationIssue[] | undefined {
+  const writeErrors = writeErrorsOf(error)
+  const failed = writeErrors.length > 0
+    ? writeErrors.filter(writeError => asCode(writeError.code) === DocumentValidationFailure).map(writeError => ({ prefix: `[${String(asCode(writeError.index) ?? 0)}]`, errInfo: writeError.errInfo }))
+    : asCode(error.code) === DocumentValidationFailure ? [{ prefix: '', errInfo: (error as { errInfo?: unknown }).errInfo }] : []
+  if (failed.length === 0) {
+    return undefined
+  }
+  const issues: ValidationIssue[] = []
+  for (const { prefix, errInfo } of failed) {
+    const found: ValidationIssue[] = []
+    const details = (errInfo as { details?: unknown } | undefined)?.details
+    if (details !== undefined) {
+      collectIssues(details, [], found)
+    }
+    issues.push(...(found.length > 0 ? found : [{ path: '', message: 'the document does not match the validator of the collection' }])
+      .map(issue => ({ path: joinPath(prefix, issue.path), message: issue.message })))
+  }
+  return issues.slice(0, MaxIssues)
+}
+
+function joinPath(prefix: string, path: string): string {
+  return prefix === '' ? path : path === '' ? prefix : `${prefix}.${path}`
+}
+
+function asObjectList(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value) ? value.filter((entry): entry is Record<string, unknown> => entry !== null && typeof entry === 'object') : []
+}
+
+function textOf(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? value : undefined
+}
+
+/** The expected value of a rule without the considered one: `{ bsonType: 'int' }` → `bsonType int`. */
+function specifiedText(specifiedAs: unknown): string | undefined {
+  if (specifiedAs === null || typeof specifiedAs !== 'object') {
+    return undefined
+  }
+  const entries = Object.entries(specifiedAs as Record<string, unknown>)
+  if (entries.length !== 1) {
+    return undefined
+  }
+  const [name, value] = entries[0]!
+  const text = typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : Array.isArray(value) && value.every(item => typeof item === 'string') ? value.join('|') : undefined
+  return text === undefined ? undefined : `${name} ${text}`
+}
+
+/** Walks the `details` of a 121 error (`schemaRulesNotSatisfied`, `propertiesNotSatisfied`, `items`, `clausesNotSatisfied`, ...). */
+function collectIssues(node: unknown, path: string[], issues: ValidationIssue[]): void {
+  if (issues.length >= MaxIssues || node === null || typeof node !== 'object') {
+    return
+  }
+  const entry = node as Record<string, unknown>
+  const at = (...more: string[]) => [...path, ...more].join('.')
+  let handled = false
+  for (const property of asObjectList(entry.propertiesNotSatisfied)) {
+    handled = true
+    const name = textOf(property.propertyName) ?? ''
+    const description = textOf(property.description)
+    if (description !== undefined) {
+      issues.push({ path: at(name), message: description })
+      continue
+    }
+    for (const detail of asObjectList(property.details)) {
+      collectIssues(detail, [...path, name], issues)
+    }
+  }
+  if (Array.isArray(entry.missingProperties)) {
+    handled = true
+    for (const name of entry.missingProperties) {
+      issues.push({ path: at(String(name)), message: 'is required' })
+    }
+  }
+  if (entry.operatorName === 'additionalProperties' && Array.isArray(entry.additionalProperties)) {
+    handled = true
+    for (const name of entry.additionalProperties) {
+      issues.push({ path: at(String(name)), message: 'is not allowed' })
+    }
+  }
+  const children = [...asObjectList(entry.schemaRulesNotSatisfied), ...asObjectList(entry.clausesNotSatisfied)]
+  if (children.length > 0) {
+    handled = true
+    for (const child of children) {
+      collectIssues(child, path, issues)
+    }
+  }
+  if (Array.isArray(entry.details) && !handled) {
+    handled = true
+    const itemPath = entry.itemIndex !== undefined ? [...path, String(asCode(entry.itemIndex) ?? entry.itemIndex)] : path
+    for (const detail of asObjectList(entry.details)) {
+      collectIssues(detail, itemPath, issues)
+    }
+  }
+  if (!handled) {
+    // a query validator (`{ qty: { $gt: 0 } }`) names its field only in specifiedAs
+    const specified = entry.specifiedAs !== null && typeof entry.specifiedAs === 'object' ? Object.keys(entry.specifiedAs as object) : []
+    if (path.length === 0 && specified.length === 1 && !specified[0]!.startsWith('$')) {
+      path = [specified[0]!]
+    }
+    const operator = textOf(entry.operatorName)
+    const reason = textOf(entry.description) ?? textOf(entry.reason) ?? 'does not match'
+    const expected = specifiedText(entry.specifiedAs)
+    issues.push({ path: at(), message: [operator !== undefined ? `${operator}: ${reason}` : reason, expected !== undefined ? `(expected ${expected})` : undefined].filter(Boolean).join(' ') })
   }
 }
 

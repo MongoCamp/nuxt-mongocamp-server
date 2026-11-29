@@ -2,11 +2,18 @@ import { HTTPError } from 'h3'
 import { describeDatabaseError, findDatabaseError, statusOfDatabaseError } from './database-errors'
 import { ErrorCodes } from './error-codes'
 
-/** Body of every error response (`exception/ErrorDescription.scala`). */
+/** One field of a document that is not valid: `path` in dot notation (`items.0.qty`, empty for the whole document), `[3].qty` for the fourth document of a request with several. */
+export interface ValidationIssue {
+  path: string
+  message: string
+}
+
+/** Body of every error response (`exception/ErrorDescription.scala`); `issues` only for documents that are not valid (2.3.0). */
 export interface ErrorDescription {
   code: number
   msg: string
   additionalInfo: string
+  issues?: ValidationIssue[]
 }
 
 export const ErrorHeaders = {
@@ -22,17 +29,27 @@ export class MongocampError extends Error {
     public readonly status: number,
     public readonly code: number = -1,
     public readonly additionalInfo: string = '',
+    public readonly issues?: ValidationIssue[],
   ) {
     super(message)
     this.name = 'MongocampError'
   }
 
   get description(): ErrorDescription {
-    return { code: this.code, msg: this.message, additionalInfo: this.additionalInfo }
+    const description: ErrorDescription = { code: this.code, msg: this.message, additionalInfo: this.additionalInfo }
+    if (this.issues !== undefined) {
+      description.issues = this.issues
+    }
+    return description
   }
 
   static badRequest(message: string, code = -1): MongocampError {
     return new MongocampError(message, 400, code)
+  }
+
+  /** 400 for documents that are not valid, with the fields in `issues` (a schema, a before-hook). */
+  static validation(issues: ValidationIssue[], message = 'the document is not valid', code: number = ErrorCodes.validationFailed): MongocampError {
+    return new MongocampError(message, 400, code, '', issues)
   }
 
   /** 403 and not 401: a client such as the UI clears its session on 401, but the session is fine, only this request is refused. */

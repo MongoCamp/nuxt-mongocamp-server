@@ -1652,6 +1652,14 @@ export interface components {
             code: number;
             msg: string;
             additionalInfo: string;
+            /** @description The fields of a document that is not valid (a schema, a before-hook or the validator of the collection). Only set for these errors. */
+            issues?: components["schemas"]["ValidationIssue"][];
+        };
+        /** ValidationIssue */
+        ValidationIssue: {
+            /** @description The field in dot notation (`items.0.qty`), empty for the whole document; `[3].qty` for the fourth document of a request with several. */
+            path: string;
+            message: string;
         };
         /** FieldInfo */
         FieldInfo: {

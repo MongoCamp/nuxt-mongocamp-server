@@ -106,4 +106,20 @@ describe('database errors of a real database', () => {
     expect(bulk.status).toBe(400)
     expect(bulk.body).not.toContain('secret-value-xyz')
   })
+
+  // 2.3.0: the fields that the validator refuses, in `issues`
+  it('names the refused fields in issues, with the position of the document in a bulk write and for an operator update', async () => {
+    await db.createCollection('validatedIssues', { validator: { $jsonSchema: { required: ['name'], properties: { qty: { bsonType: 'int', minimum: 1 } } } } })
+    const single = await responseOf(() => db.collection('validatedIssues').insertOne({ qty: 0 }))
+    expect(JSON.parse(single.body).issues).toEqual([
+      { path: 'qty', message: 'minimum: comparison failed (expected minimum 1)' },
+      { path: 'name', message: 'is required' },
+    ])
+    const bulk = await responseOf(() => db.collection('validatedIssues').insertMany([{ name: 'ok' }, { name: 'bad', qty: 'secret-value-xyz' }]))
+    expect(JSON.parse(bulk.body).issues).toEqual([{ path: '[1].qty', message: 'bsonType: type did not match (expected bsonType int)' }])
+    expect(bulk.body).not.toContain('secret-value-xyz')
+    const update = await responseOf(() => db.collection('validatedIssues').updateOne({ name: 'ok' }, { $set: { qty: -5 } }))
+    expect(update.status).toBe(400)
+    expect(JSON.parse(update.body).issues).toEqual([{ path: 'qty', message: 'minimum: comparison failed (expected minimum 1)' }])
+  })
 })

@@ -13,6 +13,14 @@
  */
 
 import { mapValues } from '../runtime';
+import type { ValidationIssue } from './ValidationIssue';
+import {
+    ValidationIssueFromJSON,
+    ValidationIssueFromJSONTyped,
+    ValidationIssueToJSON,
+    ValidationIssueToJSONTyped,
+} from './ValidationIssue';
+
 /**
  * 
  * @export
@@ -31,6 +39,10 @@ export interface ErrorDescription {
      * 
      */
     additionalInfo: string;
+    /**
+     * The fields of a document that is not valid (a schema, a before-hook or the validator of the collection). Only set for these errors.
+     */
+    issues?: Array<ValidationIssue>;
 }
 
 /**
@@ -56,6 +68,7 @@ export function ErrorDescriptionFromJSONTyped(json: any, ignoreDiscriminator: bo
         'code': json['code'],
         'msg': json['msg'],
         'additionalInfo': json['additionalInfo'],
+        'issues': json['issues'] == null ? undefined : ((json['issues'] as Array<any>).map(ValidationIssueFromJSON)),
     };
 }
 
@@ -73,6 +86,7 @@ export function ErrorDescriptionToJSONTyped(value?: ErrorDescription | null, ign
         'code': value['code'],
         'msg': value['msg'],
         'additionalInfo': value['additionalInfo'],
+        'issues': value['issues'] == null ? undefined : ((value['issues'] as Array<any>).map(ValidationIssueToJSON)),
     };
 }
 

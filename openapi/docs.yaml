@@ -6857,6 +6857,23 @@ components:
           type: string
         additionalInfo:
           type: string
+        issues:
+          description: The fields of a document that is not valid (a schema, a before-hook or the validator of the collection). Only set for these errors.
+          type: array
+          items:
+            $ref: '#/components/schemas/ValidationIssue'
+    ValidationIssue:
+      title: ValidationIssue
+      type: object
+      required:
+      - path
+      - message
+      properties:
+        path:
+          description: The field in dot notation (`items.0.qty`), empty for the whole document; `[3].qty` for the fourth document of a request with several.
+          type: string
+        message:
+          type: string
     FieldInfo:
       title: FieldInfo
       type: object

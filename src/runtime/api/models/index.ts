@@ -67,4 +67,5 @@ export * from './UpdateResponse';
 export * from './UpdateRoleRequest';
 export * from './UserInformation';
 export * from './UserProfile';
+export * from './ValidationIssue';
 export * from './Version';

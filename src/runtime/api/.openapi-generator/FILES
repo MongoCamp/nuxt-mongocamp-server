@@ -88,6 +88,7 @@ docs/UpdateResponse.md
 docs/UpdateRoleRequest.md
 docs/UserInformation.md
 docs/UserProfile.md
+docs/ValidationIssue.md
 docs/Version.md
 index.ts
 models/BucketInformation.ts
@@ -157,6 +158,7 @@ models/UpdateResponse.ts
 models/UpdateRoleRequest.ts
 models/UserInformation.ts
 models/UserProfile.ts
+models/ValidationIssue.ts
 models/Version.ts
 models/index.ts
 runtime.ts

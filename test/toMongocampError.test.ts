@@ -13,6 +13,12 @@ describe('toMongocampError', () => {
     expect(result).toEqual({ status: 422, message: 'Bad filter', additionalInfo: 'field x', cause: error })
   })
 
+  it('keeps the issues of a document that is not valid', async () => {
+    const issues = [{ path: 'items.0.qty', message: 'is required' }]
+    const error = responseError(JSON.stringify({ code: 4010, msg: 'the document is not valid', additionalInfo: '', issues }))
+    expect(await toMongocampError(error)).toEqual({ status: 400, message: 'the document is not valid', additionalInfo: '', issues, cause: error })
+  })
+
   it('falls back to a status message when the body is not JSON', async () => {
     const result = await toMongocampError(responseError('<html>oops</html>', 502))
     expect(result.status).toBe(502)
