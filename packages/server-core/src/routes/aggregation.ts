@@ -9,6 +9,7 @@ import type { MongocampContext } from '../context'
 import type { PipelineStage } from '../documents/pipeline-guard'
 import { checkMatchBefore, checkPipeline, toBsonPipeline } from '../documents/pipeline-guard'
 import { paginatedAggregation } from '../documents/query'
+import { readScope } from '../documents/scope'
 import { secretFieldsOf, withoutSecrets } from '../documents/secrets'
 import { readJson } from '../http/body'
 import { ErrorCodes } from '../http/error-codes'
@@ -67,6 +68,11 @@ export function registerAggregationRoutes(app: H3, context: MongocampContext): v
       // the users collection: no stage can read the password hash
       prefix.unshift({ $unset: [...secrets] })
     }
+    // the documents the request may read (2.4.0, `document:beforeRead`): first, before every stage of the client
+    const scoped = await readScope(context, user, collection, {}, 'aggregate')
+    if (Object.keys(scoped).length > 0) {
+      prefix.unshift({ $match: scoped })
+    }
     const pipeline = [...prefix, ...toBsonPipeline(request.pipeline)]
     const { documents, info } = await paginatedAggregation(collectionOf(database, collection), pipeline, request.allowDiskUse, paging, count)
     return jsonResponse(documents.map(document => withoutSecrets(documentToJson(document, mode), secrets)), { headers: paginationHeaders(info) })
@@ -74,13 +80,14 @@ export function registerAggregationRoutes(app: H3, context: MongocampContext): v
 
   app.post('/mongodb/collections/:collectionName/distinct/:field', async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'read')
+    const user = await auth.requireCollection(event.req, collection, 'read')
     const fieldName = pathParam(event, 'field')
     if (secretFieldsOf(database, collection).some(secret => fieldName === secret || fieldName.startsWith(`${secret}.`))) {
       throw MongocampError.badRequest(`the field ${fieldName} of the users collection cannot be read`)
     }
     const field = `$${fieldName}`
-    const pipeline = [{ $group: { _id: field, field: { $first: field } } }]
+    const scoped = await readScope(context, user, collection, {}, 'distinct')
+    const pipeline: Document[] = [...(Object.keys(scoped).length > 0 ? [{ $match: scoped }] : []), { $group: { _id: field, field: { $first: field } } }]
     const params = queryParams(event)
     const { documents, info } = await paginatedAggregation(collectionOf(database, collection), pipeline, true, readPaging(params), readCountMode(params))
     // plain by default (1.x and 2.0); relaxed / canonical keep the types (2.1.0)

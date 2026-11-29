@@ -11,11 +11,12 @@ import { ConfigKeys } from '../config/definitions'
 import type { Schemas } from '../api-types'
 import type { AuthorizedUser } from '../auth/model'
 import type { MongocampContext } from '../context'
-import type { InterceptorBase, InterceptorName, WriteInterceptorPayloads } from '../events/interceptors'
+import type { InterceptorBase, InterceptorName, ReadOperation, WriteInterceptorPayloads } from '../events/interceptors'
 import { ColumnSample, exportCursor, exportFileName, exportStream, parseExportFormat } from '../documents/export'
 import { importStream } from '../documents/import'
 import type { Page } from '../documents/query'
 import { paginatedFind, projectionFromList, readOptions, sortFromList } from '../documents/query'
+import { readScope, readScopeParts } from '../documents/scope'
 import { referencesSecret, secretFieldsOf, withoutSecrets } from '../documents/secrets'
 import { readDocumentBody, readJson } from '../http/body'
 import { removeInternalNames } from '../http/database-errors'
@@ -135,6 +136,8 @@ function writeErrorsOf(error: MongoBulkWriteError): WriteErrorLike[] {
 
 export function registerDocumentRoutes(app: H3, context: MongocampContext): void {
   const { auth, database, events, config, interceptors } = context
+  /** The filter of a request with the scopes of the `document:beforeRead` hooks (soft delete, owner, ...); unchanged without hooks. */
+  const scope = (user: AuthorizedUser, collection: string, filter: Document, operation: ReadOperation) => readScope(context, user, collection, filter, operation)
 
   /**
    * Runs the before-hooks of a write (after auth and body decoding, before the old values are read and the write is done) and answers the
@@ -186,10 +189,10 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
 
   app.get(base, async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'read')
+    const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
     const request = {
-      filter: convertFields(filterParameter(params.get('filter'), filterOptions(params, config))),
+      filter: await scope(user, collection, convertFields(filterParameter(params.get('filter'), filterOptions(params, config))), 'list'),
       sort: sortFromList(params.getAll('sort')),
       projection: projectionFromList(params.getAll('projection')),
     }
@@ -198,29 +201,29 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
 
   app.get(`${base}/count`, async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'read')
+    const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
-    const filter = convertFields(filterParameter(params.get('filter'), filterOptions(params, config)))
+    const filter = await scope(user, collection, convertFields(filterParameter(params.get('filter'), filterOptions(params, config))), 'count')
     return jsonResponse({ count: await collectionOf(database, collection).countDocuments(filter) } satisfies Schemas['CountResponse'])
   })
 
   app.post(`${base}/count`, async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'read')
+    const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
     const body = asObject(await readJson(event))
-    const filter = convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params, config)))
+    const filter = await scope(user, collection, convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params, config))), 'count')
     return jsonResponse({ count: await collectionOf(database, collection).countDocuments(filter) } satisfies Schemas['CountResponse'])
   })
 
   app.post(`${base}/search`, async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'read')
+    const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
     const mode = extendedJsonMode(params)
     const body = asObject(await readJson(event))
     const request = {
-      filter: convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params, config))),
+      filter: await scope(user, collection, convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params, config))), 'search'),
       sort: sortFromList(stringListField(body, 'sort')),
       projection: projectionFromList(stringListField(body, 'projection')),
     }
@@ -229,12 +232,12 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
 
   app.post(base, async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'read')
+    const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
     const mode = extendedJsonMode(params)
     const body = asObject(await readJson(event))
     const request = {
-      filter: convertFields(mapField(body, 'filter', true)),
+      filter: await scope(user, collection, convertFields(mapField(body, 'filter', true)), 'search'),
       sort: mapField(body, 'sort', true),
       projection: mapField(body, 'projection', true),
     }
@@ -254,10 +257,11 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
 
   app.get(`${base}/:documentId`, async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'read')
+    const user = await auth.requireCollection(event.req, collection, 'read')
     const mode = extendedJsonMode(queryParams(event))
     // not by the ObjectId only: a document can have any value as id
-    const document = await collectionOf(database, collection).findOne(pathIdFilter(pathParam(event, 'documentId')), readOptions)
+    const filter = await scope(user, collection, pathIdFilter(pathParam(event, 'documentId')), 'get')
+    const document = await collectionOf(database, collection).findOne(filter, readOptions)
     if (!document) {
       throw MongocampError.notFound('could not find document')
     }
@@ -267,7 +271,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
   app.delete(`${base}/:documentId`, async (event) => {
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'write')
-    const { filter } = await intercept('document:beforeDelete', user, collection, { filter: pathIdFilter(pathParam(event, 'documentId')), many: false })
+    const { filter } = await intercept('document:beforeDelete', user, collection, { filter: await scope(user, collection, pathIdFilter(pathParam(event, 'documentId')), 'write'), many: false })
     const old = await oldValues('document:delete', collection, filter)
     const result = await collectionOf(database, collection).deleteOne(filter)
     requireMatched(result.deletedCount)
@@ -281,7 +285,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const body = await readDocumentBody(event)
     // the hooks change the body in place: its id is taken before
     const bodyId = body._id
-    const { filter, document } = await intercept('document:beforeReplace', user, collection, { filter: pathIdFilter(id), document: body })
+    const { filter, document } = await intercept('document:beforeReplace', user, collection, { filter: await scope(user, collection, pathIdFilter(id), 'write'), document: body })
     // the id of the path decides which document is replaced, an interceptor must not change the id of the stored document
     if (!sameId(bodyId, document._id)) {
       throw MongocampError.badRequest('an interceptor must not change the _id of a replaced document')
@@ -296,7 +300,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'write')
     const id = pathParam(event, 'documentId')
-    const { filter, update } = await intercept('document:beforeUpdate', user, collection, { filter: pathIdFilter(id), update: convertToOperationMap(await readDocumentBody(event)), many: false })
+    const { filter, update } = await intercept('document:beforeUpdate', user, collection, { filter: await scope(user, collection, pathIdFilter(id), 'write'), update: convertToOperationMap(await readDocumentBody(event)), many: false })
     const old = await oldValues('document:update', collection, filter)
     const result = await collectionOf(database, collection).updateOne(filter, update)
     requireMatched(result.matchedCount)
@@ -305,15 +309,16 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
 
   // `DocumentExportRoutes.scala`: a download that is written while the cursor delivers the documents
   /** The export of GET (parameters in the query) and POST (filter, sort, projection and limit in the body, no URL limit). */
-  const exportResponse = async (collection: string, params: URLSearchParams, request: { filter: Record<string, unknown>, sort: string[], projection: string[], limit: number | undefined }): Promise<Response> => {
+  const exportResponse = async (user: AuthorizedUser, collection: string, params: URLSearchParams, request: { filter: Record<string, unknown>, sort: string[], projection: string[], limit: number | undefined }): Promise<Response> => {
     const format = parseExportFormat(params.get('format'))
     // a csv export is for spreadsheets: plain values unless Extended JSON is asked for
     const mode = parseExtendedJsonMode(params.get('extendedJson')) ?? (format === 'csv' ? 'plain' : DefaultExtendedJsonMode)
     if (request.limit !== undefined && request.limit <= 0) {
       throw MongocampError.badRequest('limit has to be greater than 0')
     }
+    const scoped = await readScopeParts(context, user, collection, convertFields(request.filter), 'export')
     const query = {
-      filter: convertFields(request.filter),
+      filter: scoped.filter,
       sort: sortFromList(request.sort),
       projection: projectionFromList(request.projection),
       limit: request.limit,
@@ -322,7 +327,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const secrets = secretFieldsOf(database, collection)
     let columns: string[] = []
     if (format === 'csv') {
-      columns = request.projection.length > 0 ? request.projection : await columnNames(target, ColumnSample)
+      columns = request.projection.length > 0 ? request.projection : await columnNames(target, ColumnSample, scoped.scope)
       if (request.projection.length === 0 && columns.includes('_id')) {
         columns = ['_id', ...columns.filter(column => column !== '_id')]
       }
@@ -339,18 +344,18 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
 
   app.get(`${base}/export`, async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'read')
+    const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
     const filter = filterParameter(params.get('filter'), filterOptions(params, config))
-    return exportResponse(collection, params, { filter, sort: params.getAll('sort'), projection: params.getAll('projection'), limit: intQuery(params, 'limit') })
+    return exportResponse(user, collection, params, { filter, sort: params.getAll('sort'), projection: params.getAll('projection'), limit: intQuery(params, 'limit') })
   })
 
   app.post(`${base}/export`, async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'read')
+    const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
     const body = asObject(await readJson(event))
-    return exportResponse(collection, params, {
+    return exportResponse(user, collection, params, {
       filter: bodyFilter(optionalString(body, 'filter'), filterOptions(params, config)),
       sort: stringListField(body, 'sort'),
       projection: stringListField(body, 'projection'),
@@ -426,7 +431,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const document = mapField(body, 'document', true)
     const params = queryParams(event)
     const { filter, update } = await intercept('document:beforeUpdate', user, collection, {
-      filter: manyFilter(params, mapField(body, 'filter'), filterOptions(params, config)),
+      filter: await scope(user, collection, manyFilter(params, mapField(body, 'filter'), filterOptions(params, config)), 'write'),
       update: convertToOperationMap(convertFields(document)),
       many: true,
     })
@@ -441,7 +446,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const text = await event.req.text()
     const bodyMap = text.trim() === '' ? {} : decodeAnyObject(parseJsonBody(text))
     const params = queryParams(event)
-    const { filter } = await intercept('document:beforeDelete', user, collection, { filter: manyFilter(params, bodyMap, filterOptions(params, config)), many: true })
+    const { filter } = await intercept('document:beforeDelete', user, collection, { filter: await scope(user, collection, manyFilter(params, bodyMap, filterOptions(params, config)), 'write'), many: true })
     const old = await oldValues('document:delete', collection, filter)
     const result = await collectionOf(database, collection).deleteMany(filter)
     return deleted(user, collection, { wasAcknowledged: result.acknowledged, deletedCount: result.deletedCount }, old)

@@ -198,8 +198,12 @@ const stage11Group: Document = {
   _id: { n: '$_id.n', t: '$_id.t' },
 }
 
-export function schemaPipeline(depth: number, sampleSize?: number): Document[] {
+export function schemaPipeline(depth: number, sampleSize?: number, scope: Document = {}): Document[] {
   const stages: Document[] = []
+  if (Object.keys(scope).length > 0) {
+    // the documents the request may read (2.4.0, `document:beforeRead`)
+    stages.push({ $match: scope })
+  }
   if (sampleSize !== undefined) {
     stages.push({ $sample: { size: sampleSize } })
   }
@@ -244,7 +248,10 @@ function emptyField(name = 'ROOT', count = -1): SchemaAnalysisField {
 export const DefaultSchemaSampleSize = 1000
 
 /** The number of documents from the collection metadata (no scan); a view has no metadata and is counted. */
-export async function documentCount(collection: Collection): Promise<number> {
+export async function documentCount(collection: Collection, scope: Document = {}): Promise<number> {
+  if (Object.keys(scope).length > 0) {
+    return collection.countDocuments(scope)
+  }
   try {
     return await collection.estimatedDocumentCount()
   }
@@ -258,9 +265,9 @@ function effectiveSample(sampleSize: number | undefined, count: number): number 
   return sampleSize !== undefined && sampleSize > 0 && sampleSize < count ? sampleSize : undefined
 }
 
-export async function analyzeSchema(collection: Collection, depth: number, sampleSize?: number): Promise<SchemaAnalysis> {
-  const count = await documentCount(collection)
-  const response = await collection.aggregate(schemaPipeline(depth, effectiveSample(sampleSize, count)), { allowDiskUse: true, maxTimeMS: 180_000 }).toArray()
+export async function analyzeSchema(collection: Collection, depth: number, sampleSize?: number, scope: Document = {}): Promise<SchemaAnalysis> {
+  const count = await documentCount(collection, scope)
+  const response = await collection.aggregate(schemaPipeline(depth, effectiveSample(sampleSize, count), scope), { allowDiskUse: true, maxTimeMS: 180_000 }).toArray()
   const idEntry = response.find(document => String(document.n).toLowerCase() === '_id')
   const sampled = idEntry ? numberOf(idEntry.c) : -1
   const fields = new Map<string, SchemaAnalysisField>()
@@ -499,9 +506,10 @@ export function jsonSchemaOf(collectionName: string, analysis: SchemaAnalysis): 
 }
 
 /** The names of the fields of a collection (driver `MongoDAO.columnNames`), from a sample of `sampleSize` documents if it is > 0. */
-export async function columnNames(collection: Collection, sampleSize = 0): Promise<string[]> {
-  const sample = sampleSize > 0 ? effectiveSample(sampleSize, await documentCount(collection)) : undefined
+export async function columnNames(collection: Collection, sampleSize = 0, scope: Document = {}): Promise<string[]> {
+  const sample = sampleSize > 0 ? effectiveSample(sampleSize, await documentCount(collection, scope)) : undefined
   const pipeline: Document[] = [
+    ...(Object.keys(scope).length > 0 ? [{ $match: scope }] : []),
     ...(sample !== undefined ? [{ $sample: { size: sample } }] : []),
     { $project: { tempArray: { $objectToArray: '$$ROOT' } } },
     { $unwind: '$tempArray' },

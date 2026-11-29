@@ -24,6 +24,7 @@ import { readJson } from '../http/body'
 import { ErrorCodes } from '../http/error-codes'
 import { MongocampError } from '../http/errors'
 import { asObject, optionalBoolean, optionalString, requiredString } from '../http/validate'
+import { readScope } from '../documents/scope'
 import { bodyFilter } from '../lucene'
 import { booleanQuery, filterOptions, intQuery, pathParam, queryParams } from './params'
 
@@ -123,45 +124,45 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
 
   app.get('/mongodb/collections/:collectionName/fields', async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'read')
+    const user = await auth.requireCollection(event.req, collection, 'read')
     await requireExistingCollection(database, collection)
-    return jsonResponse(await columnNames(collectionOf(database, collection), sampleSizeQuery(queryParams(event)) ?? 0))
+    return jsonResponse(await columnNames(collectionOf(database, collection), sampleSizeQuery(queryParams(event)) ?? 0, await readScope(context, user, collection, {}, 'schema')))
   })
 
   app.get('/mongodb/collections/:collectionName/fields/detail', async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'read')
+    const user = await auth.requireCollection(event.req, collection, 'read')
     await requireExistingCollection(database, collection)
     const params = queryParams(event)
-    const analysis = await analyzeSchema(collectionOf(database, collection), intQuery(params, 'depth') ?? 3, sampleSizeQuery(params))
+    const analysis = await analyzeSchema(collectionOf(database, collection), intQuery(params, 'depth') ?? 3, sampleSizeQuery(params), await readScope(context, user, collection, {}, 'schema'))
     return jsonResponse(flattenFields(analysis.fields))
   })
 
   app.get('/mongodb/collections/:collectionName/schema', async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'read')
+    const user = await auth.requireCollection(event.req, collection, 'read')
     await requireExistingCollection(database, collection)
     const params = queryParams(event)
-    const analysis = await analyzeSchema(collectionOf(database, collection), intQuery(params, 'depth') ?? 3, sampleSizeQuery(params))
+    const analysis = await analyzeSchema(collectionOf(database, collection), intQuery(params, 'depth') ?? 3, sampleSizeQuery(params), await readScope(context, user, collection, {}, 'schema'))
     return jsonResponse(jsonSchemaOf(collection, analysis))
   })
 
   app.get('/mongodb/collections/:collectionName/schema/analysis', async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'read')
+    const user = await auth.requireCollection(event.req, collection, 'read')
     await requireExistingCollection(database, collection)
     const params = queryParams(event)
-    return jsonResponse(await analyzeSchema(collectionOf(database, collection), intQuery(params, 'depth') ?? 3, sampleSizeQuery(params)))
+    return jsonResponse(await analyzeSchema(collectionOf(database, collection), intQuery(params, 'depth') ?? 3, sampleSizeQuery(params), await readScope(context, user, collection, {}, 'schema')))
   })
 
   // 2.3.0: a $jsonSchema validator from a sample of the data, to start a declaration or the validator of the collection options
   app.get('/mongodb/collections/:collectionName/schema/validator', async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'read')
+    const user = await auth.requireCollection(event.req, collection, 'read')
     await requireExistingCollection(database, collection)
     const params = queryParams(event)
     const depth = intQuery(params, 'depth') ?? 3
-    const analysis = await analyzeSchema(collectionOf(database, collection), depth, sampleSizeQuery(params))
+    const analysis = await analyzeSchema(collectionOf(database, collection), depth, sampleSizeQuery(params), await readScope(context, user, collection, {}, 'schema'))
     return jsonResponse(mongoJsonSchemaOf(analysis, { requiredThreshold: requiredThresholdQuery(params), depth }))
   })
 

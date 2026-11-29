@@ -94,3 +94,15 @@ describe('interceptor stages', () => {
     expect(order).toEqual(['guard', 'change', 'host', 'validate', 'system'])
   })
 })
+
+describe('read scopes', () => {
+  it('are combined with the filter of the client by $and, empty parts left out', async () => {
+    const { combineScopes } = await import('../src/documents/scope')
+    expect(combineScopes({}, [])).toEqual({})
+    expect(combineScopes({ a: 1 }, [])).toEqual({ a: 1 })
+    expect(combineScopes({}, [{ b: 2 }])).toEqual({ b: 2 })
+    expect(combineScopes({ a: 1 }, [{}, { b: 2 }, { c: { $ne: true } }])).toEqual({ $and: [{ a: 1 }, { b: 2 }, { c: { $ne: true } }] })
+    // a client filter with its own $and or $or stays one part, it cannot widen the scope
+    expect(combineScopes({ $or: [{ x: 1 }, { y: 1 }] }, [{ owner: 'a' }])).toEqual({ $and: [{ $or: [{ x: 1 }, { y: 1 }] }, { owner: 'a' }] })
+  })
+})
