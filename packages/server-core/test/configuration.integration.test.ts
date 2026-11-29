@@ -80,7 +80,7 @@ describe('the collection mc_configuration', () => {
 
   it('lists all configurations sorted, hides the secrets and answers an unknown key with null', async () => {
     const list = await first.persistence.list()
-    expect(list).toHaveLength(49)
+    expect(list).toHaveLength(50)
     expect(list.map(entry => entry.key)).toEqual([...list.map(entry => entry.key)].sort())
     expect(list.find(entry => entry.key === 'AUTH_SECRET')?.value).toBe(SecretMask)
     expect(await first.persistence.get('SERVER_INTERFACE')).toEqual({ key: 'SERVER_INTERFACE', value: '0.0.0.0', configType: 'String', comment: '', needsRestartForActivation: true })

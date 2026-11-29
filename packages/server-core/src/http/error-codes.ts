@@ -22,6 +22,8 @@ export const ErrorCodes = {
 
   authMethodNotImplemented: 5001,
   mvnRepositoryConfigurationInvalid: 5002,
+  /** Live updates need change streams: a replica set or a sharded cluster (2.4.0). */
+  changeStreamsUnsupported: 5011,
 
   unauthorizedUser: 4011,
   unauthorizedUserForOtherUser: 4012,

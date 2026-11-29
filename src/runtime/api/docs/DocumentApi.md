@@ -22,6 +22,7 @@ All URIs are relative to *http://localhost*
 | [**update**](DocumentApi.md#update) | **PATCH** /mongodb/collections/{collectionName}/documents/{documentId} | Update Document in Collection |
 | [**updateDocumentPartial**](DocumentApi.md#updatedocumentpartial) | **PATCH** /mongodb/collections/{collectionName}/documents/{documentId}/partial | Update Document Parts in Collection |
 | [**updateMany**](DocumentApi.md#updatemanyoperation) | **PATCH** /mongodb/collections/{collectionName}/documents/many/update | Update many in Collection |
+| [**watchDocuments**](DocumentApi.md#watchdocuments) | **GET** /mongodb/collections/{collectionName}/documents/watch | Live Updates of a Collection |
 
 
 
@@ -1634,6 +1635,82 @@ example().catch(console.error);
 | **200** |  |  -  |
 | **400** | Invalid value for: body, Invalid value for: query parameter matchAll |  -  |
 | **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## watchDocuments
+
+> string watchDocuments(collectionName, filter, filterCaseInsensitive, lastEventID)
+
+Live Updates of a Collection
+
+The changes of the documents as Server-Sent Events (2.4.0), scoped like every read and by &#x60;filter&#x60;. Events: &#x60;upsert&#x60; (data &#x60;{ id, document }&#x60;, a document that is in the scope), &#x60;remove&#x60; (data &#x60;{ id }&#x60;, deleted or left the scope), &#x60;reset&#x60; (the client loads again). The &#x60;id&#x60; of an event is the resume token: send it as &#x60;Last-Event-ID&#x60; to resume. A comment every 25 seconds. Needs a replica set or a sharded cluster: 501 (code 5011) otherwise; at most &#x60;WATCH_MAX_STREAMS&#x60; streams per instance (503).
+
+### Example
+
+```ts
+import {
+  Configuration,
+  DocumentApi,
+} from '';
+import type { WatchDocumentsRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new DocumentApi();
+
+  const body = {
+    // string | The name of your MongoDb Collection
+    collectionName: collectionName_example,
+    // string | Lucene filter of the documents to watch. (optional)
+    filter: filter_example,
+    // boolean (optional)
+    filterCaseInsensitive: true,
+    // string | The id of the last event the client got, to resume after it. (optional)
+    lastEventID: lastEventID_example,
+  } satisfies WatchDocumentsRequest;
+
+  try {
+    const data = await api.watchDocuments(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
+| **filter** | `string` | Lucene filter of the documents to watch. | [Optional] [Defaults to `undefined`] |
+| **filterCaseInsensitive** | `boolean` |  | [Optional] [Defaults to `undefined`] |
+| **lastEventID** | `string` | The id of the last event the client got, to resume after it. | [Optional] [Defaults to `undefined`] |
+
+### Return type
+
+**string**
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `text/event-stream`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | text/event-stream |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 

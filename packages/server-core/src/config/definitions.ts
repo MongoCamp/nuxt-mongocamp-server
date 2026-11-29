@@ -54,6 +54,7 @@ export const ConfigKeys = {
   AuthRefreshGraceDuration: 'AUTH_REFRESH_GRACE_DURATION',
   AuthGrantDeniedStatus: 'AUTH_GRANT_DENIED_STATUS',
   ImportMaxBytes: 'IMPORT_MAX_BYTES',
+  WatchMaxStreams: 'WATCH_MAX_STREAMS',
   // new in 2.0.0: the time zone of dates without offset in Lucene filters
   FilterTimeZone: 'FILTER_TIME_ZONE',
   // new in 2.0.0: drop what the Scala server left in the database at the start (`system/scala-leftovers.ts`)
@@ -130,6 +131,8 @@ export const configDefinitions: ConfigDefinition[] = [
   // 2.1.0: 403 by default, a user who only lacks a grant keeps the session (401 clears it in the clients); 401 stays configurable
   define(K.AuthGrantDeniedStatus, 'Long', 403),
   define(K.ImportMaxBytes, 'Long', 1_073_741_824),
+  // 2.4.0: live updates, change streams open at the same time in one instance (each holds a cursor of the database)
+  define(K.WatchMaxStreams, 'Long', 100),
   define(K.FilterTimeZone, 'String', 'UTC'),
   define(K.MigrationDropScalaLeftovers, 'Boolean', false, nonPersistent),
   define(K.JobsEnabled, 'Boolean', true, nonPersistent),

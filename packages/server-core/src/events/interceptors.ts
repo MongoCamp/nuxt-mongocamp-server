@@ -57,7 +57,7 @@ export interface WriteInterceptorPayloads {
 }
 
 /** The kind of request a `document:beforeRead` scopes; `write` for the target of an update, replace or delete. */
-export type ReadOperation = 'list' | 'search' | 'count' | 'get' | 'export' | 'distinct' | 'aggregate' | 'schema' | 'write' | 'restore'
+export type ReadOperation = 'list' | 'search' | 'count' | 'get' | 'export' | 'distinct' | 'aggregate' | 'schema' | 'write' | 'restore' | 'watch'
 
 export type InterceptorName = keyof WriteInterceptorPayloads
 export type WriteInterceptor<N extends InterceptorName> = (payload: WriteInterceptorPayloads[N]) => void | Promise<void>

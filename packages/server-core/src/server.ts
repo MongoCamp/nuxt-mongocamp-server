@@ -35,6 +35,7 @@ import { registerMonitoringRoutes } from './routes/monitoring'
 import type { MongocampFeature } from './features'
 import { metrics, requestLogging } from './features'
 import { registerInformationRoutes } from './routes/information'
+import { registerWatchRoutes } from './routes/watch'
 import { registerConfigurationRoutes, registerSystemRoutes } from './routes/system'
 import { buildInfoCache } from './system/info'
 
@@ -127,6 +128,8 @@ const routeGroups: Array<(app: H3, context: MongocampContext) => void> = [
   registerDatabaseRoutes,
   registerCollectionRoutes,
   registerAggregationRoutes,
+  // before the documents: `…/documents/watch` is no document id
+  registerWatchRoutes,
   registerDocumentRoutes,
   registerIndexRoutes,
   registerBucketRoutes,

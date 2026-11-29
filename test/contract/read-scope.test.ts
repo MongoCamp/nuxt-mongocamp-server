@@ -32,6 +32,7 @@ const scopedReads = new Set([
   'GET /mongodb/collections/:collectionName/schema/analysis',
   'GET /mongodb/collections/:collectionName/schema/validator',
   'GET /mongodb/collections/:collectionName/documents/:documentId/history',
+  'GET /mongodb/collections/:collectionName/documents/watch',
 ])
 const scopedWrites = new Set([
   'DELETE /mongodb/collections/:collectionName/documents/:documentId',

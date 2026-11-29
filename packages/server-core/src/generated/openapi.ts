@@ -1172,6 +1172,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mongodb/collections/{collectionName}/documents/watch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live Updates of a Collection
+         * @description The changes of the documents as Server-Sent Events (2.4.0), scoped like every read and by `filter`. Events: `upsert` (data `{ id, document }`, a document that is in the scope), `remove` (data `{ id }`, deleted or left the scope), `reset` (the client loads again). The `id` of an event is the resume token: send it as `Last-Event-ID` to resume. A comment every 25 seconds. Needs a replica set or a sharded cluster: 501 (code 5011) otherwise; at most `WATCH_MAX_STREAMS` streams per instance (503).
+         */
+        get: operations["watchDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mongodb/collections/{collectionName}/documents/{documentId}/history": {
         parameters: {
             query?: never;
@@ -6717,6 +6737,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    watchDocuments: {
+        parameters: {
+            query?: {
+                /** @description Lucene filter of the documents to watch. */
+                filter?: string;
+                filterCaseInsensitive?: boolean;
+            };
+            header?: {
+                /** @description The id of the last event the client got, to resume after it. */
+                "Last-Event-ID"?: string;
+            };
+            path: {
+                /** @description The name of your MongoDb Collection */
+                collectionName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description text/event-stream */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
                 };
             };
         };
