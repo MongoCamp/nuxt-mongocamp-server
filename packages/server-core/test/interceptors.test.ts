@@ -1,4 +1,6 @@
+import { createHooks } from 'hookable'
 import { describe, expect, it } from 'vitest'
+import { forwardInterceptorsToHooks } from '../src/events/hooks'
 import { WriteInterceptors } from '../src/events/interceptors'
 import type { WriteInterceptorPayloads } from '../src/events/interceptors'
 import { MongocampError } from '../src/http/errors'
@@ -88,5 +90,46 @@ describe('write interceptors', () => {
     const payload = insertPayload()
     expect(await interceptors.run('document:beforeInsert', payload)).toBe(payload)
     expect(calls).toBe(1)
+  })
+})
+
+describe('write interceptors as hooks of the host', () => {
+  it('runs mongocamp:document:before* after the own interceptors, with their changes, and stops on request', async () => {
+    const interceptors = new WriteInterceptors()
+    const hooks = createHooks<Record<string, (payload: WriteInterceptorPayloads['document:beforeInsert']) => void>>()
+    const stop = forwardInterceptorsToHooks({ interceptors }, hooks)
+    // a hook system without listener costs nothing: no payload is built
+    expect(interceptors.has('document:beforeInsert')).toBe(false)
+    const order: string[] = []
+    interceptors.on('document:beforeInsert', (event) => {
+      order.push('own')
+      event.documents[0]!.own = true
+    })
+    // added after the bridge: counted right away
+    hooks.hook('mongocamp:document:beforeInsert', async (event) => {
+      await new Promise(resolve => setTimeout(resolve, 5))
+      order.push(`host saw own=${String(event.documents[0]!.own)}`)
+      event.documents[0]!.host = true
+    })
+    expect(interceptors.has('document:beforeInsert')).toBe(true)
+    expect(interceptors.has('document:beforeDelete')).toBe(false)
+    const payload = await interceptors.run('document:beforeInsert', insertPayload())
+    expect(order).toEqual(['own', 'host saw own=true'])
+    expect(payload.documents).toEqual([{ qty: 1, own: true, host: true }])
+    stop()
+    order.length = 0
+    await interceptors.run('document:beforeInsert', insertPayload())
+    expect(order).toEqual(['own'])
+  })
+
+  it('rejects with the error of a refusing host hook', async () => {
+    const interceptors = new WriteInterceptors()
+    const hooks = createHooks<Record<string, () => void>>()
+    forwardInterceptorsToHooks({ interceptors }, hooks)
+    hooks.hook('mongocamp:document:beforeDelete', () => {
+      throw MongocampError.forbidden('never deleted')
+    })
+    await expect(interceptors.run('document:beforeDelete', { user, collectionName: 'orders', databaseName: 'test', filter: {}, many: true }))
+      .rejects.toMatchObject({ status: 403 })
   })
 })

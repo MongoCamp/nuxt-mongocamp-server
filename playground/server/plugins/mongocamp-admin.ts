@@ -1,6 +1,7 @@
 // the embedded server creates the user admin with a random password (printed at the first start); the playground makes sure the user of
 // its .env (MONGOCAMP_ADMIN_USER / MONGOCAMP_ADMIN_PASSWORD) exists as administrator. It shows the Nitro 3 way to extend the server: a
-// plain Nitro plugin on the hooks `mongocamp:ready` (the started server, awaited before the first request) and `mongocamp:<event>`.
+// plain Nitro plugin on the hooks `mongocamp:ready` (the started server, awaited before the first request), `mongocamp:<event>` and the
+// before-hooks of the writes (`mongocamp:document:beforeInsert`, ..., awaited, may change the write or refuse it by throwing).
 import { definePlugin } from 'nitro'
 import { useRuntimeConfig } from 'nitro/runtime-config'
 
@@ -40,5 +41,14 @@ export default definePlugin((nitroApp) => {
 
   nitroApp.hooks?.hook('mongocamp:user:login', (event) => {
     console.info(`[playground] login of ${event.user.userId}`)
+  })
+
+  // every document inserted through the API notes who created it; a hook that throws a MongocampError refuses the write instead
+  nitroApp.hooks?.hook('mongocamp:document:beforeInsert', ({ documents, user, collectionName }) => {
+    if (collectionName.startsWith('playground_')) {
+      for (const document of documents) {
+        document.createdBy = user.userId
+      }
+    }
   })
 })

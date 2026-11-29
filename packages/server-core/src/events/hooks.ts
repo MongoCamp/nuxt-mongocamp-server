@@ -1,19 +1,24 @@
 import type { MongocampServer } from '../server'
 import type { EventName, MongocampEvent } from './bus'
+import type { InterceptorName, WriteInterceptorPayloads } from './interceptors'
 
 /**
  * The events of the server as hooks of a Nitro app (or any `hookable` instance): `mongocamp:document:update`, ... and `mongocamp:ready` with
- * the server once it is started. An extension of an application is then a plain Nitro plugin:
+ * the server once it is started. The before-hooks of the writes (`mongocamp:document:beforeInsert`, ...) are awaited and may change the
+ * payload in place or refuse the write by throwing (see `WriteInterceptors`). An extension of an application is then a plain Nitro plugin:
  *
  *   export default definePlugin((nitroApp) => {
  *     nitroApp.hooks.hook('mongocamp:ready', server => server.use(metrics()))
  *     nitroApp.hooks.hook('mongocamp:document:delete', event => audit(event))
+ *     nitroApp.hooks.hook('mongocamp:document:beforeInsert', ({ documents, user }) => documents.forEach(d => d.createdBy = user.userId))
  *   })
  */
 export type MongocampHooks = {
   'mongocamp:ready': (server: MongocampServer) => void | Promise<void>
 } & {
   [N in EventName as `mongocamp:${N}`]: (event: MongocampEvent<N>) => void | Promise<void>
+} & {
+  [N in InterceptorName as `mongocamp:${N}`]: (payload: WriteInterceptorPayloads[N]) => void | Promise<void>
 }
 
 /** The part of `hookable` (Nitro's `nitroApp.hooks`) the bridge needs. */
@@ -42,11 +47,26 @@ export function forwardEventsToHooks(server: Pick<MongocampServer, 'events'>, ho
 }
 
 /**
- * Connects a started server with the hooks of its host: forwards the events and calls `mongocamp:ready` (awaited, so features that the
- * plugins switch on are active before the first request is answered).
+ * Runs `mongocamp:document:beforeInsert`, ... of the hook system as interceptors of the writes (awaited, an error refuses the write); only
+ * hooks with a listener cost anything. The returned function stops it.
+ */
+export function forwardInterceptorsToHooks(server: Pick<MongocampServer, 'interceptors'>, hooks: HookSystem): () => void {
+  return server.interceptors.forward({
+    listens: name => listens(hooks, `${HookPrefix}${name}`),
+    call: (name, payload) => hooks.callHook(`${HookPrefix}${name}`, payload),
+  })
+}
+
+/**
+ * Connects a started server with the hooks of its host: forwards the events and the interceptors, and calls `mongocamp:ready` (awaited, so
+ * features that the plugins switch on are active before the first request is answered).
  */
 export async function connectHooks(server: MongocampServer, hooks: HookSystem): Promise<() => void> {
-  const stop = forwardEventsToHooks(server, hooks)
+  const stopEvents = forwardEventsToHooks(server, hooks)
+  const stopInterceptors = forwardInterceptorsToHooks(server, hooks)
   await hooks.callHook(`${HookPrefix}ready`, server)
-  return stop
+  return () => {
+    stopEvents()
+    stopInterceptors()
+  }
 }

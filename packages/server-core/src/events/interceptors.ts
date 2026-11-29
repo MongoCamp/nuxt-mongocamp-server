@@ -39,9 +39,19 @@ export type WriteInterceptor<N extends InterceptorName> = (payload: WriteInterce
 
 type InterceptorMap = { [N in InterceptorName]: WriteInterceptor<N> }
 
+/**
+ * A hook system of the host that runs the interceptors too, e.g. the hooks of a Nitro app (`mongocamp:document:beforeInsert`). `listens`
+ * is asked on every write, so hooks that the host adds later count right away; `call` is awaited.
+ */
+export interface InterceptorTarget {
+  listens: (name: InterceptorName) => boolean
+  call: (name: InterceptorName, payload: WriteInterceptorPayloads[InterceptorName]) => unknown
+}
+
 export class WriteInterceptors {
   private readonly hooks = createHooks<InterceptorMap>()
   private readonly listeners = new Map<InterceptorName, number>()
+  private readonly targets = new Set<InterceptorTarget>()
 
   /** Registers an interceptor; the returned function removes it. */
   on<N extends InterceptorName>(name: N, interceptor: WriteInterceptor<N>): () => void {
@@ -57,9 +67,21 @@ export class WriteInterceptors {
     }
   }
 
-  /** Whether an interceptor is registered, so that a route builds no payload when nobody waits for it. */
+  /** Runs the interceptors in a hook system of the host as well (`connectHooks`), after the ones registered here; the returned function stops it. */
+  forward(target: InterceptorTarget): () => void {
+    this.targets.add(target)
+    return () => {
+      this.targets.delete(target)
+    }
+  }
+
+  private targetsFor(name: InterceptorName): InterceptorTarget[] {
+    return [...this.targets].filter(target => target.listens(name))
+  }
+
+  /** Whether an interceptor is registered (here or in a host), so that a route builds no payload when nobody waits for it. */
   has(name: InterceptorName): boolean {
-    return (this.listeners.get(name) ?? 0) > 0
+    return (this.listeners.get(name) ?? 0) > 0 || this.targetsFor(name).length > 0
   }
 
   /**
@@ -67,9 +89,12 @@ export class WriteInterceptors {
    * that throws; the later ones do not run.
    */
   async run<N extends InterceptorName>(name: N, payload: WriteInterceptorPayloads[N]): Promise<WriteInterceptorPayloads[N]> {
-    if (this.has(name)) {
+    if ((this.listeners.get(name) ?? 0) > 0) {
       // callHook of hookable runs the hooks serially and awaits each one
       await (this.hooks.callHook as (name: N, payload: WriteInterceptorPayloads[N]) => Promise<unknown>)(name, payload)
+    }
+    for (const target of this.targetsFor(name)) {
+      await target.call(name, payload as WriteInterceptorPayloads[InterceptorName])
     }
     return payload
   }

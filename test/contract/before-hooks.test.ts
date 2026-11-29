@@ -2,12 +2,13 @@ import { randomBytes } from 'node:crypto'
 import { ObjectId } from 'mongodb'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { WriteInterceptorPayloads } from '@sfxcode/mongocamp-server-core'
-import { MongocampError } from '@sfxcode/mongocamp-server-core'
+import { connectHooks, MongocampError } from '@sfxcode/mongocamp-server-core'
+import { createHooks } from 'hookable'
 import { adminCredentials } from './setup/seed'
 import type { ExtraServer } from './setup/target'
 import { bearer, isInProcess, loginToken, startExtraServer, target, withDatabase } from './setup/target'
 
-// 2.3.0 (plan 03 phases 2 and 3): before-hooks of the document writes, awaited after auth and body decoding, able to change or refuse a write
+// 2.3.0 (plan 03 phases 2 to 4): before-hooks of the document writes, awaited after auth and body decoding, able to change or refuse a write
 
 describe.runIf(isInProcess())('before-hooks of single-document writes', () => {
   const collection = `before_hooks_${randomBytes(3).toString('hex')}`
@@ -230,5 +231,41 @@ describe.runIf(isInProcess())('before-hooks of many-document writes and the impo
     }), () => call('POST', `${documents}/import`, JSON.stringify({ n: 32, group: 'refused' }), 'text/plain'))
     expect(refused.status).toBe(422)
     expect(await stored({ group: 'refused' })).toHaveLength(0)
+  })
+})
+
+describe.runIf(isInProcess())('before-hooks as Nitro hooks', () => {
+  it('runs mongocamp:document:beforeInsert of the host, stores its changes and answers its refusal', async () => {
+    const server = await startExtraServer({}, { featureSwitches: false })
+    const collection = `before_hooks_nitro_${randomBytes(3).toString('hex')}`
+    // a Nitro app: nitroApp.hooks is a hookable instance
+    const hooks = createHooks<Record<string, (event: WriteInterceptorPayloads['document:beforeInsert']) => void>>()
+    hooks.hook('mongocamp:document:beforeInsert', (event) => {
+      if (event.documents.some(document => document.refuse === true)) {
+        throw new MongocampError('refused by a Nitro hook', 422)
+      }
+      for (const document of event.documents) {
+        document.createdBy = event.user.userId
+      }
+    })
+    const stop = await connectHooks(server.core, hooks)
+    try {
+      const token = await loginToken(adminCredentials, server.baseUrl)
+      const insert = (body: unknown) => server.core.fetch(new Request(`http://localhost/mongodb/collections/${collection}/documents`, {
+        method: 'PUT',
+        headers: { ...bearer(token), 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }))
+      expect((await insert({ n: 1 })).status).toBe(200)
+      expect((await insert({ n: 2, refuse: true })).status).toBe(422)
+      const stored = await withDatabase(db => db.collection(collection).find().toArray())
+      expect(stored).toMatchObject([{ n: 1, createdBy: adminCredentials.user }])
+      stop()
+      expect(server.core.interceptors.has('document:beforeInsert')).toBe(false)
+    }
+    finally {
+      await withDatabase(db => db.collection(collection).drop().catch(() => false))
+      await server.close()
+    }
   })
 })
