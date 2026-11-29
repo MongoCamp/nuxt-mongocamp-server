@@ -13,6 +13,10 @@ export const ErrorCodes = {
   /** A document that a schema or a before-hook refuses; `ErrorDescription.issues` names the fields (the validator of MongoDB answers 121). */
   validationFailed: 4010,
   collectionExists: 4091,
+  /** A write based on an outdated version of a versioned document (2.4.0); `ErrorDescription.current` is the stored document. */
+  versionConflict: 4092,
+  /** A versioned collection with `required: true` got a write without version (2.4.0). */
+  versionRequired: 4281,
   badInsertRequest: 4401,
   idMissingForReplace: 4402,
 

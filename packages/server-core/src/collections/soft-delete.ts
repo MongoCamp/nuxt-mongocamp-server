@@ -5,6 +5,7 @@ import type { MongocampLogger } from '../logger'
 import type { ResolvedBehaviours } from './behaviours'
 import type { DeclaredCollection, MongocampCollectionDefinition } from './declarations'
 import { stampUpdate } from './timestamps'
+import { withIncrement } from './versioned'
 
 /**
  * The behaviour `softDelete` (2.4.0): a delete sets the deleted mark (`deletedAt`) instead of removing the document, every read hides
@@ -22,7 +23,8 @@ export function notDeleted(softDelete: SoftDelete): Document {
 /** The update that restores a document: the mark removed, the change fields of `timestamps` set. */
 export function restoreUpdate(behaviours: ResolvedBehaviours, stamp: { now: Date, userId: string }): Document {
   const update: Document = { $unset: { [behaviours.softDelete!.field]: '' } }
-  return behaviours.timestamps !== undefined ? stampUpdate(update, behaviours.timestamps, stamp) : update
+  const stamped = behaviours.timestamps !== undefined ? stampUpdate(update, behaviours.timestamps, stamp) : update
+  return behaviours.versioned !== undefined ? withIncrement(stamped, behaviours.versioned) : stamped
 }
 
 /** Registers the behaviour for the given declarations; `clock` for tests. The returned function removes it. */
@@ -40,8 +42,9 @@ export function registerSoftDelete(context: MongocampContext, own: Set<Mongocamp
       if (found !== undefined) {
         const set: Document = { [found.softDelete.field]: clock() }
         const timestamps = found.declared.behaviours.timestamps
-        const update = timestamps !== undefined ? stampUpdate({ $set: set }, timestamps, { now: set[found.softDelete.field] as Date, userId: event.user.userId }) : { $set: set }
-        event.instead = { update }
+        const stamped = timestamps !== undefined ? stampUpdate({ $set: set }, timestamps, { now: set[found.softDelete.field] as Date, userId: event.user.userId }) : { $set: set }
+        const versioned = found.declared.behaviours.versioned
+        event.instead = { update: versioned !== undefined ? withIncrement(stamped, versioned) : stamped }
       }
     }, { stage: 'system' }),
 

@@ -35,10 +35,13 @@ export interface WriteInterceptorPayloads {
     /** For an import the line numbers of the documents (1-based); not set for the other sources, where the position is the index. */
     lines?: number[]
   }
-  /** A document that replaces the one matched by `filter` (`PATCH …/documents/{id}`). */
-  'document:beforeReplace': InterceptorBase & { filter: Document, document: Document }
-  /** An operator update (`$set`, ...) for the documents matched by `filter`; `many` for `updateMany`. */
-  'document:beforeUpdate': InterceptorBase & { filter: Document, update: Document, many: boolean }
+  /**
+   * A document that replaces the one matched by `filter` (`PATCH …/documents/{id}`). `onNoMatch` (2.4.0): called by the route when the
+   * write matched nothing, before it answers 404 — a hook that narrowed the filter (e.g. by a version) can explain why by throwing (409).
+   */
+  'document:beforeReplace': InterceptorBase & { filter: Document, document: Document, onNoMatch?: () => void | Promise<void> }
+  /** An operator update (`$set`, ...) for the documents matched by `filter`; `many` for `updateMany`. `onNoMatch` as for a replace (single). */
+  'document:beforeUpdate': InterceptorBase & { filter: Document, update: Document, many: boolean, onNoMatch?: () => void | Promise<void> }
   /**
    * A delete of the documents matched by `filter`; `many` for `deleteMany`. A hook that sets `instead` (2.4.0) turns the delete into this
    * update (e.g. a deleted mark); the request is answered as a delete with the number of matched documents.

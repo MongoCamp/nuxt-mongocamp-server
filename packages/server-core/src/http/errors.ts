@@ -14,6 +14,8 @@ export interface ErrorDescription {
   msg: string
   additionalInfo: string
   issues?: ValidationIssue[]
+  /** The stored document of a version conflict (409, code 4092), as Extended JSON. */
+  current?: Record<string, unknown>
 }
 
 export const ErrorHeaders = {
@@ -30,6 +32,7 @@ export class MongocampError extends Error {
     public readonly code: number = -1,
     public readonly additionalInfo: string = '',
     public readonly issues?: ValidationIssue[],
+    public readonly current?: Record<string, unknown>,
   ) {
     super(message)
     this.name = 'MongocampError'
@@ -39,6 +42,9 @@ export class MongocampError extends Error {
     const description: ErrorDescription = { code: this.code, msg: this.message, additionalInfo: this.additionalInfo }
     if (this.issues !== undefined) {
       description.issues = this.issues
+    }
+    if (this.current !== undefined) {
+      description.current = this.current
     }
     return description
   }
@@ -50,6 +56,11 @@ export class MongocampError extends Error {
   /** 400 for documents that are not valid, with the fields in `issues` (a schema, a before-hook). */
   static validation(issues: ValidationIssue[], message = 'the document is not valid', code: number = ErrorCodes.validationFailed): MongocampError {
     return new MongocampError(message, 400, code, '', issues)
+  }
+
+  /** 409 for a write based on an outdated version, with the stored document (as Extended JSON) for the client to show or merge. */
+  static versionConflict(current: Record<string, unknown>): MongocampError {
+    return new MongocampError('the document was changed in the meantime: read it again (current) and repeat the change', 409, ErrorCodes.versionConflict, '', undefined, current)
   }
 
   /** 403 and not 401: a client such as the UI clears its session on 401, but the session is fine, only this request is refused. */

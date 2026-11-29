@@ -10,6 +10,7 @@ Name | Type
 `msg` | string
 `additionalInfo` | string
 `issues` | [Array&lt;ValidationIssue&gt;](ValidationIssue.md)
+`current` | { [key: string]: any; }
 
 ## Example
 
@@ -22,6 +23,7 @@ const example = {
   "msg": null,
   "additionalInfo": null,
   "issues": null,
+  "current": null,
 } satisfies ErrorDescription
 
 console.log(example)

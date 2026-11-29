@@ -15,6 +15,7 @@ import { guardedPaths, registerGuard } from './protect'
 import { registerOwner } from './owner'
 import { registerSoftDelete, syncPurgeIndex } from './soft-delete'
 import { registerTimestamps } from './timestamps'
+import { registerVersionCapture, registerVersioned } from './versioned'
 import { checkName, CollectionSeparator, databaseOf, parseCollectionName } from './names'
 import type { ValidatorSyncResult } from './validator-sync'
 import { syncValidator } from './validator-sync'
@@ -336,12 +337,19 @@ export function collections(definitions: MongocampCollectionDefinition[]): Mongo
         const paths = guardedPaths(entry.behaviours)
         return paths.system.length > 0 || paths.protected.length > 0
       })
+      const versioned = declared.some(entry => entry.behaviours.versioned !== undefined)
+      // the version a client sent is taken before the guard removes it
+      const stopVersionCapture = versioned ? registerVersionCapture(context, own) : () => {}
       // the guard first: its interceptor of the stage system puts the stored values of a replace back before the behaviours write theirs
       const stopGuard = guarded ? registerGuard(context, own) : () => {}
       const stopTimestamps = declared.some(entry => entry.behaviours.timestamps !== undefined) ? registerTimestamps(context, own) : () => {}
+      // after the guard (stored counter back) and timestamps (new updatedAt in timestamp mode)
+      const stopVersioned = versioned ? registerVersioned(context, own) : () => {}
       const stopSoftDelete = declared.some(entry => entry.behaviours.softDelete !== undefined) ? registerSoftDelete(context, own) : () => {}
       const stopOwner = declared.some(entry => entry.behaviours.owner !== undefined) ? registerOwner(context, own) : () => {}
       return () => {
+        stopVersioned()
+        stopVersionCapture()
         stopOwner()
         stopSoftDelete()
         stopTimestamps()

@@ -298,13 +298,16 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const body = await readDocumentBody(event)
     // the hooks change the body in place: its id is taken before
     const bodyId = body._id
-    const { filter, document } = await intercept('document:beforeReplace', user, collection, { filter: await scope(user, collection, pathIdFilter(id), 'write'), document: body })
+    const { filter, document, onNoMatch } = await intercept('document:beforeReplace', user, collection, { filter: await scope(user, collection, pathIdFilter(id), 'write'), document: body })
     // the id of the path decides which document is replaced, an interceptor must not change the id of the stored document
     if (!sameId(bodyId, document._id)) {
       throw MongocampError.badRequest('an interceptor must not change the _id of a replaced document')
     }
     const old = await oldValues('document:update', collection, filter)
     const result = await collectionOf(database, collection).replaceOne(filter, document)
+    if (result.matchedCount === 0) {
+      await onNoMatch?.()
+    }
     requireMatched(result.matchedCount)
     return updated(user, collection, updateResponse(result, id), old.slice(0, 1))
   })
@@ -313,9 +316,12 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'write')
     const id = pathParam(event, 'documentId')
-    const { filter, update } = await intercept('document:beforeUpdate', user, collection, { filter: await scope(user, collection, pathIdFilter(id), 'write'), update: convertToOperationMap(await readDocumentBody(event)), many: false })
+    const { filter, update, onNoMatch } = await intercept('document:beforeUpdate', user, collection, { filter: await scope(user, collection, pathIdFilter(id), 'write'), update: convertToOperationMap(await readDocumentBody(event)), many: false })
     const old = await oldValues('document:update', collection, filter)
     const result = await collectionOf(database, collection).updateOne(filter, update)
+    if (result.matchedCount === 0) {
+      await onNoMatch?.()
+    }
     requireMatched(result.matchedCount)
     return updated(user, collection, updateResponse(result, id), old.slice(0, 1))
   })

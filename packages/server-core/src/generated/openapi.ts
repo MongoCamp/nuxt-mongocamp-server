@@ -1694,6 +1694,10 @@ export interface components {
             additionalInfo: string;
             /** @description The fields of a document that is not valid (a schema, a before-hook or the validator of the collection). Only set for these errors. */
             issues?: components["schemas"]["ValidationIssue"][];
+            /** @description The stored document of a version conflict (409, code 4092, 2.4.0), as Extended JSON: show it or merge with it, then send the change again with its version. */
+            current?: {
+                [key: string]: unknown;
+            };
         };
         /** ValidationIssue */
         ValidationIssue: {

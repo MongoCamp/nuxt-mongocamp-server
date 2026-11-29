@@ -43,6 +43,10 @@ export interface ErrorDescription {
      * The fields of a document that is not valid (a schema, a before-hook or the validator of the collection). Only set for these errors.
      */
     issues?: Array<ValidationIssue>;
+    /**
+     * The stored document of a version conflict (409, code 4092, 2.4.0), as Extended JSON: show it or merge with it, then send the change again with its version.
+     */
+    current?: { [key: string]: any; };
 }
 
 /**
@@ -69,6 +73,7 @@ export function ErrorDescriptionFromJSONTyped(json: any, ignoreDiscriminator: bo
         'msg': json['msg'],
         'additionalInfo': json['additionalInfo'],
         'issues': json['issues'] == null ? undefined : ((json['issues'] as Array<any>).map(ValidationIssueFromJSON)),
+        'current': json['current'] == null ? undefined : json['current'],
     };
 }
 
@@ -87,6 +92,7 @@ export function ErrorDescriptionToJSONTyped(value?: ErrorDescription | null, ign
         'msg': value['msg'],
         'additionalInfo': value['additionalInfo'],
         'issues': value['issues'] == null ? undefined : ((value['issues'] as Array<any>).map(ValidationIssueToJSON)),
+        'current': value['current'],
     };
 }
 
