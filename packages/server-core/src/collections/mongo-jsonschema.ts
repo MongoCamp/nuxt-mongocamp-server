@@ -1,4 +1,6 @@
 import type { Document } from 'mongodb'
+import type { ResolvedBehaviours } from './behaviours'
+import { resolveBehaviours, systemFields } from './behaviours'
 import type { MongocampCollectionDefinition } from './declarations'
 
 /**
@@ -72,8 +74,59 @@ interface JsonSchemaExport {
   output: (options: { target: string, libraryOptions?: Record<string, unknown> }) => Record<string, unknown>
 }
 
-/** The `$jsonSchema` of a declaration: its `validator`, else converted from the JSON Schema of its schema. */
-export function validatorOf(definition: MongocampCollectionDefinition): ConversionResult {
+/**
+ * The `$jsonSchema` of a declaration: its `validator`, else converted from the JSON Schema of its schema; with the fields of its behaviours
+ * added (2.4.0, see `withSystemFields`) unless `systemFields: false`.
+ */
+export function validatorOf(definition: MongocampCollectionDefinition, options: { systemFields?: boolean } = {}): ConversionResult {
+  const result = schemaValidatorOf(definition)
+  if (options.systemFields === false || result.jsonSchema === undefined) {
+    return result
+  }
+  return { ...result, jsonSchema: withSystemFields(result.jsonSchema, resolveBehaviours(definition)) }
+}
+
+/** The BSON type of a field of a behaviour, by the option that names it. */
+function systemFieldType(by: string): string | string[] {
+  if (by === 'timestamps.createdBy' || by === 'timestamps.updatedBy' || by === 'owner.field') {
+    return 'string'
+  }
+  return by === 'versioned.field' ? ['int', 'long'] : 'date'
+}
+
+function isObjectSchema(value: unknown): value is Document {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/**
+ * A copy of a `$jsonSchema` with the fields of the behaviours as typed properties (nested objects for dot paths), so a validator with
+ * `additionalProperties: false` lets them through and refuses wrong types. They are not required: documents stored before the behaviour was
+ * switched on stay valid.
+ */
+export function withSystemFields(jsonSchema: Document, behaviours: ResolvedBehaviours): Document {
+  const fields = systemFields(behaviours)
+  if (fields.length === 0) {
+    return jsonSchema
+  }
+  const root: Document = structuredClone(jsonSchema)
+  for (const { path, by } of fields) {
+    const segments = path.split('.')
+    let current = root
+    for (const segment of segments.slice(0, -1)) {
+      const properties: Document = isObjectSchema(current.properties) ? current.properties : (current.properties = {})
+      if (!isObjectSchema(properties[segment])) {
+        properties[segment] = { bsonType: 'object' }
+      }
+      current = properties[segment] as Document
+    }
+    const properties: Document = isObjectSchema(current.properties) ? current.properties : (current.properties = {})
+    properties[segments.at(-1)!] = { bsonType: systemFieldType(by) }
+  }
+  return root
+}
+
+/** The `$jsonSchema` of the schema (or the explicit validator) of a declaration, without the fields of behaviours. */
+function schemaValidatorOf(definition: MongocampCollectionDefinition): ConversionResult {
   if (definition.validator !== undefined) {
     const explicit = definition.validator.$jsonSchema
     return { jsonSchema: (explicit !== undefined ? explicit : definition.validator) as Document, warnings: [] }

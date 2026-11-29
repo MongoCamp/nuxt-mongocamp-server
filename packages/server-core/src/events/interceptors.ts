@@ -10,8 +10,8 @@ import type { UserInformation } from '../auth/model'
  *   back after all listeners ran;
  * - a listener refuses the write by throwing: a `MongocampError` is answered with its status (e.g. `MongocampError.badRequest(...)`), any
  *   other error with 500 (and logged). Nothing is written then;
- * - interceptors of the stage `validate` (the schemas of declared collections) run after all others, also after the hooks of the host, so
- *   they check the documents as they are written.
+ * - the stages (`InterceptorStage`) order the interceptors of different purposes: `guard` → `change` → hooks of the host → `validate` →
+ *   `system`; within a stage the order of registration counts.
  */
 
 type Document = Record<string, unknown>
@@ -46,8 +46,15 @@ export type WriteInterceptor<N extends InterceptorName> = (payload: WriteInterce
 
 type InterceptorMap = { [N in InterceptorName]: WriteInterceptor<N> }
 
-/** `change` (default): may change or refuse the write; `validate`: runs after every `change` interceptor and the hooks of the host. */
-export type InterceptorStage = 'change' | 'validate'
+/**
+ * The order of the interceptors of one write: `guard` (the server's own checks of what a client may write, e.g. protected fields), `change`
+ * (default: hooks that change or refuse the write), then the hooks of the host (Nitro), `validate` (the schemas of declared collections)
+ * and `system` (fields that the server writes after the validation, e.g. timestamps).
+ */
+export type InterceptorStage = 'guard' | 'change' | 'validate' | 'system'
+
+const stagesBeforeHost: readonly InterceptorStage[] = ['guard', 'change']
+const stagesAfterHost: readonly InterceptorStage[] = ['validate', 'system']
 
 /**
  * A hook system of the host that runs the interceptors too, e.g. the hooks of a Nitro app (`mongocamp:document:beforeInsert`). `listens`
@@ -59,15 +66,15 @@ export interface InterceptorTarget {
 }
 
 export class WriteInterceptors {
-  private readonly hooks = createHooks<InterceptorMap>()
-  private readonly validators = createHooks<InterceptorMap>()
-  private readonly listeners = new Map<InterceptorName, number>()
-  private readonly validatorCount = new Map<InterceptorName, number>()
+  private readonly stages = new Map<InterceptorStage, { hooks: ReturnType<typeof createHooks<InterceptorMap>>, counts: Map<InterceptorName, number> }>(
+    [...stagesBeforeHost, ...stagesAfterHost].map(stage => [stage, { hooks: createHooks<InterceptorMap>(), counts: new Map() }]),
+  )
+
   private readonly targets = new Set<InterceptorTarget>()
 
   /** Registers an interceptor (stage `change` unless given); the returned function removes it. */
   on<N extends InterceptorName>(name: N, interceptor: WriteInterceptor<N>, options: { stage?: InterceptorStage } = {}): () => void {
-    const [hooks, counts] = options.stage === 'validate' ? [this.validators, this.validatorCount] : [this.hooks, this.listeners]
+    const { hooks, counts } = this.stages.get(options.stage ?? 'change')!
     counts.set(name, (counts.get(name) ?? 0) + 1)
     const remove = hooks.hook(name, interceptor as InterceptorMap[N])
     let removed = false
@@ -80,7 +87,7 @@ export class WriteInterceptors {
     }
   }
 
-  /** Runs the interceptors in a hook system of the host as well (`connectHooks`), after the ones registered here; the returned function stops it. */
+  /** Runs the interceptors in a hook system of the host as well (`connectHooks`), after the stages `guard` and `change`; the returned function stops it. */
   forward(target: InterceptorTarget): () => void {
     this.targets.add(target)
     return () => {
@@ -92,25 +99,35 @@ export class WriteInterceptors {
     return [...this.targets].filter(target => target.listens(name))
   }
 
+  private registered(stage: InterceptorStage, name: InterceptorName): boolean {
+    return (this.stages.get(stage)!.counts.get(name) ?? 0) > 0
+  }
+
   /** Whether an interceptor is registered (here or in a host), so that a route builds no payload when nobody waits for it. */
   has(name: InterceptorName): boolean {
-    return (this.listeners.get(name) ?? 0) > 0 || (this.validatorCount.get(name) ?? 0) > 0 || this.targetsFor(name).length > 0
+    return [...this.stages.keys()].some(stage => this.registered(stage, name)) || this.targetsFor(name).length > 0
+  }
+
+  private async runStage<N extends InterceptorName>(stage: InterceptorStage, name: N, payload: WriteInterceptorPayloads[N]): Promise<void> {
+    if (this.registered(stage, name)) {
+      // callHook of hookable runs the hooks serially and awaits each one
+      await (this.stages.get(stage)!.hooks.callHook as (name: N, payload: WriteInterceptorPayloads[N]) => Promise<unknown>)(name, payload)
+    }
   }
 
   /**
-   * Runs the interceptors one after another and answers the payload with their changes. Rejects with the error of the first interceptor
-   * that throws; the later ones do not run.
+   * Runs the interceptors stage by stage, one after another, and answers the payload with their changes. Rejects with the error of the first
+   * interceptor that throws; the later ones do not run.
    */
   async run<N extends InterceptorName>(name: N, payload: WriteInterceptorPayloads[N]): Promise<WriteInterceptorPayloads[N]> {
-    if ((this.listeners.get(name) ?? 0) > 0) {
-      // callHook of hookable runs the hooks serially and awaits each one
-      await (this.hooks.callHook as (name: N, payload: WriteInterceptorPayloads[N]) => Promise<unknown>)(name, payload)
+    for (const stage of stagesBeforeHost) {
+      await this.runStage(stage, name, payload)
     }
     for (const target of this.targetsFor(name)) {
       await target.call(name, payload as WriteInterceptorPayloads[InterceptorName])
     }
-    if ((this.validatorCount.get(name) ?? 0) > 0) {
-      await (this.validators.callHook as (name: N, payload: WriteInterceptorPayloads[N]) => Promise<unknown>)(name, payload)
+    for (const stage of stagesAfterHost) {
+      await this.runStage(stage, name, payload)
     }
     return payload
   }

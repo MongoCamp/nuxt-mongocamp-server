@@ -11,6 +11,7 @@ import { MongocampError } from '../http/errors'
 import type { BehaviourFlags, DeepPartial, Merge, ResolvedBehaviours, SystemFields } from './behaviours'
 import { resolveBehaviours, schemaClash, systemFields } from './behaviours'
 import { validatorOf } from './mongo-jsonschema'
+import { guardedPaths, registerGuard } from './protect'
 import { checkName, CollectionSeparator, databaseOf, parseCollectionName } from './names'
 import type { ValidatorSyncResult } from './validator-sync'
 import { syncValidator } from './validator-sync'
@@ -96,7 +97,7 @@ export function behavioursOf(definition: MongocampCollectionDefinition): Resolve
   try {
     const behaviours = resolveBehaviours(definition)
     if (systemFields(behaviours).length > 0) {
-      const clash = schemaClash(behaviours, validatorOf({ ...definition, validator: undefined }).jsonSchema)
+      const clash = schemaClash(behaviours, validatorOf({ ...definition, validator: undefined }, { systemFields: false }).jsonSchema)
       if (clash !== undefined) {
         throw new Error(clash)
       }
@@ -323,8 +324,15 @@ export function collections(definitions: MongocampCollectionDefinition[]): Mongo
       for (const entry of declared) {
         entry.sync = await syncValidator(context.database.db(entry.databaseName), entry, context.logger)
       }
-      const stopValidation = declared.some(entry => entry.validation !== 'off') ? validationInterceptors(context, new Set(definitions)) : () => {}
+      const own = new Set<MongocampCollectionDefinition>(definitions)
+      const stopValidation = declared.some(entry => entry.validation !== 'off') ? validationInterceptors(context, own) : () => {}
+      const guarded = declared.some((entry) => {
+        const paths = guardedPaths(entry.behaviours)
+        return paths.system.length > 0 || paths.protected.length > 0
+      })
+      const stopGuard = guarded ? registerGuard(context, own) : () => {}
       return () => {
+        stopGuard()
         stopValidation()
         remove()
       }
