@@ -160,10 +160,10 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
   }
   const intercept = <N extends InterceptorName>(name: N, user: AuthorizedUser, collection: string, fields: Omit<WriteInterceptorPayloads[N], keyof InterceptorBase>): Promise<WriteInterceptorPayloads[N]> => {
     if (!interceptors.has(name)) {
-      return Promise.resolve({ user: user.user, collectionName: collection, databaseName: '', ...fields } as WriteInterceptorPayloads[N])
+      return Promise.resolve({ user: user.user, isAdmin: user.isAdmin, collectionName: collection, databaseName: '', ...fields } as WriteInterceptorPayloads[N])
     }
     const databaseName = databaseOf(database, parseCollectionName(collection)).databaseName
-    return interceptors.run(name, { user: user.user, collectionName: collection, databaseName, ...fields } as WriteInterceptorPayloads[N])
+    return interceptors.run(name, { user: user.user, isAdmin: user.isAdmin, collectionName: collection, databaseName, ...fields } as WriteInterceptorPayloads[N])
   }
 
   /** The documents before a change, read only when a listener waits for them (the Scala server always read them); at most `MaxOldValues`. */

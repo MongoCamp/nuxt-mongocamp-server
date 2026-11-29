@@ -33,7 +33,7 @@ export async function readScopeParts(context: Pick<MongocampContext, 'intercepto
     return { filter, scope: {} }
   }
   const databaseName = databaseOf(context.database, parseCollectionName(collection)).databaseName
-  const payload = await context.interceptors.run('document:beforeRead', { user: user.user, collectionName: collection, databaseName, filter, operation, scopes: [], withDeleted: options.withDeleted === true })
+  const payload = await context.interceptors.run('document:beforeRead', { user: user.user, isAdmin: user.isAdmin, collectionName: collection, databaseName, filter, operation, scopes: [], withDeleted: options.withDeleted === true })
   return { filter: combineScopes(filter, payload.scopes), scope: combineScopes({}, payload.scopes) }
 }
 

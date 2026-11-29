@@ -23,6 +23,8 @@ export interface InterceptorBase {
   collectionName: string
   /** The database of the collection, resolved (the default database when the path names none). */
   databaseName: string
+  /** The user has an administrator role (2.4.0; set by the routes, absent in payloads built elsewhere). */
+  isAdmin?: boolean
 }
 
 export interface WriteInterceptorPayloads {

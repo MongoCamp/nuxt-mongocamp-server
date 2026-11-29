@@ -12,6 +12,7 @@ import type { BehaviourFlags, DeepPartial, Merge, ResolvedBehaviours, SystemFiel
 import { resolveBehaviours, schemaClash, systemFields } from './behaviours'
 import { validatorOf } from './mongo-jsonschema'
 import { guardedPaths, registerGuard } from './protect'
+import { registerOwner } from './owner'
 import { registerSoftDelete, syncPurgeIndex } from './soft-delete'
 import { registerTimestamps } from './timestamps'
 import { checkName, CollectionSeparator, databaseOf, parseCollectionName } from './names'
@@ -339,7 +340,9 @@ export function collections(definitions: MongocampCollectionDefinition[]): Mongo
       const stopGuard = guarded ? registerGuard(context, own) : () => {}
       const stopTimestamps = declared.some(entry => entry.behaviours.timestamps !== undefined) ? registerTimestamps(context, own) : () => {}
       const stopSoftDelete = declared.some(entry => entry.behaviours.softDelete !== undefined) ? registerSoftDelete(context, own) : () => {}
+      const stopOwner = declared.some(entry => entry.behaviours.owner !== undefined) ? registerOwner(context, own) : () => {}
       return () => {
+        stopOwner()
         stopSoftDelete()
         stopTimestamps()
         stopGuard()
