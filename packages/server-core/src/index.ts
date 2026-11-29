@@ -29,6 +29,8 @@ export type { AuditOptions, BehaviourFlags, OwnerOptions, ReadScope, ResolvedBeh
 export type { StandardSchemaV1 } from '@standard-schema/spec'
 export { bsonMarkerOptions, toMongoJsonSchema, validatorOf, withSystemFields } from './collections/mongo-jsonschema'
 export { guardedPaths, stripDocument, stripUpdate } from './collections/protect'
+export { stampInsert, stampReplace, stampUpdate } from './collections/timestamps'
+export type { WriteStamp } from './collections/timestamps'
 export type { ConversionResult } from './collections/mongo-jsonschema'
 export { sameValidator, syncValidator, SyncValidationLevel } from './collections/validator-sync'
 export type { ValidatorSyncAction, ValidatorSyncResult } from './collections/validator-sync'

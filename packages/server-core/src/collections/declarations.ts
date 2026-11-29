@@ -12,6 +12,7 @@ import type { BehaviourFlags, DeepPartial, Merge, ResolvedBehaviours, SystemFiel
 import { resolveBehaviours, schemaClash, systemFields } from './behaviours'
 import { validatorOf } from './mongo-jsonschema'
 import { guardedPaths, registerGuard } from './protect'
+import { registerTimestamps } from './timestamps'
 import { checkName, CollectionSeparator, databaseOf, parseCollectionName } from './names'
 import type { ValidatorSyncResult } from './validator-sync'
 import { syncValidator } from './validator-sync'
@@ -330,8 +331,11 @@ export function collections(definitions: MongocampCollectionDefinition[]): Mongo
         const paths = guardedPaths(entry.behaviours)
         return paths.system.length > 0 || paths.protected.length > 0
       })
+      // the guard first: its interceptor of the stage system puts the stored values of a replace back before the behaviours write theirs
       const stopGuard = guarded ? registerGuard(context, own) : () => {}
+      const stopTimestamps = declared.some(entry => entry.behaviours.timestamps !== undefined) ? registerTimestamps(context, own) : () => {}
       return () => {
+        stopTimestamps()
         stopGuard()
         stopValidation()
         remove()

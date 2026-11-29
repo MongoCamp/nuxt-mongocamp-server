@@ -27,7 +27,7 @@ describe.runIf(isInProcess())('protected fields and fields of behaviours', () =>
     server = await startExtraServer({}, { featureSwitches: false })
     await server.core.use(collections([defineMongocampCollection({
       name: collection,
-      schema: z.object({ _id: z.instanceof(ObjectId).optional(), text: z.string(), public: z.boolean().optional(), metaData: z.object({ tags: z.array(z.string()) }).optional() }),
+      schema: z.object({ _id: z.instanceof(ObjectId).optional(), text: z.string(), public: z.boolean().optional(), metaData: z.object({ tags: z.array(z.string()).optional() }).optional() }),
       timestamps: { createdAt: 'metaData.created', updatedAt: 'metaData.updated', createdBy: 'metaData.createdBy' },
       protectedFields: ['public'],
       validation: 'error',
@@ -52,10 +52,10 @@ describe.runIf(isInProcess())('protected fields and fields of behaviours', () =>
     const response = await call('PUT', documents, { text: 'a', public: true, metaData: { tags: ['x'], created: { $date: '2000-01-01T00:00:00Z' }, createdBy: 'mallory' } })
     expect(response.status).toBe(200)
     const document = await stored({ text: 'a' })
-    expect(document).toMatchObject({ text: 'a', metaData: { tags: ['x'] } })
+    // the timestamps behaviour (phase 3) writes its own values, not the forged ones
+    expect(document).toMatchObject({ text: 'a', metaData: { tags: ['x'], createdBy: adminCredentials.user } })
     expect(document).not.toHaveProperty('public')
-    expect(document!.metaData).not.toHaveProperty('createdBy')
-    expect(document!.metaData).not.toHaveProperty('created')
+    expect(document!.metaData.created.getFullYear()).toBeGreaterThan(2020)
   })
 
   it('lets a before-hook of the server set a protected field', async () => {
@@ -69,7 +69,7 @@ describe.runIf(isInProcess())('protected fields and fields of behaviours', () =>
     await withDatabase(db => db.collection(collection).insertOne({ _id: id, text: 'r', public: true, metaData: { created, createdBy: 'alice', tags: [] } }))
     const response = await call('PATCH', `${documents}/${id.toHexString()}`, { text: 'r2', public: false, metaData: { tags: ['t'], createdBy: 'mallory' } })
     expect(response.status).toBe(200)
-    expect(await stored({ _id: id })).toEqual({ _id: id, text: 'r2', public: true, metaData: { tags: ['t'], created, createdBy: 'alice' } })
+    expect(await stored({ _id: id })).toMatchObject({ _id: id, text: 'r2', public: true, metaData: { tags: ['t'], created, createdBy: 'alice' } })
   })
 
   it('keeps fields of behaviours when a partial update sets their parent object, and ignores updates of guarded fields', async () => {
@@ -78,7 +78,7 @@ describe.runIf(isInProcess())('protected fields and fields of behaviours', () =>
     await withDatabase(db => db.collection(collection).insertOne({ _id: id, text: 'p', public: true, metaData: { created, createdBy: 'alice', tags: [] } }))
     expect((await call('PATCH', `${documents}/${id.toHexString()}/partial`, { metaData: { tags: ['new'], createdBy: 'mallory' } })).status).toBe(200)
     expect((await call('PATCH', `${documents}/${id.toHexString()}/partial`, { public: false })).status).toBe(200)
-    expect(await stored({ _id: id })).toEqual({ _id: id, text: 'p', public: true, metaData: { created, createdBy: 'alice', tags: ['new'] } })
+    expect(await stored({ _id: id })).toMatchObject({ _id: id, text: 'p', public: true, metaData: { created, createdBy: 'alice', tags: ['new'] } })
     const many = await call('PATCH', `${documents}/many/update`, { filter: { _id: { $oid: id.toHexString() } }, document: { public: false, text: 'p2' } })
     expect(many.status).toBe(200)
     expect(await stored({ _id: id })).toMatchObject({ text: 'p2', public: true })

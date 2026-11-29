@@ -278,9 +278,37 @@ function schemaPaths(jsonSchema: unknown, prefix = ''): string[] {
  * to go from the schema. Answers the message, undefined when there is no clash.
  */
 export function schemaClash(behaviours: ResolvedBehaviours, jsonSchema: unknown): string | undefined {
+  const fields = systemFields(behaviours)
   const declared = new Set(schemaPaths(jsonSchema))
-  const clash = systemFields(behaviours).find(entry => declared.has(entry.path))
-  return clash === undefined ? undefined : `the schema declares ${clash.path}, which ${clash.by} writes: remove it from the schema, the document type gets it from the behaviour`
+  const clash = fields.find(entry => declared.has(entry.path))
+  if (clash !== undefined) {
+    return `the schema declares ${clash.path}, which ${clash.by} writes: remove it from the schema, the document type gets it from the behaviour`
+  }
+  // an object of the schema that a behaviour writes into exists on every document: required fields in it would refuse every write
+  for (const { path, by } of fields) {
+    const segments = path.split('.')
+    for (let length = 1; length < segments.length; length++) {
+      const parent = segments.slice(0, length).join('.')
+      const required = (schemaNodeAt(jsonSchema, parent) as { required?: unknown } | undefined)?.required
+      if (Array.isArray(required) && required.length > 0) {
+        return `the schema object ${parent} has required fields (${required.join(', ')}), but ${by} writes ${path} into it, so it exists on every document: make its fields optional, or let the behaviour write elsewhere`
+      }
+    }
+  }
+  return undefined
+}
+
+/** The schema of a field of a JSON schema by dot path (through `properties`). */
+function schemaNodeAt(jsonSchema: unknown, path: string): unknown {
+  let current = jsonSchema
+  for (const segment of path.split('.')) {
+    const properties = (current as { properties?: Record<string, unknown> } | undefined)?.properties
+    if (properties === undefined || properties === null || typeof properties !== 'object' || !(segment in properties)) {
+      return undefined
+    }
+    current = properties[segment]
+  }
+  return current
 }
 
 // ----- types -----

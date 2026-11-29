@@ -61,8 +61,11 @@ describe('behaviour flags', () => {
       .toThrow('the declared collection orders: the schema declares createdAt, which timestamps.createdAt writes: remove it from the schema, the document type gets it from the behaviour (orders.ts)')
     expect(() => defineMongocampCollection({ name: 'orders', schema: order.extend({ metaData: z.object({ created: z.date() }) }), timestamps: { createdAt: 'metaData.created' } }))
       .toThrow('the schema declares metaData.created')
-    // nested objects of the schema next to the system fields are fine; schemas without JSON Schema export are not checked
-    expect(() => defineMongocampCollection({ name: 'orders', schema: order.extend({ metaData: z.object({ tags: z.array(z.string()) }) }), timestamps: { createdAt: 'metaData.created' } })).not.toThrow()
+    // an object of the schema that a behaviour writes into exists on every document: its fields must be optional
+    expect(() => defineMongocampCollection({ name: 'orders', schema: order.extend({ metaData: z.object({ tags: z.array(z.string()) }).optional() }), timestamps: { createdAt: 'metaData.created' } }))
+      .toThrow('the schema object metaData has required fields (tags), but timestamps.createdAt writes metaData.created into it')
+    expect(() => defineMongocampCollection({ name: 'orders', schema: order.extend({ metaData: z.object({ tags: z.array(z.string()).optional() }) }), timestamps: { createdAt: 'metaData.created' } })).not.toThrow()
+    // schemas without JSON Schema export are not checked
     expect(() => defineMongocampCollection({ name: 'orders', schema: v.object({ createdAt: v.date() }), timestamps: true })).not.toThrow()
   })
 })
@@ -95,14 +98,14 @@ describe('types with behaviours', () => {
   it('build nested objects for dot paths; the owner is the creator, the version the update time', () => {
     const _notes = defineMongocampCollection({
       name: 'notes',
-      schema: z.object({ text: z.string(), metaData: z.object({ tags: z.array(z.string()) }) }),
+      schema: z.object({ text: z.string(), metaData: z.object({ tags: z.array(z.string()).optional() }) }),
       timestamps: { createdAt: 'metaData.created', updatedAt: 'metaData.updated', createdBy: 'metaData.createdBy', updatedBy: 'metaData.updatedBy' },
       owner: { read: 'all' },
       versioned: { mode: 'timestamp' },
     })
     expectTypeOf<InferDocument<typeof _notes>>().toEqualTypeOf<{
       text: string
-      metaData: { tags: string[], created: Date, updated: Date, createdBy: string, updatedBy: string }
+      metaData: { tags?: string[] | undefined, created: Date, updated: Date, createdBy: string, updatedBy: string }
     }>()
   })
 
