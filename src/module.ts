@@ -1,4 +1,4 @@
-import { addImportsDir, addServerHandler, addServerImports, addServerImportsDir, addServerPlugin, createResolver, defineNuxtModule } from '@nuxt/kit'
+import { addImports, addImportsDir, addServerHandler, addServerImports, addServerImportsDir, addServerPlugin, createResolver, defineNuxtModule } from '@nuxt/kit'
 import { defu } from 'defu'
 import { consola } from 'consola'
 import { name, version } from '../package.json'
@@ -97,6 +97,8 @@ export default defineNuxtModule<ModuleOptions>({
     const runtimeDir = resolve('./runtime')
 
     addImportsDir(resolve(runtimeDir, 'composables'))
+    // Extended JSON helpers for the documents of the server (relaxed Extended JSON since 2.0.0)
+    addImports(['fromExtendedJson', 'toExtendedJson', 'documentId'].map(name => ({ name, from: resolve(runtimeDir, 'utils/extendedJson') })))
     addServerImportsDir(resolve(runtimeDir, 'server/composables'))
 
     // private: the connection and the configuration of the embedded server, overridable by NUXT_MONGOCAMP_SERVER_* env variables

@@ -6,18 +6,25 @@ import { javaDoubleString, rawNumber } from './numbers'
 import { isPlainObject } from './request'
 
 /**
- * How documents are written in responses.
+ * How documents are written in responses (query parameter `extendedJson`).
  *
- * Without the query parameter `extendedJson` the documents are written as the Scala server did (`BsonConverter.asMap` + circe):
- * ObjectIds as hex strings, dates as ISO-8601 instants, every number as JSON number (64 bit integers and decimals with all digits),
- * regular expressions as their pattern. With `extendedJson=relaxed|canonical` they are MongoDB Extended JSON (`ExtendedJsonWriter.scala`).
+ * - `relaxed` (the default since 2.0.0) and `canonical`: MongoDB Extended JSON (`ExtendedJsonWriter.scala`), the types of ids, dates,
+ *   decimals, binary data and regular expressions stay visible (`{"$oid": ...}`, `{"$date": ...}`); canonical also wraps every number.
+ *   A text that looks like a date is written as `{"$string": ...}`, so a request body gives it back as text.
+ * - `plain` (the default of 1.x, the format of the Scala server, `BsonConverter.asMap` + circe): ObjectIds as hex strings, dates as
+ *   ISO-8601 instants, every number as JSON number (64 bit integers and decimals with all digits), regular expressions as their pattern.
  */
 
-export type ExtendedJsonMode = 'relaxed' | 'canonical'
+export type ExtendedJsonMode = 'relaxed' | 'canonical' | 'plain'
 
-const modes: ExtendedJsonMode[] = ['relaxed', 'canonical']
+/** The modes of real Extended JSON. */
+export type ExtendedMode = Exclude<ExtendedJsonMode, 'plain'>
 
-/** The mode of the query parameter `extendedJson`; `undefined` without it. Another value is a bad request. */
+export const DefaultExtendedJsonMode: ExtendedJsonMode = 'relaxed'
+
+const modes: ExtendedJsonMode[] = ['relaxed', 'canonical', 'plain']
+
+/** The mode of the query parameter `extendedJson`; `undefined` without it (the caller picks the default). Another value is a bad request. */
 export function parseExtendedJsonMode(value: string | null | undefined): ExtendedJsonMode | undefined {
   const text = value?.trim()
   if (!text) {
@@ -112,14 +119,27 @@ function textValue(text: string): unknown {
   return parseIsoInstant(text) ? { [TextMarker]: text } : text
 }
 
-function doubleValue(value: number, mode: ExtendedJsonMode): unknown {
+function doubleValue(value: number, mode: ExtendedMode): unknown {
   if (mode === 'canonical' || !Number.isFinite(value)) {
     return { $numberDouble: javaDoubleString(value) }
   }
   return value
 }
 
-function dateValue(date: Date, mode: ExtendedJsonMode): unknown {
+const maxSafe = BigInt(Number.MAX_SAFE_INTEGER)
+
+/**
+ * A 64 bit integer: a plain number in relaxed mode as long as JavaScript reads it exactly (up to 2^53 - 1), `{"$numberLong": ...}` beyond
+ * (Java's relaxed writer would write the number, which a JavaScript client rounds) and always in canonical mode.
+ */
+function longValue(value: bigint, mode: ExtendedMode): unknown {
+  if (mode === 'canonical' || value > maxSafe || value < -maxSafe) {
+    return { $numberLong: value.toString() }
+  }
+  return rawNumber(value.toString())
+}
+
+function dateValue(date: Date, mode: ExtendedMode): unknown {
   const millis = date.getTime()
   if (mode === 'relaxed' && millis >= 0 && millis <= maxRelaxedDate) {
     return { $date: instantString(date) }
@@ -128,7 +148,7 @@ function dateValue(date: Date, mode: ExtendedJsonMode): unknown {
 }
 
 /** A value of a document as MongoDB Extended JSON. */
-export function extendedValue(value: unknown, mode: ExtendedJsonMode): unknown {
+export function extendedValue(value: unknown, mode: ExtendedMode): unknown {
   if (value === null) {
     return null
   }
@@ -147,7 +167,7 @@ export function extendedValue(value: unknown, mode: ExtendedJsonMode): unknown {
       }
       return doubleValue(value, mode)
     case 'bigint':
-      return mode === 'canonical' ? { $numberLong: value.toString() } : rawNumber(value.toString())
+      return longValue(value, mode)
   }
   if (Array.isArray(value)) {
     return value.map(entry => extendedValue(entry, mode))
@@ -166,7 +186,7 @@ export function extendedValue(value: unknown, mode: ExtendedJsonMode): unknown {
     return { $timestamp: { t: value.t, i: value.i } }
   }
   if (value instanceof Long) {
-    return mode === 'canonical' ? { $numberLong: value.toString() } : rawNumber(value.toString())
+    return longValue(value.toBigInt(), mode)
   }
   if (value instanceof Double) {
     return doubleValue(value.valueOf(), mode)
@@ -206,13 +226,13 @@ export function extendedValue(value: unknown, mode: ExtendedJsonMode): unknown {
   return null
 }
 
-export function extendedDocument(document: Record<string, unknown>, mode: ExtendedJsonMode): Record<string, unknown> {
+export function extendedDocument(document: Record<string, unknown>, mode: ExtendedMode): Record<string, unknown> {
   return Object.fromEntries(Object.entries(document).map(([key, value]) => [key, extendedValue(value, mode)]))
 }
 
-/** A document for a response: the default format, or Extended JSON for the query parameter `extendedJson`. */
-export function documentToJson(document: Record<string, unknown>, mode?: ExtendedJsonMode): Record<string, unknown> {
-  return mode ? extendedDocument(document, mode) : legacyDocument(document)
+/** A document for a response in the mode of the query parameter `extendedJson`, relaxed Extended JSON by default. */
+export function documentToJson(document: Record<string, unknown>, mode: ExtendedJsonMode = DefaultExtendedJsonMode): Record<string, unknown> {
+  return mode === 'plain' ? legacyDocument(document) : extendedDocument(document, mode)
 }
 
 /** The id of a document as string for the responses (`MongoCampBsonConverter.idToString`). */

@@ -22,7 +22,8 @@ describe('read documents (accounts)', () => {
       expect(documents).toHaveLength(100)
       expect(Object.keys(documents[0]!)).toHaveLength(4)
       expect(documents[0]).toMatchObject({ name: 'Dieter Houston', currency: '$38.28', iban: 'PS706966638633086548675265681' })
-      expect(documents[0]!._id).toMatch(/^[0-9a-f]{24}$/)
+      // relaxed Extended JSON by default since 2.0.0 (1.x: the hex string)
+      expect(documents[0]!._id).toEqual({ $oid: expect.stringMatching(/^[0-9a-f]{24}$/) })
     })
 
     it(`lists filtered, sorted, projected and paged documents as ${who}`, async () => {
@@ -84,13 +85,13 @@ describe.each(['admin', 'user'] as const)('write documents as %s', (who) => {
     const api = apis({ accessToken: token }).documentApi
     const document = await api.getDocument({ collectionName: collection, documentId: id })
     expect(Object.keys(document)).toHaveLength(6)
-    expect(document._id).toBe(id)
+    expect(document._id).toEqual({ $oid: id })
     const partial = await api.updateDocumentPartial({ collectionName: collection, documentId: id, requestBody: { hello: 'you', welcome: 'world' } })
     expect(partial).toEqual({ wasAcknowledged: true, upsertedIds: [id], matchedCount: 1, modifiedCount: 1 })
     expect(await api.getDocument({ collectionName: collection, documentId: id })).toMatchObject({ hello: 'you', welcome: 'world', index: 1 })
     const replaced = await api.update({ collectionName: collection, documentId: id, requestBody: { hello: 'web', welcome: 'you', marker } })
     expect(replaced).toEqual({ wasAcknowledged: true, upsertedIds: [id], matchedCount: 1, modifiedCount: 1 })
-    expect(await api.getDocument({ collectionName: collection, documentId: id })).toEqual({ _id: id, hello: 'web', welcome: 'you', marker })
+    expect(await api.getDocument({ collectionName: collection, documentId: id })).toEqual({ _id: { $oid: id }, hello: 'web', welcome: 'you', marker })
   })
 
   it('updates many documents and deletes one and many', async () => {
@@ -140,7 +141,7 @@ describe('dates in documents (DocumentSuite)', () => {
     const document = { number: 1234, metaData: { createdBy: 'x', created: '2023-04-12T16:32:01.452Z' }, list: [123, 456] }
     const id = (await api.insert({ collectionName: collection, requestBody: document })).insertedIds[0]!
     const inserted = await api.getDocument({ collectionName: collection, documentId: id })
-    expect(inserted).toMatchObject({ number: 1234, metaData: { created: '2023-04-12T16:32:01.452Z' }, list: [123, 456] })
+    expect(inserted).toMatchObject({ number: 1234, metaData: { created: { $date: '2023-04-12T16:32:01.452Z' } }, list: [123, 456] })
     const replaced = await api.update({ collectionName: collection, documentId: id, requestBody: { ...document, number: 5678, list: ['hello', 'world'] } })
     expect(replaced.upsertedIds).toEqual([id])
     expect(await api.getDocument({ collectionName: collection, documentId: id })).toMatchObject({ number: 5678, list: ['hello', 'world'] })
@@ -156,7 +157,9 @@ describe('any value as id (DocumentIdSuite)', () => {
   const hexId = '507f1f77bcf86cd799439011'
   const find = async (filter: Record<string, unknown>) =>
     (await call(adminToken, 'POST', documentsPath(collection), { filter, sort: {}, projection: {} })).body as Array<Record<string, unknown>>
-  const ids = async (filter: Record<string, unknown>) => new Set((await find(filter)).map(document => String(document._id)))
+  // an ObjectId is {"$oid": ...} in the relaxed default
+  const idText = (id: unknown) => (id && typeof id === 'object' && '$oid' in id ? String(id.$oid) : String(id))
+  const ids = async (filter: Record<string, unknown>) => new Set((await find(filter)).map(document => idText(document._id)))
 
   it('inserts documents with string, number and ObjectId ids', async () => {
     expect((await call(adminToken, 'PUT', documentsPath(collection), { _id: 'doc-a', name: 'a' })).body.insertedIds).toEqual(['doc-a'])
@@ -184,8 +187,8 @@ describe('any value as id (DocumentIdSuite)', () => {
   })
 
   it('finds an ObjectId by a Lucene filter, _id:* does not fail', async () => {
-    expect((await call(adminToken, 'GET', documentsPath(collection, `?filter=_id:${hexId}`))).body.map((document: Record<string, unknown>) => document._id)).toEqual([hexId])
-    expect((await call(adminToken, 'GET', documentsPath(collection, `?filter=_id:"${hexId}"`))).body.map((document: Record<string, unknown>) => document._id)).toEqual([hexId])
+    expect((await call(adminToken, 'GET', documentsPath(collection, `?filter=_id:${hexId}`))).body.map((document: Record<string, unknown>) => idText(document._id))).toEqual([hexId])
+    expect((await call(adminToken, 'GET', documentsPath(collection, `?filter=_id:"${hexId}"`))).body.map((document: Record<string, unknown>) => idText(document._id))).toEqual([hexId])
     expect((await call(adminToken, 'GET', documentsPath(collection, '?filter=_id:*'))).status).toBe(200)
   })
 

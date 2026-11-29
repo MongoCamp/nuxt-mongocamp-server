@@ -30,6 +30,24 @@ const mcCollections = computed(() => collections.value.filter(name => name.start
 const selected = ref('')
 const browser = shallowRef<ReturnType<typeof usePaginatedFind> | null>(null)
 
+// the documents come as relaxed Extended JSON ({"$oid"}, {"$date"}, ...): typed values for the table
+const browserRows = computed(() => (browser.value?.documents.value ?? []).map(document => fromExtendedJson(document)))
+const browserColumns = computed(() => [...new Set(browserRows.value.flatMap(row => Object.keys(row)))].filter(key => key !== '_id'))
+
+function displayValue(value: unknown): string {
+  if (value === undefined || value === null) {
+    return ''
+  }
+  if (value instanceof Date) {
+    return value.toISOString()
+  }
+  if (typeof value === 'object' && !Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype) {
+    // ObjectId, Decimal128, Long, Binary, ...
+    return String(value)
+  }
+  return typeof value === 'object' ? JSON.stringify(value, (_key, entry) => (typeof entry === 'bigint' ? entry.toString() : entry)) : String(value)
+}
+
 async function loadCollections() {
   collectionsError.value = ''
   try {
@@ -250,7 +268,42 @@ onMounted(() => {
       <div v-else-if="browser.pending.value">
         loading…
       </div>
-      <pre v-else>{{ browser.documents.value }}</pre>
+      <table
+        v-else
+        class="text-sm"
+      >
+        <thead>
+          <tr>
+            <th class="pr-4 text-left">
+              id
+            </th>
+            <th
+              v-for="column in browserColumns"
+              :key="column"
+              class="pr-4 text-left"
+            >
+              {{ column }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="row in browserRows"
+            :key="documentId(row)"
+          >
+            <td class="pr-4 font-mono">
+              {{ documentId(row) }}
+            </td>
+            <td
+              v-for="column in browserColumns"
+              :key="column"
+              class="pr-4"
+            >
+              {{ displayValue(row[column]) }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
 
     <h3 class="mt-6 font-semibold">

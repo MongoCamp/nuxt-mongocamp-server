@@ -4,7 +4,7 @@ import { MongoBulkWriteError, ObjectId } from 'mongodb'
 import { decodeAny, decodeAnyObject, jsonResponse, parseJsonBody } from '../bson/json'
 import { convertFields, convertIdValue, convertToOperationMap, isPlainObject, pathIdFilter } from '../bson/request'
 import type { ExtendedJsonMode } from '../bson/response'
-import { documentToJson, idToString, parseExtendedJsonMode } from '../bson/response'
+import { DefaultExtendedJsonMode, documentToJson, idToString, parseExtendedJsonMode } from '../bson/response'
 import { collectionOf } from '../collections/names'
 import { columnNames } from '../collections/schema'
 import { ConfigKeys } from '../config/definitions'
@@ -34,8 +34,8 @@ function pageResponse(page: Page): Response {
   return jsonResponse(page.items, { headers: paginationHeaders(page.info) })
 }
 
-function extendedJsonMode(params: URLSearchParams): ExtendedJsonMode | undefined {
-  return parseExtendedJsonMode(params.get('extendedJson'))
+function extendedJsonMode(params: URLSearchParams): ExtendedJsonMode {
+  return parseExtendedJsonMode(params.get('extendedJson')) ?? DefaultExtendedJsonMode
 }
 
 /** A `Map[String, Any]` field of a typed body (filter, sort, projection of `MongoFindRequest`); missing is an empty map. */
@@ -241,7 +241,8 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
     const format = parseExportFormat(params.get('format'))
-    const mode = extendedJsonMode(params)
+    // a csv export is for spreadsheets: plain values unless Extended JSON is asked for
+    const mode = parseExtendedJsonMode(params.get('extendedJson')) ?? (format === 'csv' ? 'plain' : DefaultExtendedJsonMode)
     const limit = intQuery(params, 'limit')
     if (limit !== undefined && limit <= 0) {
       throw MongocampError.badRequest('limit has to be greater than 0')

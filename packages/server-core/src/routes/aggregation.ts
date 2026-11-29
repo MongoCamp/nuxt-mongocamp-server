@@ -2,7 +2,7 @@ import type { H3, H3Event } from 'h3'
 import type { Document } from 'mongodb'
 import { decodeAny, jsonResponse } from '../bson/json'
 import { convertFields } from '../bson/request'
-import { documentToJson, legacyValue, parseExtendedJsonMode } from '../bson/response'
+import { DefaultExtendedJsonMode, documentToJson, legacyValue, parseExtendedJsonMode } from '../bson/response'
 import { collectionOf } from '../collections/names'
 import { ConfigKeys } from '../config/definitions'
 import type { MongocampContext } from '../context'
@@ -41,7 +41,7 @@ export function registerAggregationRoutes(app: H3, context: MongocampContext): v
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
-    const mode = parseExtendedJsonMode(params.get('extendedJson'))
+    const mode = parseExtendedJsonMode(params.get('extendedJson')) ?? DefaultExtendedJsonMode
     const paging = readPaging(params)
     const count = readCountMode(params)
     const matchFilter = filterParameter(params.get('filter'), filterOptions(params, config))

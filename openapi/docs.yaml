@@ -2998,13 +2998,18 @@ paths:
           type: string
       - name: extendedJson
         in: query
-        description: 'relaxed or canonical: the documents with the types of their
-          values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal":
-          ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble":
-          ...}). Without the parameter the documents are returned as before.'
+        description: 'relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values
+          ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble":
+          ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number
+          as JSON number, no types).'
         required: false
         schema:
           type: string
+          enum:
+          - relaxed
+          - canonical
+          - plain
+          default: relaxed
       - name: filterCaseInsensitive
         in: query
         description: 'true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are
@@ -3802,13 +3807,18 @@ paths:
         example: ''
       - name: extendedJson
         in: query
-        description: 'relaxed or canonical: the documents with the types of their
-          values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal":
-          ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble":
-          ...}). Without the parameter the documents are returned as before.'
+        description: 'relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values
+          ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble":
+          ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number
+          as JSON number, no types).'
         required: false
         schema:
           type: string
+          enum:
+          - relaxed
+          - canonical
+          - plain
+          default: relaxed
       - name: filterCaseInsensitive
         in: query
         description: 'true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are
@@ -4017,13 +4027,18 @@ paths:
         example: ''
       - name: extendedJson
         in: query
-        description: 'relaxed or canonical: the documents with the types of their
-          values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal":
-          ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble":
-          ...}). Without the parameter the documents are returned as before.'
+        description: 'relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values
+          ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble":
+          ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number
+          as JSON number, no types).'
         required: false
         schema:
           type: string
+          enum:
+          - relaxed
+          - canonical
+          - plain
+          default: relaxed
       requestBody:
         content:
           application/json:
@@ -4242,13 +4257,18 @@ paths:
         example: ''
       - name: extendedJson
         in: query
-        description: 'relaxed or canonical: the documents with the types of their
-          values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal":
-          ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble":
-          ...}). Without the parameter the documents are returned as before.'
+        description: 'relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values
+          ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble":
+          ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number
+          as JSON number, no types).'
         required: false
         schema:
           type: string
+          enum:
+          - relaxed
+          - canonical
+          - plain
+          default: relaxed
       - name: filterCaseInsensitive
         in: query
         description: 'true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are
@@ -4413,13 +4433,18 @@ paths:
           format: int32
       - name: extendedJson
         in: query
-        description: 'relaxed or canonical: the documents with the types of their
-          values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal":
-          ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble":
-          ...}). Without the parameter the documents are returned as before.'
+        description: 'relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values
+          ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble":
+          ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number
+          as JSON number, no types). The default of a csv export is plain.'
         required: false
         schema:
           type: string
+          enum:
+          - relaxed
+          - canonical
+          - plain
+          default: relaxed
       - name: filterCaseInsensitive
         in: query
         description: 'true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are
@@ -4818,13 +4843,18 @@ paths:
           type: string
       - name: extendedJson
         in: query
-        description: 'relaxed or canonical: the documents with the types of their
-          values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal":
-          ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble":
-          ...}). Without the parameter the documents are returned as before.'
+        description: 'relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values
+          ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble":
+          ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number
+          as JSON number, no types).'
         required: false
         schema:
           type: string
+          enum:
+          - relaxed
+          - canonical
+          - plain
+          default: relaxed
       responses:
         '200':
           description: ''

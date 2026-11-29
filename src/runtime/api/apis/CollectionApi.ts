@@ -110,9 +110,9 @@ export interface AggregateRequest {
      */
     filter?: string;
     /**
-     * relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before.
+     * relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types).
      */
-    extendedJson?: string;
+    extendedJson?: AggregateExtendedJsonEnum;
     /**
      * true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
      */
@@ -1480,6 +1480,15 @@ export const AggregateCountEnum = {
     None: 'none',
 } as const;
 export type AggregateCountEnum = typeof AggregateCountEnum[keyof typeof AggregateCountEnum];
+/**
+ * @export
+ */
+export const AggregateExtendedJsonEnum = {
+    Relaxed: 'relaxed',
+    Canonical: 'canonical',
+    Plain: 'plain',
+} as const;
+export type AggregateExtendedJsonEnum = typeof AggregateExtendedJsonEnum[keyof typeof AggregateExtendedJsonEnum];
 /**
  * @export
  */

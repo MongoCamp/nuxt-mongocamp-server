@@ -71,6 +71,18 @@ describe('export (DocumentExportSuite)', () => {
     expect(Object.keys(JSON.parse(lines((await download(collection, 'projection=name&limit=1&sort=i')).body)[0]!)).sort()).toEqual(['_id', 'name'])
   })
 
+  it('writes relaxed Extended JSON by default, csv plain (2.0.0)', async () => {
+    const document = JSON.parse(lines((await download(collection, 'filter=name:doc7&limit=1')).body)[0]!)
+    expect(document._id.$oid).toMatch(/^[0-9a-f]{24}$/)
+    expect(document.when).toEqual({ $date: '2024-06-15T12:00:00Z' })
+    expect(document.i).toBe(7)
+    const csv = (await download(collection, 'format=csv&projection=_id&projection=when&filter=name:doc7')).body.split('\r\n')[1]!
+    expect(csv).toMatch(/^[0-9a-f]{24},2024-06-15T12:00:00Z$/)
+    const plain = JSON.parse(lines((await download(collection, 'filter=name:doc7&limit=1&extendedJson=plain')).body)[0]!)
+    expect(plain.when).toBe('2024-06-15T12:00:00Z')
+    expect(plain._id).toMatch(/^[0-9a-f]{24}$/)
+  })
+
   it('writes the types of the values with extendedJson', async () => {
     const document = JSON.parse(lines((await download(collection, 'format=ndjson&extendedJson=canonical&filter=name:doc7&limit=1')).body)[0]!)
     expect(document.i).toEqual({ $numberLong: '7' })
@@ -166,6 +178,12 @@ describe('import (DocumentImportSuite)', () => {
     const roundTarget = `importRoundTripTarget_${suffix}`
     await call(adminToken, 'PUT', documentsPath(source, '/many/insert'), '[{"_id": "r1", "n": {"$numberInt": "5"}, "big": 9007199254740993, "d": 1.5, "when": {"$date": 1718452800000}, "text": "plain"}, {"_id": "r2", "list": [1, 2], "nested": {"x": 1}}]')
     const exported = (await download(source, 'extendedJson=canonical')).body
+    // the default export (relaxed) imports back with ids, dates and big numbers; whole numbers become Int64 like every JSON number
+    const relaxedTarget = `importRoundTripRelaxed_${suffix}`
+    expect(numbers((await importLines((await download(source)).body, adminToken, relaxedTarget)).body)).toEqual([2, 2, 0])
+    const relaxedCopy = await withDatabase(db => db.collection(relaxedTarget).findOne({ _id: 'r1' as never }, { promoteValues: false }))
+    expect(relaxedCopy!.when).toEqual(new Date(1718452800000))
+    expect(String(relaxedCopy!.big)).toBe('9007199254740993')
     const response = await importLines(exported, adminToken, roundTarget)
     expect(numbers(response.body)).toEqual([2, 2, 0])
     for (const id of ['r1', 'r2']) {

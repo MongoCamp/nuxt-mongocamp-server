@@ -195,7 +195,8 @@ describe('dates and numbers in bodies (DocumentDateSuite)', () => {
     expect((await admin('PUT', documentsPath(collection, '/many/insert'), body)).status).toBe(200)
     expect(await keys(dateRange)).toEqual(new Set(['ms', 'nomillis', 'offset', 'fraction']))
     expect(await rawList('k:dateonly')).toContain('"d":"2024-06-15"')
-    expect(await rawList('k:nomillis')).toContain('"d":"2024-06-15T12:00:00Z"')
+    // a date is {"$date": ...} in the relaxed default (1.x: the ISO string)
+    expect(await rawList('k:nomillis')).toContain('"d":{"$date":"2024-06-15T12:00:00Z"}')
     expect(await rawList('k:big')).toContain('12345678901234567')
   })
 
@@ -205,9 +206,9 @@ describe('dates and numbers in bodies (DocumentDateSuite)', () => {
     expect((await admin('PUT', documentsPath(collection, '/many/insert'), body)).status).toBe(200)
     expect([...await keys(dateRange)].filter(key => String(key).startsWith('w'))).toEqual(expect.arrayContaining(['w1', 'w2', 'w3']))
     const w4 = await rawList('k:w4')
-    expect(w4).toContain('"n":12345678901234567')
-    expect(w4).not.toContain('$numberLong')
-    expect(w4).not.toContain('$date')
+    // relaxed: a Long beyond 2^53 as wrapper (a JavaScript client would round the number), the date in the list with its type
+    expect(w4).toContain('"n":{"$numberLong":"12345678901234567"}')
+    expect(w4).toContain('"list":[{"$date":"2024-06-17T00:00:00Z"}]')
     const found = await admin('POST', documentsPath(collection), '{"filter":{"d":{"$gt":{"$date":"2024-06-16T00:00:00Z"}}},"sort":{},"projection":{}}')
     expect(new Set(found.body.map((document: Record<string, unknown>) => document.k))).toEqual(new Set(['w1', 'w2', 'w3']))
     for (const bad of ['{"k":"bad","d":{"$date":"yesterday"}}', '{"k":"bad","n":{"$numberLong":"abc"}}']) {
@@ -239,8 +240,43 @@ describe('Extended JSON in documents (DocumentExtendedJsonSuite, DocumentExtende
     expect(stored!.when).toBeInstanceOf(Date)
   })
 
-  it('writes the document as before without the parameter', async () => {
+  it('writes relaxed Extended JSON without the parameter (2.0.0)', async () => {
     const { text } = await raw(`/${oid}`)
+    expect(text).toContain(`"_id":{"$oid":"${oid}"}`)
+    expect(text).toContain('"int":5')
+    expect(text).toContain('"long":{"$numberLong":"9007199254740993"}')
+    expect(text).toContain('"decimal":{"$numberDecimal":"10.25"}')
+    expect(text).toContain('"when":{"$date":"2024-06-15T12:00:00Z"}')
+    expect(text).toContain('"asText":{"$string":"2024-06-15T12:00:00Z"}')
+    expect(text).toContain('"re":{"$regularExpression":{"pattern":"^a","options":"i"}}')
+  })
+
+  it.runIf(isInProcess())('keeps the types through GET and PUT with the default format', async () => {
+    const copy = `${oid.slice(0, -1)}2`
+    const read = await admin('GET', documentsPath(collection, `/${oid}`))
+    const body = { ...read.body, _id: { $oid: copy } }
+    expect((await admin('PUT', documentsPath(collection), body)).status).toBe(200)
+    const [original, written] = await withDatabase(db => Promise.all([oid, copy].map(id => db.collection(collection).findOne({ _id: new ObjectId(id) }, { promoteValues: false, bsonRegExp: true }))))
+    const typeOf = (value: unknown) => (value as { _bsontype?: string })?._bsontype ?? (value instanceof Date ? 'Date' : typeof value)
+    for (const key of ['long', 'decimal', 'when', 'text', 'asText', 'bin', 'uuid', 'ts', 're', 'min']) {
+      expect(typeOf(written![key]), key).toBe(typeOf(original![key]))
+      expect(JSON.stringify(written![key]), key).toBe(JSON.stringify(original![key]))
+    }
+    // plain numbers of the relaxed format are read like every JSON number: whole numbers as Int64 (as in 1.x), Int32 and integral
+    // doubles do not keep their type (extendedJson=canonical does)
+    expect([typeOf(written!.int), typeOf(written!.double)]).toEqual(['Long', 'Long'])
+  })
+
+  it('keeps every type through GET and PUT with extendedJson=canonical', async () => {
+    const copy = `${oid.slice(0, -1)}3`
+    const read = await admin('GET', documentsPath(collection, `/${oid}?extendedJson=canonical`))
+    expect((await admin('PUT', documentsPath(collection), { ...read.body, _id: { $oid: copy } })).status).toBe(200)
+    const again = await admin('GET', documentsPath(collection, `/${copy}?extendedJson=canonical`))
+    expect({ ...again.body, _id: null }).toEqual({ ...read.body, _id: null })
+  })
+
+  it('writes the format of 1.x with extendedJson=plain', async () => {
+    const { text } = await raw(`/${oid}?extendedJson=plain`)
     expect(text).toContain(`"_id":"${oid}"`)
     expect(text).toContain('"int":5')
     expect(text).toContain('"long":9007199254740993')
@@ -250,7 +286,7 @@ describe('Extended JSON in documents (DocumentExtendedJsonSuite, DocumentExtende
 
   it('writes relaxed and canonical Extended JSON', async () => {
     const relaxed = (await raw(`/${oid}?extendedJson=relaxed`)).text
-    for (const part of [`"_id":{"$oid":"${oid}"}`, '"int":5', '"long":9007199254740993', '"decimal":{"$numberDecimal":"10.25"}', '"when":{"$date":"2024-06-15T12:00:00Z"}', '"asText":{"$string":"2024-06-15T12:00:00Z"}', '"nested":{"n":1}']) {
+    for (const part of [`"_id":{"$oid":"${oid}"}`, '"int":5', '"long":{"$numberLong":"9007199254740993"}', '"decimal":{"$numberDecimal":"10.25"}', '"when":{"$date":"2024-06-15T12:00:00Z"}', '"asText":{"$string":"2024-06-15T12:00:00Z"}', '"nested":{"n":1}']) {
       expect(relaxed).toContain(part)
     }
     const canonical = (await raw(`/${oid}?extendedJson=canonical`)).text

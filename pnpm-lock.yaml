@@ -194,6 +194,9 @@ importers:
       '@vueuse/nuxt':
         specifier: ^15.1.0
         version: 15.1.0(88482ba24f018775815aaf96b8095d72)
+      bson:
+        specifier: ^7.3.4
+        version: 7.3.4
       consola:
         specifier: ^3.4.2
         version: 3.4.2

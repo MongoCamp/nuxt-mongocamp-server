@@ -134,6 +134,16 @@ A missing `url` throws during `nuxi dev`/`nuxi build`/`nuxi generate` (not durin
 | `useMongocampApiJobs()`             | List/register/update/execute/delete scheduled jobs.                    |
 | `useMongocampApiAdmin()`            | User and role management.                                               |
 
+### Documents as Extended JSON
+
+Since 2.0.0 the server returns documents as relaxed MongoDB Extended JSON: `{"_id": {"$oid": "…"}, "when": {"$date": "…"}}`. Send `extendedJson: 'plain'` for the 1.x format (ids and dates as strings). Auto-imported helpers:
+
+| Helper                     | Purpose                                                                                                 |
+| ---------------------------| --------------------------------------------------------------------------------------------------------|
+| `documentId(docOrId)`      | The id as text (hex string of an ObjectId, the value of any other id).                                  |
+| `fromExtendedJson(doc)`    | Typed values: `ObjectId`, `Date`, `Decimal128`, …; integers beyond 2^53 as `bigint`.                    |
+| `toExtendedJson(doc)`      | Typed values back for an insert/update body; keeps texts that look like dates as texts.                 |
+
 ### Server composables (`src/runtime/server/composables`)
 
 | Composable                                    | Purpose                                                                          |

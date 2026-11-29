@@ -1,4 +1,4 @@
-import { BSON } from 'mongodb'
+import { BSON, Long } from 'mongodb'
 import { describe, expect, it } from 'vitest'
 import { decodeAny, parseJson, stringifyJson } from '../src/bson/json'
 import { convertFields } from '../src/bson/request'
@@ -56,8 +56,12 @@ describe('extended JSON writer', () => {
     const map = received('relaxed')
     expect(map.int).toBe(5)
     // all 64 bits survive, also in the JSON text
-    expect(map.long).toBe(9007199254740993n)
-    expect(stringifyJson(extendedDocument(original, 'relaxed'))).toContain('"long":9007199254740993')
+    // beyond 2^53 a JavaScript client would round the number: the wrapper (2.0.0; Java's relaxed writer writes the number)
+    expect(map.long).toEqual({ $numberLong: '9007199254740993' })
+    expect(stringifyJson(extendedDocument(original, 'relaxed'))).toContain('"long":{"$numberLong":"9007199254740993"}')
+    // a Long that JavaScript reads exactly stays a number
+    expect(stringifyJson(extendedDocument({ small: Long.fromString('9007199254740991'), negative: Long.fromString('-9007199254740991') }, 'relaxed')))
+      .toBe('{"small":9007199254740991,"negative":-9007199254740991}')
     expect(map.fraction).toBe(1.5)
     expect(map.decimal).toEqual({ $numberDecimal: '10.25' })
     expect(map.date).toEqual({ $date: '2024-06-15T12:00:00Z' })

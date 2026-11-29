@@ -134,9 +134,9 @@ export interface ExportDocumentsRequest {
      */
     limit?: number;
     /**
-     * relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before.
+     * relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types). The default of a csv export is plain.
      */
-    extendedJson?: string;
+    extendedJson?: ExportDocumentsExtendedJsonEnum;
     /**
      * true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
      */
@@ -169,9 +169,9 @@ export interface FindRequest {
      */
     after?: string;
     /**
-     * relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before.
+     * relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types).
      */
-    extendedJson?: string;
+    extendedJson?: FindExtendedJsonEnum;
 }
 
 export interface GetDocumentRequest {
@@ -184,9 +184,9 @@ export interface GetDocumentRequest {
      */
     documentId: string;
     /**
-     * relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before.
+     * relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types).
      */
-    extendedJson?: string;
+    extendedJson?: GetDocumentExtendedJsonEnum;
 }
 
 export interface ImportDocumentsRequest {
@@ -260,9 +260,9 @@ export interface ListDocumentsRequest {
      */
     after?: string;
     /**
-     * relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before.
+     * relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types).
      */
-    extendedJson?: string;
+    extendedJson?: ListDocumentsExtendedJsonEnum;
     /**
      * true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
      */
@@ -295,9 +295,9 @@ export interface SearchDocumentsRequest {
      */
     after?: string;
     /**
-     * relaxed or canonical: the documents with the types of their values as MongoDB Extended JSON ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}, canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}). Without the parameter the documents are returned as before.
+     * relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types).
      */
-    extendedJson?: string;
+    extendedJson?: SearchDocumentsExtendedJsonEnum;
     /**
      * true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
      */
@@ -1502,11 +1502,38 @@ export class DocumentApi extends runtime.BaseAPI {
 /**
  * @export
  */
+export const ExportDocumentsExtendedJsonEnum = {
+    Relaxed: 'relaxed',
+    Canonical: 'canonical',
+    Plain: 'plain',
+} as const;
+export type ExportDocumentsExtendedJsonEnum = typeof ExportDocumentsExtendedJsonEnum[keyof typeof ExportDocumentsExtendedJsonEnum];
+/**
+ * @export
+ */
 export const FindCountEnum = {
     Exact: 'exact',
     None: 'none',
 } as const;
 export type FindCountEnum = typeof FindCountEnum[keyof typeof FindCountEnum];
+/**
+ * @export
+ */
+export const FindExtendedJsonEnum = {
+    Relaxed: 'relaxed',
+    Canonical: 'canonical',
+    Plain: 'plain',
+} as const;
+export type FindExtendedJsonEnum = typeof FindExtendedJsonEnum[keyof typeof FindExtendedJsonEnum];
+/**
+ * @export
+ */
+export const GetDocumentExtendedJsonEnum = {
+    Relaxed: 'relaxed',
+    Canonical: 'canonical',
+    Plain: 'plain',
+} as const;
+export type GetDocumentExtendedJsonEnum = typeof GetDocumentExtendedJsonEnum[keyof typeof GetDocumentExtendedJsonEnum];
 /**
  * @export
  */
@@ -1518,8 +1545,26 @@ export type ListDocumentsCountEnum = typeof ListDocumentsCountEnum[keyof typeof 
 /**
  * @export
  */
+export const ListDocumentsExtendedJsonEnum = {
+    Relaxed: 'relaxed',
+    Canonical: 'canonical',
+    Plain: 'plain',
+} as const;
+export type ListDocumentsExtendedJsonEnum = typeof ListDocumentsExtendedJsonEnum[keyof typeof ListDocumentsExtendedJsonEnum];
+/**
+ * @export
+ */
 export const SearchDocumentsCountEnum = {
     Exact: 'exact',
     None: 'none',
 } as const;
 export type SearchDocumentsCountEnum = typeof SearchDocumentsCountEnum[keyof typeof SearchDocumentsCountEnum];
+/**
+ * @export
+ */
+export const SearchDocumentsExtendedJsonEnum = {
+    Relaxed: 'relaxed',
+    Canonical: 'canonical',
+    Plain: 'plain',
+} as const;
+export type SearchDocumentsExtendedJsonEnum = typeof SearchDocumentsExtendedJsonEnum[keyof typeof SearchDocumentsExtendedJsonEnum];
