@@ -1,8 +1,13 @@
 # Migration from the Scala MongoCamp server
 
-The TypeScript server (`@sfxcode/mongocamp-server-core`, standalone in `apps/server`, embedded through the Nuxt module) implements the
-same OpenAPI contract (`openapi/docs.yaml`, 93 operations) as the Scala `mongocamp-server` 1.9.x. Clients such as `nuxt-ui-mongocamp`
-and the generated client of this module work unchanged.
+The TypeScript server (`@sfxcode/mongocamp-server-core`, standalone in `apps/server`, embedded through the Nuxt module) implements in
+its 1.x releases the same OpenAPI contract (`openapi/docs.yaml`, 93 operations) as the Scala `mongocamp-server` 1.9.x; clients such as
+`nuxt-ui-mongocamp` and the generated client of this module work unchanged with 1.x.
+
+> **2.0 changes the contract** (documents as Extended JSON, Lucene rules, 404 for missing resources, salted password hashes, no Scala
+> leftovers, ...). This page describes the switch from Scala to the compatible 1.x line; every change of 2.0 and the steps for it are
+> in [`migration-2.0.md`](migration-2.0.md). With 2.0, start once with `MIGRATION_DROP_SCALA_LEFTOVERS=true` on a database of the
+> Scala server and do not run a Scala server on it afterwards.
 
 ## Switching
 
@@ -16,8 +21,8 @@ What keeps working without changes:
 
 | Data | Collection | Notes |
 | --- | --- | --- |
-| users, roles, grants | `mc_users`, `mc_roles` | SHA-256 passwords, api keys |
-| tokens | `mc_token_cache` | hashed and legacy plain entries; tokens stay valid because the stored `AUTH_SECRET` is used |
+| users, roles, grants | `mc_users`, `mc_roles` | SHA-256 passwords (2.0 replaces them with salted hashes at login), api keys |
+| tokens | `mc_token_cache` | 1.x: hashed and legacy plain entries, tokens stay valid because the stored `AUTH_SECRET` is used; 2.0: hashed entries only, a token of the Scala server needs a new login |
 | configurations | `mc_configuration` | values of the Scala server are read as they are (durations as text, Int32/Int64 numbers) |
 | documents, indexes, GridFS buckets | your collections, `*.files` / `*.chunks` | Int64 `length`/`chunkSize` of the Java driver are read |
 | jobs | `mc_jobs` | see below |
@@ -39,7 +44,7 @@ headers and the Extended JSON formats are the same.
 ### Changed on purpose
 
 - **Jobs**: cron expressions use the syntax of [croner](https://croner.56k.guru) (`*/5 * * * * *`, `L`, `W`, `#`, `@daily`; 0 = Sunday),
-  not Quartz (`0 0/5 * ? * * *`). The token cleanup job is migrated at startup; other stored jobs with a Quartz expression are listed as
+  not Quartz (`0 0/5 * ? * * *`). The token cleanup job is migrated at startup (2.0: once, with `MIGRATION_DROP_SCALA_LEFTOVERS=true`); other stored jobs with a Quartz expression are listed as
   not scheduled with the reason, update them with `PATCH /system/jobs/{group}/{name}`. The Quartz tables `mc_jobs_*` are not read.
   Every instance with an active scheduler runs the jobs (Quartz was clustered); disable it per instance with `jobs: false`.
   An invalid cron expression answers 400 (Scala: 412 "already added").
@@ -68,8 +73,9 @@ headers and the Extended JSON formats are the same.
 
 ### Kept on purpose
 
-Quirks that clients may rely on stay as they were, e.g. the JSON schema keeps `objectId` as type name and the Lucene converter keeps the
-behaviour of the Scala `LuceneQueryConverter` (default field `""`, the value conversion of the Scala server).
+In 1.x, quirks that clients may rely on stay as they were, e.g. the JSON schema keeps `objectId` as type name and the Lucene converter
+keeps the behaviour of the Scala `LuceneQueryConverter` (default field `""`, the value conversion of the Scala server). 2.0 fixes them, see
+[`migration-2.0.md`](migration-2.0.md).
 
 ## Verification
 

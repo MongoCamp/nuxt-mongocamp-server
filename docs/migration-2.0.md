@@ -1,0 +1,198 @@
+# Migration to 2.0
+
+2.0 is the first release that leaves the contract of the Scala `mongocamp-server` behind. 1.x reproduced it exactly, including behaviour
+that cost speed or gave surprising results. 2.0 fixes those places in one major release; there is no compatibility switch. This guide
+lists every change an application can notice, with the action it needs.
+
+It applies to applications that used the Scala server or 1.x of this module, its embedded server or the standalone image. The switch
+from the Scala server itself (same database, same environment) is described in [`migration-from-scala.md`](migration-from-scala.md);
+read that first if you come from Scala.
+
+## Checklist
+
+1. **No Scala server on the same database any more.** 2.0 rewrites password hashes at login and ignores tokens of the Scala server. A
+   rollback to the Scala server on the same database locks out every user who logged in to 2.0.
+2. **Start once with `MIGRATION_DROP_SCALA_LEFTOVERS=true`** if the database was written by the Scala server (Quartz collections
+   `mc_jobs_*` exist), then remove the setting. Without it the token cleanup job is listed but never runs.
+3. **Expect one new login per user** whose token was issued by the Scala server or by this server before 1.9.2.
+4. **Regenerate clients** that were generated from the 1.x spec (`openapi/docs.yaml`, now version 2.0.0). The module ships the
+   regenerated client.
+5. **Documents come as Extended JSON.** Read `_id` with `documentId(doc)`, typed values with `fromExtendedJson(doc)`, or send
+   `extendedJson=plain` for the 1.x format.
+6. **Review saved Lucene filters**: mixed `AND`/`OR`, negated groups, `a -b`, wildcards (now case-sensitive) and dates without a zone
+   (now UTC).
+7. **Handle 404** where 1.x answered `200` with `null`, `false`, zeros or empty lists.
+8. **Imports are all or nothing**: after an aborted import, send the whole body again.
+9. **Schema routes sample 1000 documents**; send `sampleSize=0` for the old full scan.
+
+## What changes, at a glance
+
+| Area | Change | What an application built against 1.x / Scala loses or has to do |
+| --- | --- | --- |
+| API contract | spec 2.0.0, `deepth` → `depth` | regenerate clients; `deepth` is ignored |
+| Documents | relaxed Extended JSON by default | code that reads `_id` or dates as strings breaks; use the helpers or `extendedJson=plain` |
+| Filters | Lucene boolean rules | `a AND b OR c`, `a -b`, `-(a AND b)` return other documents |
+| Filters | value detection, empty filter | `007`, `2014-04` are text, not dates; `n:1*` finds numbers; `filter=` matches all instead of 400 |
+| Filters | case-sensitive wildcards | `name:abc*` no longer finds `ABCdef`; send `filterCaseInsensitive=true` |
+| Filters | dates without zone in UTC | local dates shift by the UTC offset of the server; set `FILTER_TIME_ZONE` |
+| Errors | 404 / 400 for missing resources | calls reject instead of resolving with `null`, `false` or zeros |
+| Import | all or nothing | a failed import keeps nothing; resend everything |
+| Schema | valid JSON schema, sampling | types, definition names and counts change; `sampleSize=0` for a full scan |
+| Passwords | salted scrypt hashes, upgraded at login | the Scala server cannot verify the password of a user who logged in to 2.0 |
+| Tokens and jobs | Scala leftovers ignored | one new login; one start with `MIGRATION_DROP_SCALA_LEFTOVERS=true` |
+
+## API contract and client
+
+- The spec version is 2.0.0. Clients generated from the 1.x spec keep working for most calls but miss the new parameters and the
+  renamed ones; regenerate them.
+- `GET /mongodb/collections/{collectionName}/schema` and `/schema/analysis`: the query parameter `deepth` is now `depth`. The old name is
+  ignored (depth 3 applies). Client: `getSchemaAnalysis({ collectionName, depth })`.
+- `GET /mongodb/collections/{collectionName}/fields`: the query parameter `sample size` is now `sampleSize`.
+- Deprecated, still filled, to be removed in a later major: `ClusterMemberInformation.siteMaster`, `siteAddress`, `multicast` (always
+  `false`), `SettingsResponse.filePlugins` and `ignoredPlugins`, `IndexOptionsRequest.background` (ignored by MongoDB since 4.2).
+
+## Documents: relaxed Extended JSON by default
+
+List, find, search, get, aggregate and the json/ndjson export write documents as relaxed MongoDB Extended JSON when `extendedJson` is not
+sent. The types of ids, dates, decimals, binary values and regular expressions stay visible, so a document survives `GET` → `PUT`.
+
+```jsonc
+// 1.x (and extendedJson=plain)
+{"_id":"507f1f77bcf86cd799439011","n":5,"big":9007199254740993,"price":10.25,"when":"2024-06-15T12:00:00Z","note":"2024-06-15T12:00:00Z"}
+// 2.0
+{"_id":{"$oid":"507f1f77bcf86cd799439011"},"n":5,"big":{"$numberLong":"9007199254740993"},"price":{"$numberDecimal":"10.25"},
+ "when":{"$date":"2024-06-15T12:00:00Z"},"note":{"$string":"2024-06-15T12:00:00Z"}}
+```
+
+- Integers beyond 2^53 are `{"$numberLong": ...}` (a JavaScript client would round the number); other numbers stay plain numbers.
+- A text that looks like a date is `{"$string": ...}`: a plain ISO instant in a request body is stored as a date, the wrapper keeps a text
+  a text when the document is sent back.
+- `extendedJson=plain` gives the 1.x format, `extendedJson=canonical` wraps every number too. A csv export stays plain unless
+  `extendedJson` is sent.
+- A `GET` → `PUT` with the default keeps ObjectIds, dates, decimals, binary values, regular expressions, timestamps, big integers and
+  date-like texts. Plain numbers are read as in 1.x: whole numbers are stored as Int64, so an Int32 or an integral double becomes Int64.
+  Use `extendedJson=canonical` to keep every number type.
+- Unchanged: distinct values, file information, index and status maps, and the ids in insert and update responses (strings).
+
+The module adds auto-imported helpers:
+
+```ts
+const doc = await documentApi.getDocument({ collectionName: 'users', documentId: id })
+documentId(doc)             // '507f1f77bcf86cd799439011'
+const typed = fromExtendedJson(doc)   // ObjectId, Date, Decimal128, bigint for big integers
+await documentApi.update({ collectionName: 'users', documentId: id, requestBody: toExtendedJson({ ...typed, seen: new Date() }) })
+```
+
+## Lucene filters
+
+Filters are the `filter` query parameter, the filter of the search body, of copy and of update/delete many.
+
+### Boolean rules
+
+Groups follow Lucene: every required clause matches, no prohibited clause matches, optional clauses only count without a required clause.
+Filters with one operator (`a AND b`, `a OR b`, `a b`), single negations (`-a`, `NOT a`) and `+a -b` are unchanged.
+
+| Filter | 1.x matched | 2.0 matches |
+| --- | --- | --- |
+| `a AND b OR c` | a and b and c | a and b (`c` is optional) |
+| `a OR b AND c` | a, or b and c | b and c |
+| `a -b` | a, or anything without b | a and not b |
+| `a b -c` | a or b or not c | (a or b) and not c |
+| `-(a AND b)` | neither a nor b | not both |
+
+Write the intended grouping with parentheses: `(a AND b) OR c`. A group of prohibited clauses only (`-a -b`) still matches every
+document except them.
+
+### Values and the empty filter
+
+- A term is a date only as a full date with a four-digit year (`2014-04-20`, `2014-04-20T10:00`, with a zone) or `20140420T100000Z`.
+  Partial forms are text now: `007` and `+5` (1.x: the years 7 and 5), `2014-04`, `2014-W16-7`, `2014-110`, `T10:00`, `2014-4-20`.
+- A prefix or wildcard made of number characters also matches numbers by their decimal text: `n:1*` finds 10 and 123, `price:*.5` finds
+  2.5. Such a filter cannot use an index.
+- An empty or blank filter (`filter=`) matches all documents (1.x: 400). Update and delete many still need `matchAll=true` for it.
+
+### Case-sensitive wildcards
+
+Wildcards and prefixes (`name:abc*`, `name:*abc`, `name:a?c`, quoted values with `*`) match the case exactly, so a prefix uses an index
+on the field. Send `filterCaseInsensitive=true` for the 1.x behaviour (it reads the whole index or collection). The search composables
+take it as an option:
+
+```ts
+usePaginatedFind('users', { filter: 'name:abc*', filterCaseInsensitive: true })
+useMongocampSearch().find('users', 'name:abc*', 1, undefined, undefined, 20, true)
+```
+
+### Dates without a zone
+
+A date without `Z` or an offset (`at:2014-04-20`, also in ranges) is read in UTC, the same on every host; 1.x used the time zone of the
+server process. Set `FILTER_TIME_ZONE` (an IANA name like `Europe/Berlin`, or `+05:30`) to read them in another zone; it can be changed at
+runtime, and a name that is no time zone answers 500 on filters with a date. In a zone with daylight saving, a time in the gap of the
+change (`2014-03-30T02:30` in Berlin) is no date and stays text, in the overlap the earlier instant counts. Dates with a zone are
+unchanged.
+
+## 404 and 400 instead of 200
+
+The generated client now rejects these calls (`ResponseError`) where 1.x resolved with `null`, `false`, zeros or empty lists:
+
+| Request | 1.x | 2.0 |
+| --- | --- | --- |
+| `GET …/index/{name}`, index does not exist | `200 null` | 404, code 27 |
+| `GET /system/configurations/{key}`, unknown key | `200 null` | 404 |
+| `PATCH /system/configurations/{key}` | `200 {"value": false}` | 404 unknown key, 400 read only or set by the environment |
+| collection does not exist: `GET` info, `/fields`, `/fields/detail`, `/schema`, `/schema/analysis`, `/index/stats`, `DELETE`, `DELETE …/clear` | zeros, `[]`, `true` | 404 |
+| bucket does not exist: `GET`, `DELETE`, `DELETE …/clear` | zeros, `true` | 404 |
+| `DELETE …/files/{id}`, file does not exist | `deletedCount: 0` | 404 |
+| `DELETE` / `PATCH` / `PATCH …/partial` of one document that does not exist | counts 0 | 404 |
+| `DELETE /mongodb/databases/{db}`, database does not exist | `true` | 404 |
+| `GET /mongodb/databases/{db}/collections`, database does not exist | `[]` | 404 for administrators, `[]` for everyone else |
+| `DELETE /admin/users/{id}`, `/admin/roles/{name}`, `/system/jobs/{group}/{name}` that do not exist | `false` | 404 |
+
+The `many/*` routes keep answering with their counts.
+
+## Import
+
+`POST …/documents/import` is all or nothing: when an import is aborted (body over `IMPORT_MAX_BYTES` → 413, a line over 17 MB → 400, a
+database or connection error), the documents of the earlier batches are deleted again and `x-error-additional-info` says so. Send the
+whole body again. Lines that cannot be stored (invalid JSON, duplicate key) are still reported in `errors` while the valid lines are
+stored. The rollback deletes documents; it is not a transaction, so readers can see them until the abort.
+
+## Schema routes
+
+- `/schema`, `/schema/analysis`, `/fields/detail` and `/fields` analyse 1000 documents by default; `sampleSize=0` reads every document.
+  With a sample, counts and shares are estimates and rare fields can be missing.
+- The JSON schema of `/schema` validates against JSON schema draft 2020-12 and describes the plain format: an ObjectId is
+  `{"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}`, `bool` → `boolean`, `decimal` → `number`, `timestamp` → `string` with
+  `date-time`, MinKey/MaxKey/undefined → `null`.
+- Fields with several types use `anyOf` (1.x: `oneOf`, which refused values that fit two types). Duplicate definition names are `Name_1`,
+  `Name_2` (1.x: `Name}_1`). Arrays with mixed elements list the element types.
+
+## Users, tokens and jobs
+
+- Passwords are stored as salted scrypt hashes. The SHA-256 hashes of the Scala server still work and are replaced at the next successful
+  login (token or Basic auth); from then on a Scala server cannot verify that password. Basic auth remembers a verified password for 60
+  seconds while the stored hash stays the same. `AUTH_USERS` takes plain passwords as before, or a
+  hash of the new format.
+- Tokens whose cache entry holds the token itself (Scala server, or this server before 1.9.2) are no longer accepted: one new login.
+- `MIGRATION_DROP_SCALA_LEFTOVERS=true` (environment, one start): drops the Quartz collections `mc_jobs_*`, deletes the token entries of
+  the old format and rewrites the Quartz expression of the token cleanup job to croner syntax. A second run changes nothing.
+- New configurations: `FILTER_TIME_ZONE` and `MIGRATION_DROP_SCALA_LEFTOVERS`; the configuration list has 53 entries.
+
+## New in 2.0 (no action needed)
+
+- `count=exact|none` on the document, aggregate, distinct and file lists: `none` skips the count and its headers. Without a filter the
+  count comes from the collection metadata.
+- Cursor paging on the document and file lists: send `after=` for the first page and the `x-pagination-next` header of the answer for the
+  next one; deep pages cost the same as the first.
+- Api-key logins are found through an index.
+
+## nuxt-ui-mongocamp
+
+Places in `nuxt-ui-mongocamp` that need a change for 2.0 (checked against its main branch of 2026-11-09):
+
+- Reads that switch to Extended JSON: the table of `MongocampCollectionData.vue` (`searchDocumentsRaw`), `useMongocampFetchAll`
+  (collects `_id`s), `useMongocampAggregation` (`aggregateRaw`), the samples of `MongocampCollectionInfos.vue` (`listDocuments`), and
+  the json/ndjson downloads of `useMongocampExportAll`. Quick fix: send `extendedJson: 'plain'`; better: read them with its
+  `useMongocampExtendedJson` and `unwrapId` helpers.
+- `useMongocampQuery.like` builds `field:"*value*"`, now case-sensitive: send `filterCaseInsensitive: true` for search boxes.
+- Not affected: the document editor (reads `extendedJson: 'canonical'`), the rewrite of negated `AND` groups (still correct), date bounds
+  (already UTC).
