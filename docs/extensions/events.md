@@ -95,6 +95,17 @@ export default definePlugin((nitroApp) => {
 
 Without Nitro: `server.interceptors.on('document:beforeInsert', payload => ...)` or the server option `intercept`. A hook that is never registered costs nothing.
 
+Since 2.4:
+
+| | |
+| --- | --- |
+| `mongocamp:document:beforeRead` | every read of documents (lists, counts, exports, aggregations, schema routes, live updates) and the target of every update, replace and delete. Push conditions to `event.scopes` (`event.scopes.push({ tenant: user.tenant })`); they are combined with the client's filter by `$and`, so it cannot widen them. `event.operation` tells the kind of request, `event.isAdmin` and `event.withDeleted` are set |
+| `instead` on `beforeDelete` | `event.instead = { update: { $set: { archived: true } } }` turns the delete into this update; the answer stays a delete, the event `document:delete` carries `softDeleted: true` |
+| `onNoMatch` on `beforeReplace` / `beforeUpdate` | called when the write matched nothing, before the `404`: throw to explain why (the version check answers `409` this way) |
+| `isAdmin` | on every payload: the user has an administrator role |
+
+The behaviours of [declared collections](/server/declared-collections#behaviours) are built on these hooks. The interceptors run in stages: `guard` (what clients may not write) → `change` (default) → the hooks of the host (Nitro) → `validate` (the schema) → `system` (fields the server writes).
+
 ## Event payload
 
 Every event has `id`, `eventDate` and `name`. Events caused by a user carry `user` (`UserInformation`: `userId`, `roles`, ...).
@@ -128,7 +139,10 @@ Every event has `id`, `eventDate` and `name`. Events caused by a user carry `use
 | `job:create` | `jobConfig` |
 | `job:update` | `jobName`, `jobGroup`, `jobConfig` |
 | `job:delete` | `jobName`, `jobGroup` |
+| `document:restore` | `collectionName`, `updateResponse`, `oldValues` (2.4) |
 | `job:executed` | `jobName`, `jobGroup`, `className`, `durationMillis`, `error?` (no `user`) |
+
+A listener can be limited to collections: `server.events.on('document:update', listener, { collections: name => name === 'orders' })` — then old values are read for these collections only.
 
 The types are exported as `MongocampEvents`, `MongocampEvent<'document:update'>`, `WriteInterceptorPayloads` (the before-hooks) and `MongocampHooks` (the Nitro hooks) from `@sfxcode/mongocamp-server-core`.
 

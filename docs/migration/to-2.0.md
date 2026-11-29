@@ -225,6 +225,20 @@ stored. The rollback deletes documents; it is not a transaction, so readers can 
 | `useMongocampApiCollection` accepts `Record<string, unknown>` documents instead of string maps | none (wider type) |
 | Documents of declared collections are stored as the schema returns them: defaults applied, fields outside a `z.object` dropped, whole numbers as `int` | use `z.looseObject` to keep other fields |
 
+## Changes in 2.4
+
+2.4 adds behaviours of declared collections and live updates. Nothing changes for an application that uses neither.
+
+| Change | Action |
+| --- | --- |
+| New: [behaviours](/server/declared-collections#behaviours) `timestamps`, `owner`, `softDelete`, `versioned`, `audit`, `protectedFields` | none; opt-in per collection. With `owner` on a collection with data: documents without owner can only be changed by administrators until the field is set |
+| New: [live updates](/server/documents#live-updates) (`…/documents/watch`, `useMongocampLive`) | a replica set for streaming; without one the client polls |
+| New: `withDeleted`, `…/restore`, `…/history`, `/mongodb/collections/{name}/history`, `…/declaration` | none |
+| New: error codes `4092` (409, with `current`), `4281` (428), `5011` (501); `ErrorDescription.current` | none |
+| New hooks and payload fields: `document:beforeRead`, `instead`, `onNoMatch`, `isAdmin`, `document:restore`; events `document:create.documents`, `document:update.source`, `document:delete.softDeleted` | none |
+| New setting `WATCH_MAX_STREAMS` (50 configurations are listed) | none |
+| `useMongocampCollection`: `replace` / `update` with a document send its version, inputs leave out system and protected fields | none (behaviours only) |
+
 ## nuxt-ui-mongocamp
 
 Places in `nuxt-ui-mongocamp` that need a change for 2.0 (checked against its main branch of 2026-11-09):

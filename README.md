@@ -97,6 +97,27 @@ const open = await orders.find({ filter: 'qty:[2 TO *]' }) // { customer: string
 await orders.insert({ customer: 'Ada', createdAt: new Date() })
 ```
 
+Since 2.4 a declaration also switches behaviours on, one flag each — what Mongoose users know from `{ timestamps: true }`, `__v` and
+plugins, plus per-document ownership and live data in the browser ([behaviours](https://mongocamp.github.io/nuxt-mongocamp-server/server/declared-collections#behaviours),
+[coming from Mongoose](https://mongocamp.github.io/nuxt-mongocamp-server/guide/coming-from-mongoose)):
+
+```ts
+export default defineMongocampCollection({
+  name: 'orders',
+  schema,
+  timestamps: true, // createdAt, updatedAt (optionally createdBy, updatedBy, nested paths)
+  owner: true, // only the creator writes; reads 'own', 'all' or a function; others get 404
+  softDelete: true, // deletedAt, hidden everywhere, restore, withDeleted, purge
+  versioned: true, // an outdated write answers 409 with the stored document
+  audit: true, // before/after of every write, history(id)
+})
+```
+
+```ts
+// a live list: changes of other users appear (replica set: Server-Sent Events, else polling)
+const { documents, status } = useMongocampLive('orders', { filter: 'status:open' })
+```
+
 **Upgrading** from an older MongoCamp server or a 1.x version of this module: see the migration guides ([`docs/migration/to-2.0.md`](docs/migration/to-2.0.md), [`docs/migration/from-scala.md`](docs/migration/from-scala.md)).
 
 ### Standalone server
@@ -164,7 +185,8 @@ A missing `url` throws during `nuxi dev`/`nuxi build`/`nuxi generate` (not durin
 | `useMongocampUrl()`                 | The configured base URL.                                                |
 | `useMongocampSearch()`              | `find`/`findAll`/`findByField` document search helpers. `find(..., filterCaseInsensitive)` makes wildcards of the filter ignore the case (case-sensitive by default). |
 | `usePaginatedFind(collection, opts)`| Reactive pagination wrapper (`page`, `documents`, `pending`, `error`, `nextPage`/`previousPage`/`goToPage`); `opts.filterCaseInsensitive` as for `find`. |
-| `useMongocampCollection(name)`      | Typed and decoded documents of a declared collection (or `<T>(name)` for any other): `find`, `findPage`, `findById`, `insert`, `replace`, `update`, `remove`, `paginated()`; errors with `status` and `issues`. |
+| `useMongocampCollection(name)`      | Typed and decoded documents of a declared collection (or `<T>(name)` for any other): `find`, `findPage`, `findById`, `insert`, `replace`, `update`, `remove`, `restore`, `history`, `isMine`, `paginated()`; versions sent automatically, errors with `status`, `issues`, `isConflict`, `current`. |
+| `useMongocampLive(name, opts)`      | A live list kept in sync with the server (Server-Sent Events on change streams, polling without a replica set). |
 | `useMongocampApiCollection(name)`   | Per-collection insert/update/delete/aggregate/schema helpers, `suggestValidator()`. |
 | `useMongocampApiCollections()`      | List collections/databases, database info.                             |
 | `useMongocampApiFiles()`            | Bucket and file upload/download/list helpers.                          |

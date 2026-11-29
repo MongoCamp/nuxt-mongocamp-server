@@ -63,6 +63,7 @@ export default defineConfig({
           items: [
             { text: 'What is MongoCamp?', link: '/guide/' },
             { text: 'Getting Started', link: '/guide/getting-started' },
+            { text: 'Coming from Mongoose', link: '/guide/coming-from-mongoose' },
           ],
         },
         {

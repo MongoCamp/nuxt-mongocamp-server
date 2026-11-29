@@ -1,6 +1,6 @@
 # Declared Collections
 
-Since 2.3 a collection can be declared with a schema. Any [Standard Schema](https://standardschema.dev) library works: Zod 4, Valibot, ArkType and others. One declaration gives you three things:
+Since 2.3 a collection can be declared with a schema; since 2.4 with [behaviours](#behaviours) too. Any [Standard Schema](https://standardschema.dev) library works: Zod 4, Valibot, ArkType and others. One declaration gives you three things:
 
 - **Types**: `useMongocampCollection('orders')` returns typed, decoded documents on the client ([client composables](/guide/client-composables#typed-collections)).
 - **Validation**: documents written through the API are checked against the schema. Invalid ones get `400` with the fields in [`issues`](/server/errors#invalid-documents).
@@ -75,6 +75,132 @@ A valid document is stored **as the schema returns it**:
 :::
 
 Validation runs after every [before-hook](/extensions/events#before-hooks) that changes the document, so fields added by a hook (`createdBy`) must be in the schema.
+
+## Behaviours
+
+Since 2.4 a declaration switches behaviours on with one flag each, with defaults that need nothing else; an options object renames fields (dot paths for nested ones). The fields a behaviour writes are added to the document type and to the MongoDB validator; the schema must not declare them, and clients cannot write them.
+
+```ts
+export default defineMongocampCollection({
+  name: 'orders',
+  schema,
+  timestamps: true, // createdAt, updatedAt
+  owner: true, // only the creator writes; reads: 'own' (default), 'all' or a function
+  softDelete: true, // deletedAt instead of removing
+  versioned: true, // _v, an outdated write answers 409
+  audit: true, // before and after of every write, kept 365 days
+  protectedFields: ['approved'], // only server code writes them
+})
+```
+
+### timestamps
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `createdAt`, `updatedAt` | `createdAt`, `updatedAt` | the creation and change time |
+| `createdBy`, `updatedBy` | not written | `true` or a path: the user of the request |
+
+`timestamps: true` is the Mongoose behaviour. Nested paths keep the metadata together:
+
+```ts
+timestamps: { createdAt: 'metaData.created', updatedAt: 'metaData.updated', createdBy: 'metaData.createdBy', updatedBy: 'metaData.updatedBy' }
+```
+
+The creation values are written once and stay on every later write (also a replace). A schema object that a behaviour writes into (`metaData` above) exists on every document, so its own fields must be optional — a required field there is refused when the collection is declared.
+
+### owner
+
+Per-document access without writing routes: the creator owns the document; the owner field is the `createdBy` of `timestamps` when set, else `owner`.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `read` | `'own'` | `'own'`: only the owner reads; `'all'`: everybody with the read grant; a function `({ user, collectionName }) => filter` |
+| `field` | `createdBy` of timestamps, else `owner` | the field with the user id |
+| `adminBypass` | `true` | administrators read and write every document |
+
+Only the owner updates, replaces, deletes and restores. A document of someone else answers **404**, like a missing one, so nobody learns which ids exist; a write of many documents counts it as not matched. The collection grants still apply first: owner rules narrow them, never widen them.
+
+```ts
+// own documents and the ones shared with the user
+owner: { read: ({ user }) => ({ $or: [{ owner: user.userId }, { sharedWith: user.userId }] }) }
+```
+
+Documents stored before the behaviour have no owner: only administrators can change them until the field is set (a migration script with the driver).
+
+### softDelete
+
+A delete sets `deletedAt` (with `timestamps` also the change time) instead of removing the document. Every read hides deleted documents — lists, counts, exports, aggregations, live updates — and writes cannot reach them.
+
+| | |
+| --- | --- |
+| `withDeleted=true` | on the read routes, for administrators of the collection (`403` for others): deleted documents too |
+| `POST …/documents/{id}/restore` | removes the mark (write grant); `restore(id)` in the client |
+| `purgeAfterDays` | removes deleted documents for good after that many days (a TTL index, kept in sync with the option) |
+| `field` | default `deletedAt` |
+
+A unique index also counts deleted documents; make it partial (`partialFilterExpression: { deletedAt: { $exists: false } }`) when a deleted value may be used again.
+
+### versioned
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `mode` | `'counter'` | `'counter'`: a number `_v`, increased by every write; `'timestamp'`: the `updatedAt` of `timestamps` is the version (no extra field) |
+| `field` | `_v` | the counter field |
+| `required` | `false` | a replace or partial update without version answers `428` |
+
+A replace or partial update that sends the version of the document it is based on only succeeds when the document still has it — checked in the same write. Otherwise the answer is **409** (code `4092`) with the stored document in `current`, to show or merge. Without version the last write wins. The [typed composable](/guide/client-composables#versions-and-conflicts) sends the version by itself.
+
+### audit
+
+Every write leaves a record in `<AUTH_PREFIX>audit` (`mc_audit`): the operation (`insert`, `replace`, `update`, `delete`, `softDelete`, `restore`), the user, the time and the document before and after. `retentionDays` (default 365) decides how long a record is kept. A write of many documents records up to 10,000 of them and one summary record; an import records the ids only. Records are written after the answer (best effort, like the events).
+
+`GET …/documents/{id}/history` answers the records of a document to the users who can read it (administrators also of deleted documents), `GET /mongodb/collections/{name}/history` the records of the collection to its administrators (`since`, `operation`). In the client: `history(id)`.
+
+### protectedFields
+
+Fields that clients cannot write — inserts and updates drop them, a replace keeps the stored value. Server code can: before-hooks and Nitro plugins (they run after the guard), and writes with the driver (`useMongocampCore()`, scripts).
+
+### Example: ownership
+
+An app where every user keeps their own notes and can share them, a change of someone else is not overwritten, and only server code sets `approved`:
+
+```ts
+// server/mongocamp/notes.ts
+import { ObjectId } from 'mongodb'
+import { z } from 'zod'
+
+export default defineMongocampCollection({
+  name: 'notes',
+  schema: z.object({
+    _id: z.instanceof(ObjectId).optional(),
+    text: z.string(),
+    sharedWith: z.array(z.string()).default([]),
+    approved: z.boolean().optional(),
+    metaData: z.object({ tags: z.array(z.string()).optional() }).optional(),
+  }),
+  validation: 'error',
+  timestamps: { createdAt: 'metaData.created', updatedAt: 'metaData.updated', createdBy: 'metaData.createdBy', updatedBy: 'metaData.updatedBy' },
+  owner: { read: ({ user }) => ({ $or: [{ 'metaData.createdBy': user.userId }, { sharedWith: user.userId }] }) },
+  versioned: { mode: 'timestamp' },
+  protectedFields: ['approved'],
+})
+```
+
+```ts
+// server/plugins/notes.ts: rules beyond the behaviours stay before-hooks
+import { MongocampError } from '@sfxcode/mongocamp-server-core'
+import { definePlugin } from 'nitro'
+
+export default definePlugin((nitroApp) => {
+  nitroApp.hooks.hook('mongocamp:document:beforeInsert', ({ collectionName, documents }) => {
+    if (collectionName === 'notes' && documents.length > 50) {
+      throw MongocampError.badRequest('at most 50 notes at once')
+    }
+  })
+})
+```
+
+Without the behaviours this needs proxy routes in the app that set the metadata, scope every read, check the owner on every write, compare the update time for lost updates and remove protected fields — with the behaviours the generic API does it. Field visibility per reader (others see only some fields), cascading deletes and replay-safe inserts with client-chosen ids stay app code (before-hooks).
 
 ## The MongoDB validator
 

@@ -102,3 +102,27 @@ Every field is optional. `rowsPerPage` and `page` stay query parameters. `POST .
 ## The users collection
 
 The document routes never answer the `password` field of the server's users collection (`mc_users`): list, find, search, get, export, aggregate (the pipeline starts with `$unset` of it) and distinct leave it out, and a projection that copies it under another name answers `400`. Manage users with the [admin routes](/server/auth).
+
+## Live updates
+
+Since 2.4 `GET /mongodb/collections/{name}/documents/watch` streams the changes of a collection as Server-Sent Events (read grant, optional Lucene `filter`):
+
+| Event | Data | When |
+| --- | --- | --- |
+| `upsert` | `{ id, document }` | a document is (now) in the scope: inserted, changed, back in the filter, restored |
+| `remove` | `{ id }` | deleted, soft deleted, or changed so that it no longer matches |
+| `reset` | `{}` | the stream could not resume: load the list again |
+
+The scope is the one of every read: the filter, the [owner](/server/declared-collections#owner) rule, [soft delete](/server/declared-collections#softdelete) and the `document:beforeRead` hooks of the app. Events come in the order of the changes and show the document as it is when they are sent: in a fast series of changes of one document an intermediate state can be skipped, the last event is always its current state.
+
+The `id` of an event is a resume token: reconnect with the header `Last-Event-ID` to get what was missed. A comment every 25 seconds keeps proxies from closing the connection. Browsers use `fetch` (not `EventSource`) to send the bearer token; [`useMongocampLive`](/guide/client-composables#usemongocamplive-name-options) does all of this.
+
+Live updates need change streams: a **replica set** (a single node is enough) or a sharded cluster. On a standalone MongoDB the route answers `501` (code `5011`). `WATCH_MAX_STREAMS` (default 100) limits the open streams of one instance (`503` beyond).
+
+```bash
+# a single-node replica set for development
+mongod --replSet rs0 --port 27018 --dbpath ./data/rs0
+mongosh --port 27018 --eval "rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27018' }] })"
+# NUXT_MONGOCAMP_SERVER_CONNECTION_URI=mongodb://localhost:27018/?replicaSet=rs0
+```
+

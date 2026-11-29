@@ -108,6 +108,48 @@ catch (e) {
 }
 ```
 
+### Versions and conflicts
+
+For collections with [behaviours](/server/declared-collections#behaviours) the composable learns them from the server once (`GET …/declaration`) and does the right thing:
+
+```ts
+const order = await orders.findById(id)
+await orders.update(order!, { status: 'done' }) // sends the version of order: a change of someone else in between answers 409
+await orders.update(id, { status: 'done' }) // only an id: last write wins
+await orders.update(order!, { status: 'done' }, { retryOnConflict: true }) // on 409 once more, on the stored version
+```
+
+```ts
+try {
+  await orders.update(order!, { status: 'done' })
+}
+catch (e) {
+  const error = e as MongocampRequestError
+  if (error.isConflict) {
+    showBoth(order, error.current) // the stored document, decoded
+  }
+}
+```
+
+The fields the server writes (timestamps, owner, version, deleted mark) and protected fields are left out of what is sent, so a document that was read can be sent back as it is.
+
+```ts
+await orders.restore(id) // softDelete
+await orders.find({ withDeleted: true }) // administrators of the collection
+const entries = await orders.history(id) // audit: [{ operation, user, at, before, after }]
+orders.isMine(order) // owner: for edit buttons (reactive)
+```
+
+### `useMongocampLive(name, options)`
+
+A live list in one line (2.4):
+
+```ts
+const { documents, status, error, stop, reload } = useMongocampLive('orders', { filter: 'status:open' })
+```
+
+The documents are loaded typed and decoded and kept in sync with the [live updates](/server/documents#live-updates) of the server: an inserted or changed order appears, one that no longer matches the filter or is deleted goes. With `sort` or `page` every change loads the page again (`mode: 'refetch'`), else the list is patched. A lost connection is opened again and resumes where it stopped. Without a replica set the server cannot stream: `status` is `polling` and the list is loaded every `pollInterval` (default 5 s). In a component it starts when mounted and stops when unmounted; `immediate: false` and `start()` for other places.
+
 With an external server, the module types collections only when `server.collectionsDir` is set. You can also declare the types yourself:
 
 ```ts
