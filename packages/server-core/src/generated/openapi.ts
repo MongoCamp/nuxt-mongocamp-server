@@ -4076,10 +4076,10 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Use sample size greater 0 (e.g. 1000) for better performance on big collections
+                 * @description Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates.
                  * @example 1000
                  */
-                "sample size"?: number;
+                sampleSize?: number;
             };
             header?: never;
             path: {
@@ -4098,7 +4098,7 @@ export interface operations {
                     "application/json": string[];
                 };
             };
-            /** @description Invalid value for: query parameter sample size */
+            /** @description Invalid value for: query parameter sampleSize */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4136,7 +4136,7 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Number of documents that are analysed, 1000 by default. A greater sample is more exact and slower on big collections.
+                 * @description Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates.
                  * @example 1000
                  */
                 sampleSize?: number;
@@ -4198,8 +4198,8 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Use sample size greater 0 (e.g. 5000) for better performance on big collections
-                 * @example 5000
+                 * @description Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates.
+                 * @example 1000
                  */
                 sampleSize?: number;
                 /** @description How deep nested objects are analysed */
@@ -4260,8 +4260,8 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Use sample size greater 0 (e.g. 5000) for better performance on big collections
-                 * @example 5000
+                 * @description Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates.
+                 * @example 1000
                  */
                 sampleSize?: number;
                 /** @description How deep nested objects are analysed */

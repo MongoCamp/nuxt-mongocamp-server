@@ -240,9 +240,27 @@ function emptyField(name = 'ROOT', count = -1): SchemaAnalysisField {
   return { name, fullName: '', fieldTypes: [], count, percentageOfParent: -1, subFields: [] }
 }
 
+/** The default sample of the schema routes (2.0.0; 1.x read the whole collection); 0 reads every document. */
+export const DefaultSchemaSampleSize = 1000
+
+/** The number of documents from the collection metadata (no scan); a view has no metadata and is counted. */
+export async function documentCount(collection: Collection): Promise<number> {
+  try {
+    return await collection.estimatedDocumentCount()
+  }
+  catch {
+    return collection.countDocuments()
+  }
+}
+
+/** The `$sample` size for a collection: none when the sample would hold every document anyway (or for 0, the whole collection). */
+function effectiveSample(sampleSize: number | undefined, count: number): number | undefined {
+  return sampleSize !== undefined && sampleSize > 0 && sampleSize < count ? sampleSize : undefined
+}
+
 export async function analyzeSchema(collection: Collection, depth: number, sampleSize?: number): Promise<SchemaAnalysis> {
-  const response = await collection.aggregate(schemaPipeline(depth, sampleSize), { allowDiskUse: true, maxTimeMS: 180_000 }).toArray()
-  const count = await collection.countDocuments()
+  const count = await documentCount(collection)
+  const response = await collection.aggregate(schemaPipeline(depth, effectiveSample(sampleSize, count)), { allowDiskUse: true, maxTimeMS: 180_000 }).toArray()
   const idEntry = response.find(document => String(document.n).toLowerCase() === '_id')
   const sampled = idEntry ? numberOf(idEntry.c) : -1
   const fields = new Map<string, SchemaAnalysisField>()
@@ -289,7 +307,8 @@ export async function analyzeSchema(collection: Collection, depth: number, sampl
     count,
     sample: sampled,
     // both are counts: the share of a sample that is smaller than the collection is a fraction
-    percentageOfAnalysed: count !== 0 ? sampled / count : 0,
+    // the count of the metadata can be behind the documents for a moment: at most 1
+    percentageOfAnalysed: count !== 0 ? Math.min(1, sampled / count) : 0,
     fields: fields.get('ROOT')?.subFields ?? [],
   }
 }
@@ -325,23 +344,47 @@ interface JsonSchemaFieldType {
   format?: string
 }
 
-function convertFieldType(fieldType: string): JsonSchemaFieldType {
-  const type = fieldType.toLowerCase()
-  // the Scala server dropped the pattern of an objectId (an `if` without `else`), the type stays `objectId`
-  if (type === 'date') {
-    return { name: 'string', format: 'date-time' }
-  }
-  if (type === 'int' || type === 'long') {
-    return { name: 'integer' }
-  }
-  if (type === 'double' || type === 'float') {
-    return { name: 'number' }
-  }
-  return { name: fieldType }
+/**
+ * The JSON schema type of a BSON type (`$type` name) as the document looks in the plain JSON format (`extendedJson=plain`): ObjectIds as
+ * 24 hex digits, dates and timestamps as date-time strings, decimals as numbers. Since 2.0.0 every BSON type maps to a type of JSON
+ * schema (1.x wrote `objectId`, `bool`, `decimal`, ... as type, which a JSON schema validator refuses); a type without JSON form
+ * (MinKey, MaxKey, undefined) is `null`.
+ */
+const bsonTypes: Record<string, JsonSchemaFieldType> = {
+  objectid: { name: 'string', pattern: '^[0-9a-fA-F]{24}$' },
+  date: { name: 'string', format: 'date-time' },
+  timestamp: { name: 'string', format: 'date-time' },
+  int: { name: 'integer' },
+  long: { name: 'integer' },
+  double: { name: 'number' },
+  float: { name: 'number' },
+  decimal: { name: 'number' },
+  bool: { name: 'boolean' },
+  string: { name: 'string' },
+  regex: { name: 'string' },
+  bindata: { name: 'string' },
+  javascript: { name: 'string' },
+  javascriptwithscope: { name: 'string' },
+  symbol: { name: 'string' },
+  dbpointer: { name: 'string' },
+  null: { name: 'null' },
+  undefined: { name: 'null' },
+  minkey: { name: 'null' },
+  maxkey: { name: 'null' },
+  object: { name: 'object' },
+  array: { name: 'array' },
 }
 
+function convertFieldType(fieldType: string): JsonSchemaFieldType | undefined {
+  return bsonTypes[fieldType.toLowerCase()]
+}
+
+/** The schema of a value of the type; a type that is not known gives no condition at all. */
 function typeMapping(fieldType: string): Record<string, unknown> {
   const converted = convertFieldType(fieldType)
+  if (!converted) {
+    return {}
+  }
   return {
     type: converted.name,
     ...(converted.pattern !== undefined ? { pattern: converted.pattern } : {}),
@@ -353,18 +396,27 @@ function camelCaseObjectName(objectName: string): string {
   return objectName.split(/[^a-z]/i).map(part => part.charAt(0).toUpperCase() + part.slice(1)).join('').trim()
 }
 
+/**
+ * A free name for a definition: the name, else `Name_1`, `Name_2`, ... (the names of `camelCaseObjectName` have no `_` or digits, so a
+ * `_n` at the end is always the counter; 1.x wrote `Name}_1`).
+ */
 function getObjectName(objectName: string, definitions: Map<string, JsonSchemaDefinition | null>): string {
   if (!definitions.has(objectName)) {
     return objectName
   }
-  const counterText = objectName.split('_').pop() ?? ''
-  const count = /^-?\d+$/.test(counterText) ? Number(counterText) : 0
-  const counter = String(count) === counterText ? count + 1 : 1
-  // the stray `}` is in the names of the Scala server too
-  return getObjectName(`${objectName}}_${counter}`, definitions)
+  for (let counter = 1; ; counter += 1) {
+    const candidate = `${objectName}_${counter}`
+    if (!definitions.has(candidate)) {
+      return candidate
+    }
+  }
 }
 
-function oneOfMapping(field: SchemaAnalysisField, objectName: string, definitions: Map<string, JsonSchemaDefinition | null>): Array<Record<string, unknown>> {
+/**
+ * The alternatives of a field with several types, written as `anyOf` (2.0.0; 1.x wrote `oneOf`, which a value that fits two of them
+ * fails: an integer is also a number, an ISO date string also a string).
+ */
+function anyOfMapping(field: SchemaAnalysisField, objectName: string, definitions: Map<string, JsonSchemaDefinition | null>): Array<Record<string, unknown>> {
   const mappings = field.fieldTypes.map((fieldType) => {
     const type = fieldType.fieldType.toLowerCase()
     if (type === 'array') {
@@ -394,10 +446,9 @@ function addDefinitions(definitions: Map<string, JsonSchemaDefinition | null>, o
   const properties: Record<string, Record<string, unknown>> = {}
   for (const field of fields) {
     const property: Record<string, unknown> = {}
+    // the definition of an object is added where it is referenced (object, array items, anyOf); 1.x added it here a second time, which
+    // gave the nested objects new names (`Item}_1`) and definitions nothing referenced
     const fieldObjectName = getObjectName(camelCaseObjectName(field.name), definitions)
-    if (field.fieldTypes.some(fieldType => fieldType.fieldType.toLowerCase() === 'object')) {
-      addDefinitions(definitions, fieldObjectName, field.subFields)
-    }
     if (field.percentageOfParent === 1) {
       required.push(field.name)
     }
@@ -418,7 +469,8 @@ function addDefinitions(definitions: Map<string, JsonSchemaDefinition | null>, o
           }
         }
         else {
-          items = { oneOf: oneOfMapping(field, fieldObjectName, definitions) }
+          // the types of the elements (1.x took the types of the array itself: every element had to be an object)
+          items = subField ? { anyOf: anyOfMapping(subField, fieldObjectName, definitions) } : {}
         }
         Object.assign(property, { type: 'array', items })
       }
@@ -428,7 +480,7 @@ function addDefinitions(definitions: Map<string, JsonSchemaDefinition | null>, o
       }
     }
     else {
-      property.oneOf = oneOfMapping(field, fieldObjectName, definitions)
+      property.anyOf = anyOfMapping(field, fieldObjectName, definitions)
     }
     properties[field.name] = property
   }
@@ -448,8 +500,9 @@ export function jsonSchemaOf(collectionName: string, analysis: SchemaAnalysis): 
 
 /** The names of the fields of a collection (driver `MongoDAO.columnNames`), from a sample of `sampleSize` documents if it is > 0. */
 export async function columnNames(collection: Collection, sampleSize = 0): Promise<string[]> {
+  const sample = sampleSize > 0 ? effectiveSample(sampleSize, await documentCount(collection)) : undefined
   const pipeline: Document[] = [
-    ...(sampleSize > 0 ? [{ $sample: { size: sampleSize } }] : []),
+    ...(sample !== undefined ? [{ $sample: { size: sample } }] : []),
     { $project: { tempArray: { $objectToArray: '$$ROOT' } } },
     { $unwind: '$tempArray' },
     { $group: { _id: '_id', keySet: { $addToSet: '$tempArray.k' } } },

@@ -78,6 +78,33 @@ describe('collections', () => {
   })
 })
 
+describe('schema sampling and JSON schema types (2.0.0)', () => {
+  const collection = `schemaSample_${randomBytes(3).toString('hex')}`
+  const get = (path: string) => call(adminToken, 'GET', `/mongodb/collections/${collection}${path}`)
+
+  beforeAll(async () => {
+    await call(adminToken, 'PUT', `/mongodb/collections/${collection}/documents/many/insert`, Array.from({ length: 1500 }, (_, index) => ({ n: index, ...(index === 1499 ? { rare: true } : {}) })))
+  })
+
+  it('analyses a sample of 1000 documents by default, every document with sampleSize=0', async () => {
+    const sampled = (await get('/schema/analysis')).body
+    expect([sampled.count, sampled.sample]).toEqual([1500, 1000])
+    const all = (await get('/schema/analysis?sampleSize=0')).body
+    expect([all.count, all.sample, all.percentageOfAnalysed]).toEqual([1500, 1500, 1])
+    expect(all.fields.map((field: { name: string }) => field.name)).toContain('rare')
+    expect((await get('/fields?sampleSize=0')).body).toContain('rare')
+    expect((await get('/fields/detail?sampleSize=0')).body.map((field: { path: string }) => field.path)).toContain('rare')
+    expect((await get('/schema/analysis?sampleSize=-1')).status).toBe(400)
+  })
+
+  it('writes the id as string with the pattern of an ObjectId', async () => {
+    const schema = (await get('/schema?sampleSize=0')).body
+    const definition = Object.values(schema.definitions as Record<string, { properties: Record<string, unknown> }>)[0]!
+    expect(definition.properties._id).toEqual({ type: 'string', pattern: '^[0-9a-fA-F]{24}$' })
+    expect(definition.properties.rare).toEqual({ type: 'boolean' })
+  })
+})
+
 describe('schema of a collection', () => {
   it('analyses the users', async () => {
     const analysis = await admin().getSchemaAnalysis({ collectionName: 'users' })

@@ -1,9 +1,11 @@
 import { randomBytes } from 'node:crypto'
-import { Long, MongoClient } from 'mongodb'
+import Ajv2020 from 'ajv/dist/2020'
+import addFormats from 'ajv-formats'
+import { Binary, BSONRegExp, Decimal128, Long, MinKey, MongoClient, Timestamp } from 'mongodb'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { checkSource, fullName, parseCollectionName, resolveTarget } from '../src/collections/names'
 import { checkForCreate, checkForModify, emptyOptions, parseOptions, readCollectionOptions } from '../src/collections/options'
-import { analyzeSchema, columnNames, flattenFields, jsonSchemaOf } from '../src/collections/schema'
+import { analyzeSchema, columnNames, flattenFields, jsonSchemaOf, schemaPipeline } from '../src/collections/schema'
 import { MongocampError } from '../src/http/errors'
 
 // ported from mongocamp-server `service/CollectionNameServiceSuite.scala`
@@ -135,11 +137,70 @@ describe('schema analysis (SchemaService)', () => {
     expect(definition.required).not.toContain('when')
     expect(definition.properties.name).toEqual({ type: 'string' })
     expect(definition.properties.when).toEqual({ type: 'string', format: 'date-time' })
-    expect(definition.properties.age).toEqual({ oneOf: [{ type: 'integer' }, { type: 'string' }] })
+    expect(definition.properties.age).toEqual({ anyOf: [{ type: 'integer' }, { type: 'string' }] })
     expect(definition.properties.address).toEqual({ type: 'object', $ref: '#/definitions/Address' })
     expect(schema.definitions.Address?.properties.zip).toEqual({ type: 'integer' })
-    // the type of the id stays `objectId`, like in the Scala server
-    expect(definition.properties._id).toEqual({ type: 'objectId' })
+    // 2.0.0: a JSON schema type with the pattern of the hex string (1.x wrote the type `objectId`, which no validator accepts)
+    expect(definition.properties._id).toEqual({ type: 'string', pattern: '^[0-9a-fA-F]{24}$' })
+  })
+
+  it('writes a JSON schema that a draft 2020-12 validator accepts and that the plain format of a document fits', async () => {
+    const schema = jsonSchemaOf('people', await analyzeSchema(people, 3))
+    const ajv = new Ajv2020({ strict: false })
+    addFormats(ajv)
+    expect(ajv.validateSchema(schema), JSON.stringify(ajv.errors)).toBe(true)
+    const validate = ajv.compile(schema)
+    const plain = { _id: '507f1f77bcf86cd799439011', name: 'c', age: 3, address: { city: 'z' }, tags: ['x'] }
+    expect(validate(plain), JSON.stringify(validate.errors)).toBe(true)
+    expect(validate({ ...plain, _id: 'not-an-id' })).toBe(false)
+    expect(validate({ ...plain, when: 'yesterday' })).toBe(false)
+    // a value that fits two alternatives (an ISO date is also a string) is valid with anyOf
+    const mixed = jsonSchemaOf('mixed', { count: 2, sample: 2, percentageOfAnalysed: 1, fields: [{ name: 'v', fullName: 'v', count: 2, percentageOfParent: 1, subFields: [], fieldTypes: [{ fieldType: 'date', count: 1, percentageOfParent: 0.5 }, { fieldType: 'string', count: 1, percentageOfParent: 0.5 }, { fieldType: 'int', count: 1, percentageOfParent: 0.5 }, { fieldType: 'double', count: 1, percentageOfParent: 0.5 }] }] })
+    const validateMixed = ajv.compile(mixed)
+    expect(validateMixed({ v: '2024-06-15T12:00:00Z' }) && validateMixed({ v: 5 }) && validateMixed({ v: 1.5 }) && validateMixed({ v: 'text' })).toBe(true)
+  })
+
+  it('maps every BSON type to a JSON schema type and numbers duplicate object names', async () => {
+    const typed = db.collection('typed')
+    await typed.insertMany([{
+      flag: true,
+      price: Decimal128.fromString('1.5'),
+      nothing: null,
+      bin: new Binary(Buffer.from('ab')),
+      re: new BSONRegExp('^a'),
+      ts: new Timestamp({ t: 1, i: 1 }),
+      min: new MinKey(),
+      a: { item: { x: 1 } },
+      b: { item: { y: 'z' } },
+      c: { item: { z: true } },
+    }])
+    const schema = jsonSchemaOf('typed', await analyzeSchema(typed, 3))
+    const properties = schema.definitions.Typed!.properties
+    expect(properties.flag).toEqual({ type: 'boolean' })
+    expect(properties.price).toEqual({ type: 'number' })
+    expect(properties.nothing).toEqual({ type: 'null' })
+    expect(properties.bin).toEqual({ type: 'string' })
+    expect(properties.re).toEqual({ type: 'string' })
+    expect(properties.ts).toEqual({ type: 'string', format: 'date-time' })
+    expect(properties.min).toEqual({ type: 'null' })
+    // three objects named item: Item, Item_1, Item_2 (1.x: Item}_1, Item}_1}_2)
+    expect(Object.keys(schema.definitions).filter(name => name.startsWith('Item')).sort()).toEqual(['Item', 'Item_1', 'Item_2'])
+    const ajv = new Ajv2020({ strict: false })
+    addFormats(ajv)
+    expect(ajv.validateSchema(schema), JSON.stringify(ajv.errors)).toBe(true)
+  })
+
+  it('samples 1000 documents by default only when the collection is bigger', async () => {
+    const big = db.collection('big')
+    await big.insertMany(Array.from({ length: 1500 }, (_, index) => ({ n: index })))
+    const sampled = await analyzeSchema(big, 1, 1000)
+    expect([sampled.count, sampled.sample]).toEqual([1500, 1000])
+    expect(sampled.percentageOfAnalysed).toBeCloseTo(1000 / 1500)
+    const all = await analyzeSchema(big, 1)
+    expect([all.count, all.sample, all.percentageOfAnalysed]).toEqual([1500, 1500, 1])
+    // a sample that is not smaller than the collection reads every document without $sample
+    expect(schemaPipeline(1, undefined).some(stage => '$sample' in stage)).toBe(false)
+    expect((await analyzeSchema(people, 3, 1000)).sample).toBe(2)
   })
 
   it('lists the column names', async () => {

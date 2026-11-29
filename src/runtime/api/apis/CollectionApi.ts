@@ -188,7 +188,7 @@ export interface GetCollectionFieldsRequest {
      */
     collectionName: string;
     /**
-     * Use sample size greater 0 (e.g. 1000) for better performance on big collections
+     * Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates.
      */
     sampleSize?: number;
 }
@@ -217,7 +217,7 @@ export interface GetFieldDetailsRequest {
      */
     collectionName: string;
     /**
-     * Number of documents that are analysed, 1000 by default. A greater sample is more exact and slower on big collections.
+     * Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates.
      */
     sampleSize?: number;
     /**
@@ -232,7 +232,7 @@ export interface GetJsonSchemaRequest {
      */
     collectionName: string;
     /**
-     * Use sample size greater 0 (e.g. 5000) for better performance on big collections
+     * Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates.
      */
     sampleSize?: number;
     /**
@@ -247,7 +247,7 @@ export interface GetSchemaAnalysisRequest {
      */
     collectionName: string;
     /**
-     * Use sample size greater 0 (e.g. 5000) for better performance on big collections
+     * Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates.
      */
     sampleSize?: number;
     /**
@@ -758,7 +758,7 @@ export class CollectionApi extends runtime.BaseAPI {
         const queryParameters: any = {};
 
         if (requestParameters['sampleSize'] != null) {
-            queryParameters['sample size'] = requestParameters['sampleSize'];
+            queryParameters['sampleSize'] = requestParameters['sampleSize'];
         }
 
         const headerParameters: runtime.HTTPHeaders = {};

@@ -565,7 +565,7 @@ async function example() {
   const body = {
     // string | The name of your MongoDb Collection
     collectionName: collectionName_example,
-    // number | Use sample size greater 0 (e.g. 1000) for better performance on big collections (optional)
+    // number | Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates. (optional)
     sampleSize: 1000,
   } satisfies GetCollectionFieldsRequest;
 
@@ -587,7 +587,7 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
-| **sampleSize** | `number` | Use sample size greater 0 (e.g. 1000) for better performance on big collections | [Optional] [Defaults to `undefined`] |
+| **sampleSize** | `number` | Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates. | [Optional] [Defaults to `1000`] |
 
 ### Return type
 
@@ -607,7 +607,7 @@ example().catch(console.error);
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
 | **200** |  |  -  |
-| **400** | Invalid value for: query parameter sample size |  -  |
+| **400** | Invalid value for: query parameter sampleSize |  -  |
 | **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
@@ -804,7 +804,7 @@ async function example() {
   const body = {
     // string | The name of your MongoDb Collection
     collectionName: collectionName_example,
-    // number | Number of documents that are analysed, 1000 by default. A greater sample is more exact and slower on big collections. (optional)
+    // number | Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates. (optional)
     sampleSize: 1000,
     // number | How deep nested objects are analysed (optional)
     depth: 56,
@@ -828,7 +828,7 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
-| **sampleSize** | `number` | Number of documents that are analysed, 1000 by default. A greater sample is more exact and slower on big collections. | [Optional] [Defaults to `1000`] |
+| **sampleSize** | `number` | Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates. | [Optional] [Defaults to `1000`] |
 | **depth** | `number` | How deep nested objects are analysed | [Optional] [Defaults to `3`] |
 
 ### Return type
@@ -888,8 +888,8 @@ async function example() {
   const body = {
     // string | The name of your MongoDb Collection
     collectionName: collectionName_example,
-    // number | Use sample size greater 0 (e.g. 5000) for better performance on big collections (optional)
-    sampleSize: 5000,
+    // number | Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates. (optional)
+    sampleSize: 1000,
     // number | How deep nested objects are analysed (optional)
     depth: 56,
   } satisfies GetJsonSchemaRequest;
@@ -912,7 +912,7 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
-| **sampleSize** | `number` | Use sample size greater 0 (e.g. 5000) for better performance on big collections | [Optional] [Defaults to `undefined`] |
+| **sampleSize** | `number` | Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates. | [Optional] [Defaults to `1000`] |
 | **depth** | `number` | How deep nested objects are analysed | [Optional] [Defaults to `3`] |
 
 ### Return type
@@ -972,8 +972,8 @@ async function example() {
   const body = {
     // string | The name of your MongoDb Collection
     collectionName: collectionName_example,
-    // number | Use sample size greater 0 (e.g. 5000) for better performance on big collections (optional)
-    sampleSize: 5000,
+    // number | Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates. (optional)
+    sampleSize: 1000,
     // number | How deep nested objects are analysed (optional)
     depth: 56,
   } satisfies GetSchemaAnalysisRequest;
@@ -996,7 +996,7 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
-| **sampleSize** | `number` | Use sample size greater 0 (e.g. 5000) for better performance on big collections | [Optional] [Defaults to `undefined`] |
+| **sampleSize** | `number` | Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every document. With a sample the counts and shares are estimates. | [Optional] [Defaults to `1000`] |
 | **depth** | `number` | How deep nested objects are analysed | [Optional] [Defaults to `3`] |
 
 ### Return type

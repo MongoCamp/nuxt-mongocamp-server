@@ -16,7 +16,7 @@ import {
   resolveTarget,
 } from '../collections/names'
 import { checkForCreate, checkForModify, emptyOptions, modifyOptions, readCollectionOptions, readOptions, toCreateCollectionOptions } from '../collections/options'
-import { analyzeSchema, columnNames, flattenFields, jsonSchemaOf } from '../collections/schema'
+import { analyzeSchema, columnNames, DefaultSchemaSampleSize, flattenFields, jsonSchemaOf } from '../collections/schema'
 import { collectionStats, removeServerFields, toCollectionStatus } from '../collections/status'
 import { ConfigKeys } from '../config/definitions'
 import type { MongocampContext } from '../context'
@@ -26,6 +26,18 @@ import { MongocampError } from '../http/errors'
 import { asObject, optionalBoolean, optionalString, requiredString } from '../http/validate'
 import { bodyFilter } from '../lucene'
 import { booleanQuery, filterOptions, intQuery, pathParam, queryParams } from './params'
+
+/**
+ * `sampleSize` of the schema routes: 1000 documents by default (2.0.0; 1.x read the whole collection, `/fields` had the parameter
+ * `sample size`), 0 for every document (`undefined`), a negative value is a bad request.
+ */
+function sampleSizeQuery(params: URLSearchParams): number | undefined {
+  const size = intQuery(params, 'sampleSize') ?? DefaultSchemaSampleSize
+  if (size < 0) {
+    throw MongocampError.badRequest('sampleSize has to be 0 (every document) or greater')
+  }
+  return size === 0 ? undefined : size
+}
 
 /**
  * `CollectionRoutes.scala`: the collections of the default database (`name`) and of other databases (`database:name`) with the read,
@@ -100,8 +112,7 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
     const collection = collectionParam(event)
     await auth.requireCollection(event.req, collection, 'read')
     await requireExistingCollection(database, collection)
-    const sampleSize = intQuery(queryParams(event), 'sample size') ?? 0
-    return jsonResponse(await columnNames(collectionOf(database, collection), sampleSize))
+    return jsonResponse(await columnNames(collectionOf(database, collection), sampleSizeQuery(queryParams(event)) ?? 0))
   })
 
   app.get('/mongodb/collections/:collectionName/fields/detail', async (event) => {
@@ -109,7 +120,7 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
     await auth.requireCollection(event.req, collection, 'read')
     await requireExistingCollection(database, collection)
     const params = queryParams(event)
-    const analysis = await analyzeSchema(collectionOf(database, collection), intQuery(params, 'depth') ?? 3, intQuery(params, 'sampleSize') ?? 1000)
+    const analysis = await analyzeSchema(collectionOf(database, collection), intQuery(params, 'depth') ?? 3, sampleSizeQuery(params))
     return jsonResponse(flattenFields(analysis.fields))
   })
 
@@ -118,7 +129,7 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
     await auth.requireCollection(event.req, collection, 'read')
     await requireExistingCollection(database, collection)
     const params = queryParams(event)
-    const analysis = await analyzeSchema(collectionOf(database, collection), intQuery(params, 'depth') ?? 3, intQuery(params, 'sampleSize'))
+    const analysis = await analyzeSchema(collectionOf(database, collection), intQuery(params, 'depth') ?? 3, sampleSizeQuery(params))
     return jsonResponse(jsonSchemaOf(collection, analysis))
   })
 
@@ -127,7 +138,7 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
     await auth.requireCollection(event.req, collection, 'read')
     await requireExistingCollection(database, collection)
     const params = queryParams(event)
-    return jsonResponse(await analyzeSchema(collectionOf(database, collection), intQuery(params, 'depth') ?? 3, intQuery(params, 'sampleSize')))
+    return jsonResponse(await analyzeSchema(collectionOf(database, collection), intQuery(params, 'depth') ?? 3, sampleSizeQuery(params)))
   })
 
   app.delete('/mongodb/collections/:collectionName', async (event) => {

@@ -2338,12 +2338,14 @@ paths:
         required: true
         schema:
           type: string
-      - name: sample size
+      - name: sampleSize
         in: query
-        description: Use sample size greater 0 (e.g. 1000) for better performance
-          on big collections
+        description: 'Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every
+          document. With a sample the counts and shares are estimates.'
         required: false
         schema:
+          default: 1000
+          minimum: 0
           type: integer
           format: int32
         example: 1000
@@ -2357,7 +2359,7 @@ paths:
                 items:
                   type: string
         '400':
-          description: 'Invalid value for: query parameter sample size'
+          description: 'Invalid value for: query parameter sampleSize'
           content:
             text/plain:
               schema:
@@ -2408,11 +2410,12 @@ paths:
           type: string
       - name: sampleSize
         in: query
-        description: Number of documents that are analysed, 1000 by default. A greater
-          sample is more exact and slower on big collections.
+        description: 'Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every
+          document. With a sample the counts and shares are estimates.'
         required: false
         schema:
           default: 1000
+          minimum: 0
           type: integer
           format: int32
         example: 1000
@@ -2486,13 +2489,15 @@ paths:
           type: string
       - name: sampleSize
         in: query
-        description: Use sample size greater 0 (e.g. 5000) for better performance
-          on big collections
+        description: 'Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every
+          document. With a sample the counts and shares are estimates.'
         required: false
         schema:
+          default: 1000
+          minimum: 0
           type: integer
           format: int32
-        example: 5000
+        example: 1000
       - name: depth
         in: query
         description: How deep nested objects are analysed
@@ -2561,13 +2566,15 @@ paths:
           type: string
       - name: sampleSize
         in: query
-        description: Use sample size greater 0 (e.g. 5000) for better performance
-          on big collections
+        description: 'Number of documents that are analysed, 1000 by default (2.0.0; 1.x read every document); 0 reads every
+          document. With a sample the counts and shares are estimates.'
         required: false
         schema:
+          default: 1000
+          minimum: 0
           type: integer
           format: int32
-        example: 5000
+        example: 1000
       - name: depth
         in: query
         description: How deep nested objects are analysed
