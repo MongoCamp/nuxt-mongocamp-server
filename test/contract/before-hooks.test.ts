@@ -7,7 +7,7 @@ import { adminCredentials } from './setup/seed'
 import type { ExtraServer } from './setup/target'
 import { bearer, isInProcess, loginToken, startExtraServer, target, withDatabase } from './setup/target'
 
-// 2.3.0 (plan 03 phase 2): before-hooks of the single-document writes, awaited after auth and body decoding, able to change or refuse a write
+// 2.3.0 (plan 03 phases 2 and 3): before-hooks of the document writes, awaited after auth and body decoding, able to change or refuse a write
 
 describe.runIf(isInProcess())('before-hooks of single-document writes', () => {
   const collection = `before_hooks_${randomBytes(3).toString('hex')}`
@@ -133,5 +133,102 @@ describe.runIf(isInProcess())('before-hooks of single-document writes', () => {
     }
     expect((await call('DELETE', `${documents}/${id.toHexString()}`)).status).toBe(200)
     expect(await stored({ _id: id })).toHaveLength(0)
+  })
+})
+
+describe.runIf(isInProcess())('before-hooks of many-document writes and the import', () => {
+  const collection = `before_hooks_many_${randomBytes(3).toString('hex')}`
+  const documents = `/mongodb/collections/${collection}/documents`
+  let server: ExtraServer
+  let token: string
+
+  const call = (method: string, path: string, body?: unknown, contentType = 'application/json') => fetch(`${server.baseUrl}${path}`, {
+    method,
+    headers: { ...bearer(token), 'content-type': contentType },
+    body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+  })
+  const stored = (filter: Record<string, unknown> = {}) => withDatabase(db => db.collection(collection).find(filter).sort({ n: 1 }).toArray())
+  const hooked = async <T>(register: () => () => void, body: () => Promise<T>): Promise<T> => {
+    const remove = register()
+    try {
+      return await body()
+    }
+    finally {
+      remove()
+    }
+  }
+
+  beforeAll(async () => {
+    server = await startExtraServer({}, { featureSwitches: false })
+    token = await loginToken(adminCredentials, server.baseUrl)
+  })
+
+  afterAll(async () => {
+    await withDatabase(db => db.collection(collection).drop().catch(() => false))
+    await server?.close()
+  })
+
+  it('stores the changes of an insert hook for every document of insertMany', async () => {
+    let source: string | undefined
+    const response = await hooked(() => server.core.interceptors.on('document:beforeInsert', (event) => {
+      source = event.source
+      event.documents.forEach((document, index) => {
+        document.position = index
+      })
+    }), () => call('PUT', `${documents}/many/insert`, [{ n: 1, group: 'many' }, { n: 2, group: 'many' }]))
+    expect(response.status).toBe(200)
+    expect(source).toBe('insertMany')
+    expect(await stored({ group: 'many' })).toMatchObject([{ n: 1, position: 0 }, { n: 2, position: 1 }])
+  })
+
+  it('answers 500 and writes nothing when an insert hook changes the number of documents', async () => {
+    const response = await hooked(() => server.core.interceptors.on('document:beforeInsert', (event) => {
+      event.documents.push({ n: 99, group: 'count' })
+    }), () => call('PUT', `${documents}/many/insert`, [{ n: 3, group: 'count' }]))
+    expect(response.status).toBe(500)
+    expect(await stored({ group: 'count' })).toHaveLength(0)
+  })
+
+  it('uses the filter and update of an updateMany hook', async () => {
+    await withDatabase(db => db.collection(collection).insertMany([{ n: 10, group: 'update', tenant: 'a' }, { n: 11, group: 'update', tenant: 'b' }]))
+    const response = await hooked(() => server.core.interceptors.on('document:beforeUpdate', (event) => {
+      expect(event.many).toBe(true)
+      event.filter = { ...event.filter, tenant: 'a' }
+      event.update = { ...event.update, $set: { ...(event.update.$set as object), checked: true } }
+    }), () => call('PATCH', `${documents}/many/update`, { filter: { group: 'update' }, document: { done: true } }))
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ modifiedCount: 1 })
+    expect(await stored({ group: 'update' })).toMatchObject([{ n: 10, done: true, checked: true }, { n: 11 }])
+    expect((await stored({ n: 11 }))[0]).not.toHaveProperty('done')
+  })
+
+  it('keeps the documents whose deleteMany a hook refuses', async () => {
+    await withDatabase(db => db.collection(collection).insertMany([{ n: 20, group: 'delete' }, { n: 21, group: 'delete' }]))
+    const response = await hooked(() => server.core.interceptors.on('document:beforeDelete', (event) => {
+      expect(event.many).toBe(true)
+      throw MongocampError.forbidden('never deleted')
+    }), () => call('DELETE', `${documents}/many/delete`, { group: 'delete' }))
+    expect(response.status).toBe(403)
+    expect(await stored({ group: 'delete' })).toHaveLength(2)
+  })
+
+  it('stores the changes of an insert hook in an import, and rolls the import back when it refuses', async () => {
+    const lines = [{ n: 30, group: 'import' }, { n: 31, group: 'import' }].map(line => JSON.stringify(line)).join('\n')
+    const sources: string[] = []
+    const imported = await hooked(() => server.core.interceptors.on('document:beforeInsert', (event) => {
+      sources.push(event.source)
+      for (const document of event.documents) {
+        document.imported = true
+      }
+    }), () => call('POST', `${documents}/import`, lines, 'text/plain'))
+    expect(imported.status).toBe(200)
+    expect(sources).toEqual(['import'])
+    expect(await stored({ group: 'import' })).toMatchObject([{ n: 30, imported: true }, { n: 31, imported: true }])
+
+    const refused = await hooked(() => server.core.interceptors.on('document:beforeInsert', () => {
+      throw new MongocampError('refused by a hook', 422)
+    }), () => call('POST', `${documents}/import`, JSON.stringify({ n: 32, group: 'refused' }), 'text/plain'))
+    expect(refused.status).toBe(422)
+    expect(await stored({ group: 'refused' })).toHaveLength(0)
   })
 })

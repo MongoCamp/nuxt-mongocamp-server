@@ -93,10 +93,20 @@ export function parseLine(number: number, text: string): ParsedLine {
   }
 }
 
+/**
+ * Changes the valid documents of a batch before they are stored (the before-hooks of the server), keeping their number and order; throwing
+ * aborts the import.
+ */
+export type BeforeBatch = (documents: Document[]) => Promise<Document[]>
+
 /** Stores a batch of numbered lines and adds the result to the state. */
-export async function importBatch(collection: Collection, batch: Array<[number, ParsedLine]>, state: ImportState): Promise<void> {
+export async function importBatch(collection: Collection, batch: Array<[number, ParsedLine]>, state: ImportState, beforeBatch?: BeforeBatch): Promise<void> {
   const parseErrors = batch.flatMap(([, entry]) => ('error' in entry ? [entry.error] : []))
-  const valid = batch.flatMap(([number, entry]): Array<[number, Document]> => ('document' in entry ? [[number, entry.document]] : []))
+  let valid = batch.flatMap(([number, entry]): Array<[number, Document]> => ('document' in entry ? [[number, entry.document]] : []))
+  if (beforeBatch !== undefined && valid.length > 0) {
+    const changed = await beforeBatch(valid.map(([, document]) => document))
+    valid = valid.map(([number], index) => [number, changed[index]!])
+  }
   const databaseErrors: InsertError[] = []
   if (valid.length > 0) {
     try {
@@ -144,10 +154,10 @@ function abortError(error: unknown, info: string): unknown {
  * Imports the lines of a body stream: LF or CRLF, blank lines are counted but skipped, the last line needs no line break. More than
  * `maxBytes` is 413. An abort stores nothing: the documents stored before are deleted.
  */
-export async function importStream(collection: Collection, body: ReadableStream<Uint8Array> | null, maxBytes: number): Promise<ImportState> {
+export async function importStream(collection: Collection, body: ReadableStream<Uint8Array> | null, maxBytes: number, beforeBatch?: BeforeBatch): Promise<ImportState> {
   const state = new ImportState()
   try {
-    await readLines(collection, body, maxBytes, state)
+    await readLines(collection, body, maxBytes, state, beforeBatch)
     return state
   }
   catch (error) {
@@ -162,7 +172,7 @@ export async function importStream(collection: Collection, body: ReadableStream<
   }
 }
 
-async function readLines(collection: Collection, body: ReadableStream<Uint8Array> | null, maxBytes: number, state: ImportState): Promise<void> {
+async function readLines(collection: Collection, body: ReadableStream<Uint8Array> | null, maxBytes: number, state: ImportState, beforeBatch?: BeforeBatch): Promise<void> {
   if (!body) {
     return
   }
@@ -183,7 +193,7 @@ async function readLines(collection: Collection, body: ReadableStream<Uint8Array
     if (batch.length >= BatchSize) {
       const full = batch
       batch = []
-      await importBatch(collection, full, state)
+      await importBatch(collection, full, state, beforeBatch)
     }
   }
 
@@ -216,7 +226,7 @@ async function readLines(collection: Collection, body: ReadableStream<Uint8Array
       await takeLine(pending)
     }
     if (batch.length > 0) {
-      await importBatch(collection, batch, state)
+      await importBatch(collection, batch, state, beforeBatch)
     }
   }
   finally {

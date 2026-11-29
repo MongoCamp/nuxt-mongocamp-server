@@ -2,8 +2,8 @@ import { randomBytes } from 'node:crypto'
 import type { Collection, Document } from 'mongodb'
 import { MongoClient } from 'mongodb'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { importStream, MaxLineBytes } from '../src/documents/import'
-import type { MongocampError } from '../src/http/errors'
+import { BatchSize, importStream, MaxLineBytes } from '../src/documents/import'
+import { MongocampError } from '../src/http/errors'
 
 // 2.0.0: an aborted import stores nothing (compensation), on a standalone server and, with MONGO_RS_URL, on a replica set
 
@@ -83,6 +83,35 @@ function suite(name: string, url: string | undefined) {
       const state = await run(body([...lines(1200), 'not json', JSON.stringify({ _id: 'taken' })]), Number.MAX_SAFE_INTEGER)
       expect([state.read, state.inserted, state.failed]).toEqual([1202, 1200, 2])
       expect(await collection.countDocuments()).toBe(1201)
+    })
+
+    // 2.3.0 (plan 03 phase 3): the before-hooks of the server see the valid documents of each batch
+    it('hands every batch to the before-hook once and stores its changes', async () => {
+      collection = client.db(database).collection('beforeBatch')
+      const sizes: number[] = []
+      const text = [...lines(BatchSize * 2 + 500), 'not json']
+      const state = await importStream(collection, body(text), limitAfter(text), async (documents) => {
+        sizes.push(documents.length)
+        return documents.map(document => ({ ...document, batch: sizes.length }))
+      })
+      expect(sizes).toEqual([BatchSize, BatchSize, 500])
+      expect(state.response).toMatchObject({ inserted: BatchSize * 2 + 500, failed: 1 })
+      expect(await collection.countDocuments({ batch: 3 })).toBe(500)
+    })
+
+    it('rolls back the stored batches when the before-hook refuses a later batch', async () => {
+      collection = client.db(database).collection('beforeBatchRefused')
+      let calls = 0
+      const text = lines(BatchSize * 2 + 10)
+      const error = await aborted(importStream(collection, body(text), limitAfter(text), async (documents) => {
+        if (++calls === 2) {
+          throw new MongocampError('refused by a hook', 422)
+        }
+        return documents
+      }))
+      expect(error.status).toBe(422)
+      expect(error.additionalInfo).toContain('rolled back')
+      expect(await collection.countDocuments()).toBe(0)
     })
   })
 }

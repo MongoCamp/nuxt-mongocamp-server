@@ -140,6 +140,19 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
    * Runs the before-hooks of a write (after auth and body decoding, before the old values are read and the write is done) and answers the
    * payload with their changes. A hook that refuses the write throws, the error is answered by `toErrorResponse`.
    */
+  /**
+   * The insert hooks: they may change the documents, but not their number (the errors of an insert and of an import name the documents by
+   * their position). A hook that does not want a document refuses the write.
+   */
+  const interceptInsert = async (user: AuthorizedUser, collection: string, documents: Document[], source: 'insert' | 'insertMany' | 'import') => {
+    // the hooks may change the array in place: its length is taken before
+    const count = documents.length
+    const payload = await intercept('document:beforeInsert', user, collection, { documents, source })
+    if (payload.documents.length !== count) {
+      throw new Error(`a document:beforeInsert interceptor changed the number of documents from ${count} to ${payload.documents.length}`)
+    }
+    return payload
+  }
   const intercept = <N extends InterceptorName>(name: N, user: AuthorizedUser, collection: string, fields: Omit<WriteInterceptorPayloads[N], keyof InterceptorBase>): Promise<WriteInterceptorPayloads[N]> => {
     if (!interceptors.has(name)) {
       return Promise.resolve({ user: user.user, collectionName: collection, databaseName: '', ...fields } as WriteInterceptorPayloads[N])
@@ -234,10 +247,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
   app.put(base, async (event) => {
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'write')
-    const { documents } = await intercept('document:beforeInsert', user, collection, { documents: [await readDocumentBody(event)], source: 'insert' })
-    if (documents.length !== 1) {
-      throw new Error(`a document:beforeInsert interceptor left ${documents.length} documents for the insert of one document`)
-    }
+    const { documents } = await interceptInsert(user, collection, [await readDocumentBody(event)], 'insert')
     const result = await collectionOf(database, collection).insertOne(documents[0]!)
     return inserted(user, collection, { wasAcknowledged: result.acknowledged, insertedIds: [idToString(result.insertedId)] })
   })
@@ -358,7 +368,11 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       throw new MongocampError('the body of the request is greater than IMPORT_MAX_BYTES', 413)
     }
     // all or nothing (2.0.0): an aborted import deletes what it stored before
-    const state = await importStream(collectionOf(database, collection), event.req.body, maxBytes)
+    // the hooks see the valid documents of each batch; one that refuses aborts the import, which deletes the batches stored before
+    const beforeBatch = interceptors.has('document:beforeInsert')
+      ? async (documents: Document[]) => (await interceptInsert(user, collection, documents, 'import')).documents
+      : undefined
+    const state = await importStream(collectionOf(database, collection), event.req.body, maxBytes, beforeBatch)
     // published after the import is complete, an aborted import has no event
     if (state.storedIds.length > 0) {
       const insertedIds = state.storedIdTexts
@@ -378,7 +392,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     if (body.length === 0) {
       throw MongocampError.badRequest('the list of documents to insert is empty', ErrorCodes.emptyBatch)
     }
-    const documents = body.map(entry => convertFields(decodeAnyObject(entry)))
+    const { documents } = await interceptInsert(user, collection, body.map(entry => convertFields(decodeAnyObject(entry))), 'insertMany')
     const target = collectionOf(database, collection)
     if (ordered) {
       const result = await target.insertMany(documents)
@@ -411,9 +425,13 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const body = asObject(await readJson(event))
     const document = mapField(body, 'document', true)
     const params = queryParams(event)
-    const filter = manyFilter(params, mapField(body, 'filter'), filterOptions(params, config))
+    const { filter, update } = await intercept('document:beforeUpdate', user, collection, {
+      filter: manyFilter(params, mapField(body, 'filter'), filterOptions(params, config)),
+      update: convertToOperationMap(convertFields(document)),
+      many: true,
+    })
     const old = await oldValues('document:update', collection, filter)
-    const result = await collectionOf(database, collection).updateMany(filter, convertToOperationMap(convertFields(document)))
+    const result = await collectionOf(database, collection).updateMany(filter, update)
     return updated(user, collection, updateResponse(result), old)
   })
 
@@ -423,7 +441,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const text = await event.req.text()
     const bodyMap = text.trim() === '' ? {} : decodeAnyObject(parseJsonBody(text))
     const params = queryParams(event)
-    const filter = manyFilter(params, bodyMap, filterOptions(params, config))
+    const { filter } = await intercept('document:beforeDelete', user, collection, { filter: manyFilter(params, bodyMap, filterOptions(params, config)), many: true })
     const old = await oldValues('document:delete', collection, filter)
     const result = await collectionOf(database, collection).deleteMany(filter)
     return deleted(user, collection, { wasAcknowledged: result.acknowledged, deletedCount: result.deletedCount }, old)
