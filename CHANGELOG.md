@@ -1,6 +1,28 @@
 # Changelog
 
 
+## v2.1.0
+
+[compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.0.0...v2.1.0)
+
+### 🚀 Enhancements
+
+- **server-core:** Register job handlers at runtime and switch jobs per instance ([153d870](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/153d870))
+- Wide request events with evlog ([7a4c5d2](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/7a4c5d2))
+
+### 📖 Documentation
+
+- VitePress 2 documentation site ([1aecfb1](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/1aecfb1))
+
+### 🤖 CI
+
+- Run lint and tests on Node 24 ([d61ac9a](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/d61ac9a))
+- Run the database and contract tests against MongoDB 7 ([b4acc8b](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/b4acc8b))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v2.0.0
 
 [compare changes](https://github.com/MongoCamp/mongocamp-nuxt/compare/v1.10.0...v2.0.0)
