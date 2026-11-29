@@ -6,7 +6,7 @@ import type { ReadOperation } from '../events/interceptors'
 import { MongocampError } from '../http/errors'
 
 /**
- * The scope of a read (2.4.0): the conditions of the `document:beforeRead` hooks (soft delete, owner, tenancy of an application) combined
+ * The scope of a read (2.3.0): the conditions of the `document:beforeRead` hooks (soft delete, owner, tenancy of an application) combined
  * with the filter of the client. Every route that reads documents, and every update, replace and delete for its target, goes through it;
  * without a hook nothing is done.
  */
@@ -37,7 +37,7 @@ export async function readScopeParts(context: Pick<MongocampContext, 'intercepto
   return { filter: combineScopes(filter, payload.scopes), scope: combineScopes({}, payload.scopes) }
 }
 
-/** `withDeleted=true` of a read route (2.4.0): soft-deleted documents too, for the administrators of the collection only (403 otherwise). */
+/** `withDeleted=true` of a read route (2.3.0): soft-deleted documents too, for the administrators of the collection only (403 otherwise). */
 export function withDeletedOf(params: URLSearchParams, user: AuthorizedUser, collection: string): ScopeOptions {
   const value = params.get('withDeleted')
   if (value === null || value === '' || value === 'false') {

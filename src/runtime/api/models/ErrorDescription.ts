@@ -44,7 +44,7 @@ export interface ErrorDescription {
      */
     issues?: Array<ValidationIssue>;
     /**
-     * The stored document of a version conflict (409, code 4092, 2.4.0), as Extended JSON: show it or merge with it, then send the change again with its version.
+     * The stored document of a version conflict (409, code 4092, 2.3.0), as Extended JSON: show it or merge with it, then send the change again with its version.
      */
     current?: { [key: string]: any; };
 }

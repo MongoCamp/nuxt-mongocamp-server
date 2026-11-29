@@ -7,7 +7,7 @@ import { getPath, guardedPaths, setPath, stripDocument, stripUpdate } from '../s
 import { forwardInterceptorsToHooks } from '../src/events/hooks'
 import { WriteInterceptors } from '../src/events/interceptors'
 
-// 2.4.0 (plan 04 phase 2): fields of behaviours and protected fields cannot be written by clients; the validator types them
+// 2.3.0 (plan 04 phase 2): fields of behaviours and protected fields cannot be written by clients; the validator types them
 
 const behaviours = resolveBehaviours({
   timestamps: { createdAt: 'metaData.created', updatedAt: 'metaData.updated', createdBy: 'metaData.createdBy' },

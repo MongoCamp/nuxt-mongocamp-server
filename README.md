@@ -97,7 +97,7 @@ const open = await orders.find({ filter: 'qty:[2 TO *]' }) // { customer: string
 await orders.insert({ customer: 'Ada', createdAt: new Date() })
 ```
 
-Since 2.4 a declaration also switches behaviours on, one flag each — what Mongoose users know from `{ timestamps: true }`, `__v` and
+Since 2.3 a declaration also switches behaviours on, one flag each — what Mongoose users know from `{ timestamps: true }`, `__v` and
 plugins, plus per-document ownership and live data in the browser ([behaviours](https://mongocamp.github.io/nuxt-mongocamp-server/server/declared-collections#behaviours),
 [coming from Mongoose](https://mongocamp.github.io/nuxt-mongocamp-server/guide/coming-from-mongoose)):
 

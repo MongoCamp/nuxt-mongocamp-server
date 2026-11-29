@@ -3,7 +3,7 @@ import { systemFields } from './behaviours'
 import type { DeclaredCollection } from './declarations'
 
 /**
- * What a client needs to know of a declared collection (2.4.0, `GET …/declaration`): the fields it must not send, the version and owner
+ * What a client needs to know of a declared collection (2.3.0, `GET …/declaration`): the fields it must not send, the version and owner
  * fields, the behaviours. No schema and no read function: they stay on the server.
  */
 export function declarationInfo(declared: DeclaredCollection): Schemas['CollectionDeclaration'] {

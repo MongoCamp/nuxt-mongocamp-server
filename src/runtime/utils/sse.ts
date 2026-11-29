@@ -1,5 +1,5 @@
 /**
- * A parser of Server-Sent Events for a stream read with `fetch` (2.4.0, live updates): `EventSource` cannot send the bearer token of the
+ * A parser of Server-Sent Events for a stream read with `fetch` (2.3.0, live updates): `EventSource` cannot send the bearer token of the
  * session. Feed it the decoded text as it arrives; it calls `onEvent` for every complete event (comments are skipped).
  */
 

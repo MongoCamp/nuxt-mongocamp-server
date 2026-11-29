@@ -7,7 +7,7 @@ import { collections, defineMongocampCollection } from '@sfxcode/mongocamp-serve
 import type { ExtraServer } from './setup/target'
 import { bearer, isInProcess, loginToken, startExtraServer } from './setup/target'
 
-// 2.4.0 (plan 04 phase 11): live updates as Server-Sent Events on change streams, scoped like every read. Needs a replica set:
+// 2.3.0 (plan 04 phase 11): live updates as Server-Sent Events on change streams, scoped like every read. Needs a replica set:
 // MONGO_RS_URL (e.g. mongodb://127.0.0.1:27018/?replicaSet=rs0); without one only the 501 of a standalone server is checked.
 
 const replicaSetUrl = process.env.MONGO_RS_URL

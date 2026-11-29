@@ -1163,7 +1163,7 @@ export interface paths {
         put?: never;
         /**
          * Restore a soft-deleted Document
-         * @description Removes the deleted mark of a document of a collection declared with softDelete (2.4.0). 404 for a collection without soft delete and for a document that is missing or not deleted.
+         * @description Removes the deleted mark of a document of a collection declared with softDelete (2.3.0). 404 for a collection without soft delete and for a document that is missing or not deleted.
          */
         post: operations["restoreDocument"];
         delete?: never;
@@ -1181,7 +1181,7 @@ export interface paths {
         };
         /**
          * Live Updates of a Collection
-         * @description The changes of the documents as Server-Sent Events (2.4.0), scoped like every read and by `filter`. Events: `upsert` (data `{ id, document }`, a document that is in the scope), `remove` (data `{ id }`, deleted or left the scope), `reset` (the client loads again). The `id` of an event is the resume token: send it as `Last-Event-ID` to resume. A comment every 25 seconds. Needs a replica set or a sharded cluster: 501 (code 5011) otherwise; at most `WATCH_MAX_STREAMS` streams per instance (503).
+         * @description The changes of the documents as Server-Sent Events (2.3.0), scoped like every read and by `filter`. Events: `upsert` (data `{ id, document }`, a document that is in the scope), `remove` (data `{ id }`, deleted or left the scope), `reset` (the client loads again). The `id` of an event is the resume token: send it as `Last-Event-ID` to resume. A comment every 25 seconds. Needs a replica set or a sharded cluster: 501 (code 5011) otherwise; at most `WATCH_MAX_STREAMS` streams per instance (503).
          */
         get: operations["watchDocuments"];
         put?: never;
@@ -1201,7 +1201,7 @@ export interface paths {
         };
         /**
          * History of a Document
-         * @description The audit records of a document of a collection declared with audit, newest first (2.4.0). For users who can read the document; administrators of the collection also get the history of deleted documents. 404 for a collection without audit.
+         * @description The audit records of a document of a collection declared with audit, newest first (2.3.0). For users who can read the document; administrators of the collection also get the history of deleted documents. 404 for a collection without audit.
          */
         get: operations["getDocumentHistory"];
         put?: never;
@@ -1221,7 +1221,7 @@ export interface paths {
         };
         /**
          * History of a Collection
-         * @description The audit records of a collection declared with audit, newest first (2.4.0); for the administrators of the collection. 404 for a collection without audit.
+         * @description The audit records of a collection declared with audit, newest first (2.3.0); for the administrators of the collection. 404 for a collection without audit.
          */
         get: operations["getCollectionHistory"];
         put?: never;
@@ -1241,7 +1241,7 @@ export interface paths {
         };
         /**
          * Declaration of a Collection
-         * @description What a client needs to know of a declared collection (2.4.0): fields it must not send, version and owner fields, behaviours. 404 for a collection that is not declared.
+         * @description What a client needs to know of a declared collection (2.3.0): fields it must not send, version and owner fields, behaviours. 404 for a collection that is not declared.
          */
         get: operations["getCollectionDeclaration"];
         put?: never;
@@ -1774,7 +1774,7 @@ export interface components {
             additionalInfo: string;
             /** @description The fields of a document that is not valid (a schema, a before-hook or the validator of the collection). Only set for these errors. */
             issues?: components["schemas"]["ValidationIssue"][];
-            /** @description The stored document of a version conflict (409, code 4092, 2.4.0), as Extended JSON: show it or merge with it, then send the change again with its version. */
+            /** @description The stored document of a version conflict (409, code 4092, 2.3.0), as Extended JSON: show it or merge with it, then send the change again with its version. */
             current?: {
                 [key: string]: unknown;
             };
@@ -4894,7 +4894,7 @@ export interface operations {
     aggregate: {
         parameters: {
             query?: {
-                /** @description Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. */
+                /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
                 /**
                  * @description Count elements per page
@@ -4999,7 +4999,7 @@ export interface operations {
     distinct: {
         parameters: {
             query?: {
-                /** @description Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. */
+                /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
                 /**
                  * @description Count elements per page
@@ -5555,7 +5555,7 @@ export interface operations {
     listDocuments: {
         parameters: {
             query?: {
-                /** @description Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. */
+                /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
                 /** @description MongoDB filter query, all documents by default */
                 filter?: string;
@@ -5741,7 +5741,7 @@ export interface operations {
     find: {
         parameters: {
             query?: {
-                /** @description Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. */
+                /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
                 /**
                  * @description Count elements per page
@@ -5861,7 +5861,7 @@ export interface operations {
     countDocuments: {
         parameters: {
             query?: {
-                /** @description Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. */
+                /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
                 /** @description Filter Query like on the list of documents, by default all documents are counted */
                 filter?: string;
@@ -5916,7 +5916,7 @@ export interface operations {
     countDocumentsByBody: {
         parameters: {
             query?: {
-                /** @description Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. */
+                /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
                 /**
                  * @description true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
@@ -5978,7 +5978,7 @@ export interface operations {
     searchDocuments: {
         parameters: {
             query?: {
-                /** @description Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. */
+                /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
                 /**
                  * @description Count elements per page
@@ -6100,7 +6100,7 @@ export interface operations {
     exportDocuments: {
         parameters: {
             query?: {
-                /** @description Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. */
+                /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
                 /** @description ndjson (one JSON document per line), json (one array) or csv */
                 format?: string;
@@ -6180,7 +6180,7 @@ export interface operations {
     exportDocumentsByBody: {
         parameters: {
             query?: {
-                /** @description Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. */
+                /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
                 /** @description ndjson (one JSON document per line), json (one array) or csv */
                 format?: string;
@@ -6523,7 +6523,7 @@ export interface operations {
     getDocument: {
         parameters: {
             query?: {
-                /** @description Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. */
+                /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
                 /** @description relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types). */
                 extendedJson?: "relaxed" | "canonical" | "plain";

@@ -8,7 +8,7 @@ import type { DeclaredCollection, MongocampCollectionDefinition } from './declar
 import { collectionOf } from './names'
 
 /**
- * What clients may not write (2.4.0): the fields of behaviours (timestamps, owner, version, deleted mark) and the `protectedFields` of a
+ * What clients may not write (2.3.0): the fields of behaviours (timestamps, owner, version, deleted mark) and the `protectedFields` of a
  * declaration. The guard runs first (stage `guard`), so before-hooks and Nitro hooks of the application can still set protected fields;
  * writes with the driver (`useMongocampCore()`, scripts) are not checked at all.
  *

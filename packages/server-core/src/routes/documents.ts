@@ -473,7 +473,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     return deleted(user, collection, { wasAcknowledged: result.acknowledged, deletedCount: result.count }, old, instead !== undefined)
   })
 
-  // 2.4.0: a soft-deleted document back (collections declared with softDelete)
+  // 2.3.0: a soft-deleted document back (collections declared with softDelete)
   app.post(`${base}/:documentId/restore`, async (event) => {
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'write')
@@ -493,7 +493,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     return jsonResponse(response)
   })
 
-  // 2.4.0: what the clients need to know of a declared collection (the typed composable sends versions and leaves out system fields)
+  // 2.3.0: what the clients need to know of a declared collection (the typed composable sends versions and leaves out system fields)
   app.get('/mongodb/collections/:collectionName/declaration', async (event) => {
     const collection = collectionParam(event)
     await auth.requireCollection(event.req, collection, 'read')
@@ -517,7 +517,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     return pageResponse(page)
   }
 
-  // 2.4.0: the audit records of a document, newest first; for the users who can read the document (administrators also of deleted ones)
+  // 2.3.0: the audit records of a document, newest first; for the users who can read the document (administrators also of deleted ones)
   app.get(`${base}/:documentId/history`, async (event) => {
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'read')
@@ -532,7 +532,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     return auditPage(params, { collection: declared.definition.name, database: declared.databaseName, documentId })
   })
 
-  // 2.4.0: the audit records of a collection, newest first (administrators of the collection); `since` an ISO time, `operation` one kind
+  // 2.3.0: the audit records of a collection, newest first (administrators of the collection); `since` an ISO time, `operation` one kind
   app.get('/mongodb/collections/:collectionName/history', async (event) => {
     const collection = collectionParam(event)
     await auth.requireCollection(event.req, collection, 'administrate')

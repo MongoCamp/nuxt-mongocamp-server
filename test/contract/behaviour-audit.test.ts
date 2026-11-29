@@ -8,7 +8,7 @@ import { adminCredentials } from './setup/seed'
 import type { ExtraServer } from './setup/target'
 import { bearer, isInProcess, loginToken, startExtraServer, withDatabase } from './setup/target'
 
-// 2.4.0 (plan 04 phases 9 and 10): every write to an audited collection leaves a record with before and after values, user and time;
+// 2.3.0 (plan 04 phases 9 and 10): every write to an audited collection leaves a record with before and after values, user and time;
 // the history routes answer them
 
 describe.runIf(isInProcess())('behaviour audit', () => {

@@ -7,7 +7,7 @@ import type { MongocampContext } from '../src/context'
 import type { ReadOperation } from '../src/events/interceptors'
 import { WriteInterceptors } from '../src/events/interceptors'
 
-// 2.4.0 (plan 04 phase 6): soft delete — the update of a delete, the scopes of reads, the restore update
+// 2.3.0 (plan 04 phase 6): soft delete — the update of a delete, the scopes of reads, the restore update
 
 const now = new Date('2026-03-03T00:00:00Z')
 const user = { userId: 'dora', password: '', apiKey: null, roles: [] }

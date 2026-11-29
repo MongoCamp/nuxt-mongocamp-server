@@ -5,7 +5,7 @@ import { resolveBehaviours } from '../src/collections/behaviours'
 import { defineMongocampCollection } from '../src/collections/declarations'
 import { EventBus } from '../src/events/bus'
 
-// 2.4.0 (plan 04 phase 9): audit records, and event listeners for some collections only
+// 2.3.0 (plan 04 phase 9): audit records, and event listeners for some collections only
 
 const at = new Date('2026-05-05T00:00:00Z')
 const declared = {

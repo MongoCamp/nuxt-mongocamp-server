@@ -7,7 +7,7 @@ import { adminCredentials } from './setup/seed'
 import type { ExtraServer } from './setup/target'
 import { bearer, isInProcess, loginToken, startExtraServer, withDatabase } from './setup/target'
 
-// 2.4.0 (plan 04 phase 8): versioned writes — a change based on an outdated version answers 409 with the stored document
+// 2.3.0 (plan 04 phase 8): versioned writes — a change based on an outdated version answers 409 with the stored document
 
 describe.runIf(isInProcess())('behaviour versioned', () => {
   const suffix = randomBytes(3).toString('hex')

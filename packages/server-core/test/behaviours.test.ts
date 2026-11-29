@@ -6,7 +6,7 @@ import { resolveBehaviours, systemFields } from '../src/collections/behaviours'
 import type { InferDocument, InferDocumentInput } from '../src/collections/declarations'
 import { defineMongocampCollection } from '../src/collections/declarations'
 
-// 2.4.0 (plan 04 phase 1): the behaviour flags of a declaration, their defaults and the fields they add to the document types
+// 2.3.0 (plan 04 phase 1): the behaviour flags of a declaration, their defaults and the fields they add to the document types
 
 const order = z.object({ _id: z.instanceof(ObjectId).optional(), customer: z.string(), qty: z.int() })
 

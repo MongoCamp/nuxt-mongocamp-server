@@ -105,7 +105,7 @@ The document routes never answer the `password` field of the server's users coll
 
 ## Live updates
 
-Since 2.4 `GET /mongodb/collections/{name}/documents/watch` streams the changes of a collection as Server-Sent Events (read grant, optional Lucene `filter`):
+Since 2.3 `GET /mongodb/collections/{name}/documents/watch` streams the changes of a collection as Server-Sent Events (read grant, optional Lucene `filter`):
 
 | Event | Data | When |
 | --- | --- | --- |

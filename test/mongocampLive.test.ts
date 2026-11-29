@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'v
 import type { Ref } from 'vue'
 import { createSseParser } from '../src/runtime/utils/sse'
 
-// 2.4.0 (plan 04 phase 12): the live list, Server-Sent Events read with fetch, polling without a replica set
+// 2.3.0 (plan 04 phase 12): the live list, Server-Sent Events read with fetch, polling without a replica set
 
 interface LiveOrder { _id?: ObjectId, customer: string, qty: number }
 declare global {

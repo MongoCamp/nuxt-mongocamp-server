@@ -7,7 +7,7 @@ import type { MongocampContext } from '../src/context'
 import type { ReadOperation } from '../src/events/interceptors'
 import { WriteInterceptors } from '../src/events/interceptors'
 
-// 2.4.0 (plan 04 phase 7): owner access — the owner is written on insert, reads and writes are scoped to it
+// 2.3.0 (plan 04 phase 7): owner access — the owner is written on insert, reads and writes are scoped to it
 
 const user = { userId: 'ann', password: '', apiKey: null, roles: [] }
 

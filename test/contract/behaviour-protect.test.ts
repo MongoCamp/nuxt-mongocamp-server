@@ -7,7 +7,7 @@ import { adminCredentials } from './setup/seed'
 import type { ExtraServer } from './setup/target'
 import { bearer, isInProcess, loginToken, startExtraServer, withDatabase } from './setup/target'
 
-// 2.4.0 (plan 04 phase 2): clients cannot write the fields of behaviours or protected fields; server code (before-hooks) can, a replace
+// 2.3.0 (plan 04 phase 2): clients cannot write the fields of behaviours or protected fields; server code (before-hooks) can, a replace
 // keeps the stored values, and the validator of MongoDB types the fields of behaviours
 
 describe.runIf(isInProcess())('protected fields and fields of behaviours', () => {
@@ -91,7 +91,7 @@ describe.runIf(isInProcess())('protected fields and fields of behaviours', () =>
     await withDatabase(db => db.collection(collection).insertOne({ text: 'y', metaData: { created: new Date(), createdBy: 'script', tags: [] } }))
   })
 
-  // 2.4.0 (plan 04 phase 13): what the clients need to know of the collection
+  // 2.3.0 (plan 04 phase 13): what the clients need to know of the collection
   it('describes the declaration for the clients, 404 for a collection that is not declared', async () => {
     const response = await call('GET', `/mongodb/collections/${collection}/declaration`)
     expect(response.status).toBe(200)

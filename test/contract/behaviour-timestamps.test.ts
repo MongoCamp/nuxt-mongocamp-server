@@ -7,7 +7,7 @@ import { adminCredentials } from './setup/seed'
 import type { ExtraServer } from './setup/target'
 import { bearer, isInProcess, loginToken, startExtraServer, withDatabase } from './setup/target'
 
-// 2.4.0 (plan 04 phase 3): timestamps and who-fields on every write path, under a nested object, through the API
+// 2.3.0 (plan 04 phase 3): timestamps and who-fields on every write path, under a nested object, through the API
 
 describe.runIf(isInProcess())('behaviour timestamps', () => {
   const suffix = randomBytes(3).toString('hex')

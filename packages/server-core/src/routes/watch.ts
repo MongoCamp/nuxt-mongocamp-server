@@ -15,7 +15,7 @@ import { filterParameter } from '../lucene'
 import { filterOptions, pathParam, queryParams } from './params'
 
 /**
- * Live updates (2.4.0): `GET …/documents/watch` streams the changes of a collection as Server-Sent Events, scoped like every read
+ * Live updates (2.3.0): `GET …/documents/watch` streams the changes of a collection as Server-Sent Events, scoped like every read
  * (`document:beforeRead`: owner, soft delete, apps) and by an optional Lucene `filter`:
  *
  * - `upsert` `{ id, document }`: a document that is (now) in the scope, inserted or changed;

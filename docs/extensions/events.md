@@ -95,7 +95,7 @@ export default definePlugin((nitroApp) => {
 
 Without Nitro: `server.interceptors.on('document:beforeInsert', payload => ...)` or the server option `intercept`. A hook that is never registered costs nothing.
 
-Since 2.4:
+Since 2.3:
 
 | | |
 | --- | --- |
@@ -139,7 +139,7 @@ Every event has `id`, `eventDate` and `name`. Events caused by a user carry `use
 | `job:create` | `jobConfig` |
 | `job:update` | `jobName`, `jobGroup`, `jobConfig` |
 | `job:delete` | `jobName`, `jobGroup` |
-| `document:restore` | `collectionName`, `updateResponse`, `oldValues` (2.4) |
+| `document:restore` | `collectionName`, `updateResponse`, `oldValues` (2.3) |
 | `job:executed` | `jobName`, `jobGroup`, `className`, `durationMillis`, `error?` (no `user`) |
 
 A listener can be limited to collections: `server.events.on('document:update', listener, { collections: name => name === 'orders' })` — then old values are read for these collections only.

@@ -76,7 +76,7 @@ interface JsonSchemaExport {
 
 /**
  * The `$jsonSchema` of a declaration: its `validator`, else converted from the JSON Schema of its schema; with the fields of its behaviours
- * added (2.4.0, see `withSystemFields`) unless `systemFields: false`.
+ * added (2.3.0, see `withSystemFields`) unless `systemFields: false`.
  */
 export function validatorOf(definition: MongocampCollectionDefinition, options: { systemFields?: boolean } = {}): ConversionResult {
   const result = schemaValidatorOf(definition)

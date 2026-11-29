@@ -4,7 +4,7 @@ import type { DeclaredCollection, MongocampCollectionDefinition } from './declar
 import { collectionOf } from './names'
 
 /**
- * The behaviour `audit` (2.4.0): every write to the collection leaves a record with the operation, the user, the time and the document
+ * The behaviour `audit` (2.3.0): every write to the collection leaves a record with the operation, the user, the time and the document
  * before and after, in `<AUTH_PREFIX>audit` of the default database, kept for `retentionDays` (a TTL index on `expiresAt`).
  *
  * Built on the events, so it is best effort like them: written after the request is answered, a failure is logged and does not fail the

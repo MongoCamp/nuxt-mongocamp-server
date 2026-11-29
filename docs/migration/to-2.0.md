@@ -212,7 +212,7 @@ stored. The rollback deletes documents; it is not a transaction, so readers can 
 
 ## Changes in 2.3
 
-2.3 adds declared collections and before-hooks. Nothing changes for an application that uses neither.
+2.3 adds declared collections with behaviours, before-hooks and live updates. Nothing changes for an application that uses none of them.
 
 | Change | Action |
 | --- | --- |
@@ -224,13 +224,6 @@ stored. The rollback deletes documents; it is not a transaction, so readers can 
 | A change of `_id` on replace answers `400` (code `66`) instead of `500` | none |
 | `useMongocampApiCollection` accepts `Record<string, unknown>` documents instead of string maps | none (wider type) |
 | Documents of declared collections are stored as the schema returns them: defaults applied, fields outside a `z.object` dropped, whole numbers as `int` | use `z.looseObject` to keep other fields |
-
-## Changes in 2.4
-
-2.4 adds behaviours of declared collections and live updates. Nothing changes for an application that uses neither.
-
-| Change | Action |
-| --- | --- |
 | New: [behaviours](/server/declared-collections#behaviours) `timestamps`, `owner`, `softDelete`, `versioned`, `audit`, `protectedFields` | none; opt-in per collection. With `owner` on a collection with data: documents without owner can only be changed by administrators until the field is set |
 | New: [live updates](/server/documents#live-updates) (`…/documents/watch`, `useMongocampLive`) | a replica set for streaming; without one the client polls |
 | New: `withDeleted`, `…/restore`, `…/history`, `/mongodb/collections/{name}/history`, `…/declaration` | none |

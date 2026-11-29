@@ -3050,7 +3050,7 @@ paths:
       parameters:
       - name: withDeleted
         in: query
-        description: 'Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.'
+        description: 'Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.'
         required: false
         schema:
           default: false
@@ -3210,7 +3210,7 @@ paths:
       parameters:
       - name: withDeleted
         in: query
-        description: 'Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.'
+        description: 'Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.'
         required: false
         schema:
           default: false
@@ -3859,7 +3859,7 @@ paths:
       parameters:
       - name: withDeleted
         in: query
-        description: 'Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.'
+        description: 'Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.'
         required: false
         schema:
           default: false
@@ -4112,7 +4112,7 @@ paths:
       parameters:
       - name: withDeleted
         in: query
-        description: 'Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.'
+        description: 'Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.'
         required: false
         schema:
           default: false
@@ -4278,7 +4278,7 @@ paths:
       parameters:
       - name: withDeleted
         in: query
-        description: 'Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.'
+        description: 'Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.'
         required: false
         schema:
           default: false
@@ -4352,7 +4352,7 @@ paths:
       parameters:
       - name: withDeleted
         in: query
-        description: 'Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.'
+        description: 'Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.'
         required: false
         schema:
           default: false
@@ -4431,7 +4431,7 @@ paths:
       parameters:
       - name: withDeleted
         in: query
-        description: 'Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.'
+        description: 'Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.'
         required: false
         schema:
           default: false
@@ -4611,7 +4611,7 @@ paths:
       parameters:
       - name: withDeleted
         in: query
-        description: 'Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.'
+        description: 'Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.'
         required: false
         schema:
           default: false
@@ -4759,7 +4759,7 @@ paths:
       parameters:
       - name: withDeleted
         in: query
-        description: 'Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.'
+        description: 'Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.'
         required: false
         schema:
           default: false
@@ -5205,7 +5205,7 @@ paths:
       parameters:
       - name: withDeleted
         in: query
-        description: 'Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.'
+        description: 'Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.'
         required: false
         schema:
           default: false
@@ -5471,7 +5471,7 @@ paths:
       tags:
       - Document
       summary: Restore a soft-deleted Document
-      description: 'Removes the deleted mark of a document of a collection declared with softDelete (2.4.0). 404 for a collection without soft delete and for a document that is missing or not deleted.'
+      description: 'Removes the deleted mark of a document of a collection declared with softDelete (2.3.0). 404 for a collection without soft delete and for a document that is missing or not deleted.'
       operationId: restoreDocument
       parameters:
       - name: collectionName
@@ -5534,7 +5534,7 @@ paths:
       tags:
       - Document
       summary: Live Updates of a Collection
-      description: 'The changes of the documents as Server-Sent Events (2.4.0), scoped like every read and by `filter`. Events: `upsert` (data `{ id, document }`, a document that is in the scope), `remove` (data `{ id }`, deleted or left the scope), `reset` (the client loads again). The `id` of an event is the resume token: send it as `Last-Event-ID` to resume. A comment every 25 seconds. Needs a replica set or a sharded cluster: 501 (code 5011) otherwise; at most `WATCH_MAX_STREAMS` streams per instance (503).'
+      description: 'The changes of the documents as Server-Sent Events (2.3.0), scoped like every read and by `filter`. Events: `upsert` (data `{ id, document }`, a document that is in the scope), `remove` (data `{ id }`, deleted or left the scope), `reset` (the client loads again). The `id` of an event is the resume token: send it as `Last-Event-ID` to resume. A comment every 25 seconds. Needs a replica set or a sharded cluster: 501 (code 5011) otherwise; at most `WATCH_MAX_STREAMS` streams per instance (503).'
       operationId: watchDocuments
       parameters:
       - name: collectionName
@@ -5572,7 +5572,7 @@ paths:
       tags:
       - Document
       summary: History of a Document
-      description: 'The audit records of a document of a collection declared with audit, newest first (2.4.0). For users who can read the document; administrators of the collection also get the history of deleted documents. 404 for a collection without audit.'
+      description: 'The audit records of a document of a collection declared with audit, newest first (2.3.0). For users who can read the document; administrators of the collection also get the history of deleted documents. 404 for a collection without audit.'
       operationId: getDocumentHistory
       parameters:
       - name: collectionName
@@ -5659,7 +5659,7 @@ paths:
       tags:
       - Collection
       summary: History of a Collection
-      description: 'The audit records of a collection declared with audit, newest first (2.4.0); for the administrators of the collection. 404 for a collection without audit.'
+      description: 'The audit records of a collection declared with audit, newest first (2.3.0); for the administrators of the collection. 404 for a collection without audit.'
       operationId: getCollectionHistory
       parameters:
       - name: collectionName
@@ -5759,7 +5759,7 @@ paths:
       tags:
       - Collection
       summary: Declaration of a Collection
-      description: 'What a client needs to know of a declared collection (2.4.0): fields it must not send, version and owner fields, behaviours. 404 for a collection that is not declared.'
+      description: 'What a client needs to know of a declared collection (2.3.0): fields it must not send, version and owner fields, behaviours. 404 for a collection that is not declared.'
       operationId: getCollectionDeclaration
       parameters:
       - name: collectionName
@@ -7366,7 +7366,7 @@ components:
           items:
             $ref: '#/components/schemas/ValidationIssue'
         current:
-          description: 'The stored document of a version conflict (409, code 4092, 2.4.0), as Extended JSON: show it or merge with it, then send the change again with its version.'
+          description: 'The stored document of a version conflict (409, code 4092, 2.3.0), as Extended JSON: show it or merge with it, then send the change again with its version.'
           type: object
           additionalProperties: true
     ValidationIssue:

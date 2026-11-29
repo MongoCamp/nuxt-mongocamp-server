@@ -6,7 +6,7 @@ import type { MongocampCollectionDefinition } from './declarations'
 import { getPath, setPath } from './protect'
 
 /**
- * The behaviour `owner` (2.4.0): every document belongs to the user who created it. Only the owner changes, replaces, deletes and restores
+ * The behaviour `owner` (2.3.0): every document belongs to the user who created it. Only the owner changes, replaces, deletes and restores
  * it; reads follow `read` — `own` (default) the owner only, `all` everybody with the read grant, or a function of the application.
  * A document of someone else is answered like a missing one (404), so nobody learns which ids exist. Administrators read and write every
  * document (`adminBypass`, default true). The collection grants still apply first: owner rules narrow them, never widen them.

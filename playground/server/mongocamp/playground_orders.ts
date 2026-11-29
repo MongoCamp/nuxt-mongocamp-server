@@ -13,7 +13,7 @@ export default defineMongocampCollection({
     status: z.enum(['open', 'done']).default('open'),
   }),
   validation: 'error',
-  // 2.4: behaviours, one flag each; createdBy is the owner, the version goes with every edit of the typed composable
+  // 2.3: behaviours, one flag each; createdBy is the owner, the version goes with every edit of the typed composable
   timestamps: { createdBy: true, updatedBy: true },
   owner: { read: 'all' },
   softDelete: true,

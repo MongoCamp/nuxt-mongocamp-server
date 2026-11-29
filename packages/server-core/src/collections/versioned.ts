@@ -12,7 +12,7 @@ import { collectionOf } from './names'
 import { getPath, setPath } from './protect'
 
 /**
- * The behaviour `versioned` (2.4.0): a replace or partial update that sends the version of the document it is based on only succeeds when
+ * The behaviour `versioned` (2.3.0): a replace or partial update that sends the version of the document it is based on only succeeds when
  * the document still has that version; otherwise it answers 409 with the stored document (`current`) instead of overwriting the change of
  * someone else. In the same write, no read-then-write race.
  *

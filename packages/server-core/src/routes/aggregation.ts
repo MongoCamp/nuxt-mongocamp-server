@@ -68,7 +68,7 @@ export function registerAggregationRoutes(app: H3, context: MongocampContext): v
       // the users collection: no stage can read the password hash
       prefix.unshift({ $unset: [...secrets] })
     }
-    // the documents the request may read (2.4.0, `document:beforeRead`): first, before every stage of the client
+    // the documents the request may read (2.3.0, `document:beforeRead`): first, before every stage of the client
     const scoped = await readScope(context, user, collection, {}, 'aggregate', withDeletedOf(params, user, collection))
     if (Object.keys(scoped).length > 0) {
       prefix.unshift({ $match: scoped })

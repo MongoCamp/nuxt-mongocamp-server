@@ -59,14 +59,14 @@ export interface MongocampEvents {
   'collection:rename': ByUser<{ collectionName: string, newCollectionName: string }>
   'collection:copy': ByUser<{ collectionName: string, newCollectionName: string }>
 
-  /** `documents` (2.4.0): the inserted documents of an insert or insertMany (not of an import), read only by listeners that need them. */
+  /** `documents` (2.3.0): the inserted documents of an insert or insertMany (not of an import), read only by listeners that need them. */
   'document:create': ByUser<{ collectionName: string, insertResponse: Schemas['InsertResponse'], documents?: Document[] }>
   /** `oldValues` are read only when a listener is registered for the hook. */
-  /** `source` (2.4.0): a replace, a partial update or an update of many documents. */
+  /** `source` (2.3.0): a replace, a partial update or an update of many documents. */
   'document:update': ByUser<{ collectionName: string, updateResponse: Schemas['UpdateResponse'], oldValues: Document[], source?: 'replace' | 'update' | 'updateMany' }>
-  /** `softDeleted` (2.4.0): a before-hook turned the delete into an update (`instead`), the documents are still stored. */
+  /** `softDeleted` (2.3.0): a before-hook turned the delete into an update (`instead`), the documents are still stored. */
   'document:delete': ByUser<{ collectionName: string, deleteResponse: Schemas['DeleteResponse'], oldValues: Document[], softDeleted?: boolean }>
-  /** A soft-deleted document was restored (2.4.0); `oldValues` as for updates. */
+  /** A soft-deleted document was restored (2.3.0); `oldValues` as for updates. */
   'document:restore': ByUser<{ collectionName: string, updateResponse: Schemas['UpdateResponse'], oldValues: Document[] }>
 
   'bucket:drop': ByUser<{ bucketName: string }>
@@ -103,7 +103,7 @@ export interface EventTarget {
 export class EventBus {
   readonly hooks = createHooks<HookMap>()
   private readonly listeners = new Map<EventName, number>()
-  /** Listeners for some collections only (2.4.0): they make expensive payloads be read for these collections only. */
+  /** Listeners for some collections only (2.3.0): they make expensive payloads be read for these collections only. */
   private readonly scoped = new Map<EventName, Set<(collectionName: string) => boolean>>()
   private readonly observers = new Set<EventObserver>()
   private readonly targets = new Set<EventTarget>()
@@ -111,7 +111,7 @@ export class EventBus {
   constructor(private readonly log: (message: string, error: unknown) => void = (message, error) => console.error(message, error)) {}
 
   /**
-   * Registers a listener; the returned function removes it. With `collections` (2.4.0) it only gets the events of the collections the
+   * Registers a listener; the returned function removes it. With `collections` (2.3.0) it only gets the events of the collections the
    * function accepts, and the expensive parts of an event (old values) are only read for them.
    */
   on<N extends EventName>(name: N, listener: EventListener<N>, options: { collections?: (collectionName: string) => boolean } = {}): () => void {

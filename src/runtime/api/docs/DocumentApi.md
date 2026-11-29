@@ -139,7 +139,7 @@ async function example() {
   const body = {
     // string | The name of your MongoDb Collection
     collectionName: collectionName_example,
-    // boolean | Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. (optional)
+    // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
     // string | Filter Query like on the list of documents, by default all documents are counted (optional)
     filter: filter_example,
@@ -165,7 +165,7 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
-| **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
+| **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **filter** | `string` | Filter Query like on the list of documents, by default all documents are counted | [Optional] [Defaults to `undefined`] |
 | **filterCaseInsensitive** | `boolean` | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* | [Optional] [Defaults to `false`] |
 
@@ -227,7 +227,7 @@ async function example() {
     collectionName: collectionName_example,
     // CountRequest
     countRequest: {"filter":"country:DE"},
-    // boolean | Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. (optional)
+    // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
     // boolean | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* (optional)
     filterCaseInsensitive: false,
@@ -252,7 +252,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **countRequest** | [CountRequest](CountRequest.md) |  | |
-| **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
+| **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **filterCaseInsensitive** | `boolean` | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* | [Optional] [Defaults to `false`] |
 
 ### Return type
@@ -401,7 +401,7 @@ async function example() {
   const body = {
     // string | The name of your MongoDb Collection
     collectionName: collectionName_example,
-    // boolean | Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. (optional)
+    // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
     // string | ndjson (one JSON document per line), json (one array) or csv (optional)
     format: format_example,
@@ -439,7 +439,7 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
-| **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
+| **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **format** | `string` | ndjson (one JSON document per line), json (one array) or csv | [Optional] [Defaults to `&#39;ndjson&#39;`] |
 | **filter** | `string` | Filter Query like on the list of documents, by default all documents are exported | [Optional] [Defaults to `undefined`] |
 | **sort** | `Array<string>` | Sorting like on the list of documents, a leading - sorts descending | [Optional] |
@@ -508,7 +508,7 @@ async function example() {
     collectionName: collectionName_example,
     // ExportRequest
     exportRequest: {"filter":"country:DE AND age:[18 TO 65]","sort":["-age"],"projection":["name","age"]},
-    // boolean | Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. (optional)
+    // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
     // string | ndjson (one JSON document per line), json (one array) or csv (optional)
     format: format_example,
@@ -539,7 +539,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **exportRequest** | [ExportRequest](ExportRequest.md) |  | |
-| **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
+| **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **format** | `string` | ndjson (one JSON document per line), json (one array) or csv | [Optional] [Defaults to `&#39;ndjson&#39;`] |
 | **extendedJson** | `relaxed`, `canonical`, `plain` | relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({\&quot;$oid\&quot;: ...}, {\&quot;$date\&quot;: ...}, {\&quot;$numberDecimal\&quot;: ...}; canonical also {\&quot;$numberInt\&quot;: ...}, {\&quot;$numberLong\&quot;: ...} and {\&quot;$numberDouble\&quot;: ...}); a text that looks like a date is {\&quot;$string\&quot;: ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types). The default of a csv export is plain. | [Optional] [Defaults to `&#39;relaxed&#39;`] [Enum: relaxed, canonical, plain] |
 | **filterCaseInsensitive** | `boolean` | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* | [Optional] [Defaults to `false`] |
@@ -604,7 +604,7 @@ async function example() {
     collectionName: collectionName_example,
     // MongoFindRequest
     mongoFindRequest: {"filter":{"additionalProp1":"string","additionalProp2":123},"sort":{"additionalProp2":-1},"projection":{"additionalProp1":1,"additionalProp2":1}},
-    // boolean | Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. (optional)
+    // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
     // number | Count elements per page (optional)
     rowsPerPage: 100,
@@ -637,7 +637,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **mongoFindRequest** | [MongoFindRequest](MongoFindRequest.md) |  | |
-| **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
+| **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
 | **page** | `number` | Requested page of the ResultSets | [Optional] [Defaults to `undefined`] |
 | **count** | `exact`, `none` | How the result is counted: exact (default) or none (no count headers, no count query) | [Optional] [Defaults to `&#39;exact&#39;`] [Enum: exact, none] |
@@ -703,7 +703,7 @@ async function example() {
     collectionName: collectionName_example,
     // string | DocumentId to read
     documentId: documentId_example,
-    // boolean | Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. (optional)
+    // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
     // 'relaxed' | 'canonical' | 'plain' | relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({\"$oid\": ...}, {\"$date\": ...}, {\"$numberDecimal\": ...}; canonical also {\"$numberInt\": ...}, {\"$numberLong\": ...} and {\"$numberDouble\": ...}); a text that looks like a date is {\"$string\": ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types). (optional)
     extendedJson: extendedJson_example,
@@ -728,7 +728,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **documentId** | `string` | DocumentId to read | [Defaults to `undefined`] |
-| **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
+| **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **extendedJson** | `relaxed`, `canonical`, `plain` | relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({\&quot;$oid\&quot;: ...}, {\&quot;$date\&quot;: ...}, {\&quot;$numberDecimal\&quot;: ...}; canonical also {\&quot;$numberInt\&quot;: ...}, {\&quot;$numberLong\&quot;: ...} and {\&quot;$numberDouble\&quot;: ...}); a text that looks like a date is {\&quot;$string\&quot;: ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types). | [Optional] [Defaults to `&#39;relaxed&#39;`] [Enum: relaxed, canonical, plain] |
 
 ### Return type
@@ -760,7 +760,7 @@ example().catch(console.error);
 
 History of a Document
 
-The audit records of a document of a collection declared with audit, newest first (2.4.0). For users who can read the document; administrators of the collection also get the history of deleted documents. 404 for a collection without audit.
+The audit records of a document of a collection declared with audit, newest first (2.3.0). For users who can read the document; administrators of the collection also get the history of deleted documents. 404 for a collection without audit.
 
 ### Example
 
@@ -1123,7 +1123,7 @@ async function example() {
   const body = {
     // string | The name of your MongoDb Collection
     collectionName: collectionName_example,
-    // boolean | Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. (optional)
+    // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
     // string | MongoDB filter query, all documents by default (optional)
     filter: filter_example,
@@ -1163,7 +1163,7 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
-| **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
+| **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **filter** | `string` | MongoDB filter query, all documents by default | [Optional] [Defaults to `undefined`] |
 | **sort** | `Array<string>` | MongoDB sorting | [Optional] |
 | **projection** | `Array<string>` | MongoDB projection | [Optional] |
@@ -1204,7 +1204,7 @@ example().catch(console.error);
 
 Restore a soft-deleted Document
 
-Removes the deleted mark of a document of a collection declared with softDelete (2.4.0). 404 for a collection without soft delete and for a document that is missing or not deleted.
+Removes the deleted mark of a document of a collection declared with softDelete (2.3.0). 404 for a collection without soft delete and for a document that is missing or not deleted.
 
 ### Example
 
@@ -1314,7 +1314,7 @@ async function example() {
     collectionName: collectionName_example,
     // SearchRequest
     searchRequest: {"filter":"name:John AND age:[18 TO 65]","sort":["-age"],"projection":["name","age"]},
-    // boolean | Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. (optional)
+    // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
     // number | Count elements per page (optional)
     rowsPerPage: 100,
@@ -1349,7 +1349,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **searchRequest** | [SearchRequest](SearchRequest.md) |  | |
-| **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
+| **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
 | **page** | `number` | Requested page of the ResultSets | [Optional] [Defaults to `undefined`] |
 | **count** | `exact`, `none` | How the result is counted: exact (default) or none (no count headers, no count query) | [Optional] [Defaults to `&#39;exact&#39;`] [Enum: exact, none] |
@@ -1645,7 +1645,7 @@ example().catch(console.error);
 
 Live Updates of a Collection
 
-The changes of the documents as Server-Sent Events (2.4.0), scoped like every read and by &#x60;filter&#x60;. Events: &#x60;upsert&#x60; (data &#x60;{ id, document }&#x60;, a document that is in the scope), &#x60;remove&#x60; (data &#x60;{ id }&#x60;, deleted or left the scope), &#x60;reset&#x60; (the client loads again). The &#x60;id&#x60; of an event is the resume token: send it as &#x60;Last-Event-ID&#x60; to resume. A comment every 25 seconds. Needs a replica set or a sharded cluster: 501 (code 5011) otherwise; at most &#x60;WATCH_MAX_STREAMS&#x60; streams per instance (503).
+The changes of the documents as Server-Sent Events (2.3.0), scoped like every read and by &#x60;filter&#x60;. Events: &#x60;upsert&#x60; (data &#x60;{ id, document }&#x60;, a document that is in the scope), &#x60;remove&#x60; (data &#x60;{ id }&#x60;, deleted or left the scope), &#x60;reset&#x60; (the client loads again). The &#x60;id&#x60; of an event is the resume token: send it as &#x60;Last-Event-ID&#x60; to resume. A comment every 25 seconds. Needs a replica set or a sharded cluster: 501 (code 5011) otherwise; at most &#x60;WATCH_MAX_STREAMS&#x60; streams per instance (503).
 
 ### Example
 

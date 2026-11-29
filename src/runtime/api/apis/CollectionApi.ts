@@ -109,7 +109,7 @@ export interface AggregateRequest {
      */
     mongoAggregateRequest: MongoAggregateRequest;
     /**
-     * Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.
+     * Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.
      */
     withDeleted?: boolean;
     /**
@@ -188,7 +188,7 @@ export interface DistinctRequest {
      */
     field: string;
     /**
-     * Soft-deleted documents too (collections declared with softDelete, 2.4.0); needs the administrate grant of the collection, 403 otherwise.
+     * Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.
      */
     withDeleted?: boolean;
     /**
@@ -879,7 +879,7 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
     /**
-     * What a client needs to know of a declared collection (2.4.0): fields it must not send, version and owner fields, behaviours. 404 for a collection that is not declared.
+     * What a client needs to know of a declared collection (2.3.0): fields it must not send, version and owner fields, behaviours. 404 for a collection that is not declared.
      * Declaration of a Collection
      */
     async getCollectionDeclarationRaw(requestParameters: GetCollectionDeclarationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<CollectionDeclaration>> {
@@ -890,7 +890,7 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
     /**
-     * What a client needs to know of a declared collection (2.4.0): fields it must not send, version and owner fields, behaviours. 404 for a collection that is not declared.
+     * What a client needs to know of a declared collection (2.3.0): fields it must not send, version and owner fields, behaviours. 404 for a collection that is not declared.
      * Declaration of a Collection
      */
     async getCollectionDeclaration(requestParameters: GetCollectionDeclarationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<CollectionDeclaration> {
@@ -1027,7 +1027,7 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
     /**
-     * The audit records of a collection declared with audit, newest first (2.4.0); for the administrators of the collection. 404 for a collection without audit.
+     * The audit records of a collection declared with audit, newest first (2.3.0); for the administrators of the collection. 404 for a collection without audit.
      * History of a Collection
      */
     async getCollectionHistoryRaw(requestParameters: GetCollectionHistoryRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<AuditEntry>>> {
@@ -1038,7 +1038,7 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
     /**
-     * The audit records of a collection declared with audit, newest first (2.4.0); for the administrators of the collection. 404 for a collection without audit.
+     * The audit records of a collection declared with audit, newest first (2.3.0); for the administrators of the collection. 404 for a collection without audit.
      * History of a Collection
      */
     async getCollectionHistory(requestParameters: GetCollectionHistoryRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<AuditEntry>> {

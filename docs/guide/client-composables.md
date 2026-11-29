@@ -142,7 +142,7 @@ orders.isMine(order) // owner: for edit buttons (reactive)
 
 ### `useMongocampLive(name, options)`
 
-A live list in one line (2.4):
+A live list in one line (2.3):
 
 ```ts
 const { documents, status, error, stop, reload } = useMongocampLive('orders', { filter: 'status:open' })

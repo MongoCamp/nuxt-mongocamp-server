@@ -6,7 +6,7 @@ import { stampInsert, stampReplace, stampUpdate, registerTimestamps } from '../s
 import type { MongocampContext } from '../src/context'
 import { WriteInterceptors } from '../src/events/interceptors'
 
-// 2.4.0 (plan 04 phase 3): the server writes creation and change time (and who) on every write path
+// 2.3.0 (plan 04 phase 3): the server writes creation and change time (and who) on every write path
 
 const flat = resolveBehaviours({ timestamps: true }).timestamps!
 const nested = resolveBehaviours({ timestamps: { createdAt: 'metaData.created', updatedAt: 'metaData.updated', createdBy: 'metaData.createdBy', updatedBy: 'metaData.updatedBy' } }).timestamps!

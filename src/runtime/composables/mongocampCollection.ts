@@ -20,7 +20,7 @@ import { useRuntimeConfig } from '#app'
 
 /**
  * An error of a request: an `Error` with the status and the fields of the error response (`issues` for documents that are not valid).
- * `isConflict` (2.4.0): a change based on an outdated version; `current` is the stored document then (decoded), to show or merge.
+ * `isConflict` (2.3.0): a change based on an outdated version; `current` is the stored document then (decoded), to show or merge.
  */
 export type MongocampRequestError = Error & Omit<MongocampError, 'current'> & { isConflict: boolean, current?: Record<string, unknown> }
 
@@ -53,7 +53,7 @@ export interface CollectionPage<T> {
   countPages?: number
 }
 
-/** One change of a document from the audit records (collections declared with `audit`, 2.4.0); before and after decoded and typed. */
+/** One change of a document from the audit records (collections declared with `audit`, 2.3.0); before and after decoded and typed. */
 export interface AuditEntry<T> {
   operation: 'insert' | 'replace' | 'update' | 'delete' | 'softDelete' | 'restore'
   user: string

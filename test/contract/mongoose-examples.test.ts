@@ -8,7 +8,7 @@ import { adminCredentials } from './setup/seed'
 import type { ExtraServer } from './setup/target'
 import { bearer, isInProcess, loginToken, startExtraServer, withDatabase } from './setup/target'
 
-// 2.4.0 (plan 04 phase 14): the declaration of docs/guide/coming-from-mongoose.md, as it is there, and what the page promises of it.
+// 2.3.0 (plan 04 phase 14): the declaration of docs/guide/coming-from-mongoose.md, as it is there, and what the page promises of it.
 // Keep both in sync: a change of the page's example belongs here too.
 
 const orders = (name: string) => defineMongocampCollection({

@@ -8,7 +8,7 @@ import { adminCredentials } from './setup/seed'
 import type { ExtraServer } from './setup/target'
 import { bearer, isInProcess, loginToken, startExtraServer, withDatabase } from './setup/target'
 
-// 2.4.0 (plan 04 phase 4): `document:beforeRead` scopes every read of documents and the target of every write; a hook hides the
+// 2.3.0 (plan 04 phase 4): `document:beforeRead` scopes every read of documents and the target of every write; a hook hides the
 // documents with `hidden: true`, and no route may show them
 
 /**

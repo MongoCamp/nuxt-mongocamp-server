@@ -131,7 +131,7 @@ export const configDefinitions: ConfigDefinition[] = [
   // 2.1.0: 403 by default, a user who only lacks a grant keeps the session (401 clears it in the clients); 401 stays configurable
   define(K.AuthGrantDeniedStatus, 'Long', 403),
   define(K.ImportMaxBytes, 'Long', 1_073_741_824),
-  // 2.4.0: live updates, change streams open at the same time in one instance (each holds a cursor of the database)
+  // 2.3.0: live updates, change streams open at the same time in one instance (each holds a cursor of the database)
   define(K.WatchMaxStreams, 'Long', 100),
   define(K.FilterTimeZone, 'String', 'UTC'),
   define(K.MigrationDropScalaLeftovers, 'Boolean', false, nonPersistent),

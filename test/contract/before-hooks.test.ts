@@ -8,7 +8,7 @@ import { adminCredentials } from './setup/seed'
 import type { ExtraServer } from './setup/target'
 import { bearer, isInProcess, loginToken, startExtraServer, target, withDatabase } from './setup/target'
 
-// 2.3.0 (plan 03 phases 2 to 4), 2.4.0 (plan 04 phase 5): before-hooks of the document writes, awaited after auth and body decoding, able to change or refuse a write
+// 2.3.0 (plan 03 phases 2 to 4), 2.3.0 (plan 04 phase 5): before-hooks of the document writes, awaited after auth and body decoding, able to change or refuse a write
 
 describe.runIf(isInProcess())('before-hooks of single-document writes', () => {
   const collection = `before_hooks_${randomBytes(3).toString('hex')}`
@@ -270,7 +270,7 @@ describe.runIf(isInProcess())('before-hooks as Nitro hooks', () => {
   })
 })
 
-// 2.4.0 (plan 04 phase 5): a delete hook can turn the delete into an update (`instead`)
+// 2.3.0 (plan 04 phase 5): a delete hook can turn the delete into an update (`instead`)
 describe.runIf(isInProcess())('delete instead', () => {
   const collection = `delete_instead_${randomBytes(3).toString('hex')}`
   const documents = `/mongodb/collections/${collection}/documents`

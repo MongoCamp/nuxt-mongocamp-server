@@ -23,7 +23,7 @@ export interface InterceptorBase {
   collectionName: string
   /** The database of the collection, resolved (the default database when the path names none). */
   databaseName: string
-  /** The user has an administrator role (2.4.0; set by the routes, absent in payloads built elsewhere). */
+  /** The user has an administrator role (2.3.0; set by the routes, absent in payloads built elsewhere). */
   isAdmin?: boolean
 }
 
@@ -36,19 +36,19 @@ export interface WriteInterceptorPayloads {
     lines?: number[]
   }
   /**
-   * A document that replaces the one matched by `filter` (`PATCH …/documents/{id}`). `onNoMatch` (2.4.0): called by the route when the
+   * A document that replaces the one matched by `filter` (`PATCH …/documents/{id}`). `onNoMatch` (2.3.0): called by the route when the
    * write matched nothing, before it answers 404 — a hook that narrowed the filter (e.g. by a version) can explain why by throwing (409).
    */
   'document:beforeReplace': InterceptorBase & { filter: Document, document: Document, onNoMatch?: () => void | Promise<void> }
   /** An operator update (`$set`, ...) for the documents matched by `filter`; `many` for `updateMany`. `onNoMatch` as for a replace (single). */
   'document:beforeUpdate': InterceptorBase & { filter: Document, update: Document, many: boolean, onNoMatch?: () => void | Promise<void> }
   /**
-   * A delete of the documents matched by `filter`; `many` for `deleteMany`. A hook that sets `instead` (2.4.0) turns the delete into this
+   * A delete of the documents matched by `filter`; `many` for `deleteMany`. A hook that sets `instead` (2.3.0) turns the delete into this
    * update (e.g. a deleted mark); the request is answered as a delete with the number of matched documents.
    */
   'document:beforeDelete': InterceptorBase & { filter: Document, many: boolean, instead?: { update: Document } }
   /**
-   * Every read of documents (2.4.0) and the target of every update, replace and delete: a hook narrows what the request may see by pushing
+   * Every read of documents (2.3.0) and the target of every update, replace and delete: a hook narrows what the request may see by pushing
    * conditions to `scopes` (`event.scopes.push({ tenant: 'a' })`); they are combined with the filter of the client by `$and`, so no client
    * filter widens them. `filter` is the filter of the client (to look at, changing it has no effect). `withDeleted`: an administrator asked
    * for soft-deleted documents too (`withDeleted=true`).

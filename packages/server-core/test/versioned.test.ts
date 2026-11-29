@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { resolveBehaviours } from '../src/collections/behaviours'
 import { versionInDocument, versionInUpdate, withIncrement, withVersion } from '../src/collections/versioned'
 
-// 2.4.0 (plan 04 phase 8): the version of a write, its condition and the increase of the counter
+// 2.3.0 (plan 04 phase 8): the version of a write, its condition and the increase of the counter
 
 const counter = resolveBehaviours({ versioned: true }).versioned!
 const stamp = resolveBehaviours({ timestamps: { updatedAt: 'meta.updated' }, versioned: { mode: 'timestamp' } }).versioned!

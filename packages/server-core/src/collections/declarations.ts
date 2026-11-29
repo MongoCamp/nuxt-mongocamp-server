@@ -42,7 +42,7 @@ export type ValidationMode = 'off' | 'warn' | 'error'
 export const DefaultValidationMode: ValidationMode = 'warn'
 
 /**
- * A declared collection. Behaviours (2.4.0) are flags of the same object: `timestamps`, `owner`, `softDelete`, `versioned`, `audit`,
+ * A declared collection. Behaviours (2.3.0) are flags of the same object: `timestamps`, `owner`, `softDelete`, `versioned`, `audit`,
  * `protectedFields` (see `BehaviourFlags`).
  */
 export interface MongocampCollectionDefinition<S extends StandardSchemaV1 = StandardSchemaV1> extends BehaviourFlags {
@@ -119,7 +119,7 @@ export interface DeclaredCollection {
   definition: MongocampCollectionDefinition
   databaseName: string
   validation: ValidationMode
-  /** The behaviours of the declaration with their defaults (2.4.0). */
+  /** The behaviours of the declaration with their defaults (2.3.0). */
   behaviours: ResolvedBehaviours
   /** What the start did with the validator of MongoDB (`collections()` feature). */
   sync?: ValidatorSyncResult

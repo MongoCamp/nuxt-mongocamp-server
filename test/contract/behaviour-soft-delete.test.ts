@@ -7,7 +7,7 @@ import { adminCredentials } from './setup/seed'
 import type { ExtraServer } from './setup/target'
 import { bearer, isInProcess, loginToken, startExtraServer, target, withDatabase } from './setup/target'
 
-// 2.4.0 (plan 04 phase 6): soft delete — deletes set deletedAt, every read hides deleted documents, administrators see them with
+// 2.3.0 (plan 04 phase 6): soft delete — deletes set deletedAt, every read hides deleted documents, administrators see them with
 // withDeleted, restore brings them back, purgeAfterDays removes them for good
 
 describe.runIf(isInProcess())('behaviour softDelete', () => {

@@ -7,7 +7,7 @@ import { adminCredentials } from './setup/seed'
 import type { ExtraServer } from './setup/target'
 import { bearer, isInProcess, loginToken, startExtraServer, withDatabase } from './setup/target'
 
-// 2.4.0 (plan 04 phase 7): owner access without own routes — only the creator writes, reads follow the rule, foreign documents are 404
+// 2.3.0 (plan 04 phase 7): owner access without own routes — only the creator writes, reads follow the rule, foreign documents are 404
 
 describe.runIf(isInProcess())('behaviour owner', () => {
   const suffix = randomBytes(3).toString('hex')

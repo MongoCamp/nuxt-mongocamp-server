@@ -7,7 +7,7 @@ import type { MongocampCollectionDefinition } from './declarations'
 import { getPath, setPath } from './protect'
 
 /**
- * The behaviour `timestamps` (2.4.0): the server writes the creation and change time and, when configured, the user of the request
+ * The behaviour `timestamps` (2.3.0): the server writes the creation and change time and, when configured, the user of the request
  * (`createdBy`, `updatedBy`) on every write path. Runs in the stage `system`, after the validation, and after the guard put the stored
  * values of a replace back — so the creation values survive every later write. Clients cannot send these fields (guard).
  */

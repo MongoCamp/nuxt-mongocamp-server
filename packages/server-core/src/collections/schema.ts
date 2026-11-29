@@ -201,7 +201,7 @@ const stage11Group: Document = {
 export function schemaPipeline(depth: number, sampleSize?: number, scope: Document = {}): Document[] {
   const stages: Document[] = []
   if (Object.keys(scope).length > 0) {
-    // the documents the request may read (2.4.0, `document:beforeRead`)
+    // the documents the request may read (2.3.0, `document:beforeRead`)
     stages.push({ $match: scope })
   }
   if (sampleSize !== undefined) {

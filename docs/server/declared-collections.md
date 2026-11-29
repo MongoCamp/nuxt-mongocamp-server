@@ -1,6 +1,6 @@
 # Declared Collections
 
-Since 2.3 a collection can be declared with a schema; since 2.4 with [behaviours](#behaviours) too. Any [Standard Schema](https://standardschema.dev) library works: Zod 4, Valibot, ArkType and others. One declaration gives you three things:
+Since 2.3 a collection can be declared with a schema and [behaviours](#behaviours). Any [Standard Schema](https://standardschema.dev) library works: Zod 4, Valibot, ArkType and others. One declaration gives you three things:
 
 - **Types**: `useMongocampCollection('orders')` returns typed, decoded documents on the client ([client composables](/guide/client-composables#typed-collections)).
 - **Validation**: documents written through the API are checked against the schema. Invalid ones get `400` with the fields in [`issues`](/server/errors#invalid-documents).
@@ -78,7 +78,7 @@ Validation runs after every [before-hook](/extensions/events#before-hooks) that 
 
 ## Behaviours
 
-Since 2.4 a declaration switches behaviours on with one flag each, with defaults that need nothing else; an options object renames fields (dot paths for nested ones). The fields a behaviour writes are added to the document type and to the MongoDB validator; the schema must not declare them, and clients cannot write them.
+Since 2.3 a declaration switches behaviours on with one flag each, with defaults that need nothing else; an options object renames fields (dot paths for nested ones). The fields a behaviour writes are added to the document type and to the MongoDB validator; the schema must not declare them, and clients cannot write them.
 
 ```ts
 export default defineMongocampCollection({

@@ -2,7 +2,7 @@ import type { Document } from 'mongodb'
 import type { UserInformation } from '../auth/model'
 
 /**
- * Behaviours of declared collections (2.4.0): one flag each in `defineMongocampCollection`, with working defaults; an options object
+ * Behaviours of declared collections (2.3.0): one flag each in `defineMongocampCollection`, with working defaults; an options object
  * renames the fields (dot paths for nested fields, e.g. `metaData.created`).
  *
  *   defineMongocampCollection({ name: 'orders', schema, timestamps: true, owner: true, softDelete: true, versioned: true, audit: true })

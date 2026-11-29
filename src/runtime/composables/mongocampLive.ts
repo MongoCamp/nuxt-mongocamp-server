@@ -9,7 +9,7 @@ import { useMongocampStorage } from './mongocampStorage'
 import { useMongocampUrl } from './mongocampUrl'
 
 /**
- * A live list in one line (2.4.0): `const { documents, status } = useMongocampLive('orders', { filter: 'status:open' })`. The documents
+ * A live list in one line (2.3.0): `const { documents, status } = useMongocampLive('orders', { filter: 'status:open' })`. The documents
  * are loaded with the typed composable and kept in sync with the live updates of the server (Server-Sent Events on change streams):
  *
  * - mode `patch` (default without `sort` and `page`): an update changes the document in the list, a new one is added, a removed one goes;

@@ -8,7 +8,7 @@ import { stampUpdate } from './timestamps'
 import { withIncrement } from './versioned'
 
 /**
- * The behaviour `softDelete` (2.4.0): a delete sets the deleted mark (`deletedAt`) instead of removing the document, every read hides
+ * The behaviour `softDelete` (2.3.0): a delete sets the deleted mark (`deletedAt`) instead of removing the document, every read hides
  * marked documents (`document:beforeRead`), an administrator sees them with `withDeleted=true`, `POST …/documents/{id}/restore` removes
  * the mark, and `purgeAfterDays` removes marked documents for good (a TTL index).
  */
