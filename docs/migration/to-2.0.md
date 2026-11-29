@@ -198,6 +198,17 @@ stored. The rollback deletes documents; it is not a transaction, so readers can 
 | Deprecated (3.0): `GET /system/monitoring/jvm` (answers with `Deprecation: true`) and `LOGGING_METRICS_MONGODB_JVM` | `/system/monitoring/runtime` and `LOGGING_METRICS_MONGODB_RUNTIME`; new snapshots go to `monitoring_runtime`, `monitoring_jvm` is left as it is |
 | Monitoring routes are always registered and answer 404 while metrics are off | none |
 | New: the events are Nitro hooks (`mongocamp:<event>`), `mongocamp:ready` hands over the server | listeners can move from `useMongocampCore()` + `core.events.on` to a Nitro plugin; both keep working |
+| **Missing grant answers `403`** (`AUTH_GRANT_DENIED_STATUS` default; any value but `401` is `403`) | a user who lacks a grant keeps the session; clients that rewrote the `401` (`permissionDenied.ts` of nuxt-ui-mongocamp) can drop that. `AUTH_GRANT_DENIED_STATUS=401` restores the old status |
+| **Quoted values are exact**: `*` in quotes is literal (`name:"Ali*"` no longer finds Alice) | write a wildcard unquoted, with an escaped space: `name:Ali*`, `name:John\ Do*` |
+| A quoted value that converts matches the value or the same text (`note:"2024-06-15T12:00:00Z"` finds the text) | none |
+| An inclusive bare date as upper bound covers its whole day (`at:[* TO 2024-06-15]`, `at:<=2024-06-15`) | clients that widened the bound to the end of the day can drop that |
+| A prefix or wildcard on `_id` matches ObjectIds by their hex text (`_id:6ad7*`) | none |
+| Document reads of `mc_users` leave out `password`; distinct of it and projections that copy it answer `400` | use the admin routes for users |
+| New: `POST …/documents/count`, `POST …/documents/export` and `filter` in the aggregate body (both query and body: `400`, code `4004`) | move long filters into the body; the URL limit no longer applies |
+| New: `trailer=true` on the export (`{"$end":true,"count":n}` / `{"$error":"…"}`, csv `# end n`) | check the marker instead of counting lines |
+| New: `extendedJson` on distinct (default stays plain) | read big integers with `extendedJson=relaxed` |
+| Spec: the schema `UpdateRequest` is `UpdateManyRequest` (the body of `many/update`), `Grant.grantType` is an enum | regenerate clients; the parameter `updateRequest` of `updateMany` keeps its name, `documentApi.update` no longer clashes with the model |
+| `DELETE /admin/users/{id}` of a missing user answers `user <id> does not exist` | none |
 
 ## nuxt-ui-mongocamp
 

@@ -161,7 +161,7 @@ export async function systemStats(admin: Db): Promise<Schemas['SystemStats']> {
 export function capabilityLimits(config: ConfigStore): Schemas['CapabilityLimits'] {
   return {
     importMaxBytes: config.number(ConfigKeys.ImportMaxBytes),
-    grantDeniedStatus: config.number(ConfigKeys.AuthGrantDeniedStatus) === 403 ? 403 : 401,
+    grantDeniedStatus: config.number(ConfigKeys.AuthGrantDeniedStatus) === 401 ? 401 : 403,
   }
 }
 

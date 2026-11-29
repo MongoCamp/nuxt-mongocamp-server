@@ -180,6 +180,10 @@ export interface DistinctRequest {
      * How the result is counted: exact (default) or none (no count headers, no count query)
      */
     count?: DistinctCountEnum;
+    /**
+     * plain (default) or relaxed / canonical (2.1.0): the values as MongoDB Extended JSON, so ObjectIds, dates, decimals and integers beyond 2^53 keep their types ({"$numberLong": ...} instead of a bare number that JavaScript rounds)
+     */
+    extendedJson?: DistinctExtendedJsonEnum;
 }
 
 export interface GetCollectionFieldsRequest {
@@ -692,6 +696,10 @@ export class CollectionApi extends runtime.BaseAPI {
 
         if (requestParameters['count'] != null) {
             queryParameters['count'] = requestParameters['count'];
+        }
+
+        if (requestParameters['extendedJson'] != null) {
+            queryParameters['extendedJson'] = requestParameters['extendedJson'];
         }
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -1497,3 +1505,12 @@ export const DistinctCountEnum = {
     None: 'none',
 } as const;
 export type DistinctCountEnum = typeof DistinctCountEnum[keyof typeof DistinctCountEnum];
+/**
+ * @export
+ */
+export const DistinctExtendedJsonEnum = {
+    Relaxed: 'relaxed',
+    Canonical: 'canonical',
+    Plain: 'plain',
+} as const;
+export type DistinctExtendedJsonEnum = typeof DistinctExtendedJsonEnum[keyof typeof DistinctExtendedJsonEnum];

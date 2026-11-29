@@ -55,7 +55,7 @@ describe('indexes (IndexSuite)', () => {
     ['GET', ''],
   ])('%s %s needs the administrate grant', async (method, path, body) => {
     const response = await call(userToken, method, indexPath(collection, path), body)
-    expect(response.status).toBe(401)
+    expect(response.status).toBe(403)
     expect(response.headers.get('x-error-message')).toBe('user not authorized for collection')
   })
 })

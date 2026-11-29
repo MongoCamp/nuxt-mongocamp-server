@@ -16,9 +16,9 @@ import { mapValues } from '../runtime';
 /**
  * 
  * @export
- * @interface UpdateRequest
+ * @interface UpdateManyRequest
  */
-export interface UpdateRequest {
+export interface UpdateManyRequest {
     /**
      * 
      */
@@ -30,19 +30,19 @@ export interface UpdateRequest {
 }
 
 /**
- * Check if a given object implements the UpdateRequest interface.
+ * Check if a given object implements the UpdateManyRequest interface.
  */
-export function instanceOfUpdateRequest(value: object): value is UpdateRequest {
+export function instanceOfUpdateManyRequest(value: object): value is UpdateManyRequest {
     if (!('document' in value) || value['document'] === undefined) return false;
     if (!('filter' in value) || value['filter'] === undefined) return false;
     return true;
 }
 
-export function UpdateRequestFromJSON(json: any): UpdateRequest {
-    return UpdateRequestFromJSONTyped(json, false);
+export function UpdateManyRequestFromJSON(json: any): UpdateManyRequest {
+    return UpdateManyRequestFromJSONTyped(json, false);
 }
 
-export function UpdateRequestFromJSONTyped(json: any, ignoreDiscriminator: boolean): UpdateRequest {
+export function UpdateManyRequestFromJSONTyped(json: any, ignoreDiscriminator: boolean): UpdateManyRequest {
     if (json == null) {
         return json;
     }
@@ -53,11 +53,11 @@ export function UpdateRequestFromJSONTyped(json: any, ignoreDiscriminator: boole
     };
 }
 
-export function UpdateRequestToJSON(json: any): UpdateRequest {
-    return UpdateRequestToJSONTyped(json, false);
+export function UpdateManyRequestToJSON(json: any): UpdateManyRequest {
+    return UpdateManyRequestToJSONTyped(json, false);
 }
 
-export function UpdateRequestToJSONTyped(value?: UpdateRequest | null, ignoreDiscriminator: boolean = false): any {
+export function UpdateManyRequestToJSONTyped(value?: UpdateManyRequest | null, ignoreDiscriminator: boolean = false): any {
     if (value == null) {
         return value;
     }

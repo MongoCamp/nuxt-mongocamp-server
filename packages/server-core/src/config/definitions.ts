@@ -127,7 +127,8 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.AuthCacheDb, 'Boolean', true),
   define(K.AuthExpiringDuration, 'Duration', 6 * 3_600_000),
   define(K.AuthRefreshGraceDuration, 'Duration', 60_000),
-  define(K.AuthGrantDeniedStatus, 'Long', 401),
+  // 2.1.0: 403 by default, a user who only lacks a grant keeps the session (401 clears it in the clients); 401 stays configurable
+  define(K.AuthGrantDeniedStatus, 'Long', 403),
   define(K.ImportMaxBytes, 'Long', 1_073_741_824),
   define(K.FilterTimeZone, 'String', 'UTC'),
   define(K.MigrationDropScalaLeftovers, 'Boolean', false, nonPersistent),

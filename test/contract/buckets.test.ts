@@ -80,7 +80,7 @@ describe('buckets (BucketSuite)', () => {
     ['DELETE', '/clear'],
   ])('%s %s needs a bucket grant', async (method, path) => {
     const response = await call(userToken, method, bucketPath(Sample, path))
-    expect(response.status).toBe(401)
+    expect(response.status).toBe(403)
     expect(response.headers.get('x-error-message')).toBe('user not authorized for bucket')
   })
 })
@@ -190,13 +190,13 @@ describe('files (FileSuite)', () => {
     ['PATCH', '/files/0123456789abcdef01234567', { filename: 'x' }],
   ])('%s %s needs a bucket grant', async (method, path, body?) => {
     const response = await call(userToken, method, bucketPath(Sample, path), body)
-    expect(response.status).toBe(401)
+    expect(response.status).toBe(403)
     expect(response.headers.get('x-error-message')).toBe('user not authorized for bucket')
   })
 
   it('needs a bucket grant for an upload', async () => {
     const response = await upload(Sample, fixtureBytes('geodata.json'), { token: userToken, metaData: '{}' })
-    expect(response.status).toBe(401)
+    expect(response.status).toBe(403)
     expect(response.headers.get('x-error-message')).toBe('user not authorized for bucket')
   })
 })
@@ -253,6 +253,6 @@ describe('buckets of another database (OtherDatabaseSuite)', () => {
     expect((await call(adminToken, 'DELETE', bucketPath(bucket(), '/clear'))).body).toEqual({ value: true })
     expect((await call(adminToken, 'DELETE', bucketPath(bucket()))).body).toEqual({ value: true })
     expect((await call(adminToken, 'GET', bucketPath(geodata(`missing_${suffix}`)))).status).toBe(404)
-    expect((await call(userToken, 'GET', bucketPath(bucket()))).status).toBe(401)
+    expect((await call(userToken, 'GET', bucketPath(bucket()))).status).toBe(403)
   })
 })

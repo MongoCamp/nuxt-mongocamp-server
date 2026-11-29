@@ -14,6 +14,11 @@
 
 import * as runtime from '../runtime';
 import {
+    type CountRequest,
+    CountRequestFromJSON,
+    CountRequestToJSON,
+} from '../models/CountRequest';
+import {
     type CountResponse,
     CountResponseFromJSON,
     CountResponseToJSON,
@@ -28,6 +33,11 @@ import {
     ErrorDescriptionFromJSON,
     ErrorDescriptionToJSON,
 } from '../models/ErrorDescription';
+import {
+    type ExportRequest,
+    ExportRequestFromJSON,
+    ExportRequestToJSON,
+} from '../models/ExportRequest';
 import {
     type ImportResponse,
     ImportResponseFromJSON,
@@ -49,10 +59,10 @@ import {
     SearchRequestToJSON,
 } from '../models/SearchRequest';
 import {
-    type UpdateRequest,
-    UpdateRequestFromJSON,
-    UpdateRequestToJSON,
-} from '../models/UpdateRequest';
+    type UpdateManyRequest,
+    UpdateManyRequestFromJSON,
+    UpdateManyRequestToJSON,
+} from '../models/UpdateManyRequest';
 import {
     type UpdateResponse,
     UpdateResponseFromJSON,
@@ -79,6 +89,21 @@ export interface CountDocumentsRequest {
      * Filter Query like on the list of documents, by default all documents are counted
      */
     filter?: string;
+    /**
+     * true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
+     */
+    filterCaseInsensitive?: boolean;
+}
+
+export interface CountDocumentsByBodyRequest {
+    /**
+     * The name of your MongoDb Collection
+     */
+    collectionName: string;
+    /**
+     * 
+     */
+    countRequest: CountRequest;
     /**
      * true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
      */
@@ -141,6 +166,37 @@ export interface ExportDocumentsRequest {
      * true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
      */
     filterCaseInsensitive?: boolean;
+    /**
+     * true (2.1.0): the export ends with a marker, so a cut-off stream can be told from a complete one. ndjson: a last line {"$end":true,"count":n}, or {"$error":"..."} when the stream fails; json: the array is followed by nothing on success and the stream ends without "]" on failure (the marker is the closing bracket); csv: a last line "# end n" or "# error ...". Default false
+     */
+    trailer?: boolean;
+}
+
+export interface ExportDocumentsByBodyRequest {
+    /**
+     * The name of your MongoDb Collection
+     */
+    collectionName: string;
+    /**
+     * 
+     */
+    exportRequest: ExportRequest;
+    /**
+     * ndjson (one JSON document per line), json (one array) or csv
+     */
+    format?: string;
+    /**
+     * relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types). The default of a csv export is plain.
+     */
+    extendedJson?: ExportDocumentsByBodyExtendedJsonEnum;
+    /**
+     * true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
+     */
+    filterCaseInsensitive?: boolean;
+    /**
+     * true (2.1.0): the export ends with a marker, so a cut-off stream can be told from a complete one. ndjson: a last line {"$end":true,"count":n}, or {"$error":"..."} when the stream fails; json: the array is followed by nothing on success and the stream ends without "]" on failure (the marker is the closing bracket); csv: a last line "# end n" or "# error ...". Default false
+     */
+    trailer?: boolean;
 }
 
 export interface FindRequest {
@@ -334,7 +390,7 @@ export interface UpdateDocumentPartialRequest {
     requestBody: { [key: string]: any | null; };
 }
 
-export interface UpdateManyRequest {
+export interface UpdateManyOperationRequest {
     /**
      * The name of your MongoDb Collection
      */
@@ -342,7 +398,7 @@ export interface UpdateManyRequest {
     /**
      * 
      */
-    updateRequest: UpdateRequest;
+    updateRequest: UpdateManyRequest;
     /**
      * Allow an empty filter, that matches all documents of the collection
      */
@@ -503,6 +559,82 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for countDocumentsByBody without sending the request
+     */
+    async countDocumentsByBodyRequestOpts(requestParameters: CountDocumentsByBodyRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['collectionName'] == null) {
+            throw new runtime.RequiredError(
+                'collectionName',
+                'Required parameter "collectionName" was null or undefined when calling countDocumentsByBody().'
+            );
+        }
+
+        if (requestParameters['countRequest'] == null) {
+            throw new runtime.RequiredError(
+                'countRequest',
+                'Required parameter "countRequest" was null or undefined when calling countDocumentsByBody().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        if (requestParameters['filterCaseInsensitive'] != null) {
+            queryParameters['filterCaseInsensitive'] = requestParameters['filterCaseInsensitive'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/mongodb/collections/{collectionName}/documents/count`;
+        urlPath = urlPath.replace('{collectionName}', encodeURIComponent(String(requestParameters['collectionName'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: CountRequestToJSON(requestParameters['countRequest']),
+        };
+    }
+
+    /**
+     * Count the Documents of the given Collection that match the filter without loading them
+     * Count Documents in Collection (filter in the body)
+     */
+    async countDocumentsByBodyRaw(requestParameters: CountDocumentsByBodyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<CountResponse>> {
+        const requestOptions = await this.countDocumentsByBodyRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResponseFromJSON(jsonValue));
+    }
+
+    /**
+     * Count the Documents of the given Collection that match the filter without loading them
+     * Count Documents in Collection (filter in the body)
+     */
+    async countDocumentsByBody(requestParameters: CountDocumentsByBodyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<CountResponse> {
+        const response = await this.countDocumentsByBodyRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for deleteMany without sending the request
      */
     async deleteManyRequestOpts(requestParameters: DeleteManyRequest): Promise<runtime.RequestOpts> {
@@ -627,6 +759,10 @@ export class DocumentApi extends runtime.BaseAPI {
             queryParameters['filterCaseInsensitive'] = requestParameters['filterCaseInsensitive'];
         }
 
+        if (requestParameters['trailer'] != null) {
+            queryParameters['trailer'] = requestParameters['trailer'];
+        }
+
         const headerParameters: runtime.HTTPHeaders = {};
 
         if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
@@ -657,7 +793,7 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
     /**
-     * Download the documents of a Collection as a stream: ndjson (one JSON document per line), json (one array) or csv (a header line, nested values as JSON, a text with a comma, a quote or a line break in quotes). The documents are written while the database delivers them, the memory of the server does not depend on the size of the Collection. The columns of a csv export are the fields of `projection`, by default the fields of the first 1000 documents. With extendedJson the types of the values are explicit. A failure while the stream is running ends the stream, the status is 200 by then.
+     * Download the documents of a Collection as a stream: ndjson (one JSON document per line), json (one array) or csv (a header line, nested values as JSON, a text with a comma, a quote or a line break in quotes). The documents are written while the database delivers them, the memory of the server does not depend on the size of the Collection. The columns of a csv export are the fields of `projection`, by default the fields of the first 1000 documents. With extendedJson the types of the values are explicit. A failure while the stream is running ends the stream, the status is 200 by then; send trailer=true for an end marker. POST takes the filter in the body (no URL limit).
      * Export Documents of a Collection
      */
     async exportDocumentsRaw(requestParameters: ExportDocumentsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<string>> {
@@ -672,11 +808,103 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
     /**
-     * Download the documents of a Collection as a stream: ndjson (one JSON document per line), json (one array) or csv (a header line, nested values as JSON, a text with a comma, a quote or a line break in quotes). The documents are written while the database delivers them, the memory of the server does not depend on the size of the Collection. The columns of a csv export are the fields of `projection`, by default the fields of the first 1000 documents. With extendedJson the types of the values are explicit. A failure while the stream is running ends the stream, the status is 200 by then.
+     * Download the documents of a Collection as a stream: ndjson (one JSON document per line), json (one array) or csv (a header line, nested values as JSON, a text with a comma, a quote or a line break in quotes). The documents are written while the database delivers them, the memory of the server does not depend on the size of the Collection. The columns of a csv export are the fields of `projection`, by default the fields of the first 1000 documents. With extendedJson the types of the values are explicit. A failure while the stream is running ends the stream, the status is 200 by then; send trailer=true for an end marker. POST takes the filter in the body (no URL limit).
      * Export Documents of a Collection
      */
     async exportDocuments(requestParameters: ExportDocumentsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<string> {
         const response = await this.exportDocumentsRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for exportDocumentsByBody without sending the request
+     */
+    async exportDocumentsByBodyRequestOpts(requestParameters: ExportDocumentsByBodyRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['collectionName'] == null) {
+            throw new runtime.RequiredError(
+                'collectionName',
+                'Required parameter "collectionName" was null or undefined when calling exportDocumentsByBody().'
+            );
+        }
+
+        if (requestParameters['exportRequest'] == null) {
+            throw new runtime.RequiredError(
+                'exportRequest',
+                'Required parameter "exportRequest" was null or undefined when calling exportDocumentsByBody().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        if (requestParameters['format'] != null) {
+            queryParameters['format'] = requestParameters['format'];
+        }
+
+        if (requestParameters['extendedJson'] != null) {
+            queryParameters['extendedJson'] = requestParameters['extendedJson'];
+        }
+
+        if (requestParameters['filterCaseInsensitive'] != null) {
+            queryParameters['filterCaseInsensitive'] = requestParameters['filterCaseInsensitive'];
+        }
+
+        if (requestParameters['trailer'] != null) {
+            queryParameters['trailer'] = requestParameters['trailer'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/mongodb/collections/{collectionName}/documents/export`;
+        urlPath = urlPath.replace('{collectionName}', encodeURIComponent(String(requestParameters['collectionName'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: ExportRequestToJSON(requestParameters['exportRequest']),
+        };
+    }
+
+    /**
+     * Download the documents of a Collection as a stream: ndjson (one JSON document per line), json (one array) or csv (a header line, nested values as JSON, a text with a comma, a quote or a line break in quotes). The documents are written while the database delivers them, the memory of the server does not depend on the size of the Collection. The columns of a csv export are the fields of `projection`, by default the fields of the first 1000 documents. With extendedJson the types of the values are explicit. A failure while the stream is running ends the stream, the status is 200 by then; send trailer=true for an end marker. POST takes the filter in the body (no URL limit).
+     * Export Documents of a Collection (filter in the body)
+     */
+    async exportDocumentsByBodyRaw(requestParameters: ExportDocumentsByBodyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<string>> {
+        const requestOptions = await this.exportDocumentsByBodyRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        if (this.isJsonMime(response.headers.get('content-type'))) {
+            return new runtime.JSONApiResponse<string>(response);
+        } else {
+            return new runtime.TextApiResponse(response) as any;
+        }
+    }
+
+    /**
+     * Download the documents of a Collection as a stream: ndjson (one JSON document per line), json (one array) or csv (a header line, nested values as JSON, a text with a comma, a quote or a line break in quotes). The documents are written while the database delivers them, the memory of the server does not depend on the size of the Collection. The columns of a csv export are the fields of `projection`, by default the fields of the first 1000 documents. With extendedJson the types of the values are explicit. A failure while the stream is running ends the stream, the status is 200 by then; send trailer=true for an end marker. POST takes the filter in the body (no URL limit).
+     * Export Documents of a Collection (filter in the body)
+     */
+    async exportDocumentsByBody(requestParameters: ExportDocumentsByBodyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<string> {
+        const response = await this.exportDocumentsByBodyRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -1416,7 +1644,7 @@ export class DocumentApi extends runtime.BaseAPI {
     /**
      * Creates request options for updateMany without sending the request
      */
-    async updateManyRequestOpts(requestParameters: UpdateManyRequest): Promise<runtime.RequestOpts> {
+    async updateManyRequestOpts(requestParameters: UpdateManyOperationRequest): Promise<runtime.RequestOpts> {
         if (requestParameters['collectionName'] == null) {
             throw new runtime.RequiredError(
                 'collectionName',
@@ -1473,7 +1701,7 @@ export class DocumentApi extends runtime.BaseAPI {
             method: 'PATCH',
             headers: headerParameters,
             query: queryParameters,
-            body: UpdateRequestToJSON(requestParameters['updateRequest']),
+            body: UpdateManyRequestToJSON(requestParameters['updateRequest']),
         };
     }
 
@@ -1481,7 +1709,7 @@ export class DocumentApi extends runtime.BaseAPI {
      * Update many Documents in given Collection
      * Update many in Collection
      */
-    async updateManyRaw(requestParameters: UpdateManyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<UpdateResponse>> {
+    async updateManyRaw(requestParameters: UpdateManyOperationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<UpdateResponse>> {
         const requestOptions = await this.updateManyRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
@@ -1492,7 +1720,7 @@ export class DocumentApi extends runtime.BaseAPI {
      * Update many Documents in given Collection
      * Update many in Collection
      */
-    async updateMany(requestParameters: UpdateManyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<UpdateResponse> {
+    async updateMany(requestParameters: UpdateManyOperationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<UpdateResponse> {
         const response = await this.updateManyRaw(requestParameters, initOverrides);
         return await response.value();
     }
@@ -1508,6 +1736,15 @@ export const ExportDocumentsExtendedJsonEnum = {
     Plain: 'plain',
 } as const;
 export type ExportDocumentsExtendedJsonEnum = typeof ExportDocumentsExtendedJsonEnum[keyof typeof ExportDocumentsExtendedJsonEnum];
+/**
+ * @export
+ */
+export const ExportDocumentsByBodyExtendedJsonEnum = {
+    Relaxed: 'relaxed',
+    Canonical: 'canonical',
+    Plain: 'plain',
+} as const;
+export type ExportDocumentsByBodyExtendedJsonEnum = typeof ExportDocumentsByBodyExtendedJsonEnum[keyof typeof ExportDocumentsByBodyExtendedJsonEnum];
 /**
  * @export
  */

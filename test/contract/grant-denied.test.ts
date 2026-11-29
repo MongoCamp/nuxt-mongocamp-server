@@ -9,11 +9,22 @@ async function deniedResponse(baseUrl: string) {
 }
 
 describe('status of a missing grant (AUTH_GRANT_DENIED_STATUS)', () => {
-  it('answers 401 by default', async () => {
+  // 2.1.0: 403 by default (1.x and 2.0: 401)
+  it('answers 403 by default', async () => {
     const response = await deniedResponse(target().baseUrl)
-    expect(response.status).toBe(401)
+    expect(response.status).toBe(403)
     expect(response.headers.get('x-error-message')).toBe('user not authorized for request')
     expect(response.headers.get('x-error-code')).toBe('4011')
+  })
+
+  it.runIf(isInProcess())('answers 401 when configured (the behaviour before 2.1.0)', async () => {
+    const server = await startExtraServer({ AUTH_GRANT_DENIED_STATUS: 401 })
+    try {
+      expect((await deniedResponse(server.baseUrl)).status).toBe(401)
+    }
+    finally {
+      await server.close()
+    }
   })
 
   it.runIf(isInProcess())('answers 403 when configured, a missing or invalid token stays 401', async () => {
@@ -38,10 +49,10 @@ describe('status of a missing grant (AUTH_GRANT_DENIED_STATUS)', () => {
     }
   })
 
-  it.runIf(isInProcess())('treats any other value as 401', async () => {
+  it.runIf(isInProcess())('treats any other value as the default 403', async () => {
     const server = await startExtraServer({ AUTH_GRANT_DENIED_STATUS: 500 })
     try {
-      expect((await deniedResponse(server.baseUrl)).status).toBe(401)
+      expect((await deniedResponse(server.baseUrl)).status).toBe(403)
     }
     finally {
       await server.close()

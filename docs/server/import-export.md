@@ -12,11 +12,25 @@
 | `projection` | the fields to export. For `csv` these are the columns in this order |
 | `extendedJson` | `relaxed` (default for json/ndjson), `canonical` or `plain` (default for csv) |
 
+`POST …/documents/export` takes `filter`, `sort`, `projection` and `limit` in the body (no URL limit); `format` and `extendedJson` stay query parameters.
+
 `Content-Disposition: attachment; filename="name.ndjson"` names the file.
 
 In CSV the first line is the header and lines end with `\r\n`. A cell with a comma, a quote or a line break is quoted (quotes doubled), `null` is an empty cell, and nested values are JSON text. Without `projection` the columns are the fields of the first 1000 documents (`_id` first).
 
-A wrong parameter answers `400` before anything is written. A failure during the stream can only end it, because the status `200` was already sent. A client should therefore check that a `json` export ends with `]`, or count the lines.
+A wrong parameter answers `400` before anything is written. A failure during the stream can only end it, because the status `200` was already sent.
+
+### End marker
+
+With `trailer=true` a cut-off export can be told from a complete one:
+
+| Format | Complete | Failed |
+| --- | --- | --- |
+| `ndjson` | last line `{"$end":true,"count":n}` | last line `{"$error":"…"}` |
+| `csv` | last line `# end n` | last line `# error …` |
+| `json` | ends with `]` | ends without `]` |
+
+Without `trailer` the export has no marker; a `json` export can still be checked for its `]`.
 
 ## Import
 

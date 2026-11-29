@@ -15,12 +15,13 @@ import { ColumnSample, exportCursor, exportFileName, exportStream, parseExportFo
 import { importStream } from '../documents/import'
 import type { Page } from '../documents/query'
 import { paginatedFind, projectionFromList, readOptions, sortFromList } from '../documents/query'
+import { referencesSecret, secretFieldsOf, withoutSecrets } from '../documents/secrets'
 import { readDocumentBody, readJson } from '../http/body'
 import { removeInternalNames } from '../http/database-errors'
 import { ErrorCodes } from '../http/error-codes'
 import { MongocampError } from '../http/errors'
 import { paginationHeaders, readCountMode, readPaging } from '../http/paging'
-import { asObject, optionalString } from '../http/validate'
+import { asObject, optionalInteger, optionalString } from '../http/validate'
 import type { ConvertOptions } from '../lucene'
 import { bodyFilter, filterParameter } from '../lucene'
 import { booleanQuery, filterOptions, intQuery, pathParam, queryParams } from './params'
@@ -37,8 +38,9 @@ function requireMatched(count: number): void {
   }
 }
 
-function pageResponse(page: Page): Response {
-  return jsonResponse(page.items, { headers: paginationHeaders(page.info) })
+/** A page of documents without the secret fields of the collection (`documents/secrets.ts`). */
+function pageResponse(page: Page, secrets: readonly string[] = []): Response {
+  return jsonResponse(page.items.map(item => withoutSecrets(item, secrets)), { headers: paginationHeaders(page.info) })
 }
 
 function extendedJsonMode(params: URLSearchParams): ExtendedJsonMode {
@@ -154,7 +156,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       sort: sortFromList(params.getAll('sort')),
       projection: projectionFromList(params.getAll('projection')),
     }
-    return pageResponse(await paginatedFind(collectionOf(database, collection), request, readPaging(params), extendedJsonMode(params), readCountMode(params)))
+    return pageResponse(await paginatedFind(collectionOf(database, collection), request, readPaging(params), extendedJsonMode(params), readCountMode(params)), secretFieldsOf(database, collection))
   })
 
   app.get(`${base}/count`, async (event) => {
@@ -162,6 +164,15 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
     const filter = convertFields(filterParameter(params.get('filter'), filterOptions(params, config)))
+    return jsonResponse({ count: await collectionOf(database, collection).countDocuments(filter) } satisfies Schemas['CountResponse'])
+  })
+
+  app.post(`${base}/count`, async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'read')
+    const params = queryParams(event)
+    const body = asObject(await readJson(event))
+    const filter = convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params, config)))
     return jsonResponse({ count: await collectionOf(database, collection).countDocuments(filter) } satisfies Schemas['CountResponse'])
   })
 
@@ -176,7 +187,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       sort: sortFromList(stringListField(body, 'sort')),
       projection: projectionFromList(stringListField(body, 'projection')),
     }
-    return pageResponse(await paginatedFind(collectionOf(database, collection), request, readPaging(params), mode, readCountMode(params)))
+    return pageResponse(await paginatedFind(collectionOf(database, collection), request, readPaging(params), mode, readCountMode(params)), secretFieldsOf(database, collection))
   })
 
   app.post(base, async (event) => {
@@ -190,7 +201,10 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       sort: mapField(body, 'sort', true),
       projection: mapField(body, 'projection', true),
     }
-    return pageResponse(await paginatedFind(collectionOf(database, collection), request, readPaging(params), mode, readCountMode(params)))
+    if (referencesSecret(request.projection, secretFieldsOf(database, collection))) {
+      throw MongocampError.badRequest('the projection must not read the password of the users collection')
+    }
+    return pageResponse(await paginatedFind(collectionOf(database, collection), request, readPaging(params), mode, readCountMode(params)), secretFieldsOf(database, collection))
   })
 
   app.put(base, async (event) => {
@@ -210,7 +224,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     if (!document) {
       throw MongocampError.notFound('could not find document')
     }
-    return jsonResponse(documentToJson(document, mode))
+    return jsonResponse(withoutSecrets(documentToJson(document, mode), secretFieldsOf(database, collection)))
   })
 
   app.delete(`${base}/:documentId`, async (event) => {
@@ -246,37 +260,57 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
   })
 
   // `DocumentExportRoutes.scala`: a download that is written while the cursor delivers the documents
-  app.get(`${base}/export`, async (event) => {
-    const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'read')
-    const params = queryParams(event)
+  /** The export of GET (parameters in the query) and POST (filter, sort, projection and limit in the body, no URL limit). */
+  const exportResponse = async (collection: string, params: URLSearchParams, request: { filter: Record<string, unknown>, sort: string[], projection: string[], limit: number | undefined }): Promise<Response> => {
     const format = parseExportFormat(params.get('format'))
     // a csv export is for spreadsheets: plain values unless Extended JSON is asked for
     const mode = parseExtendedJsonMode(params.get('extendedJson')) ?? (format === 'csv' ? 'plain' : DefaultExtendedJsonMode)
-    const limit = intQuery(params, 'limit')
-    if (limit !== undefined && limit <= 0) {
+    if (request.limit !== undefined && request.limit <= 0) {
       throw MongocampError.badRequest('limit has to be greater than 0')
     }
-    const projectionFields = params.getAll('projection')
     const query = {
-      filter: convertFields(filterParameter(params.get('filter'), filterOptions(params, config))),
-      sort: sortFromList(params.getAll('sort')),
-      projection: projectionFromList(projectionFields),
-      limit,
+      filter: convertFields(request.filter),
+      sort: sortFromList(request.sort),
+      projection: projectionFromList(request.projection),
+      limit: request.limit,
     }
     const target = collectionOf(database, collection)
+    const secrets = secretFieldsOf(database, collection)
     let columns: string[] = []
     if (format === 'csv') {
-      columns = projectionFields.length > 0 ? projectionFields : await columnNames(target, ColumnSample)
-      if (projectionFields.length === 0 && columns.includes('_id')) {
+      columns = request.projection.length > 0 ? request.projection : await columnNames(target, ColumnSample)
+      if (request.projection.length === 0 && columns.includes('_id')) {
         columns = ['_id', ...columns.filter(column => column !== '_id')]
       }
+      columns = columns.filter(column => !secrets.includes(column))
     }
-    return new Response(exportStream(exportCursor(target, query), format, columns, mode), {
+    const trailer = booleanQuery(params, 'trailer', false)
+    return new Response(exportStream(exportCursor(target, query), format, columns, { mode, secrets, trailer }), {
       headers: {
         'content-type': 'text/plain; charset=UTF-8',
         'content-disposition': `attachment; filename="${exportFileName(collection, format)}"`,
       },
+    })
+  }
+
+  app.get(`${base}/export`, async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'read')
+    const params = queryParams(event)
+    const filter = filterParameter(params.get('filter'), filterOptions(params, config))
+    return exportResponse(collection, params, { filter, sort: params.getAll('sort'), projection: params.getAll('projection'), limit: intQuery(params, 'limit') })
+  })
+
+  app.post(`${base}/export`, async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'read')
+    const params = queryParams(event)
+    const body = asObject(await readJson(event))
+    return exportResponse(collection, params, {
+      filter: bodyFilter(optionalString(body, 'filter'), filterOptions(params, config)),
+      sort: stringListField(body, 'sort'),
+      projection: stringListField(body, 'projection'),
+      limit: optionalInteger(body, 'limit'),
     })
   })
 

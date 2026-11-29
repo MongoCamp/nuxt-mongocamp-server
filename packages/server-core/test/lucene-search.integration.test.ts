@@ -103,23 +103,27 @@ describe('searches on the people of the driver (LuceneSearchSuite)', () => {
 
   it('lets a wildcard match the whole value, case-insensitive with caseInsensitive', async () => {
     const cases: Record<string, string[]> = {
-      'name:"*sha Mcmil*"': ['Latasha Mcmillan'],
-      'name:"*SHA MCMIL*"': ['Latasha Mcmillan'],
-      'name:"Latasha Mc*"': ['Latasha Mcmillan'],
-      'name:"*sha Mcmillan"': ['Latasha Mcmillan'],
-      'name:"sha Mcmil*"': [],
-      'name:"*sha Mcmil"': [],
+      // 2.1.0: a wildcard with a space is written with an escaped space, a quoted * is literal
+      'name:*sha\\ Mcmil*': ['Latasha Mcmillan'],
+      'name:*SHA\\ MCMIL*': ['Latasha Mcmillan'],
+      'name:Latasha\\ Mc*': ['Latasha Mcmillan'],
+      'name:*sha\\ Mcmillan': ['Latasha Mcmillan'],
+      'name:sha\\ Mcmil*': [],
+      'name:*sha\\ Mcmil': [],
+      'name:"*sha Mcmil*"': [],
       'name:Latash*': ['Latasha Mcmillan'],
       'name:atasha*': [],
       'Latasha*': ['Latasha Mcmillan'],
       '*Mcmillan': ['Latasha Mcmillan'],
       '*Mcmil*': ['Latasha Mcmillan'],
-      '"Latasha *millan"': ['Latasha Mcmillan'],
+      'Latasha\\ *millan': ['Latasha Mcmillan'],
+      '"Latasha *millan"': [],
     }
     for (const [query, expected] of Object.entries(cases)) {
       expect((await find(query, 'name', { caseInsensitive: true })).map(person => person.name), query).toEqual(expected)
     }
-    for (const query of ['-name:*Mcmillan', '-name:*Mcmil*', '-name:"Latasha*millan"']) {
+    // a quoted * is literal since 2.1.0: the unquoted pattern excludes Latasha Mcmillan
+    for (const query of ['-name:*Mcmillan', '-name:*Mcmil*', '-name:Latasha*millan']) {
       expect(await find(query, 'ube'), query).toHaveLength(199)
     }
   })
@@ -186,10 +190,11 @@ describe('search cases (LuceneSearchCasesSuite)', () => {
     ['name:John* Dowe', startsWithJohn, 'name starts with John OR the default field is Dowe'],
     ['name:John*', startsWithJohn, 'starts with'],
     ['name:*Dowe', ['John W. Dowe', 'JohnDowe', 'John Dowe', 'Big John W. Dowe', 'Jane Dowe', 'john dowe'], 'ends with'],
-    ['name:"*W. Dowe*"', ['John W. Dowe', 'Big John W. Dowe', 'John W. Dowe Jr.'], 'contains'],
-    ['name:"John*Dowe"', ['John W. Dowe', 'JohnDowe', 'John Dowe', 'john dowe'], '* matches any text, also no text'],
-    ['name:"John * Dowe"', ['John W. Dowe'], '* between whitespace needs text between the words'],
-    ['name:"*John*Dowe*"', ['John W. Dowe', 'JohnDowe', 'John Dowe', 'Big John W. Dowe', 'John W. Dowe Jr.', 'john dowe'], 'contains John and later Dowe'],
+    ['name:*W.\\ Dowe*', ['John W. Dowe', 'Big John W. Dowe', 'John W. Dowe Jr.'], 'contains'],
+    ['name:John*Dowe', ['John W. Dowe', 'JohnDowe', 'John Dowe', 'john dowe'], '* matches any text, also no text'],
+    ['name:John\\ *\\ Dowe', ['John W. Dowe'], '* between whitespace needs text between the words'],
+    ['name:*John*Dowe*', ['John W. Dowe', 'JohnDowe', 'John Dowe', 'Big John W. Dowe', 'John W. Dowe Jr.', 'john dowe'], 'contains John and later Dowe'],
+    ['name:"John*Dowe"', [], 'a quoted * is literal (2.1.0)'],
     ['name:J?hn*', startsWithJohn, '? matches one character'],
     ['-name:John*', allExcept(startsWithJohn), 'negated wildcard'],
     ['text:*second*', ['Line Breaks'], 'contains in a value with line breaks'],
@@ -221,7 +226,7 @@ describe('search cases (LuceneSearchCasesSuite)', () => {
     ['name:John*', startsWithCapitalJohn],
     ['name:john*', ['john dowe']],
     ['name:*Dowe', ['John W. Dowe', 'JohnDowe', 'John Dowe', 'Big John W. Dowe', 'Jane Dowe']],
-    ['name:"John*Dowe"', ['John W. Dowe', 'JohnDowe', 'John Dowe']],
+    ['name:John*Dowe', ['John W. Dowe', 'JohnDowe', 'John Dowe']],
     ['name:J?hn*', startsWithCapitalJohn],
     ['-name:John*', allExcept(startsWithCapitalJohn)],
     ['name:"John Dowe"', ['John Dowe']],
@@ -278,10 +283,13 @@ describe('escaped characters (LuceneEscapeSearchSuite)', () => {
     ['name:Mary\\-Jane', ['Mary-Jane']],
     ['name:100\\*', ['100*']],
     ['path:C\\\\temp', ['C\\temp']],
-    ['name:"100*"', ['100*', '1000']],
-    ['name:"100\\**"', ['100*', '1000']],
-    ['name:"*a?b*"', ['a?b']],
-    ['path:"*C\\\\temp*"', ['C\\temp']],
+    // 2.1.0: quoted values are exact, also with * and ?
+    ['name:"100*"', ['100*']],
+    ['name:"100\\**"', []],
+    ['name:"*a?b*"', []],
+    ['name:"a?b"', ['a?b']],
+    ['path:"*C\\\\temp*"', []],
+    ['path:"C\\\\temp"', ['C\\temp']],
   ]
   let collection: Collection
 

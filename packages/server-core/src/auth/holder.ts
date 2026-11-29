@@ -24,7 +24,8 @@ export interface AuthHolder {
 }
 
 export const AuthErrors = {
-  userNotFound: () => new MongocampError('user  does not exists', 404),
+  // 2.1.0: names the user (the Scala text had an empty name)
+  userNotFound: (userId: string) => new MongocampError(`user ${userId} does not exist`, 404),
   userOrPassword: () => new MongocampError('user or password does not exists', 401),
   apiKey: () => new MongocampError('apiKey not valid', 401),
   badConfiguration: () => new MongocampError('Authentication method not configured correctly', 501, 5001),
@@ -33,7 +34,7 @@ export const AuthErrors = {
 export async function findUser(holder: AuthHolder, userId: string): Promise<UserInformation> {
   const user = await holder.findUserOption(userId)
   if (!user) {
-    throw AuthErrors.userNotFound()
+    throw AuthErrors.userNotFound(userId)
   }
   return user
 }

@@ -47,7 +47,7 @@ function searchMap(query: LuceneQuery, negated: boolean, settings: Settings): Fi
       appendRange(negated, result, query, settings)
       break
     case 'term':
-      appendTerm(negated, result, query.field, query.text, settings)
+      appendTerm(negated, result, query.field, query.text, settings, query.quoted === true)
       break
     case 'prefix':
       appendPrefix(negated, result, query.field, query.text, settings.caseInsensitive)
@@ -105,11 +105,19 @@ function appendRange(negated: boolean, result: Filter, query: Extract<LuceneQuer
     result[field] = { $exists: !negated }
     return
   }
+  // 2.1.0: an inclusive bare date as upper bound covers its whole day (`[* TO 2024-06-15]` includes 12:00 of that day)
+  const nextDay = upper !== null && query.includeUpper ? dayAfter(upper) : undefined
+  const upperDate = nextDay !== undefined && convert(upper!) instanceof Date ? convert(nextDay) : undefined
   const rangeSearch = (convert: (bound: string) => unknown): Filter => {
     // the upper bound is added first, like in the driver
     const range: Filter = {}
     if (upper !== null) {
-      range[query.includeUpper ? '$lte' : '$lt'] = convert(upper)
+      if (upperDate instanceof Date && convert(upper) instanceof Date) {
+        range.$lt = upperDate
+      }
+      else {
+        range[query.includeUpper ? '$lte' : '$lt'] = convert(upper)
+      }
     }
     if (lower !== null) {
       range[query.includeLower ? '$gte' : '$gt'] = convert(lower)
@@ -135,12 +143,24 @@ function appendRange(negated: boolean, result: Filter, query: Extract<LuceneQuer
   }
 }
 
-function appendTerm(negated: boolean, result: Filter, field: string, termText: string, settings: Settings): void {
+/** The next day of a bare date (`2024-06-15` → `2024-06-16`), `undefined` for every other text. */
+function dayAfter(text: string): string | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
+  if (!match) {
+    return undefined
+  }
+  const next = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + 1))
+  return next.toISOString().slice(0, 10)
+}
+
+function appendTerm(negated: boolean, result: Filter, field: string, termText: string, settings: Settings, quoted = false): void {
   if (containsWildcard(termText)) {
     appendWildcard(negated, result, field, termText, settings.caseInsensitive)
     return
   }
-  const both = settings.both
+  // 2.1.0: a quoted value that converts (a date, a number, a boolean) also matches the same text, so `note:"2024-06-15T12:00:00Z"`
+  // finds a text that looks like a date
+  const both = settings.both || quoted
   const text = termText.includes('*') ? unescape(termText) : termText
   const value = convertTermValue(text, settings.timeZone)
   const operator = negated ? '$ne' : '$eq'
@@ -157,7 +177,9 @@ function appendPrefix(negated: boolean, result: Filter, field: string, prefix: s
     result[field] = { $exists: !negated }
     return
   }
-  Object.assign(result, textOrNumberMatch(negated, field, anchoredRegex(`${literalToRegex(prefix)}(.*?)`, caseInsensitive), prefix))
+  const regex = anchoredRegex(`${literalToRegex(prefix)}(.*?)`, caseInsensitive)
+  Object.assign(result, textOrNumberMatch(negated, field, regex, prefix))
+  addObjectIdText(negated, result, field, prefix, regex)
 }
 
 function appendWildcard(negated: boolean, result: Filter, field: string, text: string, caseInsensitive: boolean): void {
@@ -167,7 +189,26 @@ function appendWildcard(negated: boolean, result: Filter, field: string, text: s
     return
   }
   const literals = wildcardTokens(text).filter(token => token.literal || (token.char !== '*' && token.char !== '?')).map(token => token.char).join('')
-  Object.assign(result, textOrNumberMatch(negated, field, anchoredRegex(wildcardToRegex(text), caseInsensitive), literals))
+  const regex = anchoredRegex(wildcardToRegex(text), caseInsensitive)
+  Object.assign(result, textOrNumberMatch(negated, field, regex, literals))
+  addObjectIdText(negated, result, field, literals, regex)
+}
+
+/**
+ * 2.1.0: a prefix or wildcard on `_id` made of hex characters also matches ObjectIds by their hex text (`_id:6ad7*`). The hex text is
+ * lower case, so it is matched without the case. It cannot use an index.
+ */
+function addObjectIdText(negated: boolean, result: Filter, field: string, literals: string, regex: { $regex: string }): void {
+  if (field !== '_id' || !/^[\da-f]+$/i.test(literals)) {
+    return
+  }
+  const objectIdMatch = { $expr: { $and: [{ $eq: [{ $type: '$_id' }, 'objectId'] }, { $regexMatch: { input: { $toString: '$_id' }, regex: regex.$regex, options: 'i' } }] } }
+  const textFilter: Filter = { ...result }
+  for (const key of Object.keys(result)) {
+    Reflect.deleteProperty(result, key)
+  }
+  // negated: neither the text nor the hex text matches
+  Object.assign(result, negated ? { $and: [textFilter, { $nor: [objectIdMatch] }] } : { $or: [textFilter, objectIdMatch] })
 }
 
 /** Only characters that the decimal text of a number (`$toString`) can contain, one digit at least: other patterns cannot match one. */

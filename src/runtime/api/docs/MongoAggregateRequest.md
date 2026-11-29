@@ -8,6 +8,7 @@ Name | Type
 ------------ | -------------
 `pipeline` | [Array&lt;PipelineStage&gt;](PipelineStage.md)
 `allowDiskUse` | boolean
+`filter` | string
 
 ## Example
 
@@ -18,6 +19,7 @@ import type { MongoAggregateRequest } from ''
 const example = {
   "pipeline": null,
   "allowDiskUse": null,
+  "filter": null,
 } satisfies MongoAggregateRequest
 
 console.log(example)

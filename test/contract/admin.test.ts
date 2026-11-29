@@ -149,13 +149,13 @@ describe('admin routes as user', () => {
     ['DELETE', `/admin/roles/${roleName}`],
   ]
 
-  it.each(routes)('%s %s answers 401 "user not authorized for request"', async (method, path, body) => {
+  it.each(routes)('%s %s answers 403 "user not authorized for request"', async (method, path, body) => {
     const response = await request(path, {
       method,
       headers: { ...bearer(userToken), 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
-    expect(response.status).toBe(401)
+    expect(response.status).toBe(403)
     expect(response.headers.get('x-error-code')).toBe('4011')
     expect(response.headers.get('x-error-message')).toBe('user not authorized for request')
   })

@@ -23,7 +23,7 @@ Unknown routes answer `404` in the same form, with CORS headers.
 | `4007` | 400 | Invalid collection name |
 | `4008` | — | Import line that is not a document (in the import answer) |
 | `4009` | 400 | Invalid collection options |
-| `4011` | 401 / 403 | User not authorized (see `AUTH_GRANT_DENIED_STATUS`) |
+| `4011` | 401 / 403 | User not authorized: 401 for a missing or invalid token, 403 for a missing grant (`AUTH_GRANT_DENIED_STATUS`) |
 | `4012` | 401 / 403 | User not authorized for another user |
 | `4031` | 403 | Denied aggregation operator |
 | `4032` | 403 | Aggregation reads a collection without the grant, or another database |

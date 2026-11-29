@@ -38,8 +38,20 @@ export interface Grant {
     /**
      * 
      */
-    grantType: string;
+    grantType: GrantGrantTypeEnum;
 }
+
+
+/**
+ * @export
+ */
+export const GrantGrantTypeEnum = {
+    Collection: 'COLLECTION',
+    Bucket: 'BUCKET',
+    BucketMeta: 'BUCKET_META',
+} as const;
+export type GrantGrantTypeEnum = typeof GrantGrantTypeEnum[keyof typeof GrantGrantTypeEnum];
+
 
 /**
  * Check if a given object implements the Grant interface.

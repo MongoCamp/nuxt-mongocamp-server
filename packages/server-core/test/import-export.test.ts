@@ -1,6 +1,6 @@
 import { Decimal128, Int32, Long, ObjectId } from 'mongodb'
 import { describe, expect, it } from 'vitest'
-import { csvCell, csvHeader, ExportFormats, parseExportFormat, renderExport } from '../src/documents/export'
+import { csvCell, csvHeader, endMarker, errorMarker, exportStream, ExportFormats, parseExportFormat, renderExport } from '../src/documents/export'
 import type { InsertError } from '../src/documents/import'
 import { ImportState, MaxReportedErrors, parseLine } from '../src/documents/import'
 import { MongocampError } from '../src/http/errors'
@@ -82,6 +82,35 @@ function error(number: number, line: string): InsertError {
   }
   return parsed.error
 }
+
+describe('end marker of trailer=true (2.1.0)', () => {
+  it('writes the end and the error line per format', () => {
+    expect(endMarker('ndjson', 3)).toBe('{"$end":true,"count":3}\n')
+    expect(endMarker('csv', 3)).toBe('# end 3\r\n')
+    expect(endMarker('json', 3)).toBe('')
+    expect(errorMarker('ndjson', new Error('lost'))).toBe('{"$error":"lost"}\n')
+    expect(errorMarker('csv', new Error('a\nb'))).toBe('# error a b\r\n')
+    expect(errorMarker('json', new Error('lost'))).toBe('')
+  })
+
+  it('ends a failing stream with the error line instead of breaking it off', async () => {
+    let calls = 0
+    const failing = {
+      async* [Symbol.asyncIterator]() {
+        yield { _id: 'a' }
+        calls++
+        throw new Error('connection lost')
+      },
+      close: async () => {},
+    }
+    const stream = exportStream(failing as never, 'ndjson', [], { mode: 'plain', trailer: true })
+    const text = await new Response(stream).text()
+    expect(text).toBe('{"_id":"a"}\n{"$error":"connection lost"}\n')
+    expect(calls).toBe(1)
+    const broken = exportStream({ ...failing, [Symbol.asyncIterator]: failing[Symbol.asyncIterator] } as never, 'ndjson', [], { mode: 'plain' })
+    await expect(new Response(broken).text()).rejects.toThrow()
+  })
+})
 
 describe('import', () => {
   it('reads a line as document, a document without id gets one, numbers are 64 bit', () => {

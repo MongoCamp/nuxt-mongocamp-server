@@ -2,6 +2,8 @@ import type { Collection, Document, FindCursor } from 'mongodb'
 import { stringifyJson } from '../bson/json'
 import type { ExtendedJsonMode } from '../bson/response'
 import { documentToJson } from '../bson/response'
+import { withoutSecrets } from './secrets'
+import { removeInternalNames } from '../http/database-errors'
 import { MongocampError } from '../http/errors'
 import { plainNumbers } from './query'
 
@@ -94,21 +96,61 @@ export function exportCursor(collection: Collection, query: ExportQuery): FindCu
   return cursor
 }
 
-async function* converted(cursor: FindCursor<Document>, mode?: ExtendedJsonMode): AsyncGenerator<Record<string, unknown>> {
+async function* converted(cursor: FindCursor<Document>, mode?: ExtendedJsonMode, secrets: readonly string[] = []): AsyncGenerator<Record<string, unknown>> {
   for await (const document of cursor) {
-    yield documentToJson(document, mode)
+    yield withoutSecrets(documentToJson(document, mode), secrets)
   }
 }
 
+/**
+ * The end marker of `trailer=true` (2.1.0): a cut-off stream can be told from a complete one. ndjson and csv get a last line on success
+ * and on failure; a json array is complete with its `]`, a failed one ends without it.
+ */
+export function endMarker(format: ExportFormat, count: number): string {
+  if (format === 'ndjson') {
+    return `${stringifyJson({ $end: true, count })}\n`
+  }
+  return format === 'csv' ? `# end ${count}\r\n` : ''
+}
+
+export function errorMarker(format: ExportFormat, error: unknown): string {
+  const message = removeInternalNames(error instanceof Error ? error.message : String(error))
+  if (format === 'ndjson') {
+    return `${stringifyJson({ $error: message })}\n`
+  }
+  return format === 'csv' ? `# error ${message.replaceAll(/[\r\n]+/g, ' ')}\r\n` : ''
+}
+
+export interface ExportStreamOptions {
+  mode?: ExtendedJsonMode
+  /** Fields that are never exported (`documents/secrets.ts`). */
+  secrets?: readonly string[]
+  /** Writes `endMarker` / `errorMarker` at the end. */
+  trailer?: boolean
+}
+
 /** A byte stream of the export; the cursor is closed when the stream ends, fails or the client is gone. */
-export function exportStream(cursor: FindCursor<Document>, format: ExportFormat, columns: string[], mode?: ExtendedJsonMode): ReadableStream<Uint8Array> {
+export function exportStream(cursor: FindCursor<Document>, format: ExportFormat, columns: string[], options: ExportStreamOptions = {}): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder()
-  const pieces = renderExport(format, converted(cursor, mode), columns)
+  let count = 0
+  async function* counted(): AsyncGenerator<Record<string, unknown>> {
+    for await (const document of converted(cursor, options.mode, options.secrets)) {
+      count++
+      yield document
+    }
+  }
+  const pieces = renderExport(format, counted(), columns)
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
       try {
         const { value, done } = await pieces.next()
         if (done) {
+          if (options.trailer) {
+            const marker = endMarker(format, count)
+            if (marker) {
+              controller.enqueue(encoder.encode(marker))
+            }
+          }
           controller.close()
           await cursor.close()
         }
@@ -117,9 +159,18 @@ export function exportStream(cursor: FindCursor<Document>, format: ExportFormat,
         }
       }
       catch (error) {
-        // the status is 200 by then: a failure ends the stream
+        // the status is 200 by then: a failure ends the stream, with trailer=true with an error line
         await cursor.close().catch(() => {})
-        controller.error(error)
+        if (options.trailer) {
+          const marker = errorMarker(format, error)
+          if (marker) {
+            controller.enqueue(encoder.encode(marker))
+          }
+          controller.close()
+        }
+        else {
+          controller.error(error)
+        }
       }
     },
     async cancel() {

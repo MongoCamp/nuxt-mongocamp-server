@@ -35,6 +35,10 @@ export interface MongoAggregateRequest {
      * 
      */
     allowDiskUse: boolean;
+    /**
+     * 2.1.0: the Lucene filter of the list as first stage, like the query parameter filter (send one of both; no URL limit in the body)
+     */
+    filter?: string;
 }
 
 /**
@@ -57,6 +61,7 @@ export function MongoAggregateRequestFromJSONTyped(json: any, ignoreDiscriminato
         
         'pipeline': json['pipeline'] == null ? undefined : ((json['pipeline'] as Array<any>).map(PipelineStageFromJSON)),
         'allowDiskUse': json['allowDiskUse'],
+        'filter': json['filter'] == null ? undefined : json['filter'],
     };
 }
 
@@ -73,6 +78,7 @@ export function MongoAggregateRequestToJSONTyped(value?: MongoAggregateRequest |
         
         'pipeline': value['pipeline'] == null ? undefined : ((value['pipeline'] as Array<any>).map(PipelineStageToJSON)),
         'allowDiskUse': value['allowDiskUse'],
+        'filter': value['filter'],
     };
 }
 

@@ -28,7 +28,7 @@ describe('system info (SystemInfoSuite)', () => {
 
   it('is not given to a user or without credentials', async () => {
     const response = await call(userToken, 'GET', '/system/info')
-    expect([response.status, response.headers.get('x-error-message')]).toEqual([401, 'user not authorized for request'])
+    expect([response.status, response.headers.get('x-error-message')]).toEqual([403, 'user not authorized for request'])
     expect((await request('/system/info')).status).toBe(401)
   })
 })
@@ -66,7 +66,7 @@ describe('capabilities (SystemCapabilitiesSuite)', () => {
       expect(result.serverVersion).toBe((await admin().systemApi.version()).version)
       expect(result.mongoDbMajor).toBeGreaterThanOrEqual(6)
       expect(result.features).toEqual(expect.arrayContaining(['export', 'import', 'collectionCopy', 'collectionRename', 'systemInfo', 'capabilities']))
-      expect(result.limits).toEqual({ importMaxBytes: 1_073_741_824, grantDeniedStatus: 401 })
+      expect(result.limits).toEqual({ importMaxBytes: 1_073_741_824, grantDeniedStatus: 403 })
       expect(result.aggregationStagesDenied).toEqual(expect.arrayContaining(['$function', '$out']))
     }
   })
@@ -82,7 +82,7 @@ describe('cluster', () => {
     expect(cluster.members).toHaveLength(1)
     expect(cluster.coordinator).toEqual(cluster.members![0])
     expect(cluster.coordinator.coordinator).toBe(true)
-    expect((await call(userToken, 'GET', '/system/cluster')).status).toBe(401)
+    expect((await call(userToken, 'GET', '/system/cluster')).status).toBe(403)
   })
 })
 
@@ -101,9 +101,9 @@ describe('configurations in the database of the main server', () => {
     expect(Object.keys(settings)).toEqual(['configurations'])
     expect(Object.keys(settings.configurations).some(key => key.startsWith('PLUGINS_') || key === 'HTTP_CLIENT_HEADERS')).toBe(false)
     for (const path of ['/system/settings', '/system/configurations', '/system/configurations/SERVER_INTERFACE']) {
-      expect((await call(userToken, 'GET', path)).status, path).toBe(401)
+      expect((await call(userToken, 'GET', path)).status, path).toBe(403)
     }
-    expect((await call(userToken, 'PATCH', '/system/configurations/SERVER_INTERFACE', { value: 'x' })).status).toBe(401)
+    expect((await call(userToken, 'PATCH', '/system/configurations/SERVER_INTERFACE', { value: 'x' })).status).toBe(403)
   })
 
   it('answers an unknown key with 404 (2.0.0, 1.x answered 200 null)', async () => {
@@ -184,7 +184,7 @@ describe.runIf(isInProcess())('shutdown', () => {
     try {
       const token = await loginToken(adminCredentials, server.baseUrl)
       const user = await loginToken(target().testUser, server.baseUrl)
-      expect((await request('/system?force=true', { method: 'DELETE', headers: { authorization: `Bearer ${user}` } }, server.baseUrl)).status).toBe(401)
+      expect((await request('/system?force=true', { method: 'DELETE', headers: { authorization: `Bearer ${user}` } }, server.baseUrl)).status).toBe(403)
       expect((await apis({ accessToken: token }, server.baseUrl).applicationApi.shutdown({ force: true })).value).toBe(true)
       await new Promise(resolve => setTimeout(resolve, 50))
       expect(calls).toEqual([true])

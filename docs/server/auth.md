@@ -42,4 +42,4 @@ Without a parameter it lists the collections of the default database with at lea
 
 ## Missing grants
 
-A logged-in user without the grant gets `AUTH_GRANT_DENIED_STATUS` (default `401`, error code `4011`). The Nuxt client clears its session on `401`, so set the value to `403` to keep such users logged in. A missing or invalid token is always `401`.
+A logged-in user without the grant gets `AUTH_GRANT_DENIED_STATUS`: `403` by default (error code `4011`), so the user keeps the session. Set it to `401` for the behaviour before 2.1, where the clients clear the session. A missing or invalid token is always `401`.

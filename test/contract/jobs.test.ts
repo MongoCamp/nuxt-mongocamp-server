@@ -94,7 +94,7 @@ describe.runIf(isInProcess())('jobs (JobSuite)', () => {
     ['DELETE', `/system/jobs/${group}/RandomNewJobNameChanged`],
   ])('%s %s needs an admin', async (method, path, body?) => {
     const response = await call(userToken, method, path, body)
-    expect([response.status, response.headers.get('x-error-message')]).toEqual([401, 'user not authorized for request'])
+    expect([response.status, response.headers.get('x-error-message')]).toEqual([403, 'user not authorized for request'])
   })
 })
 

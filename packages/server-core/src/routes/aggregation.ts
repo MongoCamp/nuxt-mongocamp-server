@@ -9,15 +9,17 @@ import type { MongocampContext } from '../context'
 import type { PipelineStage } from '../documents/pipeline-guard'
 import { checkMatchBefore, checkPipeline, toBsonPipeline } from '../documents/pipeline-guard'
 import { paginatedAggregation } from '../documents/query'
+import { secretFieldsOf, withoutSecrets } from '../documents/secrets'
 import { readJson } from '../http/body'
+import { ErrorCodes } from '../http/error-codes'
 import { MongocampError } from '../http/errors'
 import { paginationHeaders, readCountMode, readPaging } from '../http/paging'
-import { asObject, optionalBoolean } from '../http/validate'
-import { filterParameter } from '../lucene'
+import { asObject, optionalBoolean, optionalString } from '../http/validate'
+import { bodyFilter, filterParameter } from '../lucene'
 import { filterOptions, pathParam, queryParams } from './params'
 
 /** `MongoAggregateRequest`: the stages with any JSON value (decoded like a document: ISO instants are dates, whole numbers 64 bit). */
-function readAggregateRequest(body: unknown): { pipeline: PipelineStage[], allowDiskUse: boolean } {
+function readAggregateRequest(body: unknown): { pipeline: PipelineStage[], allowDiskUse: boolean, filter: string | undefined } {
   const object = asObject(body)
   if (!Array.isArray(object.pipeline)) {
     throw MongocampError.decodeFailure('body', 'field pipeline')
@@ -29,7 +31,7 @@ function readAggregateRequest(body: unknown): { pipeline: PipelineStage[], allow
     }
     return { stage: stage.stage, value: decodeAny(stage.value) }
   })
-  return { pipeline, allowDiskUse: optionalBoolean(object, 'allowDiskUse') ?? false }
+  return { pipeline, allowDiskUse: optionalBoolean(object, 'allowDiskUse') ?? false, filter: optionalString(object, 'filter') }
 }
 
 /** `CollectionRoutes.aggregate` and `distinct`: aggregations of the clients behind the pipeline guard. */
@@ -44,8 +46,15 @@ export function registerAggregationRoutes(app: H3, context: MongocampContext): v
     const mode = parseExtendedJsonMode(params.get('extendedJson')) ?? DefaultExtendedJsonMode
     const paging = readPaging(params)
     const count = readCountMode(params)
-    const matchFilter = filterParameter(params.get('filter'), filterOptions(params, config))
     const request = readAggregateRequest(await readJson(event))
+    const queryFilter = params.get('filter')
+    // 2.1.0: the filter also in the body (no URL limit); one of both, a filter that is silently ignored would aggregate other documents
+    if (queryFilter !== null && queryFilter.trim() !== '' && request.filter !== undefined && request.filter.trim() !== '') {
+      throw MongocampError.badRequest('send the filter in the query or in the body, not in both', ErrorCodes.ambiguousFilter)
+    }
+    const matchFilter = request.filter !== undefined
+      ? bodyFilter(request.filter, filterOptions(params, config))
+      : filterParameter(queryFilter, filterOptions(params, config))
     checkPipeline(user, collection, request.pipeline, config.list(ConfigKeys.AggregationStagesDenied))
     const prefix: Document[] = []
     if (Object.keys(matchFilter).length > 0) {
@@ -53,18 +62,29 @@ export function registerAggregationRoutes(app: H3, context: MongocampContext): v
       checkMatchBefore(request.pipeline)
       prefix.push({ $match: convertFields(matchFilter) })
     }
+    const secrets = secretFieldsOf(database, collection)
+    if (secrets.length > 0) {
+      // the users collection: no stage can read the password hash
+      prefix.unshift({ $unset: [...secrets] })
+    }
     const pipeline = [...prefix, ...toBsonPipeline(request.pipeline)]
     const { documents, info } = await paginatedAggregation(collectionOf(database, collection), pipeline, request.allowDiskUse, paging, count)
-    return jsonResponse(documents.map(document => documentToJson(document, mode)), { headers: paginationHeaders(info) })
+    return jsonResponse(documents.map(document => withoutSecrets(documentToJson(document, mode), secrets)), { headers: paginationHeaders(info) })
   })
 
   app.post('/mongodb/collections/:collectionName/distinct/:field', async (event) => {
     const collection = collectionParam(event)
     await auth.requireCollection(event.req, collection, 'read')
-    const field = `$${pathParam(event, 'field')}`
+    const fieldName = pathParam(event, 'field')
+    if (secretFieldsOf(database, collection).some(secret => fieldName === secret || fieldName.startsWith(`${secret}.`))) {
+      throw MongocampError.badRequest(`the field ${fieldName} of the users collection cannot be read`)
+    }
+    const field = `$${fieldName}`
     const pipeline = [{ $group: { _id: field, field: { $first: field } } }]
     const params = queryParams(event)
     const { documents, info } = await paginatedAggregation(collectionOf(database, collection), pipeline, true, readPaging(params), readCountMode(params))
-    return jsonResponse(documents.map(document => legacyValue(document.field)), { headers: paginationHeaders(info) })
+    // plain by default (1.x and 2.0); relaxed / canonical keep the types (2.1.0)
+    const mode = parseExtendedJsonMode(params.get('extendedJson'))
+    return jsonResponse(documents.map(document => mode === undefined || mode === 'plain' ? legacyValue(document.field) : documentToJson({ v: document.field }, mode).v), { headers: paginationHeaders(info) })
   })
 }

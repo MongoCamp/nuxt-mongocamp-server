@@ -6,8 +6,10 @@ All URIs are relative to *http://localhost*
 |------------- | ------------- | -------------|
 | [**_delete**](DocumentApi.md#_delete) | **DELETE** /mongodb/collections/{collectionName}/documents/{documentId} | Delete Document from Collection |
 | [**countDocuments**](DocumentApi.md#countdocuments) | **GET** /mongodb/collections/{collectionName}/documents/count | Count Documents in Collection |
+| [**countDocumentsByBody**](DocumentApi.md#countdocumentsbybody) | **POST** /mongodb/collections/{collectionName}/documents/count | Count Documents in Collection (filter in the body) |
 | [**deleteMany**](DocumentApi.md#deletemany) | **DELETE** /mongodb/collections/{collectionName}/documents/many/delete | Delete Many in Collection |
 | [**exportDocuments**](DocumentApi.md#exportdocuments) | **GET** /mongodb/collections/{collectionName}/documents/export | Export Documents of a Collection |
+| [**exportDocumentsByBody**](DocumentApi.md#exportdocumentsbybody) | **POST** /mongodb/collections/{collectionName}/documents/export | Export Documents of a Collection (filter in the body) |
 | [**find**](DocumentApi.md#find) | **POST** /mongodb/collections/{collectionName}/documents | Documents in Collection |
 | [**getDocument**](DocumentApi.md#getdocument) | **GET** /mongodb/collections/{collectionName}/documents/{documentId} | Document from Collection |
 | [**importDocuments**](DocumentApi.md#importdocuments) | **POST** /mongodb/collections/{collectionName}/documents/import | Import Documents into a Collection |
@@ -17,7 +19,7 @@ All URIs are relative to *http://localhost*
 | [**searchDocuments**](DocumentApi.md#searchdocuments) | **POST** /mongodb/collections/{collectionName}/documents/search | Search Documents in Collection |
 | [**update**](DocumentApi.md#update) | **PATCH** /mongodb/collections/{collectionName}/documents/{documentId} | Update Document in Collection |
 | [**updateDocumentPartial**](DocumentApi.md#updatedocumentpartial) | **PATCH** /mongodb/collections/{collectionName}/documents/{documentId}/partial | Update Document Parts in Collection |
-| [**updateMany**](DocumentApi.md#updatemany) | **PATCH** /mongodb/collections/{collectionName}/documents/many/update | Update many in Collection |
+| [**updateMany**](DocumentApi.md#updatemanyoperation) | **PATCH** /mongodb/collections/{collectionName}/documents/many/update | Update many in Collection |
 
 
 
@@ -184,6 +186,89 @@ example().catch(console.error);
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
+## countDocumentsByBody
+
+> CountResponse countDocumentsByBody(collectionName, countRequest, filterCaseInsensitive)
+
+Count Documents in Collection (filter in the body)
+
+Count the Documents of the given Collection that match the filter without loading them
+
+### Example
+
+```ts
+import {
+  Configuration,
+  DocumentApi,
+} from '';
+import type { CountDocumentsByBodyRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new DocumentApi(config);
+
+  const body = {
+    // string | The name of your MongoDb Collection
+    collectionName: collectionName_example,
+    // CountRequest
+    countRequest: {"filter":"country:DE"},
+    // boolean | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* (optional)
+    filterCaseInsensitive: false,
+  } satisfies CountDocumentsByBodyRequest;
+
+  try {
+    const data = await api.countDocumentsByBody(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
+| **countRequest** | [CountRequest](CountRequest.md) |  | |
+| **filterCaseInsensitive** | `boolean` | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* | [Optional] [Defaults to `false`] |
+
+### Return type
+
+[**CountResponse**](CountResponse.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
 ## deleteMany
 
 > DeleteResponse deleteMany(collectionName, requestBody, matchAll, filter, filterCaseInsensitive)
@@ -276,11 +361,11 @@ example().catch(console.error);
 
 ## exportDocuments
 
-> string exportDocuments(collectionName, format, filter, sort, projection, limit, extendedJson, filterCaseInsensitive)
+> string exportDocuments(collectionName, format, filter, sort, projection, limit, extendedJson, filterCaseInsensitive, trailer)
 
 Export Documents of a Collection
 
-Download the documents of a Collection as a stream: ndjson (one JSON document per line), json (one array) or csv (a header line, nested values as JSON, a text with a comma, a quote or a line break in quotes). The documents are written while the database delivers them, the memory of the server does not depend on the size of the Collection. The columns of a csv export are the fields of &#x60;projection&#x60;, by default the fields of the first 1000 documents. With extendedJson the types of the values are explicit. A failure while the stream is running ends the stream, the status is 200 by then.
+Download the documents of a Collection as a stream: ndjson (one JSON document per line), json (one array) or csv (a header line, nested values as JSON, a text with a comma, a quote or a line break in quotes). The documents are written while the database delivers them, the memory of the server does not depend on the size of the Collection. The columns of a csv export are the fields of &#x60;projection&#x60;, by default the fields of the first 1000 documents. With extendedJson the types of the values are explicit. A failure while the stream is running ends the stream, the status is 200 by then; send trailer&#x3D;true for an end marker. POST takes the filter in the body (no URL limit).
 
 ### Example
 
@@ -321,6 +406,8 @@ async function example() {
     extendedJson: extendedJson_example,
     // boolean | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* (optional)
     filterCaseInsensitive: false,
+    // boolean | true (2.1.0): the export ends with a marker, so a cut-off stream can be told from a complete one. ndjson: a last line {\"$end\":true,\"count\":n}, or {\"$error\":\"...\"} when the stream fails; json: the array is followed by nothing on success and the stream ends without \"]\" on failure (the marker is the closing bracket); csv: a last line \"# end n\" or \"# error ...\". Default false (optional)
+    trailer: false,
   } satisfies ExportDocumentsRequest;
 
   try {
@@ -348,6 +435,7 @@ example().catch(console.error);
 | **limit** | `number` | The greatest number of documents, by default all | [Optional] [Defaults to `undefined`] |
 | **extendedJson** | `relaxed`, `canonical`, `plain` | relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({\&quot;$oid\&quot;: ...}, {\&quot;$date\&quot;: ...}, {\&quot;$numberDecimal\&quot;: ...}; canonical also {\&quot;$numberInt\&quot;: ...}, {\&quot;$numberLong\&quot;: ...} and {\&quot;$numberDouble\&quot;: ...}); a text that looks like a date is {\&quot;$string\&quot;: ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types). The default of a csv export is plain. | [Optional] [Defaults to `&#39;relaxed&#39;`] [Enum: relaxed, canonical, plain] |
 | **filterCaseInsensitive** | `boolean` | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* | [Optional] [Defaults to `false`] |
+| **trailer** | `boolean` | true (2.1.0): the export ends with a marker, so a cut-off stream can be told from a complete one. ndjson: a last line {\&quot;$end\&quot;:true,\&quot;count\&quot;:n}, or {\&quot;$error\&quot;:\&quot;...\&quot;} when the stream fails; json: the array is followed by nothing on success and the stream ends without \&quot;]\&quot; on failure (the marker is the closing bracket); csv: a last line \&quot;# end n\&quot; or \&quot;# error ...\&quot;. Default false | [Optional] [Defaults to `false`] |
 
 ### Return type
 
@@ -360,6 +448,99 @@ example().catch(console.error);
 ### HTTP request headers
 
 - **Content-Type**: Not defined
+- **Accept**: `text/plain`, `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  * Content-Disposition -  <br>  |
+| **400** | Invalid value for: query parameter limit |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## exportDocumentsByBody
+
+> string exportDocumentsByBody(collectionName, exportRequest, format, extendedJson, filterCaseInsensitive, trailer)
+
+Export Documents of a Collection (filter in the body)
+
+Download the documents of a Collection as a stream: ndjson (one JSON document per line), json (one array) or csv (a header line, nested values as JSON, a text with a comma, a quote or a line break in quotes). The documents are written while the database delivers them, the memory of the server does not depend on the size of the Collection. The columns of a csv export are the fields of &#x60;projection&#x60;, by default the fields of the first 1000 documents. With extendedJson the types of the values are explicit. A failure while the stream is running ends the stream, the status is 200 by then; send trailer&#x3D;true for an end marker. POST takes the filter in the body (no URL limit).
+
+### Example
+
+```ts
+import {
+  Configuration,
+  DocumentApi,
+} from '';
+import type { ExportDocumentsByBodyRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new DocumentApi(config);
+
+  const body = {
+    // string | The name of your MongoDb Collection
+    collectionName: collectionName_example,
+    // ExportRequest
+    exportRequest: {"filter":"country:DE AND age:[18 TO 65]","sort":["-age"],"projection":["name","age"]},
+    // string | ndjson (one JSON document per line), json (one array) or csv (optional)
+    format: format_example,
+    // 'relaxed' | 'canonical' | 'plain' | relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({\"$oid\": ...}, {\"$date\": ...}, {\"$numberDecimal\": ...}; canonical also {\"$numberInt\": ...}, {\"$numberLong\": ...} and {\"$numberDouble\": ...}); a text that looks like a date is {\"$string\": ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types). The default of a csv export is plain. (optional)
+    extendedJson: extendedJson_example,
+    // boolean | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* (optional)
+    filterCaseInsensitive: false,
+    // boolean | true (2.1.0): the export ends with a marker, so a cut-off stream can be told from a complete one. ndjson: a last line {\"$end\":true,\"count\":n}, or {\"$error\":\"...\"} when the stream fails; json: the array is followed by nothing on success and the stream ends without \"]\" on failure (the marker is the closing bracket); csv: a last line \"# end n\" or \"# error ...\". Default false (optional)
+    trailer: false,
+  } satisfies ExportDocumentsByBodyRequest;
+
+  try {
+    const data = await api.exportDocumentsByBody(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
+| **exportRequest** | [ExportRequest](ExportRequest.md) |  | |
+| **format** | `string` | ndjson (one JSON document per line), json (one array) or csv | [Optional] [Defaults to `&#39;ndjson&#39;`] |
+| **extendedJson** | `relaxed`, `canonical`, `plain` | relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({\&quot;$oid\&quot;: ...}, {\&quot;$date\&quot;: ...}, {\&quot;$numberDecimal\&quot;: ...}; canonical also {\&quot;$numberInt\&quot;: ...}, {\&quot;$numberLong\&quot;: ...} and {\&quot;$numberDouble\&quot;: ...}); a text that looks like a date is {\&quot;$string\&quot;: ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types). The default of a csv export is plain. | [Optional] [Defaults to `&#39;relaxed&#39;`] [Enum: relaxed, canonical, plain] |
+| **filterCaseInsensitive** | `boolean` | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* | [Optional] [Defaults to `false`] |
+| **trailer** | `boolean` | true (2.1.0): the export ends with a marker, so a cut-off stream can be told from a complete one. ndjson: a last line {\&quot;$end\&quot;:true,\&quot;count\&quot;:n}, or {\&quot;$error\&quot;:\&quot;...\&quot;} when the stream fails; json: the array is followed by nothing on success and the stream ends without \&quot;]\&quot; on failure (the marker is the closing bracket); csv: a last line \&quot;# end n\&quot; or \&quot;# error ...\&quot;. Default false | [Optional] [Defaults to `false`] |
+
+### Return type
+
+**string**
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
 - **Accept**: `text/plain`, `application/json`
 
 
@@ -1185,7 +1366,7 @@ import {
   Configuration,
   DocumentApi,
 } from '';
-import type { UpdateManyRequest } from '';
+import type { UpdateManyOperationRequest } from '';
 
 async function example() {
   console.log("🚀 Testing  SDK...");
@@ -1203,7 +1384,7 @@ async function example() {
   const body = {
     // string | The name of your MongoDb Collection
     collectionName: collectionName_example,
-    // UpdateRequest
+    // UpdateManyRequest
     updateRequest: ...,
     // boolean | Allow an empty filter, that matches all documents of the collection (optional)
     matchAll: true,
@@ -1211,7 +1392,7 @@ async function example() {
     filter: filter_example,
     // boolean | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* (optional)
     filterCaseInsensitive: false,
-  } satisfies UpdateManyRequest;
+  } satisfies UpdateManyOperationRequest;
 
   try {
     const data = await api.updateMany(body);
@@ -1231,7 +1412,7 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
-| **updateRequest** | [UpdateRequest](UpdateRequest.md) |  | |
+| **updateRequest** | [UpdateManyRequest](UpdateManyRequest.md) |  | |
 | **matchAll** | `boolean` | Allow an empty filter, that matches all documents of the collection | [Optional] [Defaults to `false`] |
 | **filter** | `string` | Filter Query like on the list of documents, as an alternative to the filter of the request body. Use only one of both. | [Optional] [Defaults to `undefined`] |
 | **filterCaseInsensitive** | `boolean` | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* | [Optional] [Defaults to `false`] |

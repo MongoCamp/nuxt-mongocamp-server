@@ -28,7 +28,7 @@ Routes that return documents (list, find, search, get, aggregate, and the json/n
 
 **What `canonical` returns can be written back as it is.** The document in the database keeps the same types. With `relaxed`, whole numbers are written back as Int64.
 
-A CSV export stays plain unless `extendedJson` is sent. Distinct values, file information, index and status maps, and the ids in insert and update responses are always plain strings.
+A CSV export stays plain unless `extendedJson` is sent. Distinct values are plain unless `extendedJson` is sent (then an integer beyond 2^53 stays exact). File information, index and status maps, and the ids in insert and update responses are always plain strings.
 
 The Nuxt module has helpers for these documents. See [Extended JSON](/guide/extended-json).
 
@@ -87,7 +87,7 @@ Only an object with exactly one of these keys is a wrapper. Any other object is 
 
 ## Counting
 
-`GET .../documents/count?filter=` answers `{ "count": n }` for the documents that match the Lucene filter. A document whose `_id` is the string `count` cannot be fetched with `GET .../documents/count`; use the list with `filter=_id:count`.
+`GET .../documents/count?filter=` answers `{ "count": n }` for the documents that match the Lucene filter; `POST .../documents/count` takes `{ "filter": ... }` in the body. A document whose `_id` is the string `count` cannot be fetched with `GET .../documents/count`; use the list with `filter=_id:count`.
 
 ## Search in the request body
 
@@ -98,3 +98,7 @@ Only an object with exactly one of these keys is a wrapper. Any other object is 
 ```
 
 Every field is optional. `rowsPerPage` and `page` stay query parameters. `POST .../documents` takes a MongoDB filter in the body instead.
+
+## The users collection
+
+The document routes never answer the `password` field of the server's users collection (`mc_users`): list, find, search, get, export, aggregate (the pipeline starts with `$unset` of it) and distinct leave it out, and a projection that copies it under another name answers `400`. Manage users with the [admin routes](/server/auth).

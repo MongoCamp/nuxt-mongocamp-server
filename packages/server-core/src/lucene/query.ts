@@ -12,7 +12,7 @@ export interface BooleanClause {
 
 export type LuceneQuery
   = | { type: 'boolean', clauses: BooleanClause[] }
-    | { type: 'term', field: string, text: string }
+    | { type: 'term', field: string, text: string, quoted?: boolean }
     | { type: 'range', field: string, lower: string | null, upper: string | null, includeLower: boolean, includeUpper: boolean }
     | { type: 'prefix', field: string, text: string }
     | { type: 'wildcard', field: string, text: string }

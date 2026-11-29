@@ -5,7 +5,7 @@ import { tokenize } from './tokenizer'
 /**
  * The classic Lucene query parser (`org.apache.lucene.queryparser.classic.QueryParser`, Lucene 10, default operator OR, leading
  * wildcards allowed) with the changes of `MongoCampLuceneQueryParser`:
- * - quoted values are exact values (no phrase), a quoted value with `*` is a wildcard query where `?` is a literal `?`
+ * - quoted values are exact values (no phrase); since 2.1.0 a `*` in quotes is a literal `*` too, as in Lucene (2.0: a wildcard)
  * - `field:>=value`, `>`, `<`, `<=` are open ranges, `_exists_:field` is an exists query
  *
  * The lexer follows the token definitions of `QueryParser.jj` (longest match, ties go to the token declared first), the parser its
@@ -523,11 +523,9 @@ class Parser {
         default: return { type: 'range', field, lower: null, upper: bound, includeLower: true, includeUpper: true }
       }
     }
-    if (quoted && text.includes('*')) {
-      return { type: 'wildcard', field, text: escapeChars(text, '\\?') }
-    }
     if (quoted) {
-      return { type: 'term', field, text }
+      // 2.1.0: an exact value, also with `*` (escaped like in termQuery); it matches the converted value or the text
+      return { type: 'term', field, text: text.includes('*') ? escapeChars(text, '\\*?') : text, quoted: true }
     }
     // QueryBuilder.createFieldQuery: no term is no query, one term a term query, several terms optional term queries
     const terms = tokenize(text).map(token => this.termQuery(field, token.term))

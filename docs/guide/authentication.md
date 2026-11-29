@@ -74,6 +74,6 @@ AUTH_ROLES='[{"name":"admin","isAdmin":true,"collectionGrants":[]},{"name":"read
 
 Each entry can be a JSON object or a JSON string holding one. `grantType` is `COLLECTION` (default), `BUCKET` or `BUCKET_META`. Passwords can be plain text or a hash in the new scrypt format.
 
-::: tip Missing grants: 401 or 403
-A logged-in user without the grant for a collection gets the status of `AUTH_GRANT_DENIED_STATUS`, which is `401` by default. Because the client clears the session on `401`, set it to `403` to keep such users logged in.
+::: tip Missing grants: 403
+A logged-in user without the grant for a collection gets the status of `AUTH_GRANT_DENIED_STATUS`, `403` by default, so the session stays. `AUTH_GRANT_DENIED_STATUS=401` restores the behaviour before 2.1, where the client clears the session.
 :::

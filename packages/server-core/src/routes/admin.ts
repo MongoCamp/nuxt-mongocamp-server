@@ -97,7 +97,7 @@ export function registerAdminRoutes(app: H3, context: MongocampContext): void {
     const deleted = await holder.deleteUser(userId)
     if (!deleted) {
       // 2.0.0; 1.x answered false
-      throw AuthErrors.userNotFound()
+      throw AuthErrors.userNotFound(userId)
     }
     await auth.tokens.invalidateUserTokens(userId)
     events.publish('user:delete', { user: admin.user, deletedUser: userId })

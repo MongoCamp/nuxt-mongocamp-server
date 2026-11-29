@@ -56,6 +56,17 @@ export function optionalBoolean(body: JsonObject, field: string): boolean | unde
   return value
 }
 
+export function optionalInteger(body: JsonObject, field: string): number | undefined {
+  const value = body[field]
+  if (value === undefined || value === null) {
+    return undefined
+  }
+  if (typeof value !== 'number' || !Number.isSafeInteger(value)) {
+    fail(field)
+  }
+  return value
+}
+
 export function stringList(value: unknown, field: string): string[] {
   if (!Array.isArray(value) || value.some(entry => typeof entry !== 'string')) {
     fail(field)

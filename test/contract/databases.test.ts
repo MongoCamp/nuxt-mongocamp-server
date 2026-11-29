@@ -55,7 +55,7 @@ describe('databases as user', () => {
     ['DELETE', '/mongodb/databases/test-db'],
   ])('%s %s needs an admin', async (method, path) => {
     const response = await request(path, { method, headers: bearer(userToken) })
-    expect(response.status).toBe(401)
+    expect(response.status).toBe(403)
     expect(response.headers.get('x-error-message')).toBe('user not authorized for request')
   })
 

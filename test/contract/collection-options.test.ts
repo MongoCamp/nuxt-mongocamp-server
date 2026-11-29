@@ -131,10 +131,10 @@ describe.runIf(isInProcess())('collection options', () => {
 
   it('needs the administrate grant to create and change, the read grant to look', async () => {
     expect((await create('test', undefined, userToken)).status).toBe(409)
-    expect((await create(`optionsDenied_${suffix}`, undefined, userToken)).status).toBe(401)
+    expect((await create(`optionsDenied_${suffix}`, undefined, userToken)).status).toBe(403)
     expect((await options('accounts', userToken)).status).toBe(200)
-    expect((await options('pokemon', userToken)).status).toBe(401)
-    expect((await modify('accounts', '{"validationLevel": "off"}', userToken)).status).toBe(401)
+    expect((await options('pokemon', userToken)).status).toBe(403)
+    expect((await modify('accounts', '{"validationLevel": "off"}', userToken)).status).toBe(403)
   })
 
   it('cleans up', async () => {

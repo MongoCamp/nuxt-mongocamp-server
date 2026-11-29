@@ -3152,6 +3152,18 @@ paths:
           - none
           default: exact
         example: exact
+      - name: extendedJson
+        in: query
+        description: 'plain (default) or relaxed / canonical (2.1.0): the values as MongoDB Extended JSON, so ObjectIds, dates, decimals
+          and integers beyond 2^53 keep their types ({"$numberLong": ...} instead of a bare number that JavaScript rounds)'
+        required: false
+        schema:
+          type: string
+          enum:
+          - relaxed
+          - canonical
+          - plain
+          default: plain
       responses:
         '200':
           description: ''
@@ -4207,6 +4219,74 @@ paths:
       - httpAuth: []
       - httpAuth1: []
       - apiKeyAuth: []
+    post:
+      tags:
+      - Document
+      summary: Count Documents in Collection (filter in the body)
+      description: Count the Documents of the given Collection that match the filter
+        without loading them
+      operationId: countDocumentsByBody
+      parameters:
+      - name: collectionName
+        in: path
+        description: The name of your MongoDb Collection
+        required: true
+        schema:
+          type: string
+      - name: filterCaseInsensitive
+        in: query
+        description: 'true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are
+          case-sensitive, so an index on the field serves a prefix like name:abc*'
+        required: false
+        schema:
+          type: boolean
+          default: false
+        example: false
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CountRequest'
+            example:
+              filter: country:DE
+        required: true
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CountResponse'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
   /mongodb/collections/{collectionName}/documents/search:
     post:
       tags:
@@ -4388,7 +4468,8 @@ paths:
         not depend on the size of the Collection. The columns of a csv export are
         the fields of `projection`, by default the fields of the first 1000 documents.
         With extendedJson the types of the values are explicit. A failure while the
-        stream is running ends the stream, the status is 200 by then.'
+        stream is running ends the stream, the status is 200 by then; send trailer=true
+        for an end marker. POST takes the filter in the body (no URL limit).'
       operationId: exportDocuments
       parameters:
       - name: collectionName
@@ -4459,6 +4540,138 @@ paths:
           type: boolean
           default: false
         example: false
+      - name: trailer
+        in: query
+        description: 'true (2.1.0): the export ends with a marker, so a cut-off stream can be told from a complete one. ndjson: a last line
+          {"$end":true,"count":n}, or {"$error":"..."} when the stream fails; json: the array is followed by nothing on success and
+          the stream ends without "]" on failure (the marker is the closing bracket); csv: a last line "# end n" or "# error ...". Default false'
+        required: false
+        schema:
+          type: boolean
+          default: false
+        example: false
+      responses:
+        '200':
+          description: ''
+          headers:
+            Content-Disposition:
+              required: true
+              schema:
+                type: string
+          content:
+            text/plain:
+              schema:
+                type: string
+        '400':
+          description: 'Invalid value for: query parameter limit'
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
+    post:
+      tags:
+      - Document
+      summary: Export Documents of a Collection (filter in the body)
+      description: 'Download the documents of a Collection as a stream: ndjson (one
+        JSON document per line), json (one array) or csv (a header line, nested values
+        as JSON, a text with a comma, a quote or a line break in quotes). The documents
+        are written while the database delivers them, the memory of the server does
+        not depend on the size of the Collection. The columns of a csv export are
+        the fields of `projection`, by default the fields of the first 1000 documents.
+        With extendedJson the types of the values are explicit. A failure while the
+        stream is running ends the stream, the status is 200 by then; send trailer=true
+        for an end marker. POST takes the filter in the body (no URL limit).'
+      operationId: exportDocumentsByBody
+      parameters:
+      - name: collectionName
+        in: path
+        description: The name of your MongoDb Collection
+        required: true
+        schema:
+          type: string
+      - name: format
+        in: query
+        description: ndjson (one JSON document per line), json (one array) or csv
+        required: false
+        schema:
+          default: ndjson
+          type: string
+      - name: extendedJson
+        in: query
+        description: 'relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values
+          ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble":
+          ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number
+          as JSON number, no types). The default of a csv export is plain.'
+        required: false
+        schema:
+          type: string
+          enum:
+          - relaxed
+          - canonical
+          - plain
+          default: relaxed
+      - name: filterCaseInsensitive
+        in: query
+        description: 'true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are
+          case-sensitive, so an index on the field serves a prefix like name:abc*'
+        required: false
+        schema:
+          type: boolean
+          default: false
+        example: false
+      - name: trailer
+        in: query
+        description: 'true (2.1.0): the export ends with a marker, so a cut-off stream can be told from a complete one. ndjson: a last line
+          {"$end":true,"count":n}, or {"$error":"..."} when the stream fails; json: the array is followed by nothing on success and
+          the stream ends without "]" on failure (the marker is the closing bracket); csv: a last line "# end n" or "# error ...". Default false'
+        required: false
+        schema:
+          type: boolean
+          default: false
+        example: false
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportRequest'
+            example:
+              filter: country:DE AND age:[18 TO 65]
+              sort:
+              - -age
+              projection:
+              - name
+              - age
+        required: true
       responses:
         '200':
           description: ''
@@ -4691,11 +4904,14 @@ paths:
           type: boolean
           default: false
         example: false
+      # 2.1.0: the schema is UpdateManyRequest (its old name clashed with the request type of the operation update in generated
+      # clients); the body parameter keeps its name
+      x-codegen-request-body-name: updateRequest
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateRequest'
+              $ref: '#/components/schemas/UpdateManyRequest'
         required: true
       responses:
         '200':
@@ -6723,6 +6939,10 @@ components:
           type: boolean
         grantType:
           type: string
+          enum:
+          - COLLECTION
+          - BUCKET
+          - BUCKET_META
     ImportResponse:
       title: ImportResponse
       type: object
@@ -7082,6 +7302,10 @@ components:
             $ref: '#/components/schemas/PipelineStage'
         allowDiskUse:
           type: boolean
+        filter:
+          type: string
+          description: '2.1.0: the Lucene filter of the list as first stage, like the query parameter filter (send one of both; no URL
+            limit in the body)'
     MongoCampConfiguration:
       title: MongoCampConfiguration
       type: object
@@ -7323,6 +7547,31 @@ components:
         percentageOfParent:
           type: number
           format: double
+    ExportRequest:
+      title: ExportRequest
+      type: object
+      properties:
+        filter:
+          type: string
+          description: Lucene filter like on the list of documents, by default all documents
+        sort:
+          type: array
+          items:
+            type: string
+        projection:
+          type: array
+          items:
+            type: string
+        limit:
+          type: integer
+          format: int32
+    CountRequest:
+      title: CountRequest
+      type: object
+      properties:
+        filter:
+          type: string
+          description: Lucene filter like on the list of documents, by default all documents
     SearchRequest:
       title: SearchRequest
       type: object
@@ -7383,8 +7632,8 @@ components:
           type: string
         metadata:
           $ref: '#/components/schemas/Map_Any'
-    UpdateRequest:
-      title: UpdateRequest
+    UpdateManyRequest:
+      title: UpdateManyRequest
       type: object
       required:
       - document

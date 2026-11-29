@@ -38,7 +38,7 @@ describe('ConfigStore', () => {
     expect(config.number(ConfigKeys.ConnectionPort)).toBe(27017)
     expect(config.string(ConfigKeys.AuthPrefix)).toBe('mc_')
     expect(config.number(ConfigKeys.AuthExpiringDuration)).toBe(6 * 3_600_000)
-    expect(config.number(ConfigKeys.AuthGrantDeniedStatus)).toBe(401)
+    expect(config.number(ConfigKeys.AuthGrantDeniedStatus)).toBe(403)
     expect(config.boolean(ConfigKeys.AuthBearer)).toBe(true)
     expect(config.list(ConfigKeys.AggregationStagesDenied)).toContain('$out')
     expect(config.optional(ConfigKeys.ConnectionUsername)).toBeUndefined()

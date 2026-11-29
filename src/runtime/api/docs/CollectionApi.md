@@ -444,7 +444,7 @@ example().catch(console.error);
 
 ## distinct
 
-> Array&lt;any&gt; distinct(collectionName, field, rowsPerPage, page, count)
+> Array&lt;any&gt; distinct(collectionName, field, rowsPerPage, page, count, extendedJson)
 
 Distinct in Collection
 
@@ -483,6 +483,8 @@ async function example() {
     page: 1,
     // 'exact' | 'none' | How the result is counted: exact (default) or none (no count headers, no count query) (optional)
     count: exact,
+    // 'relaxed' | 'canonical' | 'plain' | plain (default) or relaxed / canonical (2.1.0): the values as MongoDB Extended JSON, so ObjectIds, dates, decimals and integers beyond 2^53 keep their types ({\"$numberLong\": ...} instead of a bare number that JavaScript rounds) (optional)
+    extendedJson: extendedJson_example,
   } satisfies DistinctRequest;
 
   try {
@@ -507,6 +509,7 @@ example().catch(console.error);
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
 | **page** | `number` | Requested page of the ResultSets | [Optional] [Defaults to `undefined`] |
 | **count** | `exact`, `none` | How the result is counted: exact (default) or none (no count headers, no count query) | [Optional] [Defaults to `&#39;exact&#39;`] [Enum: exact, none] |
+| **extendedJson** | `relaxed`, `canonical`, `plain` | plain (default) or relaxed / canonical (2.1.0): the values as MongoDB Extended JSON, so ObjectIds, dates, decimals and integers beyond 2^53 keep their types ({\&quot;$numberLong\&quot;: ...} instead of a bare number that JavaScript rounds) | [Optional] [Defaults to `&#39;plain&#39;`] [Enum: relaxed, canonical, plain] |
 
 ### Return type
 

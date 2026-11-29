@@ -119,18 +119,18 @@ describe('documents without grant', () => {
     ['PATCH', '/many/update', { document: { a: 1 }, filter: {} }],
     ['DELETE', '/507f1f77bcf86cd799439011'],
     ['DELETE', '/many/delete', { a: 1 }],
-  ])('%s %s answers 401 "user not authorized for collection"', async (method, path, body) => {
+  ])('%s %s answers 403 "user not authorized for collection"', async (method, path, body) => {
     const response = await call(userToken, method, documentsPath(collection, path), body)
-    expect(response.status).toBe(401)
+    expect(response.status).toBe(403)
     expect(response.headers.get('x-error-message')).toBe('user not authorized for collection')
   })
 
   it('a read grant is no write grant (another database)', async () => {
     expect((await call(userToken, 'GET', documentsPath(geodata('locations'), '?rowsPerPage=10'))).status).toBe(200)
-    expect((await call(userToken, 'PUT', documentsPath(geodata('locations')), { name: 'grantTest' })).status).toBe(401)
-    expect((await call(userToken, 'GET', documentsPath(geodata('companies')))).status).toBe(401)
-    expect((await call(userToken, 'GET', documentsPath('locations'))).status).toBe(401)
-    expect((await call(userToken, 'GET', documentsPath('otherdb:accounts'))).status).toBe(401)
+    expect((await call(userToken, 'PUT', documentsPath(geodata('locations')), { name: 'grantTest' })).status).toBe(403)
+    expect((await call(userToken, 'GET', documentsPath(geodata('companies')))).status).toBe(403)
+    expect((await call(userToken, 'GET', documentsPath('locations'))).status).toBe(403)
+    expect((await call(userToken, 'GET', documentsPath('otherdb:accounts'))).status).toBe(403)
   })
 })
 

@@ -136,7 +136,8 @@ export class AuthService {
 
   /** The error for a logged in user without the grant for a request; the status is `AUTH_GRANT_DENIED_STATUS` (403) or 401. */
   grantDenied(message: string): MongocampError {
-    const status = this.config.number(ConfigKeys.AuthGrantDeniedStatus) === 403 ? 403 : 401
+    // 401 only when configured; any other value is the default 403 (2.1.0)
+    const status = this.config.number(ConfigKeys.AuthGrantDeniedStatus) === 401 ? 401 : 403
     return new MongocampError(message, status, ErrorCodes.unauthorizedUser)
   }
 

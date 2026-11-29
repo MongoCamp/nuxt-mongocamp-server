@@ -129,8 +129,8 @@ describe.runIf(isInProcess())('request logging and metrics', () => {
     expect(text).toContain('# TYPE event_http_request_completed_seconds histogram')
     expect(text).toContain('nodejs_heap_size_used_bytes')
     const user = await loginToken(target().testUser, server.baseUrl)
-    expect((await request('/system/monitoring/runtime', { headers: bearer(user) }, server.baseUrl)).status).toBe(401)
-    expect((await request('/system/monitoring/jvm', { headers: bearer(user) }, server.baseUrl)).status).toBe(401)
+    expect((await request('/system/monitoring/runtime', { headers: bearer(user) }, server.baseUrl)).status).toBe(403)
+    expect((await request('/system/monitoring/jvm', { headers: bearer(user) }, server.baseUrl)).status).toBe(403)
   })
 
   it('writes snapshots of the categories into the monitoring collections (PersistenceSuite)', async () => {

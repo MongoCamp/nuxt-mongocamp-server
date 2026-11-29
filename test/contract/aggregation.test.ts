@@ -254,9 +254,9 @@ describe('database errors as 4xx (DatabaseErrorStatusSuite)', () => {
 })
 
 describe('denied collection grants (GrantDeniedStatusSuite) and CORS headers on errors (CorsSuite)', () => {
-  it('answers a missing collection grant with 401 and code 4011', async () => {
+  it('answers a missing collection grant with 403 and code 4011', async () => {
     const response = await call(userToken, 'GET', documentsPath('other'))
-    expect([response.status, response.headers.get('x-error-code'), response.headers.get('x-error-message')]).toEqual([401, '4011', 'user not authorized for collection'])
+    expect([response.status, response.headers.get('x-error-code'), response.headers.get('x-error-message')]).toEqual([403, '4011', 'user not authorized for collection'])
   })
 
   it.runIf(isInProcess())('answers 403 with AUTH_GRANT_DENIED_STATUS=403, the session stays', async () => {

@@ -1,24 +1,22 @@
 
-# UpdateRequest
+# CountRequest
 
 
 ## Properties
 
 Name | Type
 ------------ | -------------
-`document` | { [key: string]: any | null; }
-`filter` | { [key: string]: any | null; }
+`filter` | string
 
 ## Example
 
 ```typescript
-import type { UpdateRequest } from ''
+import type { CountRequest } from ''
 
 // TODO: Update the object below with actual values
 const example = {
-  "document": null,
   "filter": null,
-} satisfies UpdateRequest
+} satisfies CountRequest
 
 console.log(example)
 
@@ -27,7 +25,7 @@ const exampleJSON: string = JSON.stringify(example)
 console.log(exampleJSON)
 
 // Parse the JSON string back to an object
-const exampleParsed = JSON.parse(exampleJSON) as UpdateRequest
+const exampleParsed = JSON.parse(exampleJSON) as CountRequest
 console.log(exampleParsed)
 ```
 

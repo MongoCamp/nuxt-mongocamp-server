@@ -57,7 +57,7 @@ A full connection string (`connectionUri`, or `NUXT_MONGOCAMP_SERVER_CONNECTION_
 | `AUTH_REFRESH_GRACE_DURATION` | `60s` | yes | How long a token stays valid after `/auth/token/refresh` replaced it |
 | `AUTH_CACHE_DB` | `true` | yes | Keeps tokens (as SHA-256) in `mc_token_cache` so they survive restarts and are shared between instances |
 | `AUTH_APIKEYLENGTH` | `32` | yes | Length of generated API keys |
-| `AUTH_GRANT_DENIED_STATUS` | `401` | yes | Status for a logged-in user without the grant: `401` or `403` |
+| `AUTH_GRANT_DENIED_STATUS` | `403` | yes | Status for a logged-in user without the grant: `403`, or `401` (clients clear the session on it) |
 | `AUTH_BEARER` | `true` | yes, restart | Accept bearer tokens |
 | `AUTH_BASIC` | `true` | yes, restart | Accept Basic auth |
 | `AUTH_TOKEN` | `true` | yes, restart | Accept API keys (`X-AUTH-APIKEY`) |

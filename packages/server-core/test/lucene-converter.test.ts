@@ -76,9 +76,6 @@ describe('Lucene query converter', () => {
     assertQuery('name:John*', '{"name": {"$regex": "^John", "$options": "s"}}')
     assertQuery('name:*Dowe', '{"name": {"$regex": "^(.*?)Dowe$", "$options": "s"}}')
     assertQuery('name:*John*', '{"name": {"$regex": "^(.*?)John", "$options": "s"}}')
-    assertQuery('name:"John Dowe*"', '{"name": {"$regex": "^John Dowe", "$options": "s"}}')
-    assertQuery('name:"*John Dowe"', '{"name": {"$regex": "^(.*?)John Dowe$", "$options": "s"}}')
-    assertQuery('name:"*John Dowe*"', '{"name": {"$regex": "^(.*?)John Dowe", "$options": "s"}}')
     assertQuery('name:J?hn', '{"name": {"$regex": "^J.hn$", "$options": "s"}}')
   })
 
@@ -101,20 +98,50 @@ describe('Lucene query converter', () => {
     assertQuery('name:("Hallo Welt" OR "Hello World")', '{"$or": [{"name": {"$eq": "Hallo Welt"}}, {"name": {"$eq": "Hello World"}}]}')
   })
 
-  it('makes a quoted value with * a wildcard query, ? stays literal', () => {
+  it('keeps * and ? in a quoted value literal, as in Lucene (2.1.0; 2.0: * was a wildcard)', () => {
     assertQuery('name:"Wie geht\'s?"', '{"name": {"$eq": "Wie geht\'s?"}}')
-    assertQuery('name:"Latasha *millan"', '{"name": {"$regex": "^Latasha (.*?)millan$", "$options": "s"}}')
-    assertQuery('name:"a.b *"', '{"name": {"$regex": "^a\\\\.b ", "$options": "s"}}')
-    assertQuery('name:"Latasha*millan"', '{"name": {"$regex": "^Latasha(.*?)millan$", "$options": "s"}}')
-    assertQuery('-name:"Latasha*millan"', '{"name": {"$not": {"$regex": "^Latasha(.*?)millan$", "$options": "s"}}}')
+    assertQuery('name:"Latasha *millan"', '{"name": {"$eq": "Latasha *millan"}}')
+    assertQuery('name:"a.b *"', '{"name": {"$eq": "a.b *"}}')
+    assertQuery('name:"John Dowe*"', '{"name": {"$eq": "John Dowe*"}}')
+    assertQuery('name:"C:\\\\temp*"', '{"name": {"$eq": "C:\\\\temp*"}}')
+    assertQuery('-name:"Latasha*millan"', '{"name": {"$ne": "Latasha*millan"}}')
+  })
+
+  it('matches a quoted value that converts as value or as text (2.1.0)', () => {
+    assertQuery('note:"2024-06-15T12:00:00Z"', '{"$or": [{"note": {"$eq": {"$date": "2024-06-15T12:00:00Z"}}}, {"note": {"$eq": "2024-06-15T12:00:00Z"}}]}')
+    assertQuery('zip:"12345"', '{"$or": [{"zip": {"$eq": 12345}}, {"zip": {"$eq": "12345"}}]}')
+    assertQuery('-note:"2024-06-15T12:00:00Z"', '{"$and": [{"note": {"$ne": {"$date": "2024-06-15T12:00:00Z"}}}, {"note": {"$ne": "2024-06-15T12:00:00Z"}}]}')
+    // unquoted it stays the value only
+    assertQuery('zip:12345', '{"zip": {"$eq": 12345}}')
+  })
+
+  it('lets an inclusive bare date as upper bound cover its whole day (2.1.0)', () => {
+    assertQuery('at:[* TO 2024-06-15]', '{"at": {"$lt": {"$date": "2024-06-16T00:00:00Z"}}}')
+    assertQuery('at:[2024-06-14 TO 2024-06-15]', '{"at": {"$lt": {"$date": "2024-06-16T00:00:00Z"}, "$gte": {"$date": "2024-06-14T00:00:00Z"}}}')
+    assertQuery('at:<=2024-12-31', '{"at": {"$lt": {"$date": "2025-01-01T00:00:00Z"}}}')
+    // exclusive, or with a time, the bound stays as written
+    assertQuery('at:{* TO 2024-06-15}', '{"at": {"$lt": {"$date": "2024-06-15T00:00:00Z"}}}')
+    assertQuery('at:[* TO 2024-06-15T12:00]', '{"at": {"$lte": {"$date": "2024-06-15T12:00:00Z"}}}')
+    expect(comparable(luceneToFilter('at:[* TO 2024-03-30]', 'x', { timeZone: 'Europe/Berlin' }))).toEqual({ at: { $lt: { $date: '2024-03-30T23:00:00Z' } } })
+  })
+
+  it('matches ObjectId ids by their hex text with a prefix or a wildcard on _id (2.1.0)', () => {
+    const objectId = (regex: string) => ({ $expr: { $and: [{ $eq: [{ $type: '$_id' }, 'objectId'] }, { $regexMatch: { input: { $toString: '$_id' }, regex, options: 'i' } }] } })
+    expect(comparable(luceneToFilter('_id:6ad7*', 'x'))).toEqual({ $or: [{ _id: { $regex: '^6ad7', $options: 's' } }, objectId('^6ad7')] })
+    expect(comparable(luceneToFilter('_id:*fa38*', 'x'))).toEqual({ $or: [{ _id: { $regex: '^(.*?)fa38', $options: 's' } }, objectId('^(.*?)fa38')] })
+    expect(comparable(luceneToFilter('-_id:6ad7*', 'x'))).toEqual({ $and: [{ _id: { $not: { $regex: '^6ad7', $options: 's' } } }, { $nor: [objectId('^6ad7')] }] })
+    // other characters cannot be in a hex text, other fields stay as they are
+    assertQuery('_id:abc-*', '{"_id": {"$regex": "^abc\\\\-", "$options": "s"}}')
+    assertQuery('other:6ad7*', '{"other": {"$regex": "^6ad7", "$options": "s"}}')
   })
 
   it('keeps the offset of a date', () => {
     const expected = '{"registered": {"$eq": {"$date": "2014-04-19T20:44:27Z"}}}'
     assertQuery('registered:20140419T224427000\\+0200', expected)
     assertQuery('registered:20140419T224427\\+0200', expected)
-    assertQuery('registered:"2014-04-19T22:44:27+02:00"', expected)
     assertQuery('registered:2014-04-19T22\\:44\\:27.000+02\\:00', expected)
+    // quoted: the date or the same text (2.1.0)
+    assertQuery('registered:"2014-04-19T22:44:27+02:00"', '{"$or": [{"registered": {"$eq": {"$date": "2014-04-19T20:44:27Z"}}}, {"registered": {"$eq": "2014-04-19T22:44:27+02:00"}}]}')
   })
 
   it('reads a date with Z as UTC', () => {
@@ -151,7 +178,6 @@ describe('Lucene query converter', () => {
     expect(berlin('registered:2014-01-19')).toEqual({ registered: { $eq: { $date: '2014-01-18T23:00:00Z' } } })
     // an offset is stronger than the time zone
     expect(berlin('registered:20140419T224427000\\+0200')).toEqual(expected)
-    expect(berlin('registered:"2014-04-19T22:44:27+02:00"')).toEqual(expected)
     expect(berlin('registered:2014-04-19T22\\:44\\:27Z')).toEqual({ registered: { $eq: { $date: '2014-04-19T22:44:27Z' } } })
     // ranges use the time zone too
     expect(berlin('registered:[2014-04-19 TO 2014-04-20}')).toEqual({ registered: { $lt: { $date: '2014-04-19T22:00:00Z' }, $gte: { $date: '2014-04-18T22:00:00Z' } } })

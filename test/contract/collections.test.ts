@@ -44,7 +44,7 @@ describe('collections', () => {
 
   it('refuses the status of a collection without grant', async () => {
     const response = await request('/mongodb/collections/companies', { headers: bearer(userToken) })
-    expect(response.status).toBe(401)
+    expect(response.status).toBe(403)
     expect(response.headers.get('x-error-message')).toBe('user not authorized for collection')
   })
 
@@ -52,7 +52,7 @@ describe('collections', () => {
     await withDatabase(db => db.collection('deleteTest').createIndex({ index_for_test: 1 }))
     expect((await user().getCollectionInformation({ collectionName: 'deleteTest' })).ns).toBe(`${target().database}.deleteTest`)
     const denied = await request('/mongodb/collections/deleteTest', { method: 'DELETE', headers: bearer(userToken) })
-    expect(denied.status).toBe(401)
+    expect(denied.status).toBe(403)
     expect(denied.headers.get('x-error-message')).toBe('user not authorized for collection')
     expect((await admin().deleteCollection({ collectionName: 'deleteTest' })).value).toBe(true)
   })

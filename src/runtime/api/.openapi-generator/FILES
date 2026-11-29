@@ -28,6 +28,7 @@ docs/CollectionSummary.md
 docs/ConnectionStats.md
 docs/CopyRequest.md
 docs/CopyResponse.md
+docs/CountRequest.md
 docs/CountResponse.md
 docs/CreateCollectionResponse.md
 docs/DatabaseApi.md
@@ -35,6 +36,7 @@ docs/DatabaseInfo.md
 docs/DeleteResponse.md
 docs/DocumentApi.md
 docs/ErrorDescription.md
+docs/ExportRequest.md
 docs/FieldInfo.md
 docs/FieldTypeCount.md
 docs/FileApi.md
@@ -81,7 +83,7 @@ docs/SystemApi.md
 docs/SystemInfo.md
 docs/SystemStats.md
 docs/UpdateFileInformationRequest.md
-docs/UpdateRequest.md
+docs/UpdateManyRequest.md
 docs/UpdateResponse.md
 docs/UpdateRoleRequest.md
 docs/UserInformation.md
@@ -101,11 +103,13 @@ models/CollectionSummary.ts
 models/ConnectionStats.ts
 models/CopyRequest.ts
 models/CopyResponse.ts
+models/CountRequest.ts
 models/CountResponse.ts
 models/CreateCollectionResponse.ts
 models/DatabaseInfo.ts
 models/DeleteResponse.ts
 models/ErrorDescription.ts
+models/ExportRequest.ts
 models/FieldInfo.ts
 models/FieldTypeCount.ts
 models/FileInformation.ts
@@ -148,7 +152,7 @@ models/SettingsResponse.ts
 models/SystemInfo.ts
 models/SystemStats.ts
 models/UpdateFileInformationRequest.ts
-models/UpdateRequest.ts
+models/UpdateManyRequest.ts
 models/UpdateResponse.ts
 models/UpdateRoleRequest.ts
 models/UserInformation.ts

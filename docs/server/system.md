@@ -24,7 +24,7 @@ A client can adapt to the server it talks to:
   "serverVersion": "2.0.0",
   "mongoDbMajor": 7,
   "features": ["permissions", "count", "searchInBody", "export", "import", "..."],
-  "limits": { "importMaxBytes": 1073741824, "grantDeniedStatus": 401 },
+  "limits": { "importMaxBytes": 1073741824, "grantDeniedStatus": 403 },
   "aggregationStagesDenied": ["$accumulator", "$function", "$out"]
 }
 ```

@@ -28,7 +28,7 @@ A UI that wants to hide refused stages can read the effective list from `GET /sy
 
 ## With a Lucene filter
 
-`POST .../aggregate?filter=` puts the Lucene filter in front of the pipeline as a `$match` stage. The aggregation then works on exactly the documents the list shows, and the database can use an index.
+`POST .../aggregate?filter=` (or `filter` in the request body, for long filters; not both: `400`, code `4004`) puts the Lucene filter in front of the pipeline as a `$match` stage. The aggregation then works on exactly the documents the list shows, and the database can use an index.
 
 A pipeline that must start with a special stage (`$geoNear`, `$search`, `$searchMeta`, `$vectorSearch`, `$documents`) cannot get a stage in front of it: with a filter it answers `400` (code `4005`). Put the conditions into the stage itself in that case.
 

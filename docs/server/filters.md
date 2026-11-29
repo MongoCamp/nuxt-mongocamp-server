@@ -11,11 +11,14 @@ _exists_:isbn
 name:Joh*
 ```
 
+Long filters can go in the request body: `POST …/documents/search`, `POST …/documents/count`, `POST …/documents/export` and `filter` in the aggregate body.
+
 A filter that cannot be parsed answers `400` (code `4001`) with the reason in `x-error-additional-info`. Fuzzy (`city:plain~`), regular expression (`city:/pl.*/`) and boost (`city:plain^2`) queries are not supported and also answer `400`.
 
 ## Terms and values
 
 - A term is compared with the converted value: number, boolean, date or text.
+- A **quoted** value is exact: `*` and `?` inside quotes are literal (`name:"100*"` finds the text `100*`), and a value that converts matches the converted value **or** the same text. `note:"2024-06-15T12:00:00Z"` finds both a stored date and a text that looks like a date; `zip:"12345"` finds the number and the text.
 - A term is a **date** only as a full date with a four-digit year (`2014-04-20`, `2014-04-20T10:00`, with or without a zone) or `20140420T100000Z`. Partial forms such as `007`, `2014-04` and `T10:00` are text.
 - Ranges: `[a TO b]` (inclusive), `{a TO b}` (exclusive), open ends with `*`, or `>=`, `>`, `<=`, `<`.
 - `field:*` and `_exists_:field` match documents that have the field.
@@ -50,8 +53,12 @@ usePaginatedFind('users', { filter: 'name:abc*', filterCaseInsensitive: true })
 
 A prefix or wildcard made of number characters also matches numbers by their decimal text: `n:1*` finds 10 and 123, and `price:*.5` finds 2.5. Such a filter cannot use an index.
 
+On `_id`, a prefix or wildcard of hex characters also matches ObjectIds by their hex text, ignoring the case: `_id:6ad7e7*`, `_id:*f60718`. It cannot use an index either.
+
+A wildcard is never quoted. Escape a space instead: `name:John\ Do*`.
+
 ## Dates without a zone
 
 A date without `Z` or an offset (`at:2014-04-20`, also in ranges) is read in **UTC**, the same on every host. Set [`FILTER_TIME_ZONE`](/server/configuration#documents-and-filters) to read them in another zone (`Europe/Berlin`, `+05:30`). In a zone with daylight saving, a time in the gap of the change is not a date and stays text. In the overlap, the earlier instant counts.
 
-For day buckets, use a half-open range: `at:[2024-06-15 TO 2024-06-16}`.
+A bare date (`2024-06-15`) is midnight of that day. As the **inclusive upper bound** of a range it covers the whole day: `at:[* TO 2024-06-15]` and `at:<=2024-06-15` include `2024-06-15T23:59`. An exclusive upper bound (`{* TO 2024-06-15}`) or one with a time stays as written. For one day: `at:[2024-06-15 TO 2024-06-15]`.
