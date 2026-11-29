@@ -36,6 +36,14 @@ export function registerBucketRoutes(app: H3, context: MongocampContext): void {
     return { name, user: user.user, bucket: bucketOf(database, name) }
   }
   const fileId = (event: H3Event) => convertIdField(pathParam(event, 'fileId'))
+  /** 404 for a bucket without its files collection (2.0.0; 1.x answered with zero values or true). */
+  const requireExisting = async (bucket: ReturnType<typeof bucketOf>, name: string) => {
+    const files = filesCollection(bucket)
+    const found = await database.db(files.dbName).listCollections({ name: files.collectionName }, { nameOnly: true }).toArray()
+    if (found.length === 0) {
+      throw MongocampError.notFound(`the bucket ${name} does not exist`)
+    }
+  }
 
   app.get('/mongodb/buckets', async (event) => {
     const user = await auth.authenticate(event.req)
@@ -46,11 +54,13 @@ export function registerBucketRoutes(app: H3, context: MongocampContext): void {
 
   app.get(base, async (event) => {
     const { name, bucket } = await authorized(event, 'read')
+    await requireExisting(bucket, name)
     return jsonResponse(await bucketInformation(bucket, name))
   })
 
   app.delete(base, async (event) => {
     const { bucket, name, user } = await authorized(event, 'write')
+    await requireExisting(bucket, name)
     await filesCollection(bucket).drop().catch(() => false)
     await chunksCollection(bucket).drop().catch(() => false)
     events.publish('bucket:drop', { user, bucketName: name })
@@ -59,6 +69,7 @@ export function registerBucketRoutes(app: H3, context: MongocampContext): void {
 
   app.delete(`${base}/clear`, async (event) => {
     const { bucket, name, user } = await authorized(event, 'write')
+    await requireExisting(bucket, name)
     await filesCollection(bucket).deleteMany({})
     const chunks = await chunksCollection(bucket).deleteMany({})
     events.publish('bucket:clear', { user, bucketName: name })
@@ -104,6 +115,10 @@ export function registerBucketRoutes(app: H3, context: MongocampContext): void {
   app.delete(`${base}/files/:fileId`, async (event) => {
     const { bucket, name, user } = await authorized(event, 'write')
     const response = await deleteFile(bucket, fileId(event))
+    if (response.deletedCount === 0) {
+      // like reading a missing file (2.0.0; 1.x answered deletedCount 0)
+      throw MongocampError.notFound('could not find document')
+    }
     events.publish('file:delete', { user, bucketName: name, deleteResponse: response })
     return jsonResponse(response)
   })

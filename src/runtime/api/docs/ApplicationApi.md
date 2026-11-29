@@ -18,7 +18,7 @@ All URIs are relative to *http://localhost*
 
 Configuration for configurationKey
 
-Get Configuration for key
+Get Configuration for key. 404 for a configuration key that does not exist (2.0.0).
 
 ### Example
 
@@ -311,7 +311,7 @@ example().catch(console.error);
 
 Update Configuration
 
-Update Configuration with the value
+Update Configuration with the value. 404 for an unknown key, 400 for a key that is read at the start only or set by the environment (2.0.0).
 
 ### Example
 

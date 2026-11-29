@@ -66,7 +66,9 @@ describe.runIf(isInProcess())('jobs (JobSuite)', () => {
 
     expect((await jobs().jobsList()).filter(job => job.group === group).map(job => job.name)).toEqual(['RandomNewJobNameChanged'])
     expect((await jobs().deleteJob({ jobGroup: group, jobName: 'RandomNewJobNameChanged' })).value).toBe(true)
-    expect((await jobs().deleteJob({ jobGroup: group, jobName: 'RandomNewJobNameChanged' })).value).toBe(false)
+    // 2.0.0: a job that does not exist is 404 (1.x answered false)
+    const deletedAgain = await call(adminToken, 'DELETE', `/system/jobs/${group}/RandomNewJobNameChanged`)
+    expect([deletedAgain.status, deletedAgain.headers.get('x-error-code')]).toEqual([404, '4041'])
     expect((await jobs().jobsList()).some(job => job.group === group)).toBe(false)
   })
 

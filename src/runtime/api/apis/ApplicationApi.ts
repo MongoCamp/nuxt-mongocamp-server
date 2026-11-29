@@ -112,7 +112,7 @@ export class ApplicationApi extends runtime.BaseAPI {
     }
 
     /**
-     * Get Configuration for key
+     * Get Configuration for key. 404 for a configuration key that does not exist (2.0.0).
      * Configuration for configurationKey
      */
     async getConfigRaw(requestParameters: GetConfigRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<MongoCampConfiguration>> {
@@ -123,7 +123,7 @@ export class ApplicationApi extends runtime.BaseAPI {
     }
 
     /**
-     * Get Configuration for key
+     * Get Configuration for key. 404 for a configuration key that does not exist (2.0.0).
      * Configuration for configurationKey
      */
     async getConfig(requestParameters: GetConfigRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<MongoCampConfiguration> {
@@ -350,7 +350,7 @@ export class ApplicationApi extends runtime.BaseAPI {
     }
 
     /**
-     * Update Configuration with the value
+     * Update Configuration with the value. 404 for an unknown key, 400 for a key that is read at the start only or set by the environment (2.0.0).
      * Update Configuration
      */
     async updateConfigurationRaw(requestParameters: UpdateConfigurationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
@@ -361,7 +361,7 @@ export class ApplicationApi extends runtime.BaseAPI {
     }
 
     /**
-     * Update Configuration with the value
+     * Update Configuration with the value. 404 for an unknown key, 400 for a key that is read at the start only or set by the environment (2.0.0).
      * Update Configuration
      */
     async updateConfiguration(requestParameters: UpdateConfigurationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {

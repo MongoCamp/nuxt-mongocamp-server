@@ -268,7 +268,7 @@ export interface paths {
         post?: never;
         /**
          * Delete User
-         * @description Delete User. All tokens of the user are revoked.
+         * @description Delete User. All tokens of the user are revoked. 404 for a user that does not exist (2.0.0).
          */
         delete: operations["deleteUser"];
         options?: never;
@@ -316,7 +316,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Role
-         * @description Delete Role
+         * @description Delete Role. 404 for a role that does not exist (2.0.0).
          */
         delete: operations["deleteRole"];
         options?: never;
@@ -372,7 +372,7 @@ export interface paths {
         post?: never;
         /**
          * Delete File from Bucket
-         * @description Delete one File from given Bucket
+         * @description Delete one File from given Bucket. 404 for a file that does not exist (2.0.0).
          */
         delete: operations["deleteFile"];
         options?: never;
@@ -433,14 +433,14 @@ export interface paths {
         };
         /**
          * Bucket Information
-         * @description All Information about a single Bucket
+         * @description All Information about a single Bucket. 404 for a bucket that does not exist (2.0.0).
          */
         get: operations["getBucket"];
         put?: never;
         post?: never;
         /**
          * Delete Bucket
-         * @description Delete a given Bucket
+         * @description Delete a given Bucket. 404 for a bucket that does not exist (2.0.0).
          */
         delete: operations["deleteBucket"];
         options?: never;
@@ -460,7 +460,7 @@ export interface paths {
         post?: never;
         /**
          * Clear Bucket
-         * @description Delete all Files in Bucket
+         * @description Delete all Files in Bucket. 404 for a bucket that does not exist (2.0.0).
          */
         delete: operations["clearBucket"];
         options?: never;
@@ -517,7 +517,7 @@ export interface paths {
         };
         /**
          * Collection Information
-         * @description All Information about a single Collection
+         * @description All Information about a single Collection. 404 for a collection that does not exist (2.0.0).
          */
         get: operations["getCollectionInformation"];
         /**
@@ -528,7 +528,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Collection
-         * @description Delete a given Collection
+         * @description Delete a given Collection. 404 for a collection that does not exist (2.0.0).
          */
         delete: operations["deleteCollection"];
         options?: never;
@@ -545,7 +545,7 @@ export interface paths {
         };
         /**
          * Collection Fields
-         * @description List the Fields in a given collection
+         * @description List the Fields in a given collection. 404 for a collection that does not exist (2.0.0).
          */
         get: operations["getCollectionFields"];
         put?: never;
@@ -565,7 +565,7 @@ export interface paths {
         };
         /**
          * Fields of a Collection with types
-         * @description All fields of a collection as a flat list, one entry per path (`address.city`, `tags[]` for the elements of an array) with the types of the values and how often every type was found in the analysed documents.
+         * @description All fields of a collection as a flat list, one entry per path (`address.city`, `tags[]` for the elements of an array) with the types of the values and how often every type was found in the analysed documents. 404 for a collection that does not exist (2.0.0).
          */
         get: operations["getFieldDetails"];
         put?: never;
@@ -585,7 +585,7 @@ export interface paths {
         };
         /**
          * Collection Fields
-         * @description List the Fields in a given collection
+         * @description List the Fields in a given collection. 404 for a collection that does not exist (2.0.0).
          */
         get: operations["getJsonSchema"];
         put?: never;
@@ -605,7 +605,7 @@ export interface paths {
         };
         /**
          * Collection Fields
-         * @description List the Fields in a given collection
+         * @description List the Fields in a given collection. 404 for a collection that does not exist (2.0.0).
          */
         get: operations["getSchemaAnalysis"];
         put?: never;
@@ -692,7 +692,7 @@ export interface paths {
         post?: never;
         /**
          * Clear Collection
-         * @description Delete all Documents in Collection
+         * @description Delete all Documents in Collection. 404 for a collection that does not exist (2.0.0).
          */
         delete: operations["clearCollection"];
         options?: never;
@@ -789,7 +789,7 @@ export interface paths {
         };
         /**
          * Configuration for configurationKey
-         * @description Get Configuration for key
+         * @description Get Configuration for key. 404 for a configuration key that does not exist (2.0.0).
          */
         get: operations["getConfig"];
         put?: never;
@@ -799,7 +799,7 @@ export interface paths {
         head?: never;
         /**
          * Update Configuration
-         * @description Update Configuration with the value
+         * @description Update Configuration with the value. 404 for an unknown key, 400 for a key that is read at the start only or set by the environment (2.0.0).
          */
         patch: operations["updateConfiguration"];
         trace?: never;
@@ -880,7 +880,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Database
-         * @description Delete given Database
+         * @description Delete given Database. 404 for a database that does not exist (2.0.0).
          */
         delete: operations["deleteDatabase"];
         options?: never;
@@ -897,7 +897,7 @@ export interface paths {
         };
         /**
          * List of Collections
-         * @description List of all Collections of the given database
+         * @description List of all Collections of the given database. 404 for a database (for administrators; every other user gets an empty list) that does not exist (2.0.0).
          */
         get: operations["listCollectionsByDatabase"];
         put?: never;
@@ -1092,14 +1092,14 @@ export interface paths {
         post?: never;
         /**
          * Delete Document from Collection
-         * @description Delete one Document from given Collection
+         * @description Delete one Document from given Collection. 404 for a document that does not exist (2.0.0).
          */
         delete: operations["delete"];
         options?: never;
         head?: never;
         /**
          * Update Document in Collection
-         * @description 'Replace' one Document with the new document from Request in Collection
+         * @description 'Replace' one Document with the new document from Request in Collection. 404 for a document that does not exist (2.0.0).
          */
         patch: operations["update"];
         trace?: never;
@@ -1119,7 +1119,7 @@ export interface paths {
         head?: never;
         /**
          * Update Document Parts in Collection
-         * @description Update the document Parts with the values from the Request
+         * @description Update the document Parts with the values from the Request. 404 for a document that does not exist (2.0.0).
          */
         patch: operations["updateDocumentPartial"];
         trace?: never;
@@ -1157,7 +1157,7 @@ export interface paths {
         };
         /**
          * Index usage for Collection
-         * @description How often every Index of the given Collection was used since the counting started. Replaces the aggregation stage $indexStats, which is denied by default because its result contains the address of the database server.
+         * @description How often every Index of the given Collection was used since the counting started. Replaces the aggregation stage $indexStats, which is denied by default because its result contains the address of the database server. 404 for a collection that does not exist (2.0.0).
          */
         get: operations["indexStats"];
         put?: never;
@@ -1197,7 +1197,7 @@ export interface paths {
         };
         /**
          * Index for Collection
-         * @description Index by Name for given Collection
+         * @description Index by Name for given Collection. 404 for an index that does not exist (2.0.0).
          */
         get: operations["index"];
         put?: never;
@@ -1352,7 +1352,7 @@ export interface paths {
         post: operations["executeJob"];
         /**
          * Delete Job
-         * @description Delete Job and reload all Job Information
+         * @description Delete Job and reload all Job Information. 404 for a job that does not exist (2.0.0).
          */
         delete: operations["deleteJob"];
         options?: never;

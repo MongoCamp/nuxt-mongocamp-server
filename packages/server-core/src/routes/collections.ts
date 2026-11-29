@@ -12,6 +12,7 @@ import {
   fullName,
   isReservedName,
   parseCollectionName,
+  requireExistingCollection,
   resolveTarget,
 } from '../collections/names'
 import { checkForCreate, checkForModify, emptyOptions, modifyOptions, readCollectionOptions, readOptions, toCreateCollectionOptions } from '../collections/options'
@@ -89,6 +90,7 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
   app.get('/mongodb/collections/:collectionName', async (event) => {
     const collection = collectionParam(event)
     await auth.requireCollection(event.req, collection, 'read')
+    await requireExistingCollection(database, collection)
     const includeDetails = booleanQuery(queryParams(event), 'includeDetails', false)
     const status = toCollectionStatus(await collectionStats(database, collection))
     return jsonResponse({ ...status, map: includeDetails ? removeServerFields(status.map) : {} })
@@ -97,6 +99,7 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
   app.get('/mongodb/collections/:collectionName/fields', async (event) => {
     const collection = collectionParam(event)
     await auth.requireCollection(event.req, collection, 'read')
+    await requireExistingCollection(database, collection)
     const sampleSize = intQuery(queryParams(event), 'sample size') ?? 0
     return jsonResponse(await columnNames(collectionOf(database, collection), sampleSize))
   })
@@ -104,6 +107,7 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
   app.get('/mongodb/collections/:collectionName/fields/detail', async (event) => {
     const collection = collectionParam(event)
     await auth.requireCollection(event.req, collection, 'read')
+    await requireExistingCollection(database, collection)
     const params = queryParams(event)
     const analysis = await analyzeSchema(collectionOf(database, collection), intQuery(params, 'depth') ?? 3, intQuery(params, 'sampleSize') ?? 1000)
     return jsonResponse(flattenFields(analysis.fields))
@@ -112,6 +116,7 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
   app.get('/mongodb/collections/:collectionName/schema', async (event) => {
     const collection = collectionParam(event)
     await auth.requireCollection(event.req, collection, 'read')
+    await requireExistingCollection(database, collection)
     const params = queryParams(event)
     const analysis = await analyzeSchema(collectionOf(database, collection), intQuery(params, 'depth') ?? 3, intQuery(params, 'sampleSize'))
     return jsonResponse(jsonSchemaOf(collection, analysis))
@@ -120,6 +125,7 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
   app.get('/mongodb/collections/:collectionName/schema/analysis', async (event) => {
     const collection = collectionParam(event)
     await auth.requireCollection(event.req, collection, 'read')
+    await requireExistingCollection(database, collection)
     const params = queryParams(event)
     return jsonResponse(await analyzeSchema(collectionOf(database, collection), intQuery(params, 'depth') ?? 3, intQuery(params, 'sampleSize')))
   })
@@ -127,7 +133,8 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
   app.delete('/mongodb/collections/:collectionName', async (event) => {
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'administrate')
-    // dropping answers true whether or not the collection exists
+    // a collection that does not exist is 404 (2.0.0, 1.x answered true); a drop by another request in between is no error
+    await requireExistingCollection(database, collection)
     await collectionOf(database, collection).drop().catch((error: unknown) => {
       if ((error as { code?: number }).code !== 26) {
         throw error
@@ -231,6 +238,7 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
   app.delete('/mongodb/collections/:collectionName/clear', async (event) => {
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'write')
+    await requireExistingCollection(database, collection)
     const result = await collectionOf(database, collection).deleteMany({})
     context.events.publish('collection:clear', { user: user.user, collectionName: collection })
     return jsonResponse({ value: result.acknowledged })

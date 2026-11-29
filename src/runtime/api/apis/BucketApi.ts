@@ -98,7 +98,7 @@ export class BucketApi extends runtime.BaseAPI {
     }
 
     /**
-     * Delete all Files in Bucket
+     * Delete all Files in Bucket. 404 for a bucket that does not exist (2.0.0).
      * Clear Bucket
      */
     async clearBucketRaw(requestParameters: ClearBucketRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
@@ -109,7 +109,7 @@ export class BucketApi extends runtime.BaseAPI {
     }
 
     /**
-     * Delete all Files in Bucket
+     * Delete all Files in Bucket. 404 for a bucket that does not exist (2.0.0).
      * Clear Bucket
      */
     async clearBucket(requestParameters: ClearBucketRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
@@ -160,7 +160,7 @@ export class BucketApi extends runtime.BaseAPI {
     }
 
     /**
-     * Delete a given Bucket
+     * Delete a given Bucket. 404 for a bucket that does not exist (2.0.0).
      * Delete Bucket
      */
     async deleteBucketRaw(requestParameters: DeleteBucketRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
@@ -171,7 +171,7 @@ export class BucketApi extends runtime.BaseAPI {
     }
 
     /**
-     * Delete a given Bucket
+     * Delete a given Bucket. 404 for a bucket that does not exist (2.0.0).
      * Delete Bucket
      */
     async deleteBucket(requestParameters: DeleteBucketRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
@@ -222,7 +222,7 @@ export class BucketApi extends runtime.BaseAPI {
     }
 
     /**
-     * All Information about a single Bucket
+     * All Information about a single Bucket. 404 for a bucket that does not exist (2.0.0).
      * Bucket Information
      */
     async getBucketRaw(requestParameters: GetBucketRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<BucketInformation>> {
@@ -233,7 +233,7 @@ export class BucketApi extends runtime.BaseAPI {
     }
 
     /**
-     * All Information about a single Bucket
+     * All Information about a single Bucket. 404 for a bucket that does not exist (2.0.0).
      * Bucket Information
      */
     async getBucket(requestParameters: GetBucketRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<BucketInformation> {

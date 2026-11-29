@@ -186,6 +186,15 @@ describe('any value as id (DocumentIdSuite)', () => {
     expect(await find({ _id: { $in: ['abc', 'not-an-object-id'] } })).toHaveLength(0)
   })
 
+  it('answers a write to a document that does not exist with 404 (2.0.0, 1.x answered the counts 0)', async () => {
+    for (const [method, path, body] of [['DELETE', '/no-such-doc', undefined], ['PATCH', '/no-such-doc', { a: 1 }], ['PATCH', '/no-such-doc/partial', { a: 1 }]] as const) {
+      const response = await call(adminToken, method, documentsPath(collection, path), body)
+      expect([response.status, response.body.msg], `${method} ${path}`).toEqual([404, 'could not find document'])
+    }
+    // the many routes keep answering with their counts
+    expect((await call(adminToken, 'DELETE', documentsPath(collection, '/many/delete'), { _id: 'no-such-doc' })).body.deletedCount).toBe(0)
+  })
+
   it('finds an ObjectId by a Lucene filter, _id:* does not fail', async () => {
     expect((await call(adminToken, 'GET', documentsPath(collection, `?filter=_id:${hexId}`))).body.map((document: Record<string, unknown>) => idText(document._id))).toEqual([hexId])
     expect((await call(adminToken, 'GET', documentsPath(collection, `?filter=_id:"${hexId}"`))).body.map((document: Record<string, unknown>) => idText(document._id))).toEqual([hexId])

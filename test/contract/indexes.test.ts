@@ -37,9 +37,10 @@ describe('indexes (IndexSuite)', () => {
     expect(list.find(entry => entry.name === 'expiration_-1')).toMatchObject({ expire: true, expireAfterSeconds: 90 })
   })
 
-  it('answers an index that does not exist with null and drops an index', async () => {
+  it('answers an index that does not exist with 404 and drops an index', async () => {
+    // 2.0.0: 404 like dropping a missing index (1.x answered 200 null)
     const missing = await call(adminToken, 'GET', indexPath(collection, '/missing'))
-    expect([missing.status, missing.body]).toEqual([200, null])
+    expect([missing.status, missing.headers.get('x-error-code'), missing.body.msg]).toEqual([404, '27', 'index not found with name [missing]'])
     expect((await call(adminToken, 'DELETE', indexPath(collection, '/fieldName_-1'))).body).toEqual({ dropped: true })
     expect((await call(adminToken, 'DELETE', indexPath(collection, '/fieldName_-1'))).status).toBe(404)
   })

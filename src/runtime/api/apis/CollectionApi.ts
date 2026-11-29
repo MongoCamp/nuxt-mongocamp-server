@@ -440,7 +440,7 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
     /**
-     * Delete all Documents in Collection
+     * Delete all Documents in Collection. 404 for a collection that does not exist (2.0.0).
      * Clear Collection
      */
     async clearCollectionRaw(requestParameters: ClearCollectionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
@@ -451,7 +451,7 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
     /**
-     * Delete all Documents in Collection
+     * Delete all Documents in Collection. 404 for a collection that does not exist (2.0.0).
      * Clear Collection
      */
     async clearCollection(requestParameters: ClearCollectionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
@@ -643,7 +643,7 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
     /**
-     * Delete a given Collection
+     * Delete a given Collection. 404 for a collection that does not exist (2.0.0).
      * Delete Collection
      */
     async deleteCollectionRaw(requestParameters: DeleteCollectionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
@@ -654,7 +654,7 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
     /**
-     * Delete a given Collection
+     * Delete a given Collection. 404 for a collection that does not exist (2.0.0).
      * Delete Collection
      */
     async deleteCollection(requestParameters: DeleteCollectionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
@@ -791,7 +791,7 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
     /**
-     * List the Fields in a given collection
+     * List the Fields in a given collection. 404 for a collection that does not exist (2.0.0).
      * Collection Fields
      */
     async getCollectionFieldsRaw(requestParameters: GetCollectionFieldsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<string>>> {
@@ -802,7 +802,7 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
     /**
-     * List the Fields in a given collection
+     * List the Fields in a given collection. 404 for a collection that does not exist (2.0.0).
      * Collection Fields
      */
     async getCollectionFields(requestParameters: GetCollectionFieldsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<string>> {
@@ -857,7 +857,7 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
     /**
-     * All Information about a single Collection
+     * All Information about a single Collection. 404 for a collection that does not exist (2.0.0).
      * Collection Information
      */
     async getCollectionInformationRaw(requestParameters: GetCollectionInformationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<CollectionStatus>> {
@@ -868,7 +868,7 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
     /**
-     * All Information about a single Collection
+     * All Information about a single Collection. 404 for a collection that does not exist (2.0.0).
      * Collection Information
      */
     async getCollectionInformation(requestParameters: GetCollectionInformationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<CollectionStatus> {
@@ -989,7 +989,7 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
     /**
-     * All fields of a collection as a flat list, one entry per path (`address.city`, `tags[]` for the elements of an array) with the types of the values and how often every type was found in the analysed documents.
+     * All fields of a collection as a flat list, one entry per path (`address.city`, `tags[]` for the elements of an array) with the types of the values and how often every type was found in the analysed documents. 404 for a collection that does not exist (2.0.0).
      * Fields of a Collection with types
      */
     async getFieldDetailsRaw(requestParameters: GetFieldDetailsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<FieldInfo>>> {
@@ -1000,7 +1000,7 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
     /**
-     * All fields of a collection as a flat list, one entry per path (`address.city`, `tags[]` for the elements of an array) with the types of the values and how often every type was found in the analysed documents.
+     * All fields of a collection as a flat list, one entry per path (`address.city`, `tags[]` for the elements of an array) with the types of the values and how often every type was found in the analysed documents. 404 for a collection that does not exist (2.0.0).
      * Fields of a Collection with types
      */
     async getFieldDetails(requestParameters: GetFieldDetailsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<FieldInfo>> {
@@ -1059,7 +1059,7 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
     /**
-     * List the Fields in a given collection
+     * List the Fields in a given collection. 404 for a collection that does not exist (2.0.0).
      * Collection Fields
      */
     async getJsonSchemaRaw(requestParameters: GetJsonSchemaRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonSchema>> {
@@ -1070,7 +1070,7 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
     /**
-     * List the Fields in a given collection
+     * List the Fields in a given collection. 404 for a collection that does not exist (2.0.0).
      * Collection Fields
      */
     async getJsonSchema(requestParameters: GetJsonSchemaRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonSchema> {
@@ -1129,7 +1129,7 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
     /**
-     * List the Fields in a given collection
+     * List the Fields in a given collection. 404 for a collection that does not exist (2.0.0).
      * Collection Fields
      */
     async getSchemaAnalysisRaw(requestParameters: GetSchemaAnalysisRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<SchemaAnalysis>> {
@@ -1140,7 +1140,7 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
     /**
-     * List the Fields in a given collection
+     * List the Fields in a given collection. 404 for a collection that does not exist (2.0.0).
      * Collection Fields
      */
     async getSchemaAnalysis(requestParameters: GetSchemaAnalysisRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SchemaAnalysis> {
@@ -1307,7 +1307,7 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
     /**
-     * List of all Collections of the given database
+     * List of all Collections of the given database. 404 for a database (for administrators; every other user gets an empty list) that does not exist (2.0.0).
      * List of Collections
      */
     async listCollectionsByDatabaseRaw(requestParameters: ListCollectionsByDatabaseRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<string>>> {
@@ -1318,7 +1318,7 @@ export class CollectionApi extends runtime.BaseAPI {
     }
 
     /**
-     * List of all Collections of the given database
+     * List of all Collections of the given database. 404 for a database (for administrators; every other user gets an empty list) that does not exist (2.0.0).
      * List of Collections
      */
     async listCollectionsByDatabase(requestParameters: ListCollectionsByDatabaseRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<string>> {

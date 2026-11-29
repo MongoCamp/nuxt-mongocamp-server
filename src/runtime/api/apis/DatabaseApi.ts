@@ -152,7 +152,7 @@ export class DatabaseApi extends runtime.BaseAPI {
     }
 
     /**
-     * Delete given Database
+     * Delete given Database. 404 for a database that does not exist (2.0.0).
      * Delete Database
      */
     async deleteDatabaseRaw(requestParameters: DeleteDatabaseRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
@@ -163,7 +163,7 @@ export class DatabaseApi extends runtime.BaseAPI {
     }
 
     /**
-     * Delete given Database
+     * Delete given Database. 404 for a database that does not exist (2.0.0).
      * Delete Database
      */
     async deleteDatabase(requestParameters: DeleteDatabaseRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
@@ -276,7 +276,7 @@ export class DatabaseApi extends runtime.BaseAPI {
     }
 
     /**
-     * List of all Collections of the given database
+     * List of all Collections of the given database. 404 for a database (for administrators; every other user gets an empty list) that does not exist (2.0.0).
      * List of Collections
      */
     async listCollectionsByDatabaseRaw(requestParameters: ListCollectionsByDatabaseRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<string>>> {
@@ -287,7 +287,7 @@ export class DatabaseApi extends runtime.BaseAPI {
     }
 
     /**
-     * List of all Collections of the given database
+     * List of all Collections of the given database. 404 for a database (for administrators; every other user gets an empty list) that does not exist (2.0.0).
      * List of Collections
      */
     async listCollectionsByDatabase(requestParameters: ListCollectionsByDatabaseRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<string>> {

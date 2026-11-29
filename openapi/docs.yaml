@@ -835,7 +835,7 @@ paths:
       tags:
       - Admin
       summary: Delete User
-      description: Delete User. All tokens of the user are revoked.
+      description: 'Delete User. All tokens of the user are revoked. 404 for a user that does not exist (2.0.0).'
       operationId: deleteUser
       parameters:
       - name: userId
@@ -1096,7 +1096,7 @@ paths:
       tags:
       - Admin
       summary: Delete Role
-      description: Delete Role
+      description: 'Delete Role. 404 for a role that does not exist (2.0.0).'
       operationId: deleteRole
       parameters:
       - name: roleName
@@ -1629,7 +1629,7 @@ paths:
       tags:
       - File
       summary: Delete File from Bucket
-      description: Delete one File from given Bucket
+      description: 'Delete one File from given Bucket. 404 for a file that does not exist (2.0.0).'
       operationId: deleteFile
       parameters:
       - name: bucketName
@@ -1876,7 +1876,7 @@ paths:
       tags:
       - Bucket
       summary: Bucket Information
-      description: All Information about a single Bucket
+      description: 'All Information about a single Bucket. 404 for a bucket that does not exist (2.0.0).'
       operationId: getBucket
       parameters:
       - name: bucketName
@@ -1926,7 +1926,7 @@ paths:
       tags:
       - Bucket
       summary: Delete Bucket
-      description: Delete a given Bucket
+      description: 'Delete a given Bucket. 404 for a bucket that does not exist (2.0.0).'
       operationId: deleteBucket
       parameters:
       - name: bucketName
@@ -1977,7 +1977,7 @@ paths:
       tags:
       - Bucket
       summary: Clear Bucket
-      description: Delete all Files in Bucket
+      description: 'Delete all Files in Bucket. 404 for a bucket that does not exist (2.0.0).'
       operationId: clearBucket
       parameters:
       - name: bucketName
@@ -2146,7 +2146,7 @@ paths:
       tags:
       - Collection
       summary: Collection Information
-      description: All Information about a single Collection
+      description: 'All Information about a single Collection. 404 for a collection that does not exist (2.0.0).'
       operationId: getCollectionInformation
       parameters:
       - name: collectionName
@@ -2278,7 +2278,7 @@ paths:
       tags:
       - Collection
       summary: Delete Collection
-      description: Delete a given Collection
+      description: 'Delete a given Collection. 404 for a collection that does not exist (2.0.0).'
       operationId: deleteCollection
       parameters:
       - name: collectionName
@@ -2329,7 +2329,7 @@ paths:
       tags:
       - Collection
       summary: Collection Fields
-      description: List the Fields in a given collection
+      description: 'List the Fields in a given collection. 404 for a collection that does not exist (2.0.0).'
       operationId: getCollectionFields
       parameters:
       - name: collectionName
@@ -2397,9 +2397,7 @@ paths:
       tags:
       - Collection
       summary: Fields of a Collection with types
-      description: All fields of a collection as a flat list, one entry per path (`address.city`,
-        `tags[]` for the elements of an array) with the types of the values and how
-        often every type was found in the analysed documents.
+      description: 'All fields of a collection as a flat list, one entry per path (`address.city`, `tags[]` for the elements of an array) with the types of the values and how often every type was found in the analysed documents. 404 for a collection that does not exist (2.0.0).'
       operationId: getFieldDetails
       parameters:
       - name: collectionName
@@ -2477,7 +2475,7 @@ paths:
       tags:
       - Collection
       summary: Collection Fields
-      description: List the Fields in a given collection
+      description: 'List the Fields in a given collection. 404 for a collection that does not exist (2.0.0).'
       operationId: getJsonSchema
       parameters:
       - name: collectionName
@@ -2552,7 +2550,7 @@ paths:
       tags:
       - Collection
       summary: Collection Fields
-      description: List the Fields in a given collection
+      description: 'List the Fields in a given collection. 404 for a collection that does not exist (2.0.0).'
       operationId: getSchemaAnalysis
       parameters:
       - name: collectionName
@@ -2897,7 +2895,7 @@ paths:
       tags:
       - Collection
       summary: Clear Collection
-      description: Delete all Documents in Collection
+      description: 'Delete all Documents in Collection. 404 for a collection that does not exist (2.0.0).'
       operationId: clearCollection
       parameters:
       - name: collectionName
@@ -3316,7 +3314,7 @@ paths:
       tags:
       - Application
       summary: Configuration for configurationKey
-      description: Get Configuration for key
+      description: 'Get Configuration for key. 404 for a configuration key that does not exist (2.0.0).'
       operationId: getConfig
       parameters:
       - name: configurationKey
@@ -3366,7 +3364,7 @@ paths:
       tags:
       - Application
       summary: Update Configuration
-      description: Update Configuration with the value
+      description: 'Update Configuration with the value. 404 for an unknown key, 400 for a key that is read at the start only or set by the environment (2.0.0).'
       operationId: updateConfiguration
       parameters:
       - name: configurationKey
@@ -3630,7 +3628,7 @@ paths:
       tags:
       - Database
       summary: Delete Database
-      description: Delete given Database
+      description: 'Delete given Database. 404 for a database that does not exist (2.0.0).'
       operationId: deleteDatabase
       parameters:
       - name: databaseName
@@ -3682,7 +3680,7 @@ paths:
       - Database
       - Collection
       summary: List of Collections
-      description: List of all Collections of the given database
+      description: 'List of all Collections of the given database. 404 for a database (for administrators; every other user gets an empty list) that does not exist (2.0.0).'
       operationId: listCollectionsByDatabase
       parameters:
       - name: databaseName
@@ -4896,7 +4894,7 @@ paths:
       tags:
       - Document
       summary: Delete Document from Collection
-      description: Delete one Document from given Collection
+      description: 'Delete one Document from given Collection. 404 for a document that does not exist (2.0.0).'
       operationId: delete
       parameters:
       - name: collectionName
@@ -4952,8 +4950,7 @@ paths:
       tags:
       - Document
       summary: Update Document in Collection
-      description: '''Replace'' one Document with the new document from Request in
-        Collection'
+      description: '''Replace'' one Document with the new document from Request in Collection. 404 for a document that does not exist (2.0.0).'
       operationId: update
       parameters:
       - name: collectionName
@@ -5022,7 +5019,7 @@ paths:
       tags:
       - Document
       summary: Update Document Parts in Collection
-      description: Update the document Parts with the values from the Request
+      description: 'Update the document Parts with the values from the Request. 404 for a document that does not exist (2.0.0).'
       operationId: updateDocumentPartial
       parameters:
       - name: collectionName
@@ -5206,9 +5203,7 @@ paths:
       tags:
       - Index
       summary: Index usage for Collection
-      description: How often every Index of the given Collection was used since the
-        counting started. Replaces the aggregation stage $indexStats, which is denied
-        by default because its result contains the address of the database server.
+      description: 'How often every Index of the given Collection was used since the counting started. Replaces the aggregation stage $indexStats, which is denied by default because its result contains the address of the database server. 404 for a collection that does not exist (2.0.0).'
       operationId: indexStats
       parameters:
       - name: collectionName
@@ -5317,7 +5312,7 @@ paths:
       tags:
       - Index
       summary: Index for Collection
-      description: Index by Name for given Collection
+      description: 'Index by Name for given Collection. 404 for an index that does not exist (2.0.0).'
       operationId: index
       parameters:
       - name: collectionName
@@ -5934,7 +5929,7 @@ paths:
       tags:
       - Jobs
       summary: Delete Job
-      description: Delete Job and reload all Job Information
+      description: 'Delete Job and reload all Job Information. 404 for a job that does not exist (2.0.0).'
       operationId: deleteJob
       parameters:
       - name: jobGroup

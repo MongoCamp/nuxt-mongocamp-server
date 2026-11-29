@@ -25,6 +25,14 @@ export function registerDatabaseRoutes(app: H3, context: MongocampContext): void
       .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
   }
 
+  /** MongoDB lists a database once it has a collection; the names are compared like the GET route does. */
+  const requireExisting = async (databaseName: string) => {
+    const name = databaseName.toLowerCase()
+    if (!(await databaseInfos()).some(entry => entry.name.toLowerCase() === name)) {
+      throw MongocampError.notFound('database not found')
+    }
+  }
+
   app.get('/mongodb/databases', async (event) => {
     await auth.requireAdmin(event.req)
     return jsonResponse((await databaseInfos()).map(info => info.name))
@@ -48,6 +56,8 @@ export function registerDatabaseRoutes(app: H3, context: MongocampContext): void
   app.delete('/mongodb/databases/:databaseName', async (event) => {
     const admin = await auth.requireAdmin(event.req)
     const databaseName = pathParam(event, 'databaseName')
+    // a database that does not exist is 404 like reading it (2.0.0; 1.x answered true)
+    await requireExisting(databaseName)
     await database.db(databaseName).dropDatabase()
     context.events.publish('database:drop', { user: admin.user, databaseName })
     return jsonResponse({ value: true })
@@ -56,6 +66,10 @@ export function registerDatabaseRoutes(app: H3, context: MongocampContext): void
   app.get('/mongodb/databases/:databaseName/collections', async (event) => {
     const user = await auth.authenticate(event.req)
     const databaseName = pathParam(event, 'databaseName')
+    // 404 for an administrator only: every other user cannot find out which databases exist (like collections/info)
+    if (user.isAdmin) {
+      await requireExisting(databaseName)
+    }
     const isDefault = databaseName.toLowerCase() === context.config.string(ConfigKeys.ConnectionDatabase).toLowerCase()
     const names = await collectionNames(database.db(databaseName))
     return jsonResponse(names.filter(name => user.canRead(isDefault ? name : `${databaseName}${CollectionSeparator}${name}`)))

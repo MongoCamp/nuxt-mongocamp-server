@@ -43,6 +43,14 @@ export async function collectionNames(db: Db): Promise<string[]> {
   return entries.map(entry => entry.name).sort()
 }
 
+/** 404 for a collection (or view) that does not exist (2.0.0; 1.x answered with empty lists or zero values). */
+export async function requireExistingCollection(database: MongocampDatabase, collection: string): Promise<void> {
+  const name = parseCollectionName(collection)
+  if (!(await collectionNames(databaseOf(database, name))).includes(name.name)) {
+    throw MongocampError.notFound(`the collection ${fullName(name)} does not exist`)
+  }
+}
+
 function invalid(message: string): MongocampError {
   return MongocampError.badRequest(message, ErrorCodes.invalidCollectionName)
 }

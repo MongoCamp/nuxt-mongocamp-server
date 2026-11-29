@@ -68,3 +68,20 @@ describe('databases as user', () => {
     expect(geodata).toEqual(['locations'])
   })
 })
+
+describe('databases that do not exist (2.0.0)', () => {
+  const missing = 'mongocamp_contract_missing_db'
+  const send = (method: string, path: string, token: string) => request(path, { method, headers: bearer(token) })
+
+  it('answers 404 to an administrator for read, collections and drop (1.x: collections [] and drop true)', async () => {
+    for (const [method, path] of [['GET', `/mongodb/databases/${missing}`], ['GET', `/mongodb/databases/${missing}/collections`], ['DELETE', `/mongodb/databases/${missing}`]] as const) {
+      const response = await send(method, path, adminToken)
+      expect(response.status, `${method} ${path}`).toBe(404)
+    }
+  })
+
+  it('answers an empty list to every other user, who cannot find out which databases exist', async () => {
+    const response = await send('GET', `/mongodb/databases/${missing}/collections`, userToken)
+    expect([response.status, await response.json()]).toEqual([200, []])
+  })
+})

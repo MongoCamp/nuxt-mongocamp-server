@@ -129,7 +129,7 @@ example().catch(console.error);
 
 Clear Collection
 
-Delete all Documents in Collection
+Delete all Documents in Collection. 404 for a collection that does not exist (2.0.0).
 
 ### Example
 
@@ -371,7 +371,7 @@ example().catch(console.error);
 
 Delete Collection
 
-Delete a given Collection
+Delete a given Collection. 404 for a collection that does not exist (2.0.0).
 
 ### Example
 
@@ -538,7 +538,7 @@ example().catch(console.error);
 
 Collection Fields
 
-List the Fields in a given collection
+List the Fields in a given collection. 404 for a collection that does not exist (2.0.0).
 
 ### Example
 
@@ -619,7 +619,7 @@ example().catch(console.error);
 
 Collection Information
 
-All Information about a single Collection
+All Information about a single Collection. 404 for a collection that does not exist (2.0.0).
 
 ### Example
 
@@ -777,7 +777,7 @@ example().catch(console.error);
 
 Fields of a Collection with types
 
-All fields of a collection as a flat list, one entry per path (&#x60;address.city&#x60;, &#x60;tags[]&#x60; for the elements of an array) with the types of the values and how often every type was found in the analysed documents.
+All fields of a collection as a flat list, one entry per path (&#x60;address.city&#x60;, &#x60;tags[]&#x60; for the elements of an array) with the types of the values and how often every type was found in the analysed documents. 404 for a collection that does not exist (2.0.0).
 
 ### Example
 
@@ -861,7 +861,7 @@ example().catch(console.error);
 
 Collection Fields
 
-List the Fields in a given collection
+List the Fields in a given collection. 404 for a collection that does not exist (2.0.0).
 
 ### Example
 
@@ -945,7 +945,7 @@ example().catch(console.error);
 
 Collection Fields
 
-List the Fields in a given collection
+List the Fields in a given collection. 404 for a collection that does not exist (2.0.0).
 
 ### Example
 
@@ -1178,7 +1178,7 @@ This endpoint does not need any parameter.
 
 List of Collections
 
-List of all Collections of the given database
+List of all Collections of the given database. 404 for a database (for administrators; every other user gets an empty list) that does not exist (2.0.0).
 
 ### Example
 

@@ -19,7 +19,7 @@ All URIs are relative to *http://localhost*
 
 Delete Job
 
-Delete Job and reload all Job Information
+Delete Job and reload all Job Information. 404 for a job that does not exist (2.0.0).
 
 ### Example
 

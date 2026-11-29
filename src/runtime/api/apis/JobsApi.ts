@@ -134,7 +134,7 @@ export class JobsApi extends runtime.BaseAPI {
     }
 
     /**
-     * Delete Job and reload all Job Information
+     * Delete Job and reload all Job Information. 404 for a job that does not exist (2.0.0).
      * Delete Job
      */
     async deleteJobRaw(requestParameters: DeleteJobRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
@@ -145,7 +145,7 @@ export class JobsApi extends runtime.BaseAPI {
     }
 
     /**
-     * Delete Job and reload all Job Information
+     * Delete Job and reload all Job Information. 404 for a job that does not exist (2.0.0).
      * Delete Job
      */
     async deleteJob(requestParameters: DeleteJobRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {

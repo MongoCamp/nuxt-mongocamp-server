@@ -87,7 +87,7 @@ This endpoint does not need any parameter.
 
 Delete Database
 
-Delete given Database
+Delete given Database. 404 for a database that does not exist (2.0.0).
 
 ### Example
 
@@ -241,7 +241,7 @@ example().catch(console.error);
 
 List of Collections
 
-List of all Collections of the given database
+List of all Collections of the given database. 404 for a database (for administrators; every other user gets an empty list) that does not exist (2.0.0).
 
 ### Example
 

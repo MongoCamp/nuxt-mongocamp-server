@@ -90,7 +90,9 @@ describe('admin routes as admin', () => {
   it('deletes a user', async () => {
     expect((await admin().deleteUser({ userId })).value).toBe(true)
     await expect(apis().authApi.login({ login: { userId, password: 'new-password' } })).rejects.toThrow()
-    expect((await admin().deleteUser({ userId })).value).toBe(false)
+    // 2.0.0: a user that does not exist is 404 (1.x answered false)
+    const again = await request(`/admin/users/${userId}`, { method: 'DELETE', headers: bearer(adminToken) })
+    expect(again.status).toBe(404)
   })
 
   it('lists roles', async () => {

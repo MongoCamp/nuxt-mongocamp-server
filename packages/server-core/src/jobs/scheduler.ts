@@ -255,10 +255,12 @@ export class JobScheduler {
     const key = keyOf(group, name)
     this.entries.get(key)?.cron?.stop()
     this.entries.delete(key)
-    if (result.deletedCount > 0) {
-      this.events.publish('job:delete', { user, jobName: name, jobGroup: group })
+    if (result.deletedCount === 0) {
+      // 2.0.0; 1.x answered false
+      throw new MongocampError(`${name} with group ${group} not found`, 404, ErrorCodes.jobCouldNotFound)
     }
-    return result.deletedCount > 0
+    this.events.publish('job:delete', { user, jobName: name, jobGroup: group })
+    return true
   }
 
   /** Starts a run now and answers without waiting for its end (`triggerJob`). */

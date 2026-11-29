@@ -413,7 +413,7 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
     /**
-     * Delete one Document from given Collection
+     * Delete one Document from given Collection. 404 for a document that does not exist (2.0.0).
      * Delete Document from Collection
      */
     async _deleteRaw(requestParameters: DeleteRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<DeleteResponse>> {
@@ -424,7 +424,7 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
     /**
-     * Delete one Document from given Collection
+     * Delete one Document from given Collection. 404 for a document that does not exist (2.0.0).
      * Delete Document from Collection
      */
     async _delete(requestParameters: DeleteRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<DeleteResponse> {
@@ -1314,7 +1314,7 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
     /**
-     * \'Replace\' one Document with the new document from Request in Collection
+     * \'Replace\' one Document with the new document from Request in Collection. 404 for a document that does not exist (2.0.0).
      * Update Document in Collection
      */
     async updateRaw(requestParameters: UpdateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<UpdateResponse>> {
@@ -1325,7 +1325,7 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
     /**
-     * \'Replace\' one Document with the new document from Request in Collection
+     * \'Replace\' one Document with the new document from Request in Collection. 404 for a document that does not exist (2.0.0).
      * Update Document in Collection
      */
     async update(requestParameters: UpdateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<UpdateResponse> {
@@ -1394,7 +1394,7 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
     /**
-     * Update the document Parts with the values from the Request
+     * Update the document Parts with the values from the Request. 404 for a document that does not exist (2.0.0).
      * Update Document Parts in Collection
      */
     async updateDocumentPartialRaw(requestParameters: UpdateDocumentPartialRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<UpdateResponse>> {
@@ -1405,7 +1405,7 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
     /**
-     * Update the document Parts with the values from the Request
+     * Update the document Parts with the values from the Request. 404 for a document that does not exist (2.0.0).
      * Update Document Parts in Collection
      */
     async updateDocumentPartial(requestParameters: UpdateDocumentPartialRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<UpdateResponse> {

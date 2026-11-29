@@ -181,7 +181,7 @@ example().catch(console.error);
 
 Delete Role
 
-Delete Role
+Delete Role. 404 for a role that does not exist (2.0.0).
 
 ### Example
 
@@ -258,7 +258,7 @@ example().catch(console.error);
 
 Delete User
 
-Delete User. All tokens of the user are revoked.
+Delete User. All tokens of the user are revoked. 404 for a user that does not exist (2.0.0).
 
 ### Example
 

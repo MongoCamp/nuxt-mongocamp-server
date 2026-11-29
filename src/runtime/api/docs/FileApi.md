@@ -20,7 +20,7 @@ All URIs are relative to *http://localhost*
 
 Delete File from Bucket
 
-Delete one File from given Bucket
+Delete one File from given Bucket. 404 for a file that does not exist (2.0.0).
 
 ### Example
 

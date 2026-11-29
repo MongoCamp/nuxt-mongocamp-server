@@ -1,9 +1,10 @@
 import type { H3, H3Event } from 'h3'
 import type { Schemas } from '../api-types'
 import { jsonResponse, parseJsonBody } from '../bson/json'
-import { collectionOf } from '../collections/names'
+import { collectionOf, requireExistingCollection } from '../collections/names'
 import type { MongocampContext } from '../context'
 import { readJson } from '../http/body'
+import { MongocampError } from '../http/errors'
 import { createOptions, expireAfterSeconds, indexInfo, indexUsage, keysDocument, mongoIndex, readIndexCreateRequest, readIndexOptions } from '../indexes/indexes'
 import { booleanQuery, pathParam, queryParams } from './params'
 
@@ -32,6 +33,8 @@ export function registerIndexRoutes(app: H3, context: MongocampContext): void {
 
   app.get(`${base}/stats`, async (event) => {
     const collection = await administrated(event)
+    // $indexStats gives no documents for a collection that does not exist
+    await requireExistingCollection(database, pathParam(event, 'collectionName'))
     // the stage $indexStats is denied for the clients because its result names the server; here its address is left out
     const stats = await collection.aggregate([{ $indexStats: {} }]).toArray()
     return jsonResponse(stats.map(indexUsage))
@@ -46,7 +49,11 @@ export function registerIndexRoutes(app: H3, context: MongocampContext): void {
     const collection = await administrated(event)
     const name = pathParam(event, 'indexName')
     const index = (await collection.listIndexes().toArray()).find(entry => entry.name === name)
-    return jsonResponse(index ? mongoIndex(index) : null)
+    if (!index) {
+      // like dropping a missing index (MongoDB IndexNotFound); 1.x answered 200 null
+      throw MongocampError.notFound(`index not found with name [${name}]`, 27)
+    }
+    return jsonResponse(mongoIndex(index))
   })
 
   app.put(base, async (event) => {

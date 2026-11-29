@@ -41,7 +41,12 @@ export function registerConfigurationRoutes(app: H3, context: MongocampContext):
 
   app.get('/system/configurations/:configurationKey', async (event) => {
     await auth.requireAdmin(event.req)
-    return jsonResponse(await configurations.get(pathParam(event, 'configurationKey')))
+    const configuration = await configurations.get(pathParam(event, 'configurationKey'))
+    if (!configuration) {
+      // 2.0.0; 1.x answered 200 null
+      throw MongocampError.notFound('configuration not found')
+    }
+    return jsonResponse(configuration)
   })
 
   app.patch('/system/configurations/:configurationKey', async (event) => {
@@ -50,7 +55,19 @@ export function registerConfigurationRoutes(app: H3, context: MongocampContext):
     if (!('value' in body)) {
       throw MongocampError.decodeFailure('body', 'field value')
     }
-    const updated = await configurations.update(pathParam(event, 'configurationKey'), decodeAny(body.value))
+    const key = pathParam(event, 'configurationKey')
+    // 2.0.0: the reasons as status (1.x answered 200 false for all of them)
+    const definition = config.definition(key)
+    if (!definition) {
+      throw MongocampError.notFound('configuration not found')
+    }
+    if (!definition.persistent) {
+      throw MongocampError.badRequest(`${key} cannot be changed at runtime, it is read at the start only`)
+    }
+    if (config.overrideOf(key) === 'env') {
+      throw MongocampError.badRequest(`${key} is set by the environment and cannot be changed`)
+    }
+    const updated = await configurations.update(key, decodeAny(body.value))
     return jsonResponse({ value: updated } satisfies Schemas['JsonValue_Boolean'])
   })
 

@@ -106,9 +106,9 @@ describe('configurations in the database of the main server', () => {
     expect((await call(userToken, 'PATCH', '/system/configurations/SERVER_INTERFACE', { value: 'x' })).status).toBe(401)
   })
 
-  it('answers an unknown key with null', async () => {
+  it('answers an unknown key with 404 (2.0.0, 1.x answered 200 null)', async () => {
     const response = await call(adminToken, 'GET', '/system/configurations/UNKNOWN_KEY')
-    expect([response.status, response.body]).toEqual([200, null])
+    expect([response.status, response.body.msg]).toEqual([404, 'configuration not found'])
   })
 })
 
@@ -166,8 +166,10 @@ describe.runIf(isInProcess())('changed configurations (ApplicationSuite, SystemC
       expect((await patch(key!, { value })).status, `${key}`).toBe(400)
     }
     expect((await patch('IMPORT_MAX_BYTES', {})).status).toBe(400)
-    expect((await patch('UNKNOWN_KEY', { value: 1 })).body).toEqual({ value: false })
-    expect((await patch('CONNECTION_DATABASE', { value: 'x' })).body).toEqual({ value: false })
+    // 2.0.0: the reasons as status (1.x answered false for both)
+    expect((await patch('UNKNOWN_KEY', { value: 1 })).status).toBe(404)
+    const readOnly = await patch('CONNECTION_DATABASE', { value: 'x' })
+    expect([readOnly.status, readOnly.body.msg]).toEqual([400, 'CONNECTION_DATABASE cannot be changed at runtime, it is read at the start only'])
     expect((await patch('AUTH_EXPIRING_DURATION', { value: '2h' })).body).toEqual({ value: true })
     expect((await send('GET', 'AUTH_EXPIRING_DURATION')).body.value).toBe('2 hours')
   })

@@ -696,7 +696,7 @@ export class IndexApi extends runtime.BaseAPI {
     }
 
     /**
-     * Index by Name for given Collection
+     * Index by Name for given Collection. 404 for an index that does not exist (2.0.0).
      * Index for Collection
      */
     async indexRaw(requestParameters: IndexRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<MongoIndex>> {
@@ -707,7 +707,7 @@ export class IndexApi extends runtime.BaseAPI {
     }
 
     /**
-     * Index by Name for given Collection
+     * Index by Name for given Collection. 404 for an index that does not exist (2.0.0).
      * Index for Collection
      */
     async index(requestParameters: IndexRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<MongoIndex> {
@@ -820,7 +820,7 @@ export class IndexApi extends runtime.BaseAPI {
     }
 
     /**
-     * How often every Index of the given Collection was used since the counting started. Replaces the aggregation stage $indexStats, which is denied by default because its result contains the address of the database server.
+     * How often every Index of the given Collection was used since the counting started. Replaces the aggregation stage $indexStats, which is denied by default because its result contains the address of the database server. 404 for a collection that does not exist (2.0.0).
      * Index usage for Collection
      */
     async indexStatsRaw(requestParameters: IndexStatsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<IndexUsage>>> {
@@ -831,7 +831,7 @@ export class IndexApi extends runtime.BaseAPI {
     }
 
     /**
-     * How often every Index of the given Collection was used since the counting started. Replaces the aggregation stage $indexStats, which is denied by default because its result contains the address of the database server.
+     * How often every Index of the given Collection was used since the counting started. Replaces the aggregation stage $indexStats, which is denied by default because its result contains the address of the database server. 404 for a collection that does not exist (2.0.0).
      * Index usage for Collection
      */
     async indexStats(requestParameters: IndexStatsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<IndexUsage>> {

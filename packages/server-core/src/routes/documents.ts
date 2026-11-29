@@ -30,6 +30,13 @@ import { booleanQuery, filterOptions, intQuery, pathParam, queryParams } from '.
 /** The most documents an event gives as old values. */
 export const MaxOldValues = 10_000
 
+/** A write to one document by its id that found no document is 404, like reading it (2.0.0; 1.x answered with the counts 0). */
+function requireMatched(count: number): void {
+  if (count === 0) {
+    throw MongocampError.notFound('could not find document')
+  }
+}
+
 function pageResponse(page: Page): Response {
   return jsonResponse(page.items, { headers: paginationHeaders(page.info) })
 }
@@ -212,6 +219,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const filter = pathIdFilter(pathParam(event, 'documentId'))
     const old = await oldValues('document:delete', collection, filter)
     const result = await collectionOf(database, collection).deleteOne(filter)
+    requireMatched(result.deletedCount)
     return deleted(user, collection, { wasAcknowledged: result.acknowledged, deletedCount: result.deletedCount }, old.slice(0, result.deletedCount))
   })
 
@@ -222,6 +230,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const document = await readDocumentBody(event)
     const old = await oldValues('document:update', collection, pathIdFilter(id))
     const result = await collectionOf(database, collection).replaceOne(pathIdFilter(id), document)
+    requireMatched(result.matchedCount)
     return updated(user, collection, updateResponse(result, id), old.slice(0, 1))
   })
 
@@ -232,6 +241,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const update = convertToOperationMap(await readDocumentBody(event))
     const old = await oldValues('document:update', collection, pathIdFilter(id))
     const result = await collectionOf(database, collection).updateOne(pathIdFilter(id), update)
+    requireMatched(result.matchedCount)
     return updated(user, collection, updateResponse(result, id), old.slice(0, 1))
   })
 

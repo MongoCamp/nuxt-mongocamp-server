@@ -53,8 +53,12 @@ describe('buckets (BucketSuite)', () => {
     expect(info.avgObjectSize).toBeCloseTo(info.size / 4)
   })
 
-  it('answers a bucket that does not exist with zeros', async () => {
-    expect(await admin().bucketApi.getBucket({ bucketName: `missing-${suffix}` })).toEqual({ name: `missing-${suffix}`, files: 0, size: 0, avgObjectSize: 0 })
+  it('answers a bucket that does not exist with 404 (2.0.0, 1.x answered zeros)', async () => {
+    for (const [method, path] of [['GET', ''], ['DELETE', ''], ['DELETE', '/clear']] as const) {
+      expect((await call(adminToken, method, bucketPath(`missing-${suffix}`, path))).status, `${method} ${path}`).toBe(404)
+    }
+    const missingFile = await call(adminToken, 'DELETE', bucketPath(Sample, '/files/507f1f77bcf86cd799439011'))
+    expect([missingFile.status, missingFile.body.msg]).toEqual([404, 'could not find document'])
   })
 
   it('clears and deletes a bucket', async () => {
@@ -248,7 +252,7 @@ describe('buckets of another database (OtherDatabaseSuite)', () => {
     expect((await call(adminToken, 'DELETE', bucketPath(bucket(), `/files/${id}`))).body.deletedCount).toBe(1)
     expect((await call(adminToken, 'DELETE', bucketPath(bucket(), '/clear'))).body).toEqual({ value: true })
     expect((await call(adminToken, 'DELETE', bucketPath(bucket()))).body).toEqual({ value: true })
-    expect((await call(adminToken, 'GET', bucketPath(geodata(`missing_${suffix}`)))).body).toEqual({ name: geodata(`missing_${suffix}`), files: 0, size: 0, avgObjectSize: 0 })
+    expect((await call(adminToken, 'GET', bucketPath(geodata(`missing_${suffix}`)))).status).toBe(404)
     expect((await call(userToken, 'GET', bucketPath(bucket()))).status).toBe(401)
   })
 })

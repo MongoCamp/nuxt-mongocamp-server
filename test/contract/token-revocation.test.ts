@@ -17,7 +17,8 @@ async function withUser(body: (user: { user: string, password: string }) => Prom
     await body(user)
   }
   finally {
-    await apis({ accessToken: adminToken }).adminApi.deleteUser({ userId: user.user })
+    // the user may be deleted by the test already (a second delete is 404 since 2.0.0)
+    await request(`/admin/users/${user.user}`, { method: 'DELETE', headers: bearer(adminToken) })
   }
 }
 

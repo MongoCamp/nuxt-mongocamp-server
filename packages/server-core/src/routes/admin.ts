@@ -1,5 +1,5 @@
 import type { H3 } from 'h3'
-import { findRole, findUser } from '../auth/holder'
+import { AuthErrors, findRole, findUser } from '../auth/holder'
 import { readPasswordUpdate, readRole, readRoleNames, readUpdateRole, readUserInformation } from '../auth/requests'
 import { jsonResponse } from '../bson/json'
 import type { MongocampContext } from '../context'
@@ -95,10 +95,12 @@ export function registerAdminRoutes(app: H3, context: MongocampContext): void {
     const admin = await auth.requireAdmin(event.req)
     const userId = pathParam(event, 'userId')
     const deleted = await holder.deleteUser(userId)
-    if (deleted) {
-      await auth.tokens.invalidateUserTokens(userId)
-      events.publish('user:delete', { user: admin.user, deletedUser: userId })
+    if (!deleted) {
+      // 2.0.0; 1.x answered false
+      throw AuthErrors.userNotFound()
     }
+    await auth.tokens.invalidateUserTokens(userId)
+    events.publish('user:delete', { user: admin.user, deletedUser: userId })
     return jsonResponse({ value: deleted })
   })
 
@@ -126,9 +128,11 @@ export function registerAdminRoutes(app: H3, context: MongocampContext): void {
     const admin = await auth.requireAdmin(event.req)
     const roleName = pathParam(event, 'roleName')
     const deleted = await holder.deleteRole(roleName)
-    if (deleted) {
-      events.publish('role:delete', { user: admin.user, deletedRole: roleName })
+    if (!deleted) {
+      // 2.0.0; 1.x answered false
+      throw MongocampError.notFound('Could not find UserRole')
     }
+    events.publish('role:delete', { user: admin.user, deletedRole: roleName })
     return jsonResponse({ value: deleted })
   })
 }

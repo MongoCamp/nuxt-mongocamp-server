@@ -234,7 +234,7 @@ export class FileApi extends runtime.BaseAPI {
     }
 
     /**
-     * Delete one File from given Bucket
+     * Delete one File from given Bucket. 404 for a file that does not exist (2.0.0).
      * Delete File from Bucket
      */
     async deleteFileRaw(requestParameters: DeleteFileRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<DeleteResponse>> {
@@ -245,7 +245,7 @@ export class FileApi extends runtime.BaseAPI {
     }
 
     /**
-     * Delete one File from given Bucket
+     * Delete one File from given Bucket. 404 for a file that does not exist (2.0.0).
      * Delete File from Bucket
      */
     async deleteFile(requestParameters: DeleteFileRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<DeleteResponse> {

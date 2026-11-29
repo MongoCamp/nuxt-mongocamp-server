@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { Long } from 'mongodb'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { call } from './setup/http'
 import { apis, bearer, geodata, isInProcess, loginToken, request, target, withDatabase } from './setup/target'
 
 // ported from mongocamp-server `tests/CollectionSuite.scala`, `tests/CollectionInfoSuite.scala` and `tests/FieldDetailsSuite.scala`
@@ -56,8 +57,12 @@ describe('collections', () => {
     expect((await admin().deleteCollection({ collectionName: 'deleteTest' })).value).toBe(true)
   })
 
-  it('drops a collection that does not exist', async () => {
-    expect((await admin().deleteCollection({ collectionName: 'collectionThatDoesNotExist' })).value).toBe(true)
+  it('answers a collection that does not exist with 404 (2.0.0, 1.x answered true, empty lists or zeros)', async () => {
+    const missing = 'collectionThatDoesNotExist'
+    for (const [method, path] of [['DELETE', ''], ['DELETE', '/clear'], ['GET', ''], ['GET', '/fields'], ['GET', '/fields/detail'], ['GET', '/schema'], ['GET', '/schema/analysis'], ['GET', '/index/stats']] as const) {
+      const response = await call(adminToken, method, `/mongodb/collections/${missing}${path}`)
+      expect([response.status, response.body?.msg], `${method} ${path}`).toEqual([404, `the collection ${missing} does not exist`])
+    }
   })
 
   it.runIf(isInProcess())('clears a collection of another database', async () => {

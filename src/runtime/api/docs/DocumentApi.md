@@ -27,7 +27,7 @@ All URIs are relative to *http://localhost*
 
 Delete Document from Collection
 
-Delete one Document from given Collection
+Delete one Document from given Collection. 404 for a document that does not exist (2.0.0).
 
 ### Example
 
@@ -1008,7 +1008,7 @@ example().catch(console.error);
 
 Update Document in Collection
 
-\&#39;Replace\&#39; one Document with the new document from Request in Collection
+\&#39;Replace\&#39; one Document with the new document from Request in Collection. 404 for a document that does not exist (2.0.0).
 
 ### Example
 
@@ -1092,7 +1092,7 @@ example().catch(console.error);
 
 Update Document Parts in Collection
 
-Update the document Parts with the values from the Request
+Update the document Parts with the values from the Request. 404 for a document that does not exist (2.0.0).
 
 ### Example
 

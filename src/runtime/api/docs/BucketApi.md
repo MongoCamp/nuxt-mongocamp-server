@@ -17,7 +17,7 @@ All URIs are relative to *http://localhost*
 
 Clear Bucket
 
-Delete all Files in Bucket
+Delete all Files in Bucket. 404 for a bucket that does not exist (2.0.0).
 
 ### Example
 
@@ -94,7 +94,7 @@ example().catch(console.error);
 
 Delete Bucket
 
-Delete a given Bucket
+Delete a given Bucket. 404 for a bucket that does not exist (2.0.0).
 
 ### Example
 
@@ -171,7 +171,7 @@ example().catch(console.error);
 
 Bucket Information
 
-All Information about a single Bucket
+All Information about a single Bucket. 404 for a bucket that does not exist (2.0.0).
 
 ### Example
 
