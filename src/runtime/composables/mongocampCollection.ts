@@ -1,12 +1,14 @@
 import type { Ref } from 'vue'
 import { ref } from 'vue'
-import type { DeleteResponse, InsertResponse, UpdateResponse } from '../api'
+import type { CollectionDeclaration, DeleteResponse, InsertResponse, UpdateResponse } from '../api'
 import { ResponseError } from '../api'
 import type { MongocampCollectionName, MongocampDocument, MongocampDocumentInput } from '../types/collections'
 import { documentId, fromExtendedJson, toExtendedJson } from '../utils/extendedJson'
 import type { MongocampError } from '../utils/toMongocampError'
 import { toMongocampError } from '../utils/toMongocampError'
 import { useMongocampApi } from './mongocampApi'
+import { useMongocampStorage } from './mongocampStorage'
+import { useMongocampUrl } from './mongocampUrl'
 import { useRuntimeConfig } from '#app'
 
 /**
@@ -16,8 +18,11 @@ import { useRuntimeConfig } from '#app'
  * `MongocampRequestError` with status, message and, for a document that is not valid, the `issues` of its fields.
  */
 
-/** An error of a request: an `Error` with the status and the fields of the error response (`issues` for documents that are not valid). */
-export type MongocampRequestError = Error & MongocampError
+/**
+ * An error of a request: an `Error` with the status and the fields of the error response (`issues` for documents that are not valid).
+ * `isConflict` (2.4.0): a change based on an outdated version; `current` is the stored document then (decoded), to show or merge.
+ */
+export type MongocampRequestError = Error & Omit<MongocampError, 'current'> & { isConflict: boolean, current?: Record<string, unknown> }
 
 export interface CollectionFindOptions {
   /** A Lucene filter (`status:open AND qty:[1 TO 5]`). */
@@ -30,6 +35,13 @@ export interface CollectionFindOptions {
   rowsPerPage?: number
   /** Wildcards of the filter ignore the case. */
   filterCaseInsensitive?: boolean
+  /** Soft-deleted documents too (collections declared with `softDelete`, administrators of the collection only). */
+  withDeleted?: boolean
+}
+
+export interface UpdateOptions {
+  /** On a version conflict, apply the changes once more to the stored document (its version) instead of failing. */
+  retryOnConflict?: boolean
 }
 
 export interface CollectionPage<T> {
@@ -60,13 +72,24 @@ export interface TypedCollection<T, I = T> {
   findPage: (options?: CollectionFindOptions) => Promise<CollectionPage<T>>
   /** The document, `null` when there is none with the id. */
   findById: (id: DocumentIdentity) => Promise<T | null>
+  /** Inserts a document; fields the server writes (timestamps, owner, version) and protected fields are left out. */
   insert: (document: I) => Promise<InsertResponse>
   insertMany: (documents: I[]) => Promise<InsertResponse>
-  /** Replaces the whole document. */
-  replace: (id: DocumentIdentity, document: I) => Promise<UpdateResponse>
-  /** Changes the given fields (`$set`). */
-  update: (id: DocumentIdentity, changes: Partial<T>) => Promise<UpdateResponse>
+  /**
+   * Replaces the whole document. Given the document that was read (not only its id), its version goes with the request: a change of
+   * someone else in the meantime answers 409 (`isConflict`) instead of being overwritten.
+   */
+  replace: (target: DocumentIdentity, document: I, options?: UpdateOptions) => Promise<UpdateResponse>
+  /** Changes the given fields (`$set`); with the document that was read, its version goes with the request (see `replace`). */
+  update: (target: DocumentIdentity, changes: Partial<T>, options?: UpdateOptions) => Promise<UpdateResponse>
   remove: (id: DocumentIdentity) => Promise<DeleteResponse>
+  /** Brings a soft-deleted document back (collections declared with `softDelete`). */
+  restore: (id: DocumentIdentity) => Promise<UpdateResponse>
+  /**
+   * Whether the session user owns the document (collections declared with `owner`), for edit buttons. Reactive: false until the declaration
+   * is loaded (once per collection), then the answer.
+   */
+  isMine: (document: T | null | undefined) => boolean
   /** The pages of a find as reactive state. */
   paginated: (options?: Omit<CollectionFindOptions, 'page'>) => PaginatedCollection<T>
   /** The changes of a document, newest first (collections declared with `audit`). */
@@ -87,9 +110,53 @@ export interface PaginatedCollection<T> {
   previousPage: () => Promise<void>
 }
 
+const VersionConflict = 4092
+
 async function requestError(error: unknown): Promise<MongocampRequestError> {
-  const described = await toMongocampError(error)
-  return Object.assign(new Error(described.message, { cause: error }), described)
+  const { current, ...described } = await toMongocampError(error)
+  return Object.assign(new Error(described.message, { cause: error }), described, {
+    isConflict: described.status === 409 && described.code === VersionConflict,
+    ...(current !== undefined ? { current: fromExtendedJson<Record<string, unknown>>(current) } : {}),
+  })
+}
+
+/** The declarations of the collections by server and name, loaded once (`null`: not declared). */
+const declarations = new Map<string, Ref<CollectionDeclaration | null | undefined>>()
+
+function getPath(document: unknown, path: string): unknown {
+  let current = document
+  for (const segment of path.split('.')) {
+    if (current === null || typeof current !== 'object' || !(segment in current)) {
+      return undefined
+    }
+    current = (current as Record<string, unknown>)[segment]
+  }
+  return current
+}
+
+/** A copy without the given (dot) paths, nested objects copied on the way. */
+function withoutPaths(document: unknown, paths: readonly string[]): Record<string, unknown> {
+  const copy = { ...(document as Record<string, unknown>) }
+  for (const path of paths) {
+    const segments = path.split('.')
+    let current: Record<string, unknown> = copy
+    for (const segment of segments.slice(0, -1)) {
+      const next = current[segment]
+      if (next === null || typeof next !== 'object' || Array.isArray(next) || next instanceof Date) {
+        current = {}
+        break
+      }
+      current[segment] = { ...(next as Record<string, unknown>) }
+      current = current[segment] as Record<string, unknown>
+    }
+    Reflect.deleteProperty(current, segments.at(-1)!)
+  }
+  return copy
+}
+
+/** Whether a target is a document that was read (with `_id`), not only an id. */
+function isDocument(target: unknown): target is Record<string, unknown> {
+  return target !== null && typeof target === 'object' && '_id' in target && typeof (target as { toHexString?: unknown }).toHexString !== 'function'
 }
 
 function headerNumber(headers: Headers, name: string): number | undefined {
@@ -101,9 +168,57 @@ function headerNumber(headers: Headers, name: string): number | undefined {
 export function useMongocampCollection<N extends MongocampCollectionName>(name: N): TypedCollection<MongocampDocument<N>, MongocampDocumentInput<N>>
 export function useMongocampCollection<T extends object = Record<string, unknown>, I = T>(name: string): TypedCollection<T, I>
 export function useMongocampCollection(name: string): TypedCollection<Record<string, unknown>> {
-  const { documentApi } = useMongocampApi()
+  const { documentApi, collectionApi } = useMongocampApi()
   const config = useRuntimeConfig()
+  const session = useMongocampStorage()
   const defaultRows = (): number => config.public.mongocamp?.paginationSize
+
+  // the behaviours of the collection, from the server, once per collection (version and owner fields, fields not to send)
+  const declarationKey = `${useMongocampUrl()}|${name}`
+  const declaration = declarations.get(declarationKey) ?? ref<CollectionDeclaration | null | undefined>(undefined)
+  declarations.set(declarationKey, declaration)
+  let loading: Promise<CollectionDeclaration | null> | undefined
+  const loadDeclaration = (): Promise<CollectionDeclaration | null> => {
+    if (declaration.value !== undefined) {
+      return Promise.resolve(declaration.value)
+    }
+    // not declared (404) or not reachable: no behaviours, the documents are sent as they are
+    loading ??= Promise.resolve()
+      .then(() => collectionApi.getCollectionDeclaration({ collectionName: name }))
+      .catch(() => null)
+      .then((loaded) => {
+        declaration.value = loaded
+        return loaded
+      })
+    return loading
+  }
+  /** A body without the fields the server writes and the protected fields. */
+  const writable = async (document: unknown): Promise<Record<string, unknown>> => {
+    const loaded = await loadDeclaration()
+    return loaded === null ? { ...(document as Record<string, unknown>) } : withoutPaths(document, [...loaded.systemFields, ...loaded.protectedFields])
+  }
+  /** The version of a document that was read, as body fields (dot path) of the next write; none without versioning. */
+  const versionOf = async (target: DocumentIdentity): Promise<Record<string, unknown>> => {
+    const loaded = await loadDeclaration()
+    if (loaded?.versioned === undefined || !isDocument(target)) {
+      return {}
+    }
+    const version = getPath(target, loaded.versioned.field)
+    return version === undefined ? {} : { [loaded.versioned.field]: version }
+  }
+  /** Runs a write once more on the stored document when the version was outdated and the caller asked for it. */
+  const withRetry = async <R>(target: DocumentIdentity, options: UpdateOptions | undefined, write: (target: DocumentIdentity) => Promise<R>): Promise<R> => {
+    try {
+      return await write(target)
+    }
+    catch (error) {
+      const failure = error as MongocampRequestError
+      if (options?.retryOnConflict === true && failure.isConflict && failure.current !== undefined) {
+        return write(failure.current as DocumentIdentity)
+      }
+      throw error
+    }
+  }
 
   /** Runs a request; its error becomes a `MongocampRequestError`. */
   const call = async <R>(request: () => Promise<R>): Promise<R> => {
@@ -123,6 +238,7 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
     page: options.page ?? 1,
     rowsPerPage: options.rowsPerPage ?? defaultRows(),
     filterCaseInsensitive: options.filterCaseInsensitive,
+    ...(options.withDeleted ? { withDeleted: true } : {}),
   })
 
   const findPage = (options: CollectionFindOptions = {}) => call(async () => {
@@ -153,11 +269,28 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
         throw await requestError(error)
       }
     },
-    insert: document => call(() => documentApi.insert({ collectionName: name, requestBody: toExtendedJson(document) })),
-    insertMany: documents => call(() => documentApi.insertMany({ collectionName: name, requestBody: documents.map(document => toExtendedJson(document)) })),
-    replace: (id, document) => call(() => documentApi.update({ collectionName: name, documentId: documentId(id), requestBody: toExtendedJson(document) })),
-    update: (id, changes) => call(() => documentApi.updateDocumentPartial({ collectionName: name, documentId: documentId(id), requestBody: toExtendedJson(changes) })),
+    insert: document => call(async () => documentApi.insert({ collectionName: name, requestBody: toExtendedJson(await writable(document)) })),
+    insertMany: documents => call(async () => documentApi.insertMany({ collectionName: name, requestBody: await Promise.all(documents.map(async document => toExtendedJson(await writable(document)))) })),
+    replace: (target, document, options) => withRetry(target, options, current => call(async () => documentApi.update({
+      collectionName: name,
+      documentId: documentId(current),
+      requestBody: toExtendedJson({ ...(await writable(document)), ...(await versionOf(current)) }),
+    }))),
+    update: (target, changes, options) => withRetry(target, options, current => call(async () => documentApi.updateDocumentPartial({
+      collectionName: name,
+      documentId: documentId(current),
+      requestBody: toExtendedJson({ ...(await writable(changes)), ...(await versionOf(current)) }),
+    }))),
     remove: id => call(() => documentApi._delete({ collectionName: name, documentId: documentId(id) })),
+    restore: id => call(() => documentApi.restoreDocument({ collectionName: name, documentId: documentId(id) })),
+    isMine: (document) => {
+      if (declaration.value === undefined) {
+        void loadDeclaration()
+        return false
+      }
+      const field = declaration.value?.owner?.field
+      return field !== undefined && document !== null && document !== undefined && session.value.profile.user !== '' && getPath(document, field) === session.value.profile.user
+    },
     history: (id, options = {}) => call(async () => {
       const records = await documentApi.getDocumentHistory({ collectionName: name, documentId: documentId(id), page: options.page ?? 1, rowsPerPage: options.rowsPerPage ?? defaultRows() })
       return records.map(record => fromExtendedJson<AuditEntry<Record<string, unknown>>>(record))

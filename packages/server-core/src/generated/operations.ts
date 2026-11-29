@@ -81,6 +81,7 @@ export const operations: Array<[string, string, string, string, string]> = [
   ['GET', '/mongodb/collections/:collectionName/documents/watch', 'watchDocuments', 'Document', 'Live Updates of a Collection'],
   ['GET', '/mongodb/collections/:collectionName/documents/:documentId/history', 'getDocumentHistory', 'Document', 'History of a Document'],
   ['GET', '/mongodb/collections/:collectionName/history', 'getCollectionHistory', 'Collection', 'History of a Collection'],
+  ['GET', '/mongodb/collections/:collectionName/declaration', 'getCollectionDeclaration', 'Collection', 'Declaration of a Collection'],
   ['GET', '/mongodb/collections/:collectionName/index', 'listIndices', 'Index', 'List Indices for Collection'],
   ['PUT', '/mongodb/collections/:collectionName/index', 'createIndex', 'Index', 'Create Index for Collection'],
   ['GET', '/mongodb/collections/:collectionName/index/stats', 'indexStats', 'Index', 'Index usage for Collection'],

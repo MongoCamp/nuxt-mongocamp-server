@@ -5754,6 +5754,63 @@ paths:
       - httpAuth: []
       - httpAuth1: []
       - apiKeyAuth: []
+  /mongodb/collections/{collectionName}/declaration:
+    get:
+      tags:
+      - Collection
+      summary: Declaration of a Collection
+      description: 'What a client needs to know of a declared collection (2.4.0): fields it must not send, version and owner fields, behaviours. 404 for a collection that is not declared.'
+      operationId: getCollectionDeclaration
+      parameters:
+      - name: collectionName
+        in: path
+        description: The name of your MongoDb Collection
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionDeclaration'
+        '400':
+          description: 'Invalid value for: body'
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
   /mongodb/collections/{collectionName}/index:
     get:
       tags:
@@ -8019,6 +8076,95 @@ components:
         expiresAt:
           type: object
           additionalProperties: true
+    CollectionDeclaration:
+      title: CollectionDeclaration
+      type: object
+      required:
+      - name
+      - database
+      - validation
+      - systemFields
+      - protectedFields
+      properties:
+        name:
+          type: string
+        database:
+          type: string
+        validation:
+          type: string
+          enum:
+          - 'off'
+          - warn
+          - error
+        systemFields:
+          description: The fields the server writes (timestamps, owner, version, deleted mark); clients do not send them.
+          type: array
+          items:
+            type: string
+        protectedFields:
+          type: array
+          items:
+            type: string
+        timestamps:
+          type: object
+          properties:
+            createdAt:
+              type: string
+            updatedAt:
+              type: string
+            createdBy:
+              type: string
+            updatedBy:
+              type: string
+          required:
+          - createdAt
+          - updatedAt
+        owner:
+          type: object
+          properties:
+            field:
+              type: string
+            read:
+              type: string
+              enum:
+              - own
+              - all
+              - custom
+          required:
+          - field
+          - read
+        softDelete:
+          type: object
+          properties:
+            field:
+              type: string
+            purgeAfterDays:
+              type: number
+          required:
+          - field
+        versioned:
+          type: object
+          properties:
+            mode:
+              type: string
+              enum:
+              - counter
+              - timestamp
+            field:
+              type: string
+            required:
+              type: boolean
+          required:
+          - mode
+          - field
+          - required
+        audit:
+          type: object
+          properties:
+            retentionDays:
+              type: number
+          required:
+          - retentionDays
     SchemaAnalysis:
       title: SchemaAnalysis
       type: object

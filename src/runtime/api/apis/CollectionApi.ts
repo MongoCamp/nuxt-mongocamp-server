@@ -19,6 +19,11 @@ import {
     AuditEntryToJSON,
 } from '../models/AuditEntry';
 import {
+    type CollectionDeclaration,
+    CollectionDeclarationFromJSON,
+    CollectionDeclarationToJSON,
+} from '../models/CollectionDeclaration';
+import {
     type CollectionOptions,
     CollectionOptionsFromJSON,
     CollectionOptionsToJSON,
@@ -202,6 +207,13 @@ export interface DistinctRequest {
      * plain (default) or relaxed / canonical (2.1.0): the values as MongoDB Extended JSON, so ObjectIds, dates, decimals and integers beyond 2^53 keep their types ({"$numberLong": ...} instead of a bare number that JavaScript rounds)
      */
     extendedJson?: DistinctExtendedJsonEnum;
+}
+
+export interface GetCollectionDeclarationRequest {
+    /**
+     * The name of your MongoDb Collection
+     */
+    collectionName: string;
 }
 
 export interface GetCollectionFieldsRequest {
@@ -821,6 +833,68 @@ export class CollectionApi extends runtime.BaseAPI {
      */
     async distinct(requestParameters: DistinctRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<any>> {
         const response = await this.distinctRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for getCollectionDeclaration without sending the request
+     */
+    async getCollectionDeclarationRequestOpts(requestParameters: GetCollectionDeclarationRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['collectionName'] == null) {
+            throw new runtime.RequiredError(
+                'collectionName',
+                'Required parameter "collectionName" was null or undefined when calling getCollectionDeclaration().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/mongodb/collections/{collectionName}/declaration`;
+        urlPath = urlPath.replace('{collectionName}', encodeURIComponent(String(requestParameters['collectionName'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * What a client needs to know of a declared collection (2.4.0): fields it must not send, version and owner fields, behaviours. 404 for a collection that is not declared.
+     * Declaration of a Collection
+     */
+    async getCollectionDeclarationRaw(requestParameters: GetCollectionDeclarationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<CollectionDeclaration>> {
+        const requestOptions = await this.getCollectionDeclarationRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => CollectionDeclarationFromJSON(jsonValue));
+    }
+
+    /**
+     * What a client needs to know of a declared collection (2.4.0): fields it must not send, version and owner fields, behaviours. 404 for a collection that is not declared.
+     * Declaration of a Collection
+     */
+    async getCollectionDeclaration(requestParameters: GetCollectionDeclarationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<CollectionDeclaration> {
+        const response = await this.getCollectionDeclarationRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

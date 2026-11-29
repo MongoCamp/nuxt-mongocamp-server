@@ -56,6 +56,7 @@ const notScoped = new Set([
   'PUT /mongodb/collections/:collectionName/documents/many/insert',
   'POST /mongodb/collections/:collectionName/documents/import',
   'GET /mongodb/collections/:collectionName/history', // audit records (administrate grant)
+  'GET /mongodb/collections/:collectionName/declaration', // the behaviours, no documents
 ])
 
 describe.runIf(isInProcess())('read scope', () => {

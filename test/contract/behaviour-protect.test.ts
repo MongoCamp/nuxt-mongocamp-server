@@ -90,4 +90,20 @@ describe.runIf(isInProcess())('protected fields and fields of behaviours', () =>
     expect(refused.code).toBe(121)
     await withDatabase(db => db.collection(collection).insertOne({ text: 'y', metaData: { created: new Date(), createdBy: 'script', tags: [] } }))
   })
+
+  // 2.4.0 (plan 04 phase 13): what the clients need to know of the collection
+  it('describes the declaration for the clients, 404 for a collection that is not declared', async () => {
+    const response = await call('GET', `/mongodb/collections/${collection}/declaration`)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      name: collection,
+      database: server.core.context.database.db().databaseName,
+      validation: 'error',
+      systemFields: ['metaData.created', 'metaData.updated', 'metaData.createdBy'],
+      protectedFields: ['public'],
+      timestamps: { createdAt: 'metaData.created', updatedAt: 'metaData.updated', createdBy: 'metaData.createdBy' },
+    })
+    const missing = await call('GET', `/mongodb/collections/${collection}_none/declaration`)
+    expect(missing.status).toBe(404)
+  })
 })

@@ -32,15 +32,24 @@ const documentApi = {
   updateDocumentPartial: vi.fn(),
   _delete: vi.fn(),
   getDocumentHistory: vi.fn(),
+  restoreDocument: vi.fn(),
 }
 
 vi.mock('#app', () => ({
   useRuntimeConfig: () => ({ public: { mongocamp: { paginationSize: 25 } } }),
 }))
 
+const collectionApi = { getCollectionDeclaration: vi.fn() }
+
 vi.mock('../src/runtime/composables/mongocampApi', () => ({
-  useMongocampApi: () => ({ documentApi }),
+  useMongocampApi: () => ({ documentApi, collectionApi }),
 }))
+vi.mock('../src/runtime/composables/mongocampUrl', () => ({ useMongocampUrl: () => 'http://api.local' }))
+vi.mock('../src/runtime/composables/mongocampStorage', async () => {
+  const { ref } = await import('vue')
+  const session = ref({ token: 'tok', profile: { user: 'ann', isAdmin: false } })
+  return { useMongocampStorage: () => session }
+})
 
 const { useMongocampCollection } = await import('../src/runtime/composables/mongocampCollection')
 const { useMongocampApiCollection } = await import('../src/runtime/composables/mongocampApiCollection')
@@ -56,6 +65,9 @@ function errorResponse(status: number, body: unknown): ResponseError {
 
 beforeEach(() => {
   Object.values(documentApi).forEach(fn => fn.mockReset())
+  collectionApi.getCollectionDeclaration.mockReset()
+  // test_orders is not declared on the server of these tests (the behaviours have their own tests below)
+  collectionApi.getCollectionDeclaration.mockRejectedValue(errorResponse(404, { code: -1, msg: 'not declared', additionalInfo: '' }))
 })
 
 describe('useMongocampCollection', () => {
@@ -132,6 +144,61 @@ describe('history', () => {
     expect(history[0]!.after!.createdAt).toBeInstanceOf(Date)
     expect(history[0]!.after!.qty).toBe(3)
     expectTypeOf(history[0]!.before).toEqualTypeOf<TestOrder | undefined>()
+  })
+})
+
+describe('behaviours on the client', () => {
+  const declared = {
+    name: 'behaving_notes',
+    database: 'main',
+    validation: 'error',
+    systemFields: ['metaData.created', 'metaData.updated', 'metaData.createdBy', '_v', 'deletedAt'],
+    protectedFields: ['public'],
+    timestamps: { createdAt: 'metaData.created', updatedAt: 'metaData.updated', createdBy: 'metaData.createdBy' },
+    owner: { field: 'metaData.createdBy', read: 'own' },
+    softDelete: { field: 'deletedAt' },
+    versioned: { mode: 'counter', field: '_v', required: false },
+  }
+  const stored = { _id: id, text: 'a', public: true, _v: 3, metaData: { created: new Date(0), createdBy: 'ann', tags: ['x'] } }
+
+  it('leaves out system and protected fields and sends the version of the document that was read', async () => {
+    collectionApi.getCollectionDeclaration.mockResolvedValue(declared)
+    const notes = useMongocampCollection('behaving_notes')
+    await notes.insert(stored as never)
+    expect(documentApi.insert).toHaveBeenCalledWith({ collectionName: 'behaving_notes', requestBody: { _id: { $oid: id.toHexString() }, text: 'a', metaData: { tags: ['x'] } } })
+    await notes.update(stored as never, { text: 'b' } as never)
+    expect(documentApi.updateDocumentPartial).toHaveBeenLastCalledWith({ collectionName: 'behaving_notes', documentId: id.toHexString(), requestBody: { text: 'b', _v: 3 } })
+    // only an id: no version, last write wins
+    await notes.update(id, { text: 'c' } as never)
+    expect(documentApi.updateDocumentPartial).toHaveBeenLastCalledWith({ collectionName: 'behaving_notes', documentId: id.toHexString(), requestBody: { text: 'c' } })
+    await notes.replace(stored as never, { text: 'd', public: false } as never)
+    expect(documentApi.update).toHaveBeenLastCalledWith({ collectionName: 'behaving_notes', documentId: id.toHexString(), requestBody: { text: 'd', _v: 3 } })
+    expect(collectionApi.getCollectionDeclaration).toHaveBeenCalledTimes(1)
+  })
+
+  it('throws a conflict with the stored document, and retries once on it when asked', async () => {
+    const newer = { ...wire, _v: 4, customer: 'other' }
+    const conflict = () => errorResponse(409, { code: 4092, msg: 'the document was changed in the meantime', additionalInfo: '', current: newer })
+    documentApi.updateDocumentPartial.mockRejectedValueOnce(conflict())
+    const notes = useMongocampCollection('behaving_notes')
+    const error = await notes.update(stored as never, { text: 'e' } as never).catch(caught => caught)
+    expect(error).toMatchObject({ status: 409, isConflict: true, current: { customer: 'other', _v: 4 } })
+    expect(error.current.createdAt).toBeInstanceOf(Date)
+    documentApi.updateDocumentPartial.mockRejectedValueOnce(conflict()).mockResolvedValueOnce({ wasAcknowledged: true })
+    await notes.update(stored as never, { text: 'e' } as never, { retryOnConflict: true })
+    expect(documentApi.updateDocumentPartial).toHaveBeenLastCalledWith({ collectionName: 'behaving_notes', documentId: id.toHexString(), requestBody: { text: 'e', _v: 4 } })
+  })
+
+  it('restores, lists with deleted documents and tells whether a document is mine', async () => {
+    const notes = useMongocampCollection('behaving_notes')
+    await notes.restore(id)
+    expect(documentApi.restoreDocument).toHaveBeenCalledWith({ collectionName: 'behaving_notes', documentId: id.toHexString() })
+    documentApi.listDocuments.mockResolvedValue([])
+    await notes.find({ withDeleted: true })
+    expect(documentApi.listDocuments).toHaveBeenCalledWith(expect.objectContaining({ withDeleted: true }))
+    expect(notes.isMine(stored as never)).toBe(true)
+    expect(notes.isMine({ ...stored, metaData: { createdBy: 'bob' } } as never)).toBe(false)
+    expect(notes.isMine(null)).toBe(false)
   })
 })
 

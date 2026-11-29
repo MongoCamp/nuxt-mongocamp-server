@@ -7,6 +7,7 @@ import type { ExtendedJsonMode } from '../bson/response'
 import { DefaultExtendedJsonMode, documentToJson, idToString, parseExtendedJsonMode } from '../bson/response'
 import { collectionOf, databaseOf, parseCollectionName } from '../collections/names'
 import { auditCollectionOf } from '../collections/audit'
+import { declarationInfo } from '../collections/declaration-info'
 import { restoreUpdate } from '../collections/soft-delete'
 import { columnNames } from '../collections/schema'
 import { ConfigKeys } from '../config/definitions'
@@ -490,6 +491,17 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const response = updateResponse(result, id)
     events.publish('document:restore', { user: user.user, collectionName: collection, updateResponse: response, oldValues: old })
     return jsonResponse(response)
+  })
+
+  // 2.4.0: what the clients need to know of a declared collection (the typed composable sends versions and leaves out system fields)
+  app.get('/mongodb/collections/:collectionName/declaration', async (event) => {
+    const collection = collectionParam(event)
+    await auth.requireCollection(event.req, collection, 'read')
+    const declared = context.collections.resolve(context, collection)
+    if (declared === undefined) {
+      throw MongocampError.notFound(`the collection ${collection} is not declared`)
+    }
+    return jsonResponse(declarationInfo(declared))
   })
 
   /** The declaration of an audited collection, 404 with the hint to the flag otherwise. */

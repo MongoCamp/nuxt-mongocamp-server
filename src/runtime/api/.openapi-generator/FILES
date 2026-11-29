@@ -22,6 +22,12 @@ docs/ClusterInformation.md
 docs/ClusterMemberInformation.md
 docs/CollectionApi.md
 docs/CollectionCollation.md
+docs/CollectionDeclaration.md
+docs/CollectionDeclarationAudit.md
+docs/CollectionDeclarationOwner.md
+docs/CollectionDeclarationSoftDelete.md
+docs/CollectionDeclarationTimestamps.md
+docs/CollectionDeclarationVersioned.md
 docs/CollectionOptions.md
 docs/CollectionPermission.md
 docs/CollectionStatus.md
@@ -100,6 +106,12 @@ models/CapabilityLimits.ts
 models/ClusterInformation.ts
 models/ClusterMemberInformation.ts
 models/CollectionCollation.ts
+models/CollectionDeclaration.ts
+models/CollectionDeclarationAudit.ts
+models/CollectionDeclarationOwner.ts
+models/CollectionDeclarationSoftDelete.ts
+models/CollectionDeclarationTimestamps.ts
+models/CollectionDeclarationVersioned.ts
 models/CollectionOptions.ts
 models/CollectionPermission.ts
 models/CollectionStatus.ts

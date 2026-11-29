@@ -16,7 +16,7 @@ describe('toMongocampError', () => {
   it('keeps the issues of a document that is not valid', async () => {
     const issues = [{ path: 'items.0.qty', message: 'is required' }]
     const error = responseError(JSON.stringify({ code: 4010, msg: 'the document is not valid', additionalInfo: '', issues }))
-    expect(await toMongocampError(error)).toEqual({ status: 400, message: 'the document is not valid', additionalInfo: '', issues, cause: error })
+    expect(await toMongocampError(error)).toEqual({ status: 400, message: 'the document is not valid', additionalInfo: '', issues, code: 4010, cause: error })
   })
 
   it('falls back to a status message when the body is not JSON', async () => {

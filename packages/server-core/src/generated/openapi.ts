@@ -1232,6 +1232,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mongodb/collections/{collectionName}/declaration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Declaration of a Collection
+         * @description What a client needs to know of a declared collection (2.4.0): fields it must not send, version and owner fields, behaviours. 404 for a collection that is not declared.
+         */
+        get: operations["getCollectionDeclaration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mongodb/collections/{collectionName}/index": {
         parameters: {
             query?: never;
@@ -2106,6 +2126,40 @@ export interface components {
             };
             expiresAt?: {
                 [key: string]: unknown;
+            };
+        };
+        /** CollectionDeclaration */
+        CollectionDeclaration: {
+            name: string;
+            database: string;
+            /** @enum {string} */
+            validation: "off" | "warn" | "error";
+            /** @description The fields the server writes (timestamps, owner, version, deleted mark); clients do not send them. */
+            systemFields: string[];
+            protectedFields: string[];
+            timestamps?: {
+                createdAt: string;
+                updatedAt: string;
+                createdBy?: string;
+                updatedBy?: string;
+            };
+            owner?: {
+                field: string;
+                /** @enum {string} */
+                read: "own" | "all" | "custom";
+            };
+            softDelete?: {
+                field: string;
+                purgeAfterDays?: number;
+            };
+            versioned?: {
+                /** @enum {string} */
+                mode: "counter" | "timestamp";
+                field: string;
+                required: boolean;
+            };
+            audit?: {
+                retentionDays: number;
             };
         };
         /** SchemaAnalysis */
@@ -6859,6 +6913,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditEntry"][];
+                };
+            };
+            /** @description Invalid value for: body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    getCollectionDeclaration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The name of your MongoDb Collection */
+                collectionName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionDeclaration"];
                 };
             };
             /** @description Invalid value for: body */
