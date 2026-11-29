@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { MongoClient } from 'mongodb'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { apis, bearer, isInProcess, loginToken, request, startExtraServer, target } from './setup/target'
+import { encryptPassword } from './setup/seed'
+import { apis, bearer, isInProcess, loginToken, request, startExtraServer, target, withDatabase } from './setup/target'
 
 // ported from mongocamp-server `tests/AuthSuite.scala`
 
@@ -227,5 +228,30 @@ describe.runIf(isInProcess())('token cache in the database', () => {
     finally {
       await client.close()
     }
+  })
+})
+
+describe.runIf(isInProcess())('password hashes of the Scala server (2.0.0)', () => {
+  const userId = `legacyHash_${randomBytes(3).toString('hex')}`
+  const users = () => withDatabase(db => db.collection('mc_users').findOne({ userId }))
+
+  beforeAll(async () => {
+    await withDatabase(db => db.collection('mc_users').insertOne({ userId, password: encryptPassword('legacy-secret'), apiKey: null, roles: ['test'] }))
+  })
+
+  afterAll(async () => {
+    await withDatabase(db => db.collection('mc_users').deleteOne({ userId }))
+  })
+
+  it('logs in with the old hash, stores a salted hash and logs in with it again', async () => {
+    await loginToken({ user: userId, password: 'legacy-secret' })
+    const upgraded = String((await users())?.password)
+    expect(upgraded).toMatch(/^scrypt\$16384\$8\$1\$/)
+    await loginToken({ user: userId, password: 'legacy-secret' })
+    const basic = await request('/auth/authenticated', { headers: { authorization: `Basic ${Buffer.from(`${userId}:legacy-secret`).toString('base64')}` } })
+    expect(basic.status).toBe(200)
+    const wrong = await request('/auth/authenticated', { headers: { authorization: `Basic ${Buffer.from(`${userId}:wrong`).toString('base64')}` } })
+    expect(wrong.status).toBe(401)
+    expect(String((await users())?.password)).toBe(upgraded)
   })
 })

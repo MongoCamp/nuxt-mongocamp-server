@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { instantString } from '../bson/iso-instant'
 import { ConfigKeys } from '../config/definitions'
 import type { ConfigStore } from '../config/store'
@@ -9,7 +10,8 @@ import type { AuthHolder } from './holder'
 import { AuthErrors, createAuthHolder, findUser, MongoAuthHolder } from './holder'
 import { encodeToken } from './jwt'
 import type { UserInformation, UserProfile } from './model'
-import { AuthorizedUser, encryptPassword, toUserProfile } from './model'
+import { AuthorizedUser, toUserProfile } from './model'
+import { hashPassword, verifyNothing, verifyPassword } from './password'
 import { TokenCache } from './token-cache'
 
 export interface Credentials {
@@ -51,9 +53,15 @@ export function readCredentials(request: Request): Credentials {
   return credentials
 }
 
+/** How long a verified Basic-auth password is remembered, so that the slow hash is not paid on every request. */
+export const BasicAuthCacheMillis = 60_000
+const BasicAuthCacheEntries = 1000
+
 export class AuthService {
   readonly holder: AuthHolder
   readonly tokens: TokenCache
+  /** Key: SHA-256 of user and password; value: the stored hash that was verified, valid while the user still has it. */
+  private readonly basicCache = new Map<string, { hash: string, expires: number }>()
 
   constructor(private readonly database: MongocampDatabase, private readonly config: ConfigStore, private readonly version: VersionInfo) {
     this.holder = createAuthHolder(database, config)
@@ -95,7 +103,7 @@ export class AuthService {
       return user
     }
     if (basic && credentials.basic) {
-      return this.holder.findUserWithPassword(credentials.basic.username, encryptPassword(credentials.basic.password ?? 'not_set'))
+      return this.verifyCredentials(credentials.basic.username, credentials.basic.password ?? 'not_set', true)
     }
     if (token && credentials.apiKey !== undefined) {
       if (credentials.apiKey.trim() === '') {
@@ -164,7 +172,42 @@ export class AuthService {
   }
 
   async login(userId: string, password: string): Promise<LoginResult> {
-    return this.generateLoginResult(await this.holder.findUserWithPassword(userId, encryptPassword(password)))
+    return this.generateLoginResult(await this.verifyCredentials(userId, password, false))
+  }
+
+  /**
+   * The user with this password; 401 "user or password does not exists" otherwise. A correct password with a hash of the old format
+   * (SHA-256 of the Scala server) is stored again with a salted hash (2.0.0). With `cache` (Basic auth) a verified password is remembered
+   * for `BasicAuthCacheMillis` as long as the stored hash does not change (a new password or a deleted user count at once).
+   */
+  async verifyCredentials(userId: string, password: string, cache: boolean): Promise<UserInformation> {
+    const user = await this.holder.findUserOption(userId)
+    if (!user) {
+      await verifyNothing(password)
+      throw AuthErrors.userOrPassword()
+    }
+    const key = cache ? createHash('sha256').update(`${user.userId}\u0000${password}`, 'utf8').digest('base64') : ''
+    const cached = cache ? this.basicCache.get(key) : undefined
+    if (cached && cached.hash === user.password && cached.expires > Date.now()) {
+      return user
+    }
+    const { valid, upgrade } = await verifyPassword(password, user.password)
+    if (!valid) {
+      throw AuthErrors.userOrPassword()
+    }
+    let hash = user.password
+    // the users of the configuration (AUTH_HANDLER=static) cannot be stored again
+    if (upgrade && this.holder.kind === 'mongo') {
+      hash = await hashPassword(password)
+      await this.holder.upgradePassword(user.userId, user.password, hash)
+    }
+    if (cache) {
+      if (this.basicCache.size >= BasicAuthCacheEntries) {
+        this.basicCache.delete(this.basicCache.keys().next().value!)
+      }
+      this.basicCache.set(key, { hash, expires: Date.now() + BasicAuthCacheMillis })
+    }
+    return { ...user, password: hash }
   }
 
   /** A new token; the bearer token of the call stays valid for `AUTH_REFRESH_GRACE_DURATION` and is invalid afterwards. */

@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto'
-
 /** Users, roles and grants (`model/auth/*.scala`), in the document shape of the users and roles collections. */
 
 export const GrantTypes = {
@@ -30,7 +28,7 @@ export interface Role {
 
 export interface UserInformation {
   userId: string
-  /** SHA-256 hex of the password. */
+  /** The stored hash of the password (`auth/password.ts`: `scrypt$...`, or the SHA-256 hex of the Scala server). */
   password: string
   apiKey: string | null
   roles: string[]
@@ -49,11 +47,6 @@ export interface CollectionPermission {
   read: boolean
   write: boolean
   administrate: boolean
-}
-
-/** Password hash of the Scala server (`AuthHolder.encryptPassword`): SHA-256, lower case hex, no salt. */
-export function encryptPassword(password: string): string {
-  return createHash('sha256').update(password, 'utf8').digest('hex')
 }
 
 function equalsIgnoreCase(a: string, b: string): boolean {

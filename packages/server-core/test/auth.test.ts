@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { StaticAuthHolder } from '../src/auth/holder'
 import { encodeToken } from '../src/auth/jwt'
 import type { Role, UserInformation } from '../src/auth/model'
-import { AuthorizedUser, encryptPassword, mergeGrants } from '../src/auth/model'
+import { AuthorizedUser, mergeGrants } from '../src/auth/model'
+import { legacyPasswordHash } from '../src/auth/password'
 import { readCredentials } from '../src/auth/service'
 import { ConfigStore } from '../src/config/store'
 
@@ -120,8 +121,8 @@ describe('static auth holder (AUTH_HANDLER=static)', () => {
   })
 
   it('compares names ignoring the case and the password by its hash', async () => {
-    expect((await holder.findUserWithPassword('static', encryptPassword('secret'))).userId).toBe('Static')
-    await expect(holder.findUserWithPassword('static', encryptPassword('wrong'))).rejects.toThrow('user or password does not exists')
+    // plain text passwords of the configuration are kept as the hash of the old format in memory
+    expect((await holder.findUserOption('static'))?.password).toBe(legacyPasswordHash('secret'))
     expect((await holder.findUserByApiKeyOption('key-1'))?.userId).toBe('Static')
     expect((await holder.findRoles(['READER'])).map(role => role.name)).toEqual(['Reader'])
   })

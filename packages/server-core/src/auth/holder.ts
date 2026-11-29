@@ -8,7 +8,8 @@ import { MongocampError } from '../http/errors'
 import type { PaginationInfo, Paging } from '../http/paging'
 import { DefaultRowsPerPage, paginateList, paginationInfo, resolvePaging } from '../http/paging'
 import type { Role, UserInformation } from './model'
-import { AllNames, encryptPassword, GrantTypes, toRole, toUserInformation } from './model'
+import { AllNames, GrantTypes, toRole, toUserInformation } from './model'
+import { hashPassword, legacyPasswordHash } from './password'
 
 /** Where users and roles come from (`AuthHolder.scala`): the database (`AUTH_HANDLER=mongo`) or the configuration (`static`). */
 export interface AuthHolder {
@@ -16,8 +17,8 @@ export interface AuthHolder {
   allUsers: (filter: string | undefined, paging: Paging) => Promise<{ items: UserInformation[], info: PaginationInfo }>
   allRoles: (filter: string | undefined, paging: Paging) => Promise<{ items: Role[], info: PaginationInfo }>
   findUserOption: (userId: string) => Promise<UserInformation | undefined>
-  /** The user with the given password hash; 401 "user or password does not exists" otherwise. */
-  findUserWithPassword: (userId: string, passwordHash: string) => Promise<UserInformation>
+  /** Replaces a password hash of the old format after a login (only while the stored hash is still `oldHash`). */
+  upgradePassword: (userId: string, oldHash: string, newHash: string) => Promise<void>
   findUserByApiKeyOption: (apiKey: string) => Promise<UserInformation | undefined>
   findRoles: (names: string[]) => Promise<Role[]>
 }
@@ -89,7 +90,7 @@ export class MongoAuthHolder implements AuthHolder {
   async createIndicesAndInitData(log: (message: string) => void = console.log): Promise<void> {
     if (await this.users.countDocuments({}, { limit: 1 }) === 0) {
       const password = randomAlphanumeric(10)
-      await this.users.insertOne({ userId: 'admin', password: encryptPassword(password), apiKey: null, roles: ['adminRole'] })
+      await this.users.insertOne({ userId: 'admin', password: await hashPassword(password), apiKey: null, roles: ['adminRole'] })
       if (!(await findRole(this, 'adminRole'))) {
         await this.rolesCollection.insertOne({
           name: 'adminRole',
@@ -142,12 +143,8 @@ export class MongoAuthHolder implements AuthHolder {
     return document ? toUserInformation(document) : undefined
   }
 
-  async findUserWithPassword(userId: string, passwordHash: string): Promise<UserInformation> {
-    const document = await this.users.findOne({ userId, password: passwordHash })
-    if (!document) {
-      throw AuthErrors.userOrPassword()
-    }
-    return toUserInformation(document)
+  async upgradePassword(userId: string, oldHash: string, newHash: string): Promise<void> {
+    await this.users.updateOne({ userId, password: oldHash }, { $set: { password: newHash } })
   }
 
   async findUserByApiKeyOption(apiKey: string): Promise<UserInformation | undefined> {
@@ -165,9 +162,8 @@ export class MongoAuthHolder implements AuthHolder {
     if (await this.findUserOption(user.userId)) {
       throw MongocampError.badRequest('User already exists.')
     }
-    const stored = { ...user, password: encryptPassword(user.password) }
-    await this.users.insertOne({ ...stored })
-    return this.findUserWithPassword(stored.userId, stored.password)
+    await this.users.insertOne({ ...user, password: await hashPassword(user.password) })
+    return findUser(this, user.userId)
   }
 
   async updateUserRoles(userId: string, roles: string[]): Promise<UserInformation> {
@@ -184,7 +180,7 @@ export class MongoAuthHolder implements AuthHolder {
   /** Sets the password; `matched` tells whether the user exists, `modified` whether the password changed. */
   async updatePassword(userId: string, password: string): Promise<{ matched: boolean, modified: boolean }> {
     await findUser(this, userId)
-    const result = await this.users.updateOne({ userId }, { $set: { password: encryptPassword(password) } })
+    const result = await this.users.updateOne({ userId }, { $set: { password: await hashPassword(password) } })
     return { matched: result.matchedCount === 1, modified: result.acknowledged && result.modifiedCount === 1 }
   }
 
@@ -253,7 +249,9 @@ export class StaticAuthHolder implements AuthHolder {
 
   constructor(config: ConfigStore) {
     this.users = parseJsonEntries(config.list(ConfigKeys.AuthUsers), toUserInformation, document => typeof document.userId === 'string' && typeof document.password === 'string')
-      .map(user => ({ ...user, password: encryptPassword(user.password) }))
+      // the passwords are plain text (as in 1.x) or a hash of `auth/password.ts` (`scrypt$...`, 2.0.0); plain text is kept as the
+      // SHA-256 of the old format in memory, a login cannot store a new hash in the configuration
+      .map(user => ({ ...user, password: user.password.startsWith('scrypt$') ? user.password : legacyPasswordHash(user.password) }))
     this.roles = parseJsonEntries(config.list(ConfigKeys.AuthRoles), toRole, document => typeof document.name === 'string' && typeof document.isAdmin === 'boolean')
   }
 
@@ -271,12 +269,8 @@ export class StaticAuthHolder implements AuthHolder {
     return this.users.find(user => user.userId.toLowerCase() === userId.toLowerCase())
   }
 
-  async findUserWithPassword(userId: string, passwordHash: string) {
-    const user = this.users.find(candidate => candidate.userId.toLowerCase() === userId.toLowerCase() && candidate.password === passwordHash)
-    if (!user) {
-      throw AuthErrors.userOrPassword()
-    }
-    return user
+  async upgradePassword(): Promise<void> {
+    // the users of the configuration cannot be changed
   }
 
   async findUserByApiKeyOption(apiKey: string) {
