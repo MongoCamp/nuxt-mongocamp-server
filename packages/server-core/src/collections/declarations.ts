@@ -12,6 +12,7 @@ import type { BehaviourFlags, DeepPartial, Merge, ResolvedBehaviours, SystemFiel
 import { resolveBehaviours, schemaClash, systemFields } from './behaviours'
 import { validatorOf } from './mongo-jsonschema'
 import { guardedPaths, registerGuard } from './protect'
+import { ensureAuditIndexes, registerAudit } from './audit'
 import { registerOwner } from './owner'
 import { registerSoftDelete, syncPurgeIndex } from './soft-delete'
 import { registerTimestamps } from './timestamps'
@@ -347,7 +348,13 @@ export function collections(definitions: MongocampCollectionDefinition[]): Mongo
       const stopVersioned = versioned ? registerVersioned(context, own) : () => {}
       const stopSoftDelete = declared.some(entry => entry.behaviours.softDelete !== undefined) ? registerSoftDelete(context, own) : () => {}
       const stopOwner = declared.some(entry => entry.behaviours.owner !== undefined) ? registerOwner(context, own) : () => {}
+      const audited = declared.some(entry => entry.behaviours.audit !== undefined)
+      if (audited) {
+        await ensureAuditIndexes(context)
+      }
+      const stopAudit = audited ? registerAudit(context, own) : () => {}
       return () => {
+        stopAudit()
         stopVersioned()
         stopVersionCapture()
         stopOwner()

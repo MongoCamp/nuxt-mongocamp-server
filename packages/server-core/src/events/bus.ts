@@ -59,9 +59,11 @@ export interface MongocampEvents {
   'collection:rename': ByUser<{ collectionName: string, newCollectionName: string }>
   'collection:copy': ByUser<{ collectionName: string, newCollectionName: string }>
 
-  'document:create': ByUser<{ collectionName: string, insertResponse: Schemas['InsertResponse'] }>
+  /** `documents` (2.4.0): the inserted documents of an insert or insertMany (not of an import), read only by listeners that need them. */
+  'document:create': ByUser<{ collectionName: string, insertResponse: Schemas['InsertResponse'], documents?: Document[] }>
   /** `oldValues` are read only when a listener is registered for the hook. */
-  'document:update': ByUser<{ collectionName: string, updateResponse: Schemas['UpdateResponse'], oldValues: Document[] }>
+  /** `source` (2.4.0): a replace, a partial update or an update of many documents. */
+  'document:update': ByUser<{ collectionName: string, updateResponse: Schemas['UpdateResponse'], oldValues: Document[], source?: 'replace' | 'update' | 'updateMany' }>
   /** `softDeleted` (2.4.0): a before-hook turned the delete into an update (`instead`), the documents are still stored. */
   'document:delete': ByUser<{ collectionName: string, deleteResponse: Schemas['DeleteResponse'], oldValues: Document[], softDeleted?: boolean }>
   /** A soft-deleted document was restored (2.4.0); `oldValues` as for updates. */
@@ -101,23 +103,49 @@ export interface EventTarget {
 export class EventBus {
   readonly hooks = createHooks<HookMap>()
   private readonly listeners = new Map<EventName, number>()
+  /** Listeners for some collections only (2.4.0): they make expensive payloads be read for these collections only. */
+  private readonly scoped = new Map<EventName, Set<(collectionName: string) => boolean>>()
   private readonly observers = new Set<EventObserver>()
   private readonly targets = new Set<EventTarget>()
 
   constructor(private readonly log: (message: string, error: unknown) => void = (message, error) => console.error(message, error)) {}
 
-  /** Registers a listener; the returned function removes it. */
-  on<N extends EventName>(name: N, listener: EventListener<N>): () => void {
-    this.listeners.set(name, (this.listeners.get(name) ?? 0) + 1)
-    const remove = this.hooks.hook(name, listener as HookMap[N])
+  /**
+   * Registers a listener; the returned function removes it. With `collections` (2.4.0) it only gets the events of the collections the
+   * function accepts, and the expensive parts of an event (old values) are only read for them.
+   */
+  on<N extends EventName>(name: N, listener: EventListener<N>, options: { collections?: (collectionName: string) => boolean } = {}): () => void {
+    const accepts = options.collections
+    if (accepts === undefined) {
+      this.listeners.set(name, (this.listeners.get(name) ?? 0) + 1)
+    }
+    else {
+      this.scoped.set(name, (this.scoped.get(name) ?? new Set()).add(accepts))
+    }
+    const hook = accepts === undefined
+      ? listener
+      : (event: MongocampEvent<N>) => {
+          const collectionName = (event as { collectionName?: unknown }).collectionName
+          return typeof collectionName === 'string' && accepts(collectionName) ? listener(event) : undefined
+        }
+    const remove = this.hooks.hook(name, hook as HookMap[N])
     let removed = false
     return () => {
       if (!removed) {
         removed = true
-        this.listeners.set(name, (this.listeners.get(name) ?? 1) - 1)
+        if (accepts === undefined) {
+          this.listeners.set(name, (this.listeners.get(name) ?? 1) - 1)
+        }
+        else {
+          this.scoped.get(name)?.delete(accepts)
+        }
         remove()
       }
     }
+  }
+
+  private hasListener(name: EventName): boolean {
+    return (this.listeners.get(name) ?? 0) > 0 || (this.scoped.get(name)?.size ?? 0) > 0
   }
 
   /** Registers an observer (metrics); the returned function removes it. */
@@ -148,8 +176,12 @@ export class EventBus {
   }
 
   /** Whether anybody listens, so that an expensive payload (old values of documents) is only read when needed. */
-  has(name: EventName): boolean {
-    return (this.listeners.get(name) ?? 0) > 0 || this.targetsFor(name).length > 0
+  has(name: EventName, collectionName?: string): boolean {
+    if ((this.listeners.get(name) ?? 0) > 0 || this.targetsFor(name).length > 0) {
+      return true
+    }
+    const scoped = this.scoped.get(name)
+    return scoped !== undefined && collectionName !== undefined && [...scoped].some(accepts => accepts(collectionName))
   }
 
   /** Sends an event without waiting for the listeners; a failure of a listener is logged. */
@@ -163,7 +195,7 @@ export class EventBus {
       }
     }
     const targets = this.targetsFor(name)
-    if ((this.listeners.get(name) ?? 0) === 0 && targets.length === 0) {
+    if (!this.hasListener(name) && targets.length === 0) {
       return
     }
     const event = { ...payload, id: randomUUID(), eventDate: new Date(), name } as MongocampEvent<N>
@@ -175,7 +207,7 @@ export class EventBus {
         this.log(`a hook failed for event <${name}>`, error)
       }
     }
-    if ((this.listeners.get(name) ?? 0) === 0) {
+    if (!this.hasListener(name)) {
       return
     }
     try {

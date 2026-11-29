@@ -168,18 +168,18 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
 
   /** The documents before a change, read only when a listener waits for them (the Scala server always read them); at most `MaxOldValues`. */
   const oldValues = async (name: 'document:update' | 'document:delete', collection: string, filter: Document): Promise<Record<string, unknown>[]> => {
-    if (!events.has(name)) {
+    if (!events.has(name, collection)) {
       return []
     }
     // plain driver documents (numbers promoted) for the listeners in code, like the `Map[String, Any]` of the Scala server
     return collectionOf(database, collection).find(filter).limit(MaxOldValues).toArray()
   }
-  const inserted = (user: AuthorizedUser, collection: string, response: Schemas['InsertResponse']): Response => {
-    events.publish('document:create', { user: user.user, collectionName: collection, insertResponse: response })
+  const inserted = (user: AuthorizedUser, collection: string, response: Schemas['InsertResponse'], documents?: Document[]): Response => {
+    events.publish('document:create', { user: user.user, collectionName: collection, insertResponse: response, ...(documents !== undefined ? { documents } : {}) })
     return jsonResponse(response)
   }
-  const updated = (user: AuthorizedUser, collection: string, response: Schemas['UpdateResponse'], old: Record<string, unknown>[]): Response => {
-    events.publish('document:update', { user: user.user, collectionName: collection, updateResponse: response, oldValues: old })
+  const updated = (user: AuthorizedUser, collection: string, response: Schemas['UpdateResponse'], old: Record<string, unknown>[], source: 'replace' | 'update' | 'updateMany'): Response => {
+    events.publish('document:update', { user: user.user, collectionName: collection, updateResponse: response, oldValues: old, source })
     return jsonResponse(response)
   }
   const deleted = (user: AuthorizedUser, collection: string, response: Schemas['DeleteResponse'], old: Record<string, unknown>[], softDeleted = false): Response => {
@@ -264,7 +264,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const user = await auth.requireCollection(event.req, collection, 'write')
     const { documents } = await interceptInsert(user, collection, [await readDocumentBody(event)], 'insert')
     const result = await collectionOf(database, collection).insertOne(documents[0]!)
-    return inserted(user, collection, { wasAcknowledged: result.acknowledged, insertedIds: [idToString(result.insertedId)] })
+    return inserted(user, collection, { wasAcknowledged: result.acknowledged, insertedIds: [idToString(result.insertedId)] }, documents)
   })
 
   app.get(`${base}/:documentId`, async (event) => {
@@ -309,7 +309,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       await onNoMatch?.()
     }
     requireMatched(result.matchedCount)
-    return updated(user, collection, updateResponse(result, id), old.slice(0, 1))
+    return updated(user, collection, updateResponse(result, id), old.slice(0, 1), 'replace')
   })
 
   app.patch(`${base}/:documentId/partial`, async (event) => {
@@ -323,7 +323,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       await onNoMatch?.()
     }
     requireMatched(result.matchedCount)
-    return updated(user, collection, updateResponse(result, id), old.slice(0, 1))
+    return updated(user, collection, updateResponse(result, id), old.slice(0, 1), 'update')
   })
 
   // `DocumentExportRoutes.scala`: a download that is written while the cursor delivers the documents
@@ -421,14 +421,14 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     if (ordered) {
       const result = await target.insertMany(documents)
       const ids = Object.keys(result.insertedIds).map(Number).sort((a, b) => a - b).map(index => idToString(result.insertedIds[index]))
-      return inserted(user, collection, { wasAcknowledged: result.acknowledged, insertedIds: ids, insertedCount: ids.length, errors: [] })
+      return inserted(user, collection, { wasAcknowledged: result.acknowledged, insertedIds: ids, insertedCount: ids.length, errors: [] }, documents)
     }
     // the ids are set here, the database does not report the ids of the documents that were stored when others failed
     const withIds: Document[] = documents.map(document => ('_id' in document ? document : { ...document, _id: new ObjectId() }))
     try {
       await target.insertMany(withIds, { ordered: false })
       const ids = withIds.map(document => idToString(document._id))
-      return inserted(user, collection, { wasAcknowledged: true, insertedIds: ids, insertedCount: ids.length, errors: [] })
+      return inserted(user, collection, { wasAcknowledged: true, insertedIds: ids, insertedCount: ids.length, errors: [] }, withIds)
     }
     catch (error) {
       if (!(error instanceof MongoBulkWriteError) || writeErrorsOf(error).length === 0) {
@@ -439,7 +439,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
         .sort((a, b) => a.index - b.index)
       const failed = new Set(errors.map(entry => entry.index))
       const ids = withIds.filter((_, index) => !failed.has(index)).map(document => idToString(document._id))
-      return inserted(user, collection, { wasAcknowledged: true, insertedIds: ids, insertedCount: ids.length, errors })
+      return inserted(user, collection, { wasAcknowledged: true, insertedIds: ids, insertedCount: ids.length, errors }, withIds.filter((_, index) => !failed.has(index)))
     }
   })
 
@@ -456,7 +456,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     })
     const old = await oldValues('document:update', collection, filter)
     const result = await collectionOf(database, collection).updateMany(filter, update)
-    return updated(user, collection, updateResponse(result), old)
+    return updated(user, collection, updateResponse(result), old, 'updateMany')
   })
 
   app.delete(`${base}/many/delete`, async (event) => {
@@ -481,7 +481,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     }
     const id = pathParam(event, 'documentId')
     const filter = await scope(user, collection, pathIdFilter(id), 'restore')
-    const old = events.has('document:restore') ? await collectionOf(database, collection).find(filter).limit(1).toArray() : []
+    const old = events.has('document:restore', collection) ? await collectionOf(database, collection).find(filter).limit(1).toArray() : []
     const result = await collectionOf(database, collection).updateOne(filter, restoreUpdate(declared.behaviours, { now: new Date(), userId: user.user.userId }))
     if (result.matchedCount === 0) {
       throw MongocampError.notFound('could not find a deleted document with this id')
