@@ -1,0 +1,16 @@
+{
+  // standalone: without it the TypeScript of the pages falls back to the root tsconfig, which extends the generated .nuxt/tsconfig.json
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "jsx": "preserve",
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["vite/client"]
+  },
+  "include": [".vitepress/**/*.ts", ".vitepress/**/*.mts", ".vitepress/**/*.vue", "**/*.md", "api/**/*.ts", "scripts/**/*.mjs"],
+  "exclude": ["node_modules", ".vitepress/cache", ".vitepress/dist"]
+}
