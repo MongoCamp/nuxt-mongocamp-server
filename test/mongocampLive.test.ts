@@ -7,7 +7,8 @@ import { createSseParser } from '../src/runtime/utils/sse'
 
 interface LiveOrder { _id?: ObjectId, customer: string, qty: number }
 declare global {
-  interface MongocampCollections { live_orders: LiveOrder }
+  interface MongocampCollections { live_orders: LiveOrder, live_customers: { _id: ObjectId, name: string } }
+  interface MongocampCollectionRefs { live_orders: { customer: 'live_customers' } }
 }
 
 const documentApi = { listDocuments: vi.fn() }
@@ -142,6 +143,23 @@ describe('useMongocampLive', () => {
     expect(refused.error.value?.message).toBe('user not authorized')
     expect(fetchMock).toHaveBeenCalledTimes(2)
     refused.stop()
+  })
+
+  it('expands the references of the load and of each upsert (2.4.0)', async () => {
+    documentApi.listDocuments.mockResolvedValue([])
+    const stream = sseResponse()
+    fetchMock.mockResolvedValue(stream.response)
+    const live = useMongocampLive('live_orders', { expand: ['customer'], immediate: false })
+    await live.start()
+    await tick()
+    expect(documentApi.listDocuments).toHaveBeenCalledWith(expect.objectContaining({ expand: ['customer'] }))
+    expect(fetchMock.mock.calls[0]![0]).toBe('http://api.local/mongodb/collections/live_orders/documents/watch?expand=customer')
+    stream.send('upsert', { id: { $oid: a.toHexString() }, document: { _id: { $oid: a.toHexString() }, qty: 1, customer: { _id: { $oid: b.toHexString() }, name: 'Ada' } } })
+    await tick(5)
+    expect(live.documents.value[0]!.customer).toMatchObject({ name: 'Ada' })
+    expect(live.documents.value[0]!.customer!._id).toBeInstanceOf(ObjectId)
+    live.stop()
+    expectTypeOf(live.documents).toEqualTypeOf<Ref<Array<{ _id?: ObjectId, qty: number, customer: { _id: ObjectId, name: string } | null }>>>()
   })
 
   it('types the documents of a declared collection', () => {

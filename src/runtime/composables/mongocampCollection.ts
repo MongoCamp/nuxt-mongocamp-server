@@ -2,7 +2,8 @@ import type { Ref } from 'vue'
 import { ref } from 'vue'
 import type { CollectionDeclaration, DeleteResponse, InsertResponse, UpdateResponse } from '../api'
 import { ResponseError } from '../api'
-import type { MongocampCollectionName, MongocampDocument, MongocampDocumentInput } from '../types/collections'
+import type { ExpandedDocument } from '@sfxcode/mongocamp-server-core'
+import type { MongocampCollectionName, MongocampDocument, MongocampDocumentInput, MongocampRefs } from '../types/collections'
 import { documentId, fromExtendedJson, toExtendedJson } from '../utils/extendedJson'
 import type { MongocampError } from '../utils/toMongocampError'
 import { toMongocampError } from '../utils/toMongocampError'
@@ -37,6 +38,31 @@ export interface CollectionFindOptions {
   filterCaseInsensitive?: boolean
   /** Soft-deleted documents too (collections declared with `softDelete`, administrators of the collection only). */
   withDeleted?: boolean
+  /**
+   * References to expand (2.4.0): declared `refs` fields become the referenced documents, read with your grants on their collection
+   * (`null`, or left out of an array, when you cannot read one).
+   */
+  expand?: readonly string[]
+}
+
+/** The options of a find that expands the references `K`. */
+export type ExpandingFindOptions<K extends string> = Omit<CollectionFindOptions, 'expand'> & { expand: readonly K[] }
+
+/** The options of a find: `expand` only with the references of the collection. */
+export type FindOptionsOf<Refs> = Omit<CollectionFindOptions, 'expand'> & { expand?: readonly (keyof Refs & string)[] }
+
+/** A document of `T` with the references `K` of `Refs` expanded to the documents of the declared collections. */
+export type Expanded<T, Refs, K extends keyof Refs & string> = ExpandedDocument<T, Refs, K, MongocampCollections>
+
+/** Marks a document that was read with `expand`: its expanded fields (an enumerable symbol, kept by spreads, never sent). */
+export const ExpandedFields: unique symbol = Symbol.for('mongocamp.expanded') as never
+
+/** Marks the documents of a read with `expand` (`ExpandedFields`), for writing them back. */
+export function markExpanded<D extends Record<string, unknown>>(document: D, fields: readonly string[] | undefined): D {
+  if (fields !== undefined && fields.length > 0) {
+    Object.defineProperty(document, ExpandedFields, { value: [...fields], enumerable: true, configurable: true, writable: true })
+  }
+  return document
 }
 
 export interface UpdateOptions {
@@ -66,18 +92,29 @@ export interface AuditEntry<T> {
 /** The id of a document: the text of the path, an `ObjectId` or a document with `_id`. */
 export type DocumentIdentity = string | number | { toHexString: () => string } | { _id: unknown }
 
-export interface TypedCollection<T, I = T> {
+export interface TypedCollection<T, I = T, Refs = Record<string, string>> {
   readonly name: string
-  find: (options?: CollectionFindOptions) => Promise<T[]>
-  findPage: (options?: CollectionFindOptions) => Promise<CollectionPage<T>>
+  find: {
+    <K extends keyof Refs & string>(options: ExpandingFindOptions<K>): Promise<Expanded<T, Refs, K>[]>
+    (options?: FindOptionsOf<Refs>): Promise<T[]>
+  }
+  findPage: {
+    <K extends keyof Refs & string>(options: ExpandingFindOptions<K>): Promise<CollectionPage<Expanded<T, Refs, K>>>
+    (options?: FindOptionsOf<Refs>): Promise<CollectionPage<T>>
+  }
   /** The document, `null` when there is none with the id. */
-  findById: (id: DocumentIdentity) => Promise<T | null>
+  findById: {
+    <K extends keyof Refs & string>(id: DocumentIdentity, options: { expand: readonly K[] }): Promise<Expanded<T, Refs, K> | null>
+    (id: DocumentIdentity, options?: { expand?: readonly (keyof Refs & string)[] }): Promise<T | null>
+  }
   /** Inserts a document; fields the server writes (timestamps, owner, version) and protected fields are left out. */
   insert: (document: I) => Promise<InsertResponse>
   insertMany: (documents: I[]) => Promise<InsertResponse>
   /**
    * Replaces the whole document. Given the document that was read (not only its id), its version goes with the request: a change of
-   * someone else in the meantime answers 409 (`isConflict`) instead of being overwritten.
+   * someone else in the meantime answers 409 (`isConflict`) instead of being overwritten. Expanded references are sent as their ids; a
+   * document read with `expand` whose reference is `null` or an array is refused (a reference you cannot read is unknown here) — use
+   * `update` with the changed fields.
    */
   replace: (target: DocumentIdentity, document: I, options?: UpdateOptions) => Promise<UpdateResponse>
   /** Changes the given fields (`$set`); with the document that was read, its version goes with the request (see `replace`). */
@@ -91,7 +128,10 @@ export interface TypedCollection<T, I = T> {
    */
   isMine: (document: T | null | undefined) => boolean
   /** The pages of a find as reactive state. */
-  paginated: (options?: Omit<CollectionFindOptions, 'page'>) => PaginatedCollection<T>
+  paginated: {
+    <K extends keyof Refs & string>(options: Omit<ExpandingFindOptions<K>, 'page'>): PaginatedCollection<Expanded<T, Refs, K>>
+    (options?: Omit<FindOptionsOf<Refs>, 'page'>): PaginatedCollection<T>
+  }
   /** The changes of a document, newest first (collections declared with `audit`). */
   history: (id: DocumentIdentity, options?: { page?: number, rowsPerPage?: number }) => Promise<AuditEntry<T>[]>
 }
@@ -154,6 +194,25 @@ function withoutPaths(document: unknown, paths: readonly string[]): Record<strin
   return copy
 }
 
+/** Sets the value at a dot path (objects on the way are already copies, `withoutPaths`). */
+function setPathOf(document: Record<string, unknown>, path: string, value: unknown): void {
+  const segments = path.split('.')
+  let current = document
+  for (const segment of segments.slice(0, -1)) {
+    const next = current[segment]
+    if (next === null || typeof next !== 'object') {
+      return
+    }
+    current = next as Record<string, unknown>
+  }
+  current[segments.at(-1)!] = value
+}
+
+/** The id of an expanded reference (a document with `_id`), else the value as it is. */
+function idOfReference(value: unknown): unknown {
+  return isDocument(value) ? value._id : value
+}
+
 /** Whether a target is a document that was read (with `_id`), not only an id. */
 function isDocument(target: unknown): target is Record<string, unknown> {
   return target !== null && typeof target === 'object' && '_id' in target && typeof (target as { toHexString?: unknown }).toHexString !== 'function'
@@ -165,9 +224,9 @@ function headerNumber(headers: Headers, name: string): number | undefined {
   return Number.isFinite(number) ? number : undefined
 }
 
-export function useMongocampCollection<N extends MongocampCollectionName>(name: N): TypedCollection<MongocampDocument<N>, MongocampDocumentInput<N>>
+export function useMongocampCollection<N extends MongocampCollectionName>(name: N): TypedCollection<MongocampDocument<N>, MongocampDocumentInput<N>, MongocampRefs<N>>
 export function useMongocampCollection<T extends object = Record<string, unknown>, I = T>(name: string): TypedCollection<T, I>
-export function useMongocampCollection(name: string): TypedCollection<Record<string, unknown>> {
+export function useMongocampCollection(name: string): TypedCollection<Record<string, unknown>, Record<string, unknown>, Record<string, string>> {
   const { documentApi, collectionApi } = useMongocampApi()
   const config = useRuntimeConfig()
   const session = useMongocampStorage()
@@ -192,10 +251,28 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
       })
     return loading
   }
-  /** A body without the fields the server writes and the protected fields. */
+  /** A body without the fields the server writes and the protected fields; expanded references become their ids again (2.4.0). */
   const writable = async (document: unknown): Promise<Record<string, unknown>> => {
     const loaded = await loadDeclaration()
-    return loaded === null ? { ...(document as Record<string, unknown>) } : withoutPaths(document, [...loaded.systemFields, ...loaded.protectedFields])
+    if (loaded === null) {
+      return { ...(document as Record<string, unknown>) }
+    }
+    const body = withoutPaths(document, [...loaded.systemFields, ...loaded.protectedFields])
+    for (const reference of loaded.refs ?? []) {
+      const value = getPath(body, reference.field)
+      if (value !== null && typeof value === 'object') {
+        setPathOf(body, reference.field, Array.isArray(value) ? value.map(idOfReference) : idOfReference(value))
+      }
+    }
+    return body
+  }
+  /** A whole document read with `expand` cannot be sent back when a reference may have been left out (null, arrays). */
+  const requireComplete = (document: unknown): void => {
+    const fields = (document as Record<PropertyKey, unknown> | null)?.[ExpandedFields] as string[] | undefined
+    const lossy = (fields ?? []).find(field => getPath(document, field) === null || Array.isArray(getPath(document, field)))
+    if (lossy !== undefined) {
+      throw Object.assign(new Error(`replace: ${lossy} was read with expand, references you cannot read are not in it; use update with the changed fields`), { status: 400, isConflict: false }) as MongocampRequestError
+    }
   }
   /** The version of a document that was read, as body fields (dot path) of the next write; none without versioning. */
   const versionOf = async (target: DocumentIdentity): Promise<Record<string, unknown>> => {
@@ -229,7 +306,7 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
       throw await requestError(error)
     }
   }
-  const decode = (documents: unknown[]) => documents.map(document => fromExtendedJson<Record<string, unknown>>(document))
+  const decode = (documents: unknown[], expand?: readonly string[]) => documents.map(document => markExpanded(fromExtendedJson<Record<string, unknown>>(document), expand))
   const listParameters = (options: CollectionFindOptions) => ({
     collectionName: name,
     filter: options.filter,
@@ -239,6 +316,7 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
     rowsPerPage: options.rowsPerPage ?? defaultRows(),
     filterCaseInsensitive: options.filterCaseInsensitive,
     ...(options.withDeleted ? { withDeleted: true } : {}),
+    ...(options.expand !== undefined && options.expand.length > 0 ? { expand: [...options.expand] } : {}),
   })
 
   const findPage = (options: CollectionFindOptions = {}) => call(async () => {
@@ -246,7 +324,7 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
     const response = await documentApi.listDocumentsRaw(parameters)
     const headers = response.raw.headers
     return {
-      documents: decode(await response.value()),
+      documents: decode(await response.value(), options.expand),
       page: parameters.page,
       rowsPerPage: parameters.rowsPerPage,
       countRows: headerNumber(headers, 'x-pagination-count-rows'),
@@ -254,13 +332,22 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
     }
   })
 
-  const collection: TypedCollection<Record<string, unknown>> = {
+  // the overloads of find, findPage, findById and paginated only type the result of expand: one implementation each
+  type Untyped = TypedCollection<Record<string, unknown>, Record<string, unknown>, Record<string, string>>
+  type Implementation = Omit<Untyped, 'find' | 'findPage' | 'findById' | 'paginated'> & {
+    find: (options?: CollectionFindOptions) => Promise<Record<string, unknown>[]>
+    findPage: (options?: CollectionFindOptions) => Promise<CollectionPage<Record<string, unknown>>>
+    findById: (id: DocumentIdentity, options?: { expand?: readonly string[] }) => Promise<Record<string, unknown> | null>
+    paginated: (options?: Omit<CollectionFindOptions, 'page'>) => PaginatedCollection<Record<string, unknown>>
+  }
+  const collection: Implementation = {
     name,
-    find: options => call(async () => decode(await documentApi.listDocuments(listParameters(options ?? {})))),
+    find: (options?: CollectionFindOptions) => call(async () => decode(await documentApi.listDocuments(listParameters(options ?? {})), options?.expand)),
     findPage,
-    findById: async (id) => {
+    findById: async (id: DocumentIdentity, options: { expand?: readonly string[] } = {}) => {
+      const expand = options.expand !== undefined && options.expand.length > 0 ? { expand: [...options.expand] } : {}
       try {
-        return fromExtendedJson<Record<string, unknown>>(await documentApi.getDocument({ collectionName: name, documentId: documentId(id) }))
+        return markExpanded(fromExtendedJson<Record<string, unknown>>(await documentApi.getDocument({ collectionName: name, documentId: documentId(id), ...expand })), options.expand)
       }
       catch (error) {
         if (error instanceof ResponseError && error.response.status === 404) {
@@ -271,11 +358,11 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
     },
     insert: document => call(async () => documentApi.insert({ collectionName: name, requestBody: toExtendedJson(await writable(document)) })),
     insertMany: documents => call(async () => documentApi.insertMany({ collectionName: name, requestBody: await Promise.all(documents.map(async document => toExtendedJson(await writable(document)))) })),
-    replace: (target, document, options) => withRetry(target, options, current => call(async () => documentApi.update({
+    replace: (target, document, options) => withRetry(target, options, current => call(async () => (requireComplete(document), documentApi.update({
       collectionName: name,
       documentId: documentId(current),
       requestBody: toExtendedJson({ ...(await writable(document)), ...(await versionOf(current)) }),
-    }))),
+    })))),
     update: (target, changes, options) => withRetry(target, options, current => call(async () => documentApi.updateDocumentPartial({
       collectionName: name,
       documentId: documentId(current),
@@ -295,7 +382,7 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
       const records = await documentApi.getDocumentHistory({ collectionName: name, documentId: documentId(id), page: options.page ?? 1, rowsPerPage: options.rowsPerPage ?? defaultRows() })
       return records.map(record => fromExtendedJson<AuditEntry<Record<string, unknown>>>(record))
     }),
-    paginated: (options = {}) => {
+    paginated: (options: Omit<CollectionFindOptions, 'page'> = {}) => {
       const state: PaginatedCollection<Record<string, unknown>> = {
         documents: ref([]),
         page: ref(1),
@@ -330,5 +417,5 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
       return state
     },
   }
-  return collection
+  return collection as unknown as Untyped
 }

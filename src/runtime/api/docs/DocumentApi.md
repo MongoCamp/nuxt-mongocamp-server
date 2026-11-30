@@ -1659,7 +1659,7 @@ example().catch(console.error);
 
 ## watchDocuments
 
-> string watchDocuments(collectionName, filter, filterCaseInsensitive, lastEventID)
+> string watchDocuments(collectionName, expand, filter, filterCaseInsensitive, lastEventID)
 
 Live Updates of a Collection
 
@@ -1681,6 +1681,8 @@ async function example() {
   const body = {
     // string | The name of your MongoDb Collection
     collectionName: collectionName_example,
+    // Array<string> | References to expand in each upsert (2.4.0), like on the list of documents. A change of a referenced document sends no event. (optional)
+    expand: ...,
     // string | Lucene filter of the documents to watch. (optional)
     filter: filter_example,
     // boolean (optional)
@@ -1707,6 +1709,7 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
+| **expand** | `Array<string>` | References to expand in each upsert (2.4.0), like on the list of documents. A change of a referenced document sends no event. | [Optional] |
 | **filter** | `string` | Lucene filter of the documents to watch. | [Optional] [Defaults to `undefined`] |
 | **filterCaseInsensitive** | `boolean` |  | [Optional] [Defaults to `undefined`] |
 | **lastEventID** | `string` | The id of the last event the client got, to resume after it. | [Optional] [Defaults to `undefined`] |

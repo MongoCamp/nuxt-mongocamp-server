@@ -514,6 +514,10 @@ export interface WatchDocumentsRequest {
      */
     collectionName: string;
     /**
+     * References to expand in each upsert (2.4.0), like on the list of documents. A change of a referenced document sends no event.
+     */
+    expand?: Array<string>;
+    /**
      * Lucene filter of the documents to watch.
      */
     filter?: string;
@@ -2059,6 +2063,10 @@ export class DocumentApi extends runtime.BaseAPI {
         }
 
         const queryParameters: any = {};
+
+        if (requestParameters['expand'] != null) {
+            queryParameters['expand'] = requestParameters['expand'];
+        }
 
         if (requestParameters['filter'] != null) {
             queryParameters['filter'] = requestParameters['filter'];

@@ -6832,6 +6832,8 @@ export interface operations {
     watchDocuments: {
         parameters: {
             query?: {
+                /** @description References to expand in each upsert (2.4.0), like on the list of documents. A change of a referenced document sends no event. */
+                expand?: string[];
                 /** @description Lucene filter of the documents to watch. */
                 filter?: string;
                 filterCaseInsensitive?: boolean;

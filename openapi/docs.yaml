@@ -5591,6 +5591,15 @@ paths:
       description: 'The changes of the documents as Server-Sent Events (2.3.0), scoped like every read and by `filter`. Events: `upsert` (data `{ id, document }`, a document that is in the scope), `remove` (data `{ id }`, deleted or left the scope), `reset` (the client loads again). The `id` of an event is the resume token: send it as `Last-Event-ID` to resume. A comment every 25 seconds. Needs a replica set or a sharded cluster: 501 (code 5011) otherwise; at most `WATCH_MAX_STREAMS` streams per instance (503).'
       operationId: watchDocuments
       parameters:
+      - name: expand
+        in: query
+        description: 'References to expand in each upsert (2.4.0), like on the list of documents. A change of a referenced document sends no event.'
+        required: false
+        explode: true
+        schema:
+          type: array
+          items:
+            type: string
       - name: collectionName
         in: path
         description: The name of your MongoDb Collection

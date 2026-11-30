@@ -1,10 +1,10 @@
 import type { Ref } from 'vue'
 import { getCurrentInstance, getCurrentScope, onMounted, onScopeDispose, ref } from 'vue'
-import type { MongocampCollectionName, MongocampDocument } from '../types/collections'
+import type { MongocampCollectionName, MongocampDocument, MongocampExpandedDocument, MongocampRefName } from '../types/collections'
 import { documentId, fromExtendedJson } from '../utils/extendedJson'
 import { createSseParser } from '../utils/sse'
 import type { CollectionFindOptions, MongocampRequestError } from './mongocampCollection'
-import { useMongocampCollection } from './mongocampCollection'
+import { markExpanded, useMongocampCollection } from './mongocampCollection'
 import { useMongocampStorage } from './mongocampStorage'
 import { useMongocampUrl } from './mongocampUrl'
 
@@ -44,6 +44,7 @@ const MaxBackoff = 30_000
 const RefetchDebounce = 200
 let pollingExplained = false
 
+export function useMongocampLive<N extends MongocampCollectionName, K extends MongocampRefName<N>>(name: N, options: Omit<LiveOptions, 'expand'> & { expand: readonly K[] }): LiveState<MongocampExpandedDocument<N, K>>
 export function useMongocampLive<N extends MongocampCollectionName>(name: N, options?: LiveOptions): LiveState<MongocampDocument<N>>
 export function useMongocampLive<T extends object = Record<string, unknown>>(name: string, options?: LiveOptions): LiveState<T>
 export function useMongocampLive(name: string, options: LiveOptions = {}): LiveState<Record<string, unknown>> {
@@ -89,7 +90,7 @@ export function useMongocampLive(name: string, options: LiveOptions = {}): LiveS
       documents.value = others
     }
     else if (event === 'upsert' && data.document !== undefined) {
-      const document = fromExtendedJson<Record<string, unknown>>(data.document)
+      const document = markExpanded(fromExtendedJson<Record<string, unknown>>(data.document), options.expand)
       const index = documents.value.findIndex(entry => documentId(entry) === id)
       documents.value = index < 0 ? [...documents.value, document] : documents.value.map((entry, position) => (position === index ? document : entry))
     }
@@ -114,6 +115,10 @@ export function useMongocampLive(name: string, options: LiveOptions = {}): LiveS
     const query = new URLSearchParams()
     if (options.filter !== undefined && options.filter !== '') {
       query.set('filter', options.filter)
+    }
+    // 2.4.0: the upserts carry the expanded references like the first load
+    for (const field of options.expand ?? []) {
+      query.append('expand', field)
     }
     if (options.filterCaseInsensitive) {
       query.set('filterCaseInsensitive', 'true')

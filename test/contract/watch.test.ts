@@ -71,6 +71,7 @@ describe.runIf(isInProcess() && replicaSetUrl !== undefined)('live updates (repl
   const suffix = randomBytes(3).toString('hex')
   const orders = `live_orders_${suffix}`
   const notes = `live_notes_${suffix}`
+  const links = `live_links_${suffix}`
   let server: ExtraServer
   let client: MongoClient
   let db: Db
@@ -89,6 +90,7 @@ describe.runIf(isInProcess() && replicaSetUrl !== undefined)('live updates (repl
     await server.core.use(collections([
       defineMongocampCollection({ name: orders, schema: z.looseObject({ status: z.string() }), softDelete: true }),
       defineMongocampCollection({ name: notes, schema: z.looseObject({ text: z.string() }), owner: true }),
+      defineMongocampCollection({ name: links, schema: z.looseObject({ noteId: z.instanceof(ObjectId) }), refs: { noteId: notes } }),
     ]))
     for (const user of users) {
       tokens[user.userId] = await loginToken({ user: user.userId, password: user.password }, server.baseUrl)
@@ -165,6 +167,24 @@ describe.runIf(isInProcess() && replicaSetUrl !== undefined)('live updates (repl
       await call('watch_bob', 'PUT', `/mongodb/collections/${notes}/documents`, { text: 'bob' })
       const events = await bobs.until(2)
       expect(events.map(event => [event.event, (event.data.document as { text?: string } | undefined)?.text])).toEqual([['remove', undefined], ['upsert', 'bob']])
+    }
+    finally {
+      await bobs.stop()
+    }
+  })
+
+  it('expands the references of each upsert with the scope of the target (2.4.0)', async () => {
+    expect((await watch('watch_bob', links, '?expand=text')).status).toBe(400)
+    const noteOf = async (who: string, text: string) => new ObjectId(((await (await call(who, 'PUT', `/mongodb/collections/${notes}/documents`, { text })).json()) as { insertedIds: string[] }).insertedIds[0])
+    const alices = await noteOf('watch_alice', 'alice note')
+    const bobsNote = await noteOf('watch_bob', 'bob note')
+    const bobs = reader(await watch('watch_bob', links, '?expand=noteId'))
+    try {
+      await new Promise(resolve => setTimeout(resolve, 200))
+      await db.collection(links).insertMany([{ name: 'to alice', noteId: alices }, { name: 'to bob', noteId: bobsNote }])
+      const events = await bobs.until(2)
+      expect(events.map(event => [event.event, (event.data.document as { name: string }).name, (event.data.document as { noteId: { text?: string } | null }).noteId?.text ?? null]))
+        .toEqual([['upsert', 'to alice', null], ['upsert', 'to bob', 'bob note']])
     }
     finally {
       await bobs.stop()

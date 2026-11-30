@@ -13,9 +13,19 @@ interface TestOrder {
   price?: Decimal128
 }
 
+interface TestCustomer {
+  _id: ObjectId
+  name: string
+}
+
 declare global {
   interface MongocampCollections {
     test_orders: TestOrder
+    test_customers: TestCustomer
+    test_invoices: { _id: ObjectId, customerId: ObjectId, tagIds?: ObjectId[], total: number }
+  }
+  interface MongocampCollectionRefs {
+    test_invoices: { customerId: 'test_customers', tagIds: 'test_tags' }
   }
   interface MongocampCollectionInputs {
     test_orders: Omit<TestOrder, 'qty'> & { qty?: number }
@@ -214,12 +224,61 @@ describe('types of the collection composables', () => {
 
   it('types another collection by the given type, or as plain records', () => {
     interface Note { text: string }
-    expectTypeOf(useMongocampCollection<Note>('notes').find).returns.resolves.toEqualTypeOf<Note[]>()
-    expectTypeOf(useMongocampCollection('anything').find).returns.resolves.toEqualTypeOf<Record<string, unknown>[]>()
+    // find is overloaded (2.4.0, expand): the type of a call
+    expectTypeOf(() => useMongocampCollection<Note>('notes').find()).returns.resolves.toEqualTypeOf<Note[]>()
+    expectTypeOf(() => useMongocampCollection('anything').find()).returns.resolves.toEqualTypeOf<Record<string, unknown>[]>()
   })
 
   it('keeps the return types of the composables of 2.2', () => {
     expectTypeOf(usePaginatedFind('x').documents).toEqualTypeOf<Ref<Array<{ [key: string]: string }>>>()
     expectTypeOf(useMongocampApiCollection('x').insert).parameter(0).toEqualTypeOf<Record<string, unknown>>()
+  })
+})
+
+describe('expand (2.4.0)', () => {
+  const declared = { name: 'test_invoices', database: 'main', validation: 'warn', systemFields: [], protectedFields: [], indexes: [], refs: [{ field: 'customerId', collection: 'test_customers', many: false }, { field: 'tagIds', collection: 'test_tags', many: true }] }
+  const customerId = new ObjectId()
+  const tagId = new ObjectId()
+  const expandedWire = { _id: { $oid: id.toHexString() }, total: 5, customerId: { _id: { $oid: customerId.toHexString() }, name: 'Ada' }, tagIds: [{ _id: { $oid: tagId.toHexString() }, label: 'red' }] }
+
+  it('passes expand to the list and the get, and decodes the expanded documents', async () => {
+    documentApi.listDocuments.mockResolvedValue([expandedWire])
+    const invoices = useMongocampCollection('test_invoices')
+    const [invoice] = await invoices.find({ expand: ['customerId', 'tagIds'] })
+    expect(documentApi.listDocuments).toHaveBeenCalledWith(expect.objectContaining({ expand: ['customerId', 'tagIds'] }))
+    expect(invoice!.customerId!._id.equals(customerId)).toBe(true)
+    documentApi.getDocument.mockResolvedValue(expandedWire)
+    await invoices.findById(id, { expand: ['customerId'] })
+    expect(documentApi.getDocument).toHaveBeenCalledWith({ collectionName: 'test_invoices', documentId: id.toHexString(), expand: ['customerId'] })
+    // without expand: no parameter
+    await invoices.find()
+    expect(documentApi.listDocuments).toHaveBeenLastCalledWith(expect.not.objectContaining({ expand: expect.anything() }))
+  })
+
+  it('writes expanded references back as their ids, and refuses a replace that could lose one', async () => {
+    collectionApi.getCollectionDeclaration.mockResolvedValue(declared)
+    documentApi.listDocuments.mockResolvedValue([expandedWire])
+    const invoices = useMongocampCollection('test_invoices')
+    const [invoice] = await invoices.find({ expand: ['customerId'] })
+    await invoices.update(invoice!, { customerId: invoice!.customerId, total: 6 } as never)
+    expect(documentApi.updateDocumentPartial).toHaveBeenLastCalledWith({ collectionName: 'test_invoices', documentId: id.toHexString(), requestBody: { customerId: { $oid: customerId.toHexString() }, total: 6 } })
+    const { tagIds: _tags, ...withoutTags } = invoice!
+    await invoices.replace(invoice!, withoutTags as never)
+    expect(documentApi.update).toHaveBeenLastCalledWith(expect.objectContaining({ requestBody: { _id: { $oid: id.toHexString() }, total: 5, customerId: { $oid: customerId.toHexString() } } }))
+    // an array or a null reference may miss what the reader cannot read
+    const [withArray] = await invoices.find({ expand: ['tagIds'] })
+    await expect(invoices.replace(withArray!, { ...withArray! } as never)).rejects.toThrow(/tagIds was read with expand/)
+  })
+
+  it('types the expanded documents', () => {
+    const invoices = useMongocampCollection('test_invoices')
+    type Find = typeof invoices.find
+    expectTypeOf<Awaited<ReturnType<typeof invoices.findById<'customerId'>>>>().toEqualTypeOf<{ _id: ObjectId, customerId: TestCustomer | null, tagIds?: ObjectId[], total: number } | null>()
+    expectTypeOf<ReturnType<Find>>().not.toBeAny()
+    expectTypeOf(() => invoices.find({ filter: 'total:5' })).returns.resolves.items.toHaveProperty('customerId').toEqualTypeOf<ObjectId>()
+    expectTypeOf(() => invoices.find({ expand: ['customerId', 'tagIds'] })).returns.resolves.items.toHaveProperty('tagIds').toEqualTypeOf<Record<string, unknown>[] | undefined>()
+    // only declared references
+    // @ts-expect-error total is no reference
+    void (() => invoices.find({ expand: ['total'] }))
   })
 })

@@ -58,6 +58,8 @@ export function registerWatchRoutes(app: H3, context: MongocampContext): void {
       throw new MongocampError('too many live updates are open in this instance (WATCH_MAX_STREAMS)', 503)
     }
     const params = queryParams(event)
+    // 2.4.0: the references of each upsert are expanded like a read (a change of the referenced document sends no event)
+    const refs = context.documents.refs(collection, params.getAll('expand').flatMap(value => value.split(',')))
     const scope = await readScope(context, user, collection, convertFields(filterParameter(params.get('filter'), filterOptions(params, config))), 'watch')
     const target = collectionOf(database, collection)
     const secrets = secretFieldsOf(database, collection)
@@ -95,7 +97,11 @@ export function registerWatchRoutes(app: H3, context: MongocampContext): void {
         return { event: 'remove', data: { id } }
       }
       const inScope = Object.keys(scope).length === 0 || (await target.countDocuments({ $and: [{ _id: change.documentKey._id }, scope] }, { limit: 1 })) > 0
-      return inScope ? { event: 'upsert', data: { id, document: withoutSecrets(documentToJson(document), secrets) } } : { event: 'remove', data: { id } }
+      if (!inScope) {
+        return { event: 'remove', data: { id } }
+      }
+      const expanded = refs.length > 0 ? (await context.documents.expand(user, [document], refs))[0]! : document
+      return { event: 'upsert', data: { id, document: withoutSecrets(documentToJson(expanded), secrets) } }
     }
 
     const start = (resumeAfter?: string) => {
