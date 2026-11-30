@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { Long, ObjectId } from 'mongodb'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { call, documentsPath } from './setup/http'
-import { bearer, isInProcess, loginToken, request, withDatabase } from './setup/target'
+import { bearer, isInProcess, loginToken, request, startExtraServer, withDatabase } from './setup/target'
 
 // 2.1.0: the caveats of nuxt-ui-mongocamp (brain/project/mongocamp-server-2-0-behavior.md) that this server fixes
 
@@ -45,6 +45,44 @@ describe('users and grants', () => {
     await call(adminToken, 'PUT', documentsPath(other), { password: 'visible' })
     expect((await call(adminToken, 'GET', documentsPath(other))).body[0].password).toBe('visible')
     await call(adminToken, 'DELETE', `/mongodb/collections/${other}`)
+  })
+})
+
+describe.runIf(isInProcess())('api keys in mc_users reads (USERS_READ_HIDE_API_KEY, 2.6.0)', () => {
+  it('answers apiKey by default and leaves it out with the key, the admin routes keep it', async () => {
+    const userId = `apikey_user_${suffix}`
+    expect((await call(adminToken, 'PUT', '/admin/users', { userId, password: 'apikey-password', roles: [] })).status).toBe(200)
+    const generated = await call(adminToken, 'PATCH', `/admin/users/${userId}/apikey`)
+    expect(typeof generated.body.value).toBe('string')
+    const filter = encodeURIComponent(`userId:${userId}`)
+    try {
+      expect((await call(adminToken, 'GET', documentsPath('mc_users', `?filter=${filter}`))).body[0]).toHaveProperty('apiKey')
+      const server = await startExtraServer({ USERS_READ_HIDE_API_KEY: true })
+      try {
+        const token = await loginToken(undefined, server.baseUrl)
+        const read = async (path: string, init: RequestInit = {}) => (await request(documentsPath('mc_users', path), { ...init, headers: { ...bearer(token), 'content-type': 'application/json' } }, server.baseUrl)).text()
+        for (const text of [
+          await read(`?filter=${filter}`),
+          await read('/search', { method: 'POST', body: JSON.stringify({ filter: `userId:${userId}` }) }),
+          await read(`/export?format=ndjson&filter=${filter}`),
+        ]) {
+          expect(text).toContain(userId)
+          expect(text).not.toContain('apiKey')
+          expect(text).not.toContain('password')
+        }
+        const aggregated = await request(`/mongodb/collections/mc_users/aggregate`, { method: 'POST', headers: { ...bearer(token), 'content-type': 'application/json' }, body: JSON.stringify({ pipeline: [{ stage: 'project', value: { key: '$apiKey' } }], allowDiskUse: false }) }, server.baseUrl)
+        expect(aggregated.status).toBe(200)
+        expect(((await aggregated.json()) as Array<Record<string, unknown>>).every(row => row.key === undefined)).toBe(true)
+        const admin = await (await request(`/admin/users/${userId}`, { headers: bearer(token) }, server.baseUrl)).json() as Record<string, unknown>
+        expect(admin.apiKey).toBe(generated.body.value)
+      }
+      finally {
+        await server.close()
+      }
+    }
+    finally {
+      await call(adminToken, 'DELETE', `/admin/users/${userId}`)
+    }
   })
 })
 

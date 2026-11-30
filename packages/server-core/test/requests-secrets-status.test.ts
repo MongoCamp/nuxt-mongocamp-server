@@ -53,6 +53,12 @@ describe('secret fields', () => {
     expect(secretFieldsOf(database, 'users')).toEqual([])
   })
 
+  it('include the api key with USERS_READ_HIDE_API_KEY (2.6.0)', () => {
+    const hiding = { ...database, db: database.db, internalCollectionName: database.internalCollectionName, hidesUserApiKeys: true } as unknown as MongocampDatabase
+    expect(secretFieldsOf(hiding, 'mc_users')).toEqual(['password', 'apiKey'])
+    expect(secretFieldsOf(hiding, 'other:mc_users')).toEqual([])
+  })
+
   it('are removed from a document, which stays the same object without them', () => {
     const plain = { a: 1 }
     expect(withoutSecrets(plain, ['password'])).toBe(plain)

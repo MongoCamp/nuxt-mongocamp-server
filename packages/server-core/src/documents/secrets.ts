@@ -9,12 +9,18 @@ import type { MongocampDatabase } from '../database'
  */
 export const SecretUserFields = ['password'] as const
 
+/** With `USERS_READ_HIDE_API_KEY` (2.6.0) the api key is a secret field too. */
+export const SecretUserFieldsWithApiKey = ['password', 'apiKey'] as const
+
 /** The secret fields of a collection by its full name (`mc_users`, `<default database>:mc_users`), empty for every other collection. */
 export function secretFieldsOf(database: MongocampDatabase, collection: string): readonly string[] {
   const name = parseCollectionName(collection)
   const defaultDatabase = database.db().databaseName
   const inDefault = name.database === undefined || name.database === defaultDatabase
-  return inDefault && name.name === database.internalCollectionName('users') ? SecretUserFields : []
+  if (!inDefault || name.name !== database.internalCollectionName('users')) {
+    return []
+  }
+  return database.hidesUserApiKeys ? SecretUserFieldsWithApiKey : SecretUserFields
 }
 
 /** The document without the secret fields (top level), as a new object; the same object without secrets. */

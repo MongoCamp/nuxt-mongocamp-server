@@ -66,6 +66,7 @@ export const ConfigKeys = {
   // new in 2.5.0: what the answers of the server show (the `server` header, the messages of unexpected errors) and csv formula escaping
   ServerHeaderEnabled: 'SERVER_HEADER_ENABLED',
   ErrorsExposeInternal: 'ERRORS_EXPOSE_INTERNAL',
+  UsersReadHideApiKey: 'USERS_READ_HIDE_API_KEY',
   ExportCsvEscapeFormulas: 'EXPORT_CSV_ESCAPE_FORMULAS',
   // new in 2.0.0: the time zone of dates without offset in Lucene filters
   FilterTimeZone: 'FILTER_TIME_ZONE',
@@ -153,6 +154,8 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.WatchQueueMax, 'Long', 1000),
   define(K.ServerHeaderEnabled, 'Boolean', true),
   define(K.ErrorsExposeInternal, 'Boolean', false),
+  // 2.6.0: the document routes leave out apiKey of the users collection too (default true in 3.0)
+  define(K.UsersReadHideApiKey, 'Boolean', false),
   define(K.ExportCsvEscapeFormulas, 'Boolean', false),
   define(K.FilterTimeZone, 'String', 'UTC'),
   define(K.MigrationDropScalaLeftovers, 'Boolean', false, nonPersistent),

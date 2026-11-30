@@ -49,6 +49,11 @@ export class MongocampDatabase {
     return `${this.config.string(ConfigKeys.AuthPrefix)}${name}`
   }
 
+  /** `USERS_READ_HIDE_API_KEY` (2.6.0): the document routes leave out `apiKey` of the users collection too. */
+  get hidesUserApiKeys(): boolean {
+    return this.config.boolean(ConfigKeys.UsersReadHideApiKey)
+  }
+
   async close(): Promise<void> {
     if (this.ownsClient) {
       await this.client.close()
