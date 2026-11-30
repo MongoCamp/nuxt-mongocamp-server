@@ -4,6 +4,7 @@ import type { CollectionDeclaration, DeleteResponse, InsertResponse, UpdateRespo
 import { ResponseError } from '../api'
 import type { ExpandedDocument } from '@sfxcode/mongocamp-server-core'
 import type { MongocampCollectionName, MongocampDocument, MongocampDocumentInput, MongocampRefs } from '../types/collections'
+import { mongocampAppState } from '../utils/appState'
 import { documentId, fromExtendedJson, toExtendedJson } from '../utils/extendedJson'
 import type { MongocampError } from '../utils/toMongocampError'
 import { toMongocampError } from '../utils/toMongocampError'
@@ -160,9 +161,6 @@ async function requestError(error: unknown): Promise<MongocampRequestError> {
   })
 }
 
-/** The declarations of the collections by server and name, loaded once (`null`: not declared). */
-const declarations = new Map<string, Ref<CollectionDeclaration | null | undefined>>()
-
 function getPath(document: unknown, path: string): unknown {
   let current = document
   for (const segment of path.split('.')) {
@@ -234,6 +232,8 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
 
   // the behaviours of the collection, from the server, once per collection (version and owner fields, fields not to send)
   const declarationKey = `${useMongocampUrl()}|${name}`
+  // 2.5.0: per Nuxt app (on the server: per request), never shared between users
+  const { declarations } = mongocampAppState()
   const declaration = declarations.get(declarationKey) ?? ref<CollectionDeclaration | null | undefined>(undefined)
   declarations.set(declarationKey, declaration)
   let loading: Promise<CollectionDeclaration | null> | undefined
@@ -241,13 +241,19 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
     if (declaration.value !== undefined) {
       return Promise.resolve(declaration.value)
     }
-    // not declared (404) or not reachable: no behaviours, the documents are sent as they are
+    // not declared (404): kept, no behaviours. Not reachable or not allowed (403, network): no behaviours for this write, asked again for
+    // the next one (2.5.0; before, the failure was kept for every later write)
     loading ??= Promise.resolve()
       .then(() => collectionApi.getCollectionDeclaration({ collectionName: name }))
-      .catch(() => null)
       .then((loaded) => {
         declaration.value = loaded
         return loaded
+      }, (error: unknown) => {
+        if (error instanceof ResponseError && error.response.status === 404) {
+          declaration.value = null
+        }
+        loading = undefined
+        return null
       })
     return loading
   }
@@ -383,6 +389,8 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
       return records.map(record => fromExtendedJson<AuditEntry<Record<string, unknown>>>(record))
     }),
     paginated: (options: Omit<CollectionFindOptions, 'page'> = {}) => {
+      // 2.5.0: only the answer of the latest load is shown (a slow earlier page must not overwrite a later one)
+      let latest = 0
       const state: PaginatedCollection<Record<string, unknown>> = {
         documents: ref([]),
         page: ref(1),
@@ -392,19 +400,26 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
         pending: ref(false),
         error: ref(null),
         load: async () => {
+          const request = ++latest
           state.pending.value = true
           state.error.value = null
           try {
             const result = await findPage({ ...options, page: state.page.value, rowsPerPage: state.rowsPerPage.value })
-            state.documents.value = result.documents
-            state.countRows.value = result.countRows
-            state.countPages.value = result.countPages
+            if (request === latest) {
+              state.documents.value = result.documents
+              state.countRows.value = result.countRows
+              state.countPages.value = result.countPages
+            }
           }
           catch (error) {
-            state.error.value = error as MongocampRequestError
+            if (request === latest) {
+              state.error.value = error as MongocampRequestError
+            }
           }
           finally {
-            state.pending.value = false
+            if (request === latest) {
+              state.pending.value = false
+            }
           }
         },
         goToPage: (target) => {

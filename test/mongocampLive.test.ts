@@ -12,7 +12,8 @@ declare global {
 }
 
 const documentApi = { listDocuments: vi.fn() }
-vi.mock('#app', () => ({ useRuntimeConfig: () => ({ public: { mongocamp: { paginationSize: 25 } } }) }))
+const nuxtApp = {}
+vi.mock('#app', () => ({ useRuntimeConfig: () => ({ public: { mongocamp: { paginationSize: 25 } } }), useNuxtApp: () => nuxtApp }))
 vi.mock('../src/runtime/composables/mongocampApi', () => ({ useMongocampApi: () => ({ documentApi }) }))
 vi.mock('../src/runtime/composables/mongocampUrl', () => ({ useMongocampUrl: () => 'http://api.local' }))
 vi.mock('../src/runtime/composables/mongocampStorage', async () => {

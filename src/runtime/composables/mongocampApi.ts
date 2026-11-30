@@ -1,13 +1,23 @@
 import { useRequestFetch } from '#app'
 import { Configuration } from '../api'
 import type { FetchAPI } from '../api'
+import { mongocampAppState } from '../utils/appState'
 import { createMongocampApis } from '../utils/createMongocampApis'
 
 import { useMongocampUrl } from './mongocampUrl'
 import { useMongocampStorage } from './mongocampStorage'
 
+/**
+ * The generated clients for the browser and server side rendering, with the token of the session. Created once per Nuxt app and url
+ * (2.5.0; before, on every call): the token is read per request, so the clients stay valid after a login or a refresh.
+ */
 export function useMongocampApi() {
   const url = useMongocampUrl()
+  const { apis } = mongocampAppState()
+  const known = apis.get(url)
+  if (known !== undefined) {
+    return known
+  }
   const state = useMongocampStorage()
 
   // a relative url (the embedded server of this app) is answered in-process by Nitro during server side rendering: the native
@@ -37,5 +47,7 @@ export function useMongocampApi() {
     }],
   })
 
-  return createMongocampApis(configuration)
+  const created = createMongocampApis(configuration)
+  apis.set(url, created)
+  return created
 }

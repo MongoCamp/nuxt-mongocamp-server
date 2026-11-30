@@ -45,8 +45,11 @@ const documentApi = {
   restoreDocument: vi.fn(),
 }
 
+// the Nuxt app of the composables: one per test by default, replaced to simulate another request (another user on the server)
+let nuxtApp: object = {}
 vi.mock('#app', () => ({
   useRuntimeConfig: () => ({ public: { mongocamp: { paginationSize: 25 } } }),
+  useNuxtApp: () => nuxtApp,
 }))
 
 const collectionApi = { getCollectionDeclaration: vi.fn() }
@@ -74,6 +77,7 @@ function errorResponse(status: number, body: unknown): ResponseError {
 }
 
 beforeEach(() => {
+  nuxtApp = {}
   Object.values(documentApi).forEach(fn => fn.mockReset())
   collectionApi.getCollectionDeclaration.mockReset()
   // test_orders is not declared on the server of these tests (the behaviours have their own tests below)
@@ -187,6 +191,8 @@ describe('behaviours on the client', () => {
   })
 
   it('throws a conflict with the stored document, and retries once on it when asked', async () => {
+    // the declaration of each test's app (2.5.0: no longer kept from the test before)
+    collectionApi.getCollectionDeclaration.mockResolvedValue(declared)
     const newer = { ...wire, _v: 4, customer: 'other' }
     const conflict = () => errorResponse(409, { code: 4092, msg: 'the document was changed in the meantime', additionalInfo: '', current: newer })
     documentApi.updateDocumentPartial.mockRejectedValueOnce(conflict())
@@ -200,15 +206,71 @@ describe('behaviours on the client', () => {
   })
 
   it('restores, lists with deleted documents and tells whether a document is mine', async () => {
+    // the declaration of each test's app (2.5.0: no longer kept from the test before)
+    collectionApi.getCollectionDeclaration.mockResolvedValue(declared)
     const notes = useMongocampCollection('behaving_notes')
     await notes.restore(id)
     expect(documentApi.restoreDocument).toHaveBeenCalledWith({ collectionName: 'behaving_notes', documentId: id.toHexString() })
     documentApi.listDocuments.mockResolvedValue([])
     await notes.find({ withDeleted: true })
     expect(documentApi.listDocuments).toHaveBeenCalledWith(expect.objectContaining({ withDeleted: true }))
-    expect(notes.isMine(stored as never)).toBe(true)
+    // isMine is synchronous: false until the declaration is loaded (the first call starts the load), reactive after
+    await vi.waitFor(() => expect(notes.isMine(stored as never)).toBe(true))
     expect(notes.isMine({ ...stored, metaData: { createdBy: 'bob' } } as never)).toBe(false)
     expect(notes.isMine(null)).toBe(false)
+  })
+})
+
+describe('state per Nuxt app (2.5.0)', () => {
+  const declared = { name: 'scoped_notes', database: 'main', validation: 'error', systemFields: ['_v'], protectedFields: ['secret'] }
+  const sentBody = () => documentApi.insert.mock.lastCall?.[0]?.requestBody
+
+  it('keeps the declaration of one app (one request on the server) away from another', async () => {
+    // request of a user without the grant to read the declaration: 403
+    nuxtApp = {}
+    collectionApi.getCollectionDeclaration.mockRejectedValueOnce(errorResponse(403, { code: 4011, msg: 'no grant', additionalInfo: '' }))
+    await useMongocampCollection('scoped_notes').insert({ text: 'a', secret: 1 } as never)
+    expect(sentBody()).toEqual({ text: 'a', secret: 1 })
+    // request of another user: its own lookup, the failure of the first is not kept for it
+    nuxtApp = {}
+    collectionApi.getCollectionDeclaration.mockResolvedValueOnce(declared)
+    await useMongocampCollection('scoped_notes').insert({ text: 'b', secret: 1 } as never)
+    expect(sentBody()).toEqual({ text: 'b' })
+    expect(collectionApi.getCollectionDeclaration).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks again after a failed lookup, keeps a 404 and a found declaration', async () => {
+    collectionApi.getCollectionDeclaration
+      .mockRejectedValueOnce(new TypeError('network down'))
+      .mockResolvedValueOnce(declared)
+    const notes = useMongocampCollection('scoped_notes')
+    await notes.insert({ text: 'a', secret: 1 } as never)
+    await notes.insert({ text: 'b', secret: 1 } as never)
+    expect(sentBody()).toEqual({ text: 'b' })
+    await notes.insert({ text: 'c', secret: 1 } as never)
+    expect(collectionApi.getCollectionDeclaration).toHaveBeenCalledTimes(2)
+    // not declared (404, the default of the mock): asked once per app
+    const plain = useMongocampCollection('plain_notes')
+    await plain.insert({ a: 1 } as never)
+    await plain.insert({ a: 2 } as never)
+    expect(collectionApi.getCollectionDeclaration).toHaveBeenCalledTimes(3)
+  })
+
+  it('shows the answer of the latest load of a page, not a slower earlier one', async () => {
+    let answerFirst: (value: unknown) => void = () => {}
+    const page = (documents: unknown[]) => ({ raw: new Response('[]'), value: async () => documents })
+    documentApi.listDocumentsRaw
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        answerFirst = resolve
+      }))
+      .mockResolvedValueOnce(page([{ n: 2 }]))
+    const pages = useMongocampCollection('paged').paginated()
+    const first = pages.load()
+    await pages.nextPage()
+    answerFirst(page([{ n: 1 }]))
+    await first
+    expect(pages.documents.value).toEqual([{ n: 2 }])
+    expect(pages.pending.value).toBe(false)
   })
 })
 

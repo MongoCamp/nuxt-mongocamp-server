@@ -1,12 +1,13 @@
-import { computed, watch } from 'vue'
+import { computed, effectScope, watch } from 'vue'
 import { consola } from 'consola'
 
 import type { Login, LoginResult, UserProfile } from '../api'
+import { mongocampAppState } from '../utils/appState'
 import { toMongocampError } from '../utils/toMongocampError'
 
 import { useMongocampApi } from './mongocampApi'
 import { useMongocampStorage } from './mongocampStorage'
-import { useRuntimeConfig, useState } from '#app'
+import { useRuntimeConfig } from '#app'
 
 export function useMongocampAuth() {
   const config = useRuntimeConfig()
@@ -16,18 +17,31 @@ export function useMongocampAuth() {
   const state = useMongocampStorage()
   const { authApi } = useMongocampApi()
 
-  // shared across every useMongocampAuth() caller so only one interval ever runs per session
-  const updateTokenInterval = useState<number | undefined>('mongocamp.tokenRefreshInterval', () => undefined)
+  // one timer per app (2.5.0: not in useState, which put the id into the payload), however many components call useMongocampAuth()
+  const { auth } = mongocampAppState()
+
+  function updateUserState(result: LoginResult) {
+    state.value.token = (result.authToken)
+    state.value.profile = result.userProfile
+  }
+
+  const logout = (): void => {
+    if (state.value.token)
+      authApi.logout().catch(e => consola.error(e))
+
+    state.value.token = ''
+    state.value.profile = { user: '', isAdmin: false }
+  }
 
   function startTokenRefresh() {
-    if (import.meta.client && refreshToken && !updateTokenInterval.value)
-      updateTokenInterval.value = window.setInterval(updateToken, tokenRefreshInterval)
+    if (import.meta.client && refreshToken && auth.timer === undefined)
+      auth.timer = setInterval(updateToken, tokenRefreshInterval)
   }
 
   function stopTokenRefresh() {
-    if (import.meta.client && updateTokenInterval.value) {
-      window.clearInterval(updateTokenInterval.value)
-      updateTokenInterval.value = undefined
+    if (auth.timer !== undefined) {
+      clearInterval(auth.timer)
+      auth.timer = undefined
     }
   }
 
@@ -48,11 +62,6 @@ export function useMongocampAuth() {
     }
   }
 
-  function updateUserState(result: LoginResult) {
-    state.value.token = (result.authToken)
-    state.value.profile = result.userProfile
-  }
-
   const login = async (loginId: string, loginPassword: string): Promise<UserProfile> => {
     logout()
     const login: Login = { userId: loginId, password: loginPassword }
@@ -62,24 +71,20 @@ export function useMongocampAuth() {
     return result.userProfile
   }
 
-  const logout = (): void => {
-    if (state.value.token)
-      authApi.logout().catch(e => consola.error(e))
-
-    state.value.token = ''
-    state.value.profile = { user: '', isAdmin: false }
-  }
-
   const isLoggedIn = computed(() => (state.value.token?.length ?? 0) > 0)
 
-  // side effect lives in a watcher, not the computed getter above
-  if (import.meta.client) {
-    watch(isLoggedIn, (loggedIn) => {
-      if (loggedIn)
-        startTokenRefresh()
-      else
-        stopTokenRefresh()
-    }, { immediate: true })
+  // the refresh follows the login state: one watcher per app, in a detached scope (2.5.0: before, one per caller, and it ended with the
+  // component of the first caller)
+  if (import.meta.client && auth.scope === undefined) {
+    auth.scope = effectScope(true)
+    auth.scope.run(() => {
+      watch(isLoggedIn, (loggedIn) => {
+        if (loggedIn)
+          startTokenRefresh()
+        else
+          stopTokenRefresh()
+      }, { immediate: true })
+    })
   }
 
   const userRoles = computed(() => state.value.profile.roles ?? [])

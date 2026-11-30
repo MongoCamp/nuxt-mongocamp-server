@@ -60,17 +60,27 @@ export function usePaginatedFind<T = { [key: string]: string }>(collectionName: 
   const pending = ref(false)
   const error = ref<unknown>(null)
 
+  // 2.5.0: only the answer of the latest load is shown (a slow earlier page must not overwrite a later one)
+  let latest = 0
   async function load() {
+    const request = ++latest
     pending.value = true
     error.value = null
     try {
-      documents.value = await find(collectionName, options.filter, page.value, options.sort, options.projection, rowsPerPage.value, options.filterCaseInsensitive) as T[]
+      const loaded = await find(collectionName, options.filter, page.value, options.sort, options.projection, rowsPerPage.value, options.filterCaseInsensitive) as T[]
+      if (request === latest) {
+        documents.value = loaded
+      }
     }
     catch (e) {
-      error.value = e
+      if (request === latest) {
+        error.value = e
+      }
     }
     finally {
-      pending.value = false
+      if (request === latest) {
+        pending.value = false
+      }
     }
   }
 
