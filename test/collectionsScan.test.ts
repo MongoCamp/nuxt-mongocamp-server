@@ -47,6 +47,7 @@ describe('declared collections of the application', () => {
     expect(types).toContain('    "orders": InferDocument<typeof import("../../server/mongocamp/orders").default>')
     expect(types).toContain('    "events": InferDocument<typeof import("../../../layer/server/mongocamp/events.mjs").default>')
     expect(types).toContain('    "orders": InferDocumentInput<typeof import("../../server/mongocamp/orders").default>')
+    expect(types).toContain('    "orders": InferRefs<typeof import("../../server/mongocamp/orders").default>')
     expect(types).toContain('declare global {')
     expect(collectionsTypeTemplate([], '/app/.nuxt/types')).toContain('interface MongocampCollections {\n  }')
   })

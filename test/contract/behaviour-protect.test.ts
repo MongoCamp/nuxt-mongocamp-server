@@ -101,7 +101,7 @@ describe.runIf(isInProcess())('protected fields and fields of behaviours', () =>
       validation: 'error',
       systemFields: ['metaData.created', 'metaData.updated', 'metaData.createdBy'],
       protectedFields: ['public'],
-      indexes: [],
+      indexes: [], refs: [],
       timestamps: { createdAt: 'metaData.created', updatedAt: 'metaData.updated', createdBy: 'metaData.createdBy' },
     })
     const missing = await call('GET', `/mongodb/collections/${collection}_none/declaration`)

@@ -41,6 +41,13 @@ import {
     CollectionDeclarationOwnerToJSON,
     CollectionDeclarationOwnerToJSONTyped,
 } from './CollectionDeclarationOwner';
+import type { CollectionDeclarationRefsInner } from './CollectionDeclarationRefsInner';
+import {
+    CollectionDeclarationRefsInnerFromJSON,
+    CollectionDeclarationRefsInnerFromJSONTyped,
+    CollectionDeclarationRefsInnerToJSON,
+    CollectionDeclarationRefsInnerToJSONTyped,
+} from './CollectionDeclarationRefsInner';
 import type { CollectionDeclarationIndexesInner } from './CollectionDeclarationIndexesInner';
 import {
     CollectionDeclarationIndexesInnerFromJSON,
@@ -87,6 +94,10 @@ export interface CollectionDeclaration {
      */
     indexes: Array<CollectionDeclarationIndexesInner>;
     /**
+     * The references of the declaration (2.4.0), the fields a read can expand (query parameter expand).
+     */
+    refs: Array<CollectionDeclarationRefsInner>;
+    /**
      * 
      */
     timestamps?: CollectionDeclarationTimestamps;
@@ -130,6 +141,7 @@ export function instanceOfCollectionDeclaration(value: object): value is Collect
     if (!('systemFields' in value) || value['systemFields'] === undefined) return false;
     if (!('protectedFields' in value) || value['protectedFields'] === undefined) return false;
     if (!('indexes' in value) || value['indexes'] === undefined) return false;
+    if (!('refs' in value) || value['refs'] === undefined) return false;
     return true;
 }
 
@@ -149,6 +161,7 @@ export function CollectionDeclarationFromJSONTyped(json: any, ignoreDiscriminato
         'systemFields': json['systemFields'],
         'protectedFields': json['protectedFields'],
         'indexes': ((json['indexes'] as Array<any>).map(CollectionDeclarationIndexesInnerFromJSON)),
+        'refs': ((json['refs'] as Array<any>).map(CollectionDeclarationRefsInnerFromJSON)),
         'timestamps': json['timestamps'] == null ? undefined : CollectionDeclarationTimestampsFromJSON(json['timestamps']),
         'owner': json['owner'] == null ? undefined : CollectionDeclarationOwnerFromJSON(json['owner']),
         'softDelete': json['softDelete'] == null ? undefined : CollectionDeclarationSoftDeleteFromJSON(json['softDelete']),
@@ -174,6 +187,7 @@ export function CollectionDeclarationToJSONTyped(value?: CollectionDeclaration |
         'systemFields': value['systemFields'],
         'protectedFields': value['protectedFields'],
         'indexes': ((value['indexes'] as Array<any>).map(CollectionDeclarationIndexesInnerToJSON)),
+        'refs': ((value['refs'] as Array<any>).map(CollectionDeclarationRefsInnerToJSON)),
         'timestamps': CollectionDeclarationTimestampsToJSON(value['timestamps']),
         'owner': CollectionDeclarationOwnerToJSON(value['owner']),
         'softDelete': CollectionDeclarationSoftDeleteToJSON(value['softDelete']),

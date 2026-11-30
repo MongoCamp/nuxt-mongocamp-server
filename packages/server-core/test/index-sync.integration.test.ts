@@ -22,7 +22,7 @@ describe('index sync', () => {
   const declared = (name: string, indexes: IndexDeclaration[], flags: { owner?: boolean, softDelete?: boolean } = {}): DeclaredCollection => {
     const definition = defineMongocampCollection({ name, schema: z.looseObject({}), indexes, ...flags })
     const behaviours = behavioursOf(definition)
-    return { definition, databaseName: db.databaseName, validation: 'warn', behaviours, indexes: indexesOf(definition, behaviours) }
+    return { definition, databaseName: db.databaseName, validation: 'warn', behaviours, indexes: indexesOf(definition, behaviours), refs: [] }
   }
   const stored = async (name: string) => Object.fromEntries((await db.collection(name).indexes()).map(index => [index.name, index]))
 

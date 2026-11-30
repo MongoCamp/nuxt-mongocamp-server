@@ -8086,6 +8086,7 @@ components:
       - systemFields
       - protectedFields
       - indexes
+      - refs
       properties:
         name:
           type: string
@@ -8122,6 +8123,23 @@ components:
                 type: object
                 additionalProperties: true
               unique:
+                type: boolean
+        refs:
+          description: The references of the declaration (2.4.0), the fields a read can expand (query parameter expand).
+          type: array
+          items:
+            type: object
+            required:
+            - field
+            - collection
+            properties:
+              field:
+                type: string
+              collection:
+                description: The target collection (name or database:name).
+                type: string
+              many:
+                description: Whether the field holds an array of ids (from the schema); missing when the schema does not tell.
                 type: boolean
         timestamps:
           type: object

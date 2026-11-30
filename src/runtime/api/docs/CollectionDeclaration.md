@@ -12,6 +12,7 @@ Name | Type
 `systemFields` | Array&lt;string&gt;
 `protectedFields` | Array&lt;string&gt;
 `indexes` | [Array&lt;CollectionDeclarationIndexesInner&gt;](CollectionDeclarationIndexesInner.md)
+`refs` | [Array&lt;CollectionDeclarationRefsInner&gt;](CollectionDeclarationRefsInner.md)
 `timestamps` | [CollectionDeclarationTimestamps](CollectionDeclarationTimestamps.md)
 `owner` | [CollectionDeclarationOwner](CollectionDeclarationOwner.md)
 `softDelete` | [CollectionDeclarationSoftDelete](CollectionDeclarationSoftDelete.md)
@@ -31,6 +32,7 @@ const example = {
   "systemFields": null,
   "protectedFields": null,
   "indexes": null,
+  "refs": null,
   "timestamps": null,
   "owner": null,
   "softDelete": null,

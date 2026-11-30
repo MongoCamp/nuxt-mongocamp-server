@@ -26,6 +26,7 @@ docs/CollectionDeclaration.md
 docs/CollectionDeclarationAudit.md
 docs/CollectionDeclarationIndexesInner.md
 docs/CollectionDeclarationOwner.md
+docs/CollectionDeclarationRefsInner.md
 docs/CollectionDeclarationSoftDelete.md
 docs/CollectionDeclarationTimestamps.md
 docs/CollectionDeclarationVersioned.md
@@ -111,6 +112,7 @@ models/CollectionDeclaration.ts
 models/CollectionDeclarationAudit.ts
 models/CollectionDeclarationIndexesInner.ts
 models/CollectionDeclarationOwner.ts
+models/CollectionDeclarationRefsInner.ts
 models/CollectionDeclarationSoftDelete.ts
 models/CollectionDeclarationTimestamps.ts
 models/CollectionDeclarationVersioned.ts

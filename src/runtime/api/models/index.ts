@@ -11,6 +11,7 @@ export * from './CollectionDeclaration';
 export * from './CollectionDeclarationAudit';
 export * from './CollectionDeclarationIndexesInner';
 export * from './CollectionDeclarationOwner';
+export * from './CollectionDeclarationRefsInner';
 export * from './CollectionDeclarationSoftDelete';
 export * from './CollectionDeclarationTimestamps';
 export * from './CollectionDeclarationVersioned';

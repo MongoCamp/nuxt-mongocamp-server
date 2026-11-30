@@ -2145,6 +2145,14 @@ export interface components {
                 };
                 unique: boolean;
             }[];
+            /** @description The references of the declaration (2.4.0), the fields a read can expand (query parameter expand). */
+            refs: {
+                field: string;
+                /** @description The target collection (name or database:name). */
+                collection: string;
+                /** @description Whether the field holds an array of ids (from the schema); missing when the schema does not tell. */
+                many?: boolean;
+            }[];
             timestamps?: {
                 createdAt: string;
                 updatedAt: string;

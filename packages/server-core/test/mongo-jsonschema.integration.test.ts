@@ -43,7 +43,7 @@ describe.each(Object.entries(orderSchemas))('the converted validator of the %s o
   })
 
   it('lets in an order as the schema returns it (numbers written by the driver) and as the API stores it (whole numbers as long)', async () => {
-    const validated = await validateDocument({ definition, databaseName: db.databaseName, validation: 'error', behaviours: { protectedFields: [] }, indexes: [] }, { _id: new ObjectId(), ...order() })
+    const validated = await validateDocument({ definition, databaseName: db.databaseName, validation: 'error', behaviours: { protectedFields: [] }, indexes: [], refs: [] }, { _id: new ObjectId(), ...order() })
     if (validated.issues !== undefined) {
       throw new Error(`the order is not valid: ${JSON.stringify(validated.issues)}`)
     }

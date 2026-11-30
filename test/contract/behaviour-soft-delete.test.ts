@@ -120,7 +120,7 @@ describe.runIf(isInProcess())('behaviour softDelete', () => {
     try {
       const db = client.db(target().database)
       const logger = { info: () => {}, warn: () => {}, error: () => {} }
-      const declared = (purgeAfterDays?: number) => ({ definition: { name: collection, schema: z.object({}) }, databaseName: db.databaseName, validation: 'warn' as const, behaviours: { softDelete: { field: 'deletedAt', ...(purgeAfterDays ? { purgeAfterDays } : {}) }, protectedFields: [] }, indexes: [] })
+      const declared = (purgeAfterDays?: number) => ({ definition: { name: collection, schema: z.object({}) }, databaseName: db.databaseName, validation: 'warn' as const, behaviours: { softDelete: { field: 'deletedAt', ...(purgeAfterDays ? { purgeAfterDays } : {}) }, protectedFields: [] }, indexes: [], refs: [] })
       expect(await syncPurgeIndex(db, declared(30), logger)).toBe('unchanged')
       expect(await syncPurgeIndex(db, declared(7), logger)).toBe('changed')
       expect((await db.collection(collection).indexes()).find(entry => entry.name === purgeIndexName({ field: 'deletedAt' }))?.expireAfterSeconds).toBe(7 * 86_400)

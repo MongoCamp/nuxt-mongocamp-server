@@ -1,0 +1,119 @@
+import type { Document } from 'mongodb'
+import type { ResolvedBehaviours } from './behaviours'
+import { checkFieldPath, systemFields } from './behaviours'
+import { CollectionSeparator, parseCollectionName } from './names'
+
+/**
+ * References of declared collections (2.4.0): which fields hold the `_id` of a document of another collection. A read with
+ * `expand=customerId` replaces the id by the document — read with the grants and the scope of the target, never more than a direct read.
+ *
+ *   refs: {
+ *     customerId: 'customers',              // one id
+ *     tagIds: 'tags',                       // an array of ids (from the schema, or the value)
+ *     'billing.accountId': 'crm:accounts',  // a nested field, a collection of another database
+ *   }
+ */
+
+/** The target collection (`name` or `database:name`), or an object with it. */
+export type RefDeclaration = string | { readonly collection: string }
+
+export interface ResolvedRef {
+  /** The field path of the reference. */
+  field: string
+  /** The target collection as the API names it (`name` or `database:name`). */
+  collection: string
+  /** An array of ids (from the schema); `undefined` when the schema does not tell, then the value decides. */
+  many?: boolean
+}
+
+/** At most this many references are expanded by one read. */
+export const MaxExpands = 5
+
+/** The JSON schema node of a field path, and whether the path goes through an array before its last part. */
+function schemaAt(jsonSchema: Document | undefined, path: string): { node?: Document, throughArray: boolean } {
+  let node: Document | undefined = jsonSchema
+  let throughArray = false
+  const parts = path.split('.')
+  for (const [position, part] of parts.entries()) {
+    const properties = node?.properties as Record<string, Document> | undefined
+    node = properties?.[part]
+    if (node === undefined) {
+      return { throughArray }
+    }
+    if (position < parts.length - 1 && isArrayNode(node)) {
+      throughArray = true
+    }
+  }
+  return { node, throughArray }
+}
+
+function isArrayNode(node: Document): boolean {
+  const types = [node.bsonType, node.type].flat().filter(type => type !== undefined)
+  return types.includes('array')
+}
+
+/**
+ * The references of a declaration. `jsonSchema` is the schema of the documents (MongoDB form) when the schema has one: it tells which
+ * references are arrays. Refused: `_id`, a field a behaviour writes, a path through an array, an empty or invalid target.
+ */
+export function resolveRefs(refs: Readonly<Record<string, RefDeclaration>> | undefined, behaviours: ResolvedBehaviours, jsonSchema?: Document): ResolvedRef[] {
+  if (refs === undefined) {
+    return []
+  }
+  if (typeof refs !== 'object' || refs === null || Array.isArray(refs)) {
+    throw new Error('refs must be an object of field: collection')
+  }
+  const written = new Map(systemFields(behaviours).map(field => [field.path, field.by]))
+  return Object.entries(refs).map(([field, declaration]) => {
+    checkFieldPath(field, 'a field of refs')
+    const by = written.get(field)
+    if (by !== undefined) {
+      throw new Error(`refs: ${field} is written by ${by}, it cannot be a reference`)
+    }
+    const collection = typeof declaration === 'string' ? declaration : declaration?.collection
+    const target = typeof collection === 'string' ? parseCollectionName(collection) : undefined
+    if (target === undefined || target.name.trim() === '' || (target.database !== undefined && target.database.trim() === '') || target.name.includes(CollectionSeparator)) {
+      throw new Error(`refs: the target of ${field} must be a collection name (name or database:name): ${JSON.stringify(declaration)}`)
+    }
+    const { node, throughArray } = schemaAt(jsonSchema, field)
+    if (throughArray) {
+      throw new Error(`refs: ${field} goes through an array, only the last part of a reference may be an array`)
+    }
+    return { field, collection: collection!, ...(node !== undefined ? { many: isArrayNode(node) } : {}) }
+  })
+}
+
+// ----- types -----
+
+/** The target collection names of a refs declaration: `{ customerId: 'customers' }`. */
+export type RefTargets<R> = { -readonly [K in keyof R]: R[K] extends string ? R[K] : R[K] extends { collection: infer C extends string } ? C : never }
+
+/** The refs of a declaration as field → target collection name (`{}` without refs). */
+export type InferRefs<D> = D extends { refs: infer R } ? RefTargets<R> : Record<never, never>
+
+type Simplify<T> = { [K in keyof T]: T[K] } & {}
+
+/** The value an expanded reference becomes: the target document or `null`; an array of ids becomes an array of documents. */
+type ExpandedValue<V, Target> = NonNullable<V> extends readonly unknown[] ? Target[] : Target | null
+
+/** `T` with the value at the dot path `P` expanded to `Target` (optional fields stay optional). */
+type ExpandAt<T, P extends string, Target> = P extends `${infer Head}.${infer Rest}`
+  ? Head extends keyof T
+    ? { [K in keyof T]: K extends Head ? ExpandAt<NonNullable<T[K]>, Rest, Target> | Extract<T[K], null | undefined> : T[K] }
+    : T
+  : P extends keyof T
+    ? { [K in keyof T]: K extends P ? ExpandedValue<T[K], Target> : T[K] }
+    : Simplify<T & { [K in P]?: Target | Target[] | null }>
+
+type ExpandAll<T, Refs, Keys, Collections> = Keys extends readonly [infer First extends string, ...infer Rest]
+  ? ExpandAll<ExpandAt<T, First, First extends keyof Refs ? (Refs[First] extends keyof Collections ? Collections[Refs[First]] : Record<string, unknown>) : Record<string, unknown>>, Refs, Rest, Collections>
+  : T
+
+type UnionToTuple<U, Last = LastOf<U>> = [U] extends [never] ? [] : [...UnionToTuple<Exclude<U, Last>>, Last]
+type LastOf<U> = ((U extends unknown ? (value: () => U) => void : never) extends (value: infer I) => void ? I : never) extends () => infer L ? L : never
+
+/**
+ * A document with the references `K` expanded: `ExpandedDocument<Order, { customerId: 'customers' }, 'customerId', { customers: Customer }>`
+ * has `customerId: Customer | null`. A target without a known type is `Record<string, unknown>`.
+ */
+export type ExpandedDocument<T, Refs, K extends keyof Refs & string, Collections = Record<never, never>> = ExpandAll<T, Refs, UnionToTuple<K>, Collections>
