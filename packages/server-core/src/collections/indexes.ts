@@ -45,6 +45,8 @@ export interface ResolvedIndex {
   fingerprint: string
   /** Declared, or added for a behaviour. */
   origin: 'declaration' | 'owner'
+  /** The partial filter was added by soft delete (2.6.0: told in the declaration answer). */
+  softDeleteFilter?: boolean
 }
 
 /** `'-createdAt'` → `['createdAt', -1]`. */
@@ -127,6 +129,7 @@ export function resolveIndexes(declarations: readonly IndexDeclaration[] | undef
       // a deleted document keeps its value: without this, a deleted value could not be used again. `null` matches a missing field;
       // `$exists: false` is not allowed in a partial index (it is a $not)
       indexOptions.partialFilterExpression = { [behaviours.softDelete.field]: null }
+      return { ...resolved(key, indexOptions, options.name, 'declaration'), softDeleteFilter: true }
     }
     return resolved(key, indexOptions, options.name, 'declaration')
   })

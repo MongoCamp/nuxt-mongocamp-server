@@ -8185,6 +8185,8 @@ components:
             - name
             - key
             - unique
+            - sparse
+            - origin
             properties:
               name:
                 type: string
@@ -8193,6 +8195,28 @@ components:
                 additionalProperties: true
               unique:
                 type: boolean
+              sparse:
+                description: 2.6.0
+                type: boolean
+              origin:
+                description: Declared, or added for a behaviour (owner: the index on the owner field), 2.6.0.
+                type: string
+                enum:
+                - declaration
+                - owner
+              partialFilterExpression:
+                description: The partial filter as relaxed Extended JSON (2.6.0), as index details show it.
+                type: object
+                additionalProperties: true
+              partialFilterFrom:
+                description: softDelete when the soft delete behaviour added the partial filter to a unique index (2.6.0).
+                type: string
+                enum:
+                - softDelete
+              expireAfterSeconds:
+                description: 2.6.0
+                type: integer
+                format: int64
         refs:
           description: The references of the declaration (2.4.0), the fields a read can expand (query parameter expand).
           type: array

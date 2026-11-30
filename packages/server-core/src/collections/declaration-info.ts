@@ -1,4 +1,5 @@
 import type { Schemas } from '../api-types'
+import { documentToJson } from '../bson/response'
 import { systemFields } from './behaviours'
 import type { DeclaredCollection, ReferenceTo } from './declarations'
 
@@ -14,7 +15,17 @@ export function declarationInfo(declared: DeclaredCollection, referencedBy: Refe
     validation: declared.validation,
     systemFields: systemFields(behaviours).map(entry => entry.path),
     protectedFields: [...behaviours.protectedFields],
-    indexes: declared.indexes.map(index => ({ name: index.name, key: { ...index.key }, unique: index.options.unique === true })),
+    // 2.6.0: the options as index details show them, and where the index comes from
+    indexes: declared.indexes.map(index => ({
+      name: index.name,
+      key: { ...index.key },
+      unique: index.options.unique === true,
+      sparse: index.options.sparse === true,
+      origin: index.origin,
+      ...(index.options.partialFilterExpression !== undefined ? { partialFilterExpression: documentToJson(index.options.partialFilterExpression, 'relaxed') } : {}),
+      ...(index.softDeleteFilter === true ? { partialFilterFrom: 'softDelete' as const } : {}),
+      ...(typeof index.options.expireAfterSeconds === 'number' ? { expireAfterSeconds: index.options.expireAfterSeconds } : {}),
+    })),
     // 2.6.0: many is always given (false when neither the schema nor the declaration says an array), and the references to this collection
     refs: declared.refs.map(ref => ({ ...ref, many: ref.many ?? false })),
     referencedBy: referencedBy.map(reference => ({ ...reference })),

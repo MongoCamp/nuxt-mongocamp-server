@@ -38,7 +38,7 @@ describe.runIf(isInProcess())('expand', () => {
     server = await startExtraServer({}, { featureSwitches: false })
     const id = z.instanceof(ObjectId)
     await server.core.use(collections([
-      defineMongocampCollection({ name: customers, schema: z.object({ _id: id.optional(), name: z.string() }), owner: true, softDelete: true }),
+      defineMongocampCollection({ name: customers, schema: z.object({ _id: id.optional(), name: z.string(), email: z.string().optional() }), owner: true, softDelete: true, indexes: [{ fields: { email: 1 }, unique: true, sparse: true }] }),
       defineMongocampCollection({ name: tags, schema: z.object({ _id: id.optional(), label: z.string() }) }),
       defineMongocampCollection({
         name: orders,
@@ -152,6 +152,14 @@ describe.runIf(isInProcess())('expand', () => {
     expect(source.refs).toContainEqual({ field: 'tagIds', collection: tags, many: true })
     expect(source.refs.every((ref: any) => typeof ref.many === 'boolean')).toBe(true)
     expect(source.referencedBy).toEqual([])
+  })
+
+  it('describes the indexes as index details do, with their origin (2.6.0)', async () => {
+    const { indexes } = (await get(aliceToken, `${customers}/declaration`)).body
+    expect(indexes).toEqual([
+      { name: 'mongocamp_idx_email_1', key: { email: 1 }, unique: true, sparse: true, origin: 'declaration', partialFilterExpression: { deletedAt: null }, partialFilterFrom: 'softDelete' },
+      { name: 'mongocamp_idx_owner_1', key: { owner: 1 }, unique: false, sparse: false, origin: 'owner' },
+    ])
   })
 
   it('refuses unknown references, too many and a csv export', async () => {

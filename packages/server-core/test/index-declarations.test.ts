@@ -44,6 +44,9 @@ describe('index declarations', () => {
     expect(resolveIndexes([{ fields: { number: 1 }, unique: true }], softDelete)[0]!.options).toEqual({ unique: true, partialFilterExpression: { deletedAt: null } })
     expect(resolveIndexes([{ fields: { number: 1 }, unique: true, partialFilterExpression: { number: { $type: 'string' } } }], softDelete)[0]!.options.partialFilterExpression).toEqual({ number: { $type: 'string' } })
     expect(resolveIndexes(['status'], softDelete)[0]!.options).toEqual({})
+    // 2.6.0: the declaration answer tells which partial filter soft delete added
+    expect(resolveIndexes([{ fields: { number: 1 }, unique: true }], softDelete)[0]!.softDeleteFilter).toBe(true)
+    expect(resolveIndexes([{ fields: { number: 1 }, unique: true, partialFilterExpression: { number: { $type: 'string' } } }], softDelete)[0]!.softDeleteFilter).toBeUndefined()
   })
 
   it.each([
