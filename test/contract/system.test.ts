@@ -87,14 +87,14 @@ describe('cluster', () => {
 })
 
 describe('configurations in the database of the main server', () => {
-  it('lists the 51 configurations (35 of the server, 16 of logging and metrics) and the settings, hides the secrets, for admins only', async () => {
+  it('lists the 56 configurations (40 of the server, 16 of logging and metrics) and the settings, hides the secrets, for admins only', async () => {
     const list = await admin().applicationApi.listConfigurations()
-    expect(list).toHaveLength(51)
+    expect(list).toHaveLength(56)
     const server = list.find(entry => entry.key === 'SERVER_INTERFACE')!
     expect([server.configType, server.value, server.needsRestartForActivation]).toEqual(['String', '0.0.0.0', true])
     expect(list.find(entry => entry.key === 'AUTH_SECRET')!.value).toBe('********')
     const settings = await admin().applicationApi.settings()
-    expect(Object.keys(settings.configurations)).toHaveLength(51)
+    expect(Object.keys(settings.configurations)).toHaveLength(56)
     expect(settings.configurations.CORS_HEADERS_ALLOWED).toEqual(['Authorization', 'Content-Type', 'X-Requested-With', 'X-AUTH-APIKEY'])
     expect(settings.configurations.AUTH_EXPIRING_DURATION).toBe('6 hours')
     // 2.1.0: the plugin fields of the Scala server are gone, so are its plugin settings

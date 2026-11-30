@@ -149,6 +149,10 @@ function createApp(context: MongocampContext): H3 {
     silent: true,
     onError: error => toErrorResponse(error, errorLogger(context.logger)),
   })
+  // the limits of every request (2.5.0); read once per request, a stored configuration change applies to the next request
+  app.use((event) => {
+    event.context.mongocampBodyMaxBytes = context.config.number(ConfigKeys.BodyMaxBytes)
+  })
   for (const register of routeGroups) {
     register(app, context)
   }

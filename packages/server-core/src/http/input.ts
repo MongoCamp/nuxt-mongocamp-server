@@ -69,9 +69,46 @@ export function filterOptions(params: URLSearchParams, config: ConfigStore): Con
   return { caseInsensitive: booleanQuery(params, 'filterCaseInsensitive', false), timeZone }
 }
 
-/** The request body as text. */
+declare module 'h3' {
+  interface H3EventContext {
+    /** `BODY_MAX_BYTES` of the server (2.5.0), set for every request by the app (`server.ts`); 0 or missing: no limit. */
+    mongocampBodyMaxBytes?: number
+  }
+}
+
+function tooLarge(): MongocampError {
+  return new MongocampError('the body of the request is greater than BODY_MAX_BYTES', 413)
+}
+
+/**
+ * The request body as text, at most `BODY_MAX_BYTES` (413 beyond): a `content-length` over the limit is refused before reading, a body
+ * without one is read until the limit and then cancelled.
+ */
 export async function readText(event: H3Event): Promise<string> {
-  return event.req.text()
+  const max = event.context.mongocampBodyMaxBytes ?? 0
+  if (max <= 0 || event.req.body === null) {
+    return event.req.text()
+  }
+  const declared = Number(event.req.headers.get('content-length') ?? Number.NaN)
+  if (declared > max) {
+    throw tooLarge()
+  }
+  const reader = event.req.body.getReader()
+  const decoder = new TextDecoder()
+  let text = ''
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) {
+      return text + decoder.decode()
+    }
+    total += value.byteLength
+    if (total > max) {
+      await reader.cancel().catch(() => undefined)
+      throw tooLarge()
+    }
+    text += decoder.decode(value, { stream: true })
+  }
 }
 
 /** The request body as JSON (large integers exact); an empty or malformed body is a decode failure of the body (400, code 4001). */

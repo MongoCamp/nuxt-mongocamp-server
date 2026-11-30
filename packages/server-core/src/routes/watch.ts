@@ -109,15 +109,32 @@ export function registerWatchRoutes(app: H3, context: MongocampContext): void {
         fullDocument: 'updateLookup',
         ...(resumeAfter !== undefined ? { resumeAfter: { _data: resumeAfter } } : {}),
       })
-      // one after another: the scope check is async, the events must keep the order of the changes
+      // one after another: the scope check is async, the events must keep the order of the changes. A client that does not keep up
+      // (more than WATCH_QUEUE_MAX changes waiting, 2.5.0) gets `reset` and the stream ends: it loads again and reconnects.
       let queue = Promise.resolve()
+      let waiting = 0
+      let overflowed = false
+      const queueMax = config.number(ConfigKeys.WatchQueueMax)
       changes.on('change', (change: ChangeStreamDocument) => {
+        if (closed || overflowed) {
+          return
+        }
+        if (queueMax > 0 && waiting >= queueMax) {
+          overflowed = true
+          stream.push({ event: 'reset', data: '{}' }).catch(() => undefined).finally(() => {
+            close().catch(() => undefined)
+          })
+          return
+        }
+        waiting++
         queue = queue.then(async () => {
           const message = closed ? undefined : await toEvent(change)
           if (message !== undefined && !closed) {
             await stream.push({ id: (change._id as { _data: string })._data, event: message.event, data: JSON.stringify(message.data) })
           }
-        }).catch(() => close())
+        }).catch(() => close()).finally(() => {
+          waiting--
+        })
       })
       changes.on('error', (error: unknown) => {
         if (error instanceof MongoServerError && error.code === ChangeStreamHistoryLost && !closed) {

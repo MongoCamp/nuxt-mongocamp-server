@@ -212,11 +212,13 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       throw MongocampError.badRequest('limit has to be greater than 0')
     }
     const scoped = await service.exportFilter(user, collection, convertFields(request.filter), withDeletedOf(params, user, collection))
+    // 2.5.0: EXPORT_MAX_DOCUMENTS caps the export (0: no limit), also one without limit
+    const maxDocuments = config.number(ConfigKeys.ExportMaxDocuments)
     const query = {
       filter: scoped.filter,
       sort: sortFromList(request.sort),
       projection: projectionFromList(request.projection),
-      limit: request.limit,
+      limit: maxDocuments > 0 ? Math.min(request.limit ?? maxDocuments, maxDocuments) : request.limit,
     }
     const target = collectionOf(database, collection)
     const secrets = secretFieldsOf(database, collection)

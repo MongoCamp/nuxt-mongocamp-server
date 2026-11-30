@@ -1,7 +1,7 @@
 import type { H3Event } from 'h3'
 import { H3 } from 'h3'
 import { describe, expect, it } from 'vitest'
-import { booleanQuery, intQuery, pathParam, queryParams, readJson, readOptionalJson } from '../src/http/input'
+import { booleanQuery, intQuery, pathParam, queryParams, readJson, readOptionalJson, readText } from '../src/http/input'
 import { MongocampError } from '../src/http/errors'
 
 /** Runs `read` inside a handler of a real h3 app and answers its result, or the error it threw. */
@@ -71,6 +71,25 @@ describe('the body', () => {
   it('an empty or malformed required body is a decode failure', async () => {
     expect(await inHandler(put(''), '/b', readJson)).toEqual(decodeFailure('body'))
     expect(await inHandler(put('{"a": '), '/b', readJson)).toEqual(decodeFailure('body'))
+  })
+
+  it('BODY_MAX_BYTES: a larger body is 413, by content-length or while reading; a body at the limit and an unlimited body are read', async () => {
+    const limited = (max: number) => (event: H3Event) => {
+      event.context.mongocampBodyMaxBytes = max
+      return readText(event)
+    }
+    expect(await inHandler(put('x'.repeat(11)), '/b', limited(10))).toEqual(expect.objectContaining({ status: 413 }))
+    const chunks = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('x'.repeat(6)))
+        controller.enqueue(new TextEncoder().encode('x'.repeat(6)))
+        controller.close()
+      },
+    })
+    const streamed = new Request('http://x/b', { method: 'PUT', body: chunks, duplex: 'half' } as RequestInit)
+    expect(await inHandler(streamed, '/b', limited(10))).toEqual(expect.objectContaining({ status: 413 }))
+    expect(await inHandler(put('ä'.repeat(5)), '/b', limited(10))).toBe('ä'.repeat(5))
+    expect(await inHandler(put('x'.repeat(100)), '/b', limited(0))).toHaveLength(100)
   })
 
   it('an optional body may be empty, a malformed one is still a decode failure', async () => {

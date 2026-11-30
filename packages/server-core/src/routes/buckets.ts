@@ -94,7 +94,7 @@ export function registerBucketRoutes(app: H3, context: MongocampContext): void {
 
   app.put(`${base}/files`, async (event) => {
     const { bucket, name, user } = await authorized(event, 'write')
-    const id = await uploadFile(bucket, event.req, queryParams(event).get('fileName') ?? undefined)
+    const id = await uploadFile(bucket, event.req, queryParams(event).get('fileName') ?? undefined, context.config.number(ConfigKeys.GridfsUploadMaxBytes))
     const response = { wasAcknowledged: true, insertedIds: [id.toHexString()] } satisfies Schemas['InsertResponse']
     events.publish('file:create', { user, bucketName: name, insertResponse: response })
     return jsonResponse(response)

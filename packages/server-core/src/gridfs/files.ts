@@ -129,12 +129,15 @@ export function uploadMetadata(text: string | undefined): Record<string, unknown
  * The upload of `FileUploadForm` (parts `file` and `metaData`), streamed into GridFS while the request is read. Clients send the file
  * before the metadata, so a metadata that comes after the file is written to the files document after the upload.
  */
-export async function uploadFile(bucket: Bucket, request: Request, fileNameOverride: string | undefined): Promise<ObjectId> {
+export async function uploadFile(bucket: Bucket, request: Request, fileNameOverride: string | undefined, maxBytes = 0): Promise<ObjectId> {
   const contentType = request.headers.get('content-type') ?? ''
   if (!contentType.toLowerCase().startsWith('multipart/form-data') || !request.body) {
     throw MongocampError.decodeFailure('body', 'a multipart/form-data body with the part file is expected')
   }
-  const parser = busboy({ headers: { 'content-type': contentType } })
+  // 2.5.0: GRIDFS_UPLOAD_MAX_BYTES (0: no limit); busboy cuts the file at the limit, the partial file is deleted and the request is 413.
+  // busboy reports `limit` when the file reaches `fileSize`: one byte more, so that a file of exactly the limit is accepted.
+  const parser = busboy({ headers: { 'content-type': contentType }, ...(maxBytes > 0 ? { limits: { fileSize: maxBytes + 1 } } : {}) })
+  let truncated = false
   const id = new ObjectId()
   let metadataText: string | undefined
   let uploaded: Promise<void> | undefined
@@ -152,6 +155,9 @@ export async function uploadFile(bucket: Bucket, request: Request, fileNameOverr
     }
     const fileName = fileNameOverride || info.filename || 'file'
     metadataWithUpload = metadataText !== undefined
+    stream.on('limit', () => {
+      truncated = true
+    })
     const target = gridFsBucket(bucket).openUploadStream(fileName, { id, metadata: uploadMetadata(metadataText) })
     uploaded = pipeline(stream, target)
     // a failed upload must not end as an unhandled rejection before the request is read completely
@@ -168,6 +174,10 @@ export async function uploadFile(bucket: Bucket, request: Request, fileNameOverr
     throw MongocampError.decodeFailure('body', 'the part file is missing')
   }
   await uploaded
+  if (truncated) {
+    await deleteFile(bucket, id)
+    throw new MongocampError('the file is greater than GRIDFS_UPLOAD_MAX_BYTES', 413)
+  }
   if (!metadataWithUpload && metadataText !== undefined) {
     await filesCollection(bucket).updateOne({ _id: id }, { $set: { metadata: uploadMetadata(metadataText) } })
   }

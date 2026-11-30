@@ -57,6 +57,12 @@ export const ConfigKeys = {
   AuthGrantDeniedStatus: 'AUTH_GRANT_DENIED_STATUS',
   ImportMaxBytes: 'IMPORT_MAX_BYTES',
   WatchMaxStreams: 'WATCH_MAX_STREAMS',
+  // new in 2.5.0: limits of a request (0: no limit); the body limit and the queue of a live update are on by default
+  BodyMaxBytes: 'BODY_MAX_BYTES',
+  PagingMaxRows: 'PAGING_MAX_ROWS',
+  ExportMaxDocuments: 'EXPORT_MAX_DOCUMENTS',
+  GridfsUploadMaxBytes: 'GRIDFS_UPLOAD_MAX_BYTES',
+  WatchQueueMax: 'WATCH_QUEUE_MAX',
   // new in 2.0.0: the time zone of dates without offset in Lucene filters
   FilterTimeZone: 'FILTER_TIME_ZONE',
   // new in 2.0.0: drop what the Scala server left in the database at the start (`system/scala-leftovers.ts`)
@@ -136,6 +142,11 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.ImportMaxBytes, 'Long', 1_073_741_824),
   // 2.3.0: live updates, change streams open at the same time in one instance (each holds a cursor of the database)
   define(K.WatchMaxStreams, 'Long', 100),
+  define(K.BodyMaxBytes, 'Long', 67_108_864),
+  define(K.PagingMaxRows, 'Long', 0),
+  define(K.ExportMaxDocuments, 'Long', 0),
+  define(K.GridfsUploadMaxBytes, 'Long', 0),
+  define(K.WatchQueueMax, 'Long', 1000),
   define(K.FilterTimeZone, 'String', 'UTC'),
   define(K.MigrationDropScalaLeftovers, 'Boolean', false, nonPersistent),
   define(K.JobsEnabled, 'Boolean', true, nonPersistent),

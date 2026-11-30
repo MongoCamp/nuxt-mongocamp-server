@@ -128,6 +128,12 @@ export class DocumentService {
   }
 
   /** The filter with the read scope of the caller. */
+  /** The paging of a read with `rowsPerPage` at most `PAGING_MAX_ROWS` (2.5.0, 0: no limit); the page headers show the rows used. */
+  private limited(paging: Paging): Paging {
+    const max = this.context.config.number(ConfigKeys.PagingMaxRows)
+    return max > 0 && (paging.rowsPerPage ?? 0) > max ? { ...paging, rowsPerPage: max } : paging
+  }
+
   /** Refuses filters, projections and updates of the caller with an operator of `FILTER_OPERATORS_DENIED` (2.5.0). */
   private checkOperators(...values: unknown[]): void {
     checkDeniedFilterOperators(values, this.context.config.list(ConfigKeys.FilterOperatorsDenied))
@@ -208,7 +214,7 @@ export class DocumentService {
     this.checkOperators(request.filter, request.projection)
     const refs = this.refs(collection, options.expand)
     const filter = await this.scope(user, collection, request.filter, options.operation ?? 'list', options)
-    const page = await readPage(this.collection(collection), { ...request, filter }, paging, count)
+    const page = await readPage(this.collection(collection), { ...request, filter }, this.limited(paging), count)
     return refs.length > 0 ? { ...page, documents: await this.expand(user, page.documents, refs) } : page
   }
 
@@ -240,7 +246,7 @@ export class DocumentService {
     const scoped = await this.scope(user, collection, {}, 'distinct', options)
     const path = `$${field}`
     const pipeline: Document[] = [...(Object.keys(scoped).length > 0 ? [{ $match: scoped }] : []), { $group: { _id: path, field: { $first: path } } }]
-    return paginatedAggregation(this.collection(collection), pipeline, true, paging, count)
+    return paginatedAggregation(this.collection(collection), pipeline, true, this.limited(paging), count)
   }
 
   /**
@@ -251,7 +257,7 @@ export class DocumentService {
     this.require(user, collection, 'read', options)
     const scoped = await this.scope(user, collection, {}, 'aggregate', options)
     const pipeline = [...(Object.keys(scoped).length > 0 ? [{ $match: scoped }] : []), ...prefix, ...stages]
-    return paginatedAggregation(this.collection(collection), pipeline, allowDiskUse, paging, count)
+    return paginatedAggregation(this.collection(collection), pipeline, allowDiskUse, this.limited(paging), count)
   }
 
   // ----- writes -----
@@ -454,6 +460,6 @@ export class DocumentService {
 
   /** The audit records of a filter (a document or the collection), newest first. */
   async auditRecords(filter: Document, paging: Paging, count: CountMode = 'exact'): Promise<PageResult> {
-    return readPage(auditCollectionOf<Document>(this.context), { filter, sort: { at: -1, _id: -1 }, projection: {} }, paging, count)
+    return readPage(auditCollectionOf<Document>(this.context), { filter, sort: { at: -1, _id: -1 }, projection: {} }, this.limited(paging), count)
   }
 }
