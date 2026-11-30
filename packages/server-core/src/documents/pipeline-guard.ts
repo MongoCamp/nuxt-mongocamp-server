@@ -37,6 +37,31 @@ function scan(value: unknown, denied: Set<string>): void {
   }
 }
 
+/**
+ * Refuses a filter, projection or update of a client with a denied operator (`FILTER_OPERATORS_DENIED`, 2.5.0) anywhere in its value
+ * tree: `$where` at any level of a filter, `$function` / `$accumulator` inside `$expr` or a projection expression (403, code 4031).
+ */
+export function checkDeniedFilterOperators(values: readonly unknown[], deniedOperators: readonly string[]): void {
+  const denied = new Set(deniedOperators.map(normalizeStage))
+  if (denied.size === 0) {
+    return
+  }
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      value.forEach(visit)
+    }
+    else if (isPlainObject(value)) {
+      for (const [key, entry] of Object.entries(value)) {
+        if (denied.has(key)) {
+          throw MongocampError.forbidden(`the operator ${key} is not allowed in a filter`, ErrorCodes.forbiddenStage)
+        }
+        visit(entry)
+      }
+    }
+  }
+  values.forEach(visit)
+}
+
 export function checkDeniedOperators(pipeline: PipelineStage[], deniedOperators: string[]): void {
   const denied = new Set(deniedOperators.map(normalizeStage))
   if (denied.size === 0) {

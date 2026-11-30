@@ -13,9 +13,11 @@ import type { MongocampContext } from '../context'
 import type { InterceptorBase, InterceptorName, ReadOperation, WriteInterceptorPayloads } from '../events/interceptors'
 import { removeInternalNames } from '../http/database-errors'
 import { MongocampError } from '../http/errors'
+import { ConfigKeys } from '../config/definitions'
 import type { ImportState } from './import'
 import { importStream } from './import'
 import type { CountMode, Paging, PaginationInfo } from '../http/paging'
+import { checkDeniedFilterOperators } from './pipeline-guard'
 import type { FindRequest } from './query'
 import { paginatedAggregation, readOptions, readPage } from './query'
 import type { ScopeOptions } from './scope'
@@ -126,6 +128,11 @@ export class DocumentService {
   }
 
   /** The filter with the read scope of the caller. */
+  /** Refuses filters, projections and updates of the caller with an operator of `FILTER_OPERATORS_DENIED` (2.5.0). */
+  private checkOperators(...values: unknown[]): void {
+    checkDeniedFilterOperators(values, this.context.config.list(ConfigKeys.FilterOperatorsDenied))
+  }
+
   scope(user: AuthorizedUser, collection: string, filter: Document, operation: ReadOperation, options: ScopeOptions = {}): Promise<Document> {
     return readScope(this.context, user, collection, filter, operation, options)
   }
@@ -198,6 +205,7 @@ export class DocumentService {
   /** A page of documents (list, find, search), with the references of `options.expand` expanded. */
   async page(user: AuthorizedUser, collection: string, request: FindRequest, paging: Paging, count: CountMode = 'exact', options: ReadOptions = {}): Promise<PageResult> {
     this.require(user, collection, 'read', options)
+    this.checkOperators(request.filter, request.projection)
     const refs = this.refs(collection, options.expand)
     const filter = await this.scope(user, collection, request.filter, options.operation ?? 'list', options)
     const page = await readPage(this.collection(collection), { ...request, filter }, paging, count)
@@ -207,6 +215,7 @@ export class DocumentService {
   /** The number of documents of a filter. */
   async count(user: AuthorizedUser, collection: string, filter: Document, options: ReadOptions = {}): Promise<number> {
     this.require(user, collection, 'read', options)
+    this.checkOperators(filter)
     return this.collection(collection).countDocuments(await this.scope(user, collection, filter, 'count', options))
   }
 
@@ -221,6 +230,7 @@ export class DocumentService {
   /** The filter of an export with the scope, and the scope alone (for the column sample of a csv export). */
   async exportFilter(user: AuthorizedUser, collection: string, filter: Document, options: ReadOptions = {}): Promise<{ filter: Document, scope: Document }> {
     this.require(user, collection, 'read', options)
+    this.checkOperators(filter)
     return readScopeParts(this.context, user, collection, filter, 'export', options)
   }
 
@@ -383,6 +393,7 @@ export class DocumentService {
   /** Changes the document of the path id with an operator update (`$set`, ...). */
   async update(user: AuthorizedUser, collection: string, id: string, operators: Document): Promise<Schemas['UpdateResponse']> {
     this.require(user, collection, 'write')
+    this.checkOperators(operators)
     const { filter, update, onNoMatch } = await this.intercept('document:beforeUpdate', user, collection, { filter: await this.scope(user, collection, pathIdFilter(id), 'write'), update: operators, many: false })
     const old = await this.oldValues('document:update', collection, filter)
     const result = await this.collection(collection).updateOne(filter, update)
@@ -396,6 +407,7 @@ export class DocumentService {
   /** Changes the documents of a filter (checked by the caller: not empty unless intended). */
   async updateMany(user: AuthorizedUser, collection: string, filter: Document, operators: Document): Promise<Schemas['UpdateResponse']> {
     this.require(user, collection, 'write')
+    this.checkOperators(filter, operators)
     const payload = await this.intercept('document:beforeUpdate', user, collection, { filter: await this.scope(user, collection, filter, 'write'), update: operators, many: true })
     const old = await this.oldValues('document:update', collection, payload.filter)
     const result = await this.collection(collection).updateMany(payload.filter, payload.update)
@@ -415,6 +427,7 @@ export class DocumentService {
   /** Deletes the documents of a filter (checked by the caller). */
   async removeMany(user: AuthorizedUser, collection: string, filter: Document): Promise<Schemas['DeleteResponse']> {
     this.require(user, collection, 'write')
+    this.checkOperators(filter)
     const { filter: scoped, instead } = await this.intercept('document:beforeDelete', user, collection, { filter: await this.scope(user, collection, filter, 'write'), many: true })
     const old = await this.oldValues('document:delete', collection, scoped)
     const result = await this.deleteOrInstead(collection, scoped, true, instead)

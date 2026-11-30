@@ -46,6 +46,8 @@ export const ConfigKeys = {
   ServerInterface: 'SERVER_INTERFACE',
   ServerPort: 'SERVER_PORT',
   AggregationStagesDenied: 'AGGREGATION_STAGES_DENIED',
+  // new in 2.5.0: operators that run JavaScript on the database server are refused in the filters, projections and updates of clients
+  FilterOperatorsDenied: 'FILTER_OPERATORS_DENIED',
   AuthHandler: 'AUTH_HANDLER',
   AuthSecret: 'AUTH_SECRET',
   AuthApiKeyLength: 'AUTH_APIKEYLENGTH',
@@ -121,6 +123,7 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.ServerInterface, 'String', '0.0.0.0', restart),
   define(K.ServerPort, 'Long', 8080, restart),
   define(K.AggregationStagesDenied, 'List[String]', ['$function', '$accumulator', '$where', '$out', '$merge', '$currentOp', '$listSessions', '$collStats', '$indexStats']),
+  define(K.FilterOperatorsDenied, 'List[String]', ['$where', '$function', '$accumulator']),
   define(K.AuthHandler, 'String', 'mongo', restart),
   // the Scala server registers a random secret (not the `secret_key` of reference.conf); it is persisted, so it survives restarts
   define(K.AuthSecret, 'String', () => randomAlphanumeric(32)),

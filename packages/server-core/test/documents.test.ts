@@ -2,7 +2,7 @@ import { Int32, Long } from 'mongodb'
 import { describe, expect, it } from 'vitest'
 import { AuthorizedUser } from '../src/auth/model'
 import { decodeAny } from '../src/bson/json'
-import { checkDeniedOperators, checkMatchBefore, checkPipeline, referencedCollections, toBsonPipeline } from '../src/documents/pipeline-guard'
+import { checkDeniedFilterOperators, checkDeniedOperators, checkMatchBefore, checkPipeline, referencedCollections, toBsonPipeline } from '../src/documents/pipeline-guard'
 import { plainNumbers, projectionFromList, sortFromList } from '../src/documents/query'
 import { MongocampError } from '../src/http/errors'
 
@@ -40,6 +40,22 @@ describe('pipeline guard', () => {
     refused(() => checkDeniedOperators([{ stage: '$merge', value: { into: 'x' } }], denied), 4031, '$merge')
     refused(() => checkDeniedOperators([{ stage: 'match', value: { $where: 'true' } }], denied), 4031, '$where')
     checkDeniedOperators([{ stage: 'out', value: 'x' }], [])
+  })
+
+  it('refuses denied operators in filters, projections and updates (2.5.0), at any depth', () => {
+    const filterDenied = ['$where', '$function', '$accumulator']
+    refused(() => checkDeniedFilterOperators([{ $where: 'true' }], filterDenied), 4031, '$where')
+    refused(() => checkDeniedFilterOperators([{ $and: [{ a: 1 }, { $or: [{ $where: 'sleep(1)' }] }] }], filterDenied), 4031, '$where')
+    refused(() => checkDeniedFilterOperators([{ $expr: { $function: { body: 'x', args: [], lang: 'js' } } }], filterDenied), 4031, '$function')
+    refused(() => checkDeniedFilterOperators([{ tags: { $elemMatch: { $where: 'true' } } }], filterDenied), 4031, '$where')
+    // a projection and an update are scanned too
+    refused(() => checkDeniedFilterOperators([{}, { computed: { $function: {} } }], filterDenied), 4031, '$function')
+    refused(() => checkDeniedFilterOperators([{ $set: { a: { $accumulator: {} } } }], filterDenied), 4031, '$accumulator')
+    // a field named like an operator without "$", values that only contain the text, and an empty list are fine
+    checkDeniedFilterOperators([{ where: 1, function: 'x', note: '$where' }, { list: ['$function'] }], filterDenied)
+    checkDeniedFilterOperators([{ $where: 'true' }], [])
+    // the names are accepted without "$" in the configuration
+    refused(() => checkDeniedFilterOperators([{ $where: 'true' }], ['where']), 4031, '$where')
   })
 
   it('finds the collections that stages read, also nested', () => {

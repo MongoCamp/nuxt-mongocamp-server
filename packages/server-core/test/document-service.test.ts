@@ -26,6 +26,7 @@ function service(): { documents: DocumentService, reads: string[] } {
     } },
     database: { db: () => ({ databaseName: 'main', collection: () => collection }) },
     interceptors: new WriteInterceptors(),
+    config: { list: () => ['$where', '$function', '$accumulator'] },
   } as unknown as MongocampContext
   return { documents: new DocumentService(context), reads }
 }
