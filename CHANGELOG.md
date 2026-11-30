@@ -1,6 +1,38 @@
 # Changelog
 
 
+## v2.6.0
+
+[compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.5.0...v2.6.0)
+
+### 🚀 Enhancements
+
+- **server-core:** Match declared refs by id in Lucene filters, referencedBy and many in the declaration ([64fadb8](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/64fadb8))
+- **server-core:** Index details and origin in the declaration answer ([457cfd4](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/457cfd4))
+- **server-core:** A capped export says so (end marker, x-export-max-documents) ([4675e40](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/4675e40))
+- **server-core:** Limits in the capabilities, own codes for 413 ([6cde8f5](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/6cde8f5))
+- **server-core:** Reset a configuration, upgrade a legacy grant-denied 401 ([81a227a](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/81a227a))
+- **server-core:** Version conflicts answer current in the Extended JSON mode of the request ([4d27bfb](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/4d27bfb))
+- Public client entry with createMongocampApis and Long-safe JSON, generateNewApiKeyForUser ([c7138b2](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/c7138b2))
+- **server-core:** Search the files of a bucket with Lucene, PAGING_MAX_ROWS for file lists ([417837d](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/417837d))
+- **server-core:** USERS_READ_HIDE_API_KEY leaves apiKey out of mc_users document reads ([bcb09fa](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/bcb09fa))
+
+### 📖 Documentation
+
+- Changes in 2.6 (refs filter, declaration, limits, reset, file search, client entry) ([dee7576](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/dee7576))
+
+### 🏡 Chore
+
+- Create the GitHub release after the push ([2bb6ce7](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/2bb6ce7))
+
+### ✅ Tests
+
+- **server-core:** 60 configurations ([85bf295](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/85bf295))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v2.5.0
 
 [compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.4.0...v2.5.0)
