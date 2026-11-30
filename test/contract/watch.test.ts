@@ -159,6 +159,38 @@ describe.runIf(isInProcess() && replicaSetUrl !== undefined)('live updates (repl
     }
   })
 
+  it('starts now with reset for a Last-Event-ID that is no resume token, or one the database refuses (2.5.0; before: 500)', async () => {
+    for (const lastEventId of ['not-a-token', '00ff00ff00']) {
+      const response = await watch('watch_admin', orders, '', { 'last-event-id': lastEventId })
+      expect(response.status, lastEventId).toBe(200)
+      const live = reader(response)
+      try {
+        await new Promise(resolve => setTimeout(resolve, 300))
+        await db.collection(orders).insertOne({ status: 'open', step: 'after-reset' })
+        const events = await live.until(2)
+        expect(events[0]?.event, lastEventId).toBe('reset')
+        expect(events.some(event => event.event === 'upsert' && (event.data.document as { step?: string }).step === 'after-reset'), lastEventId).toBe(true)
+      }
+      finally {
+        await live.stop()
+      }
+    }
+  })
+
+  it('server.close() ends the open streams before the database is closed (2.5.0)', async () => {
+    const extra = await startExtraServer(staticAuth, { featureSwitches: false, connectionUri: replicaSetUrl })
+    const token = await loginToken({ user: 'watch_admin', password: 'watch-admin-password' }, extra.baseUrl)
+    const open = await Promise.all([orders, notes].map(name => fetch(`${extra.baseUrl}/mongodb/collections/${name}/documents/watch`, { headers: bearer(token) })))
+    expect(open.map(response => response.status)).toEqual([200, 200])
+    const bodies = open.map(response => response.text())
+    await new Promise(resolve => setTimeout(resolve, 200))
+    // the core alone (the HTTP server stays up): its close() must end the streams itself, cleanly
+    await extra.core.close()
+    const ended = await Promise.race([Promise.all(bodies).then(() => 'ended', () => 'broken'), new Promise(resolve => setTimeout(() => resolve('open'), 5000))])
+    expect(ended).toBe('ended')
+    await extra.close().catch(() => undefined)
+  })
+
   it('applies the owner scope: a user gets no events of the documents of another', async () => {
     const bobs = reader(await watch('watch_bob', notes))
     try {

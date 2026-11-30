@@ -33,16 +33,56 @@ import { filterOptions, pathParam, queryParams } from '../http/input'
 export const HeartbeatMillis = 25_000
 const ChangeStreamHistoryLost = 286
 
-/** Whether the database has change streams (replica set or mongos), asked once per server. */
+/** How long a "no change streams" answer is kept (2.5.0): a replica set that is started later is found without a restart. */
+export const ChangeStreamProbeRetryMillis = 30_000
+
+/** A resume token as the server sends it in the `id` of an event (hex); anything else in `Last-Event-ID` is not passed to the driver. */
+const resumeTokenPattern = /^[0-9a-f]{2,2048}$/i
+
+/** Whether the database has change streams (replica set or mongos). */
 async function supportsChangeStreams(context: MongocampContext): Promise<boolean> {
   const hello = await context.database.db().admin().command({ hello: 1 })
   return typeof hello.setName === 'string' || hello.msg === 'isdbgrid'
 }
 
+/**
+ * The probe of a server: a positive answer is kept, a negative one (or a failed probe) for `ChangeStreamProbeRetryMillis` (2.5.0; before,
+ * a standalone server at the first request meant no live updates until the restart).
+ */
+export function changeStreamProbe(probe: () => Promise<boolean>, now: () => number = Date.now): () => Promise<boolean> {
+  let cached: { result: Promise<boolean>, at: number } | undefined
+  return () => {
+    if (cached === undefined) {
+      cached = { result: probe().catch(() => false), at: now() }
+      return cached.result
+    }
+    const current = cached
+    return current.result.then((supported) => {
+      if (!supported && now() - current.at >= ChangeStreamProbeRetryMillis && cached === current) {
+        cached = { result: probe().catch(() => false), at: now() }
+        return cached.result
+      }
+      return supported
+    })
+  }
+}
+
+/** The open streams of each server: `server.close()` ends them before the database is closed (2.5.0). */
+const openStreams = new WeakMap<MongocampContext, Set<() => Promise<void>>>()
+
+/** Ends every live update of a server: the clients get the end of the stream, the change streams are closed. */
+export async function closeWatches(context: MongocampContext): Promise<void> {
+  const open = openStreams.get(context)
+  if (open !== undefined) {
+    await Promise.allSettled([...open].map(close => close()))
+  }
+}
+
 export function registerWatchRoutes(app: H3, context: MongocampContext): void {
   const { auth, database, config } = context
-  let support: Promise<boolean> | undefined
+  const support = changeStreamProbe(() => supportsChangeStreams(context))
   const open = new Set<() => Promise<void>>()
+  openStreams.set(context, open)
 
   app.get('/mongodb/collections/:collectionName/documents/watch', async (event: H3Event) => {
     const collection = pathParam(event, 'collectionName')
@@ -50,8 +90,7 @@ export function registerWatchRoutes(app: H3, context: MongocampContext): void {
     if (isReservedName(collection.split(':').at(-1)!, config.string(ConfigKeys.AuthPrefix))) {
       throw MongocampError.badRequest('the collection belongs to the server or to a bucket and cannot be watched')
     }
-    support ??= supportsChangeStreams(context).catch(() => false)
-    if (!(await support)) {
+    if (!(await support())) {
       throw new MongocampError('live updates need a replica set or a sharded cluster (change streams); the client polls instead', 501, ErrorCodes.changeStreamsUnsupported)
     }
     if (open.size >= config.number(ConfigKeys.WatchMaxStreams)) {
@@ -63,7 +102,10 @@ export function registerWatchRoutes(app: H3, context: MongocampContext): void {
     const scope = await readScope(context, user, collection, convertFields(filterParameter(params.get('filter'), filterOptions(params, config))), 'watch')
     const target = collectionOf(database, collection)
     const secrets = secretFieldsOf(database, collection)
-    const lastEventId = event.req.headers.get('last-event-id')
+    const lastEventId = event.req.headers.get('last-event-id')?.trim() ?? ''
+    // 2.5.0: a Last-Event-ID that is no resume token of this server is not given to the driver (which answered 500): the stream starts now
+    // and the client gets `reset` to load the list again
+    const resumable = resumeTokenPattern.test(lastEventId)
 
     const stream = createEventStream(event)
     let changes: ChangeStream | undefined
@@ -137,6 +179,12 @@ export function registerWatchRoutes(app: H3, context: MongocampContext): void {
         })
       })
       changes.on('error', (error: unknown) => {
+        // the token is too old, or (2.5.0) a well-formed token that the database does not accept: start now, the client loads again
+        const badToken = resumeAfter !== undefined && error instanceof MongoServerError && error.code !== ChangeStreamHistoryLost
+        if (badToken && !closed) {
+          stream.push({ event: 'reset', data: '{}' }).then(() => start()).catch(() => close())
+          return
+        }
         if (error instanceof MongoServerError && error.code === ChangeStreamHistoryLost && !closed) {
           // the token is too old: the client loads again, the stream goes on from now
           stream.push({ event: 'reset', data: '{}' }).then(() => start()).catch(() => close())
@@ -145,7 +193,10 @@ export function registerWatchRoutes(app: H3, context: MongocampContext): void {
         close().catch(() => undefined)
       })
     }
-    start(lastEventId !== null && lastEventId !== '' ? lastEventId : undefined)
+    if (lastEventId !== '' && !resumable) {
+      stream.push({ event: 'reset', data: '{}' }).catch(() => close())
+    }
+    start(resumable ? lastEventId : undefined)
     // the first bytes go out at once, so the client knows that the stream is open (not awaited: nobody reads the stream before it is returned)
     stream.pushComment('open').catch(() => close())
     return stream

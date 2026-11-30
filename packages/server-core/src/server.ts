@@ -38,7 +38,7 @@ import { registerMonitoringRoutes } from './routes/monitoring'
 import type { MongocampFeature } from './features'
 import { metrics, requestLogging } from './features'
 import { registerInformationRoutes } from './routes/information'
-import { registerWatchRoutes } from './routes/watch'
+import { closeWatches, registerWatchRoutes } from './routes/watch'
 import { registerConfigurationRoutes, registerSystemRoutes } from './routes/system'
 import { buildInfoCache } from './system/info'
 
@@ -292,7 +292,8 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     collection: (name, collectionOptions) => createServerCollection(context, name, collectionOptions),
     routes: () => app['~routes'].filter(route => route.route && route.method).map(route => `${route.method} ${route.route}`),
     close: async () => {
-      // the features finish their writes before the database client is closed
+      // the live updates end first (2.5.0), then the features finish their writes before the database client is closed
+      await closeWatches(context)
       await Promise.allSettled(cleanups.map(cleanup => cleanup()))
       jobs.close()
       configurations.close()
