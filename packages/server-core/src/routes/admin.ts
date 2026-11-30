@@ -3,10 +3,9 @@ import { AuthErrors, findRole, findUser } from '../auth/holder'
 import { readPasswordUpdate, readRole, readRoleNames, readUpdateRole, readUserInformation } from '../auth/requests'
 import { jsonResponse } from '../bson/json'
 import type { MongocampContext } from '../context'
-import { readJson } from '../http/body'
 import { MongocampError } from '../http/errors'
 import { paginationHeaders, readPaging } from '../http/paging'
-import { pathParam } from './params'
+import { pathParam, queryParams, readJson } from '../http/input'
 
 /**
  * `AdminRoutes.scala`: users and roles, for admins only. Listing and reading work with every auth handler, the changes only with
@@ -17,7 +16,7 @@ export function registerAdminRoutes(app: H3, context: MongocampContext): void {
 
   app.get('/admin/users', async (event) => {
     await auth.requireAdmin(event.req)
-    const params = new URL(event.req.url).searchParams
+    const params = queryParams(event)
     const { items, info } = await auth.holder.allUsers(params.get('filter') ?? undefined, readPaging(params))
     const profiles = await Promise.all(items.map(user => auth.profileOf(user)))
     return jsonResponse(profiles, { headers: paginationHeaders(info) })
@@ -30,7 +29,7 @@ export function registerAdminRoutes(app: H3, context: MongocampContext): void {
 
   app.get('/admin/roles', async (event) => {
     await auth.requireAdmin(event.req)
-    const params = new URL(event.req.url).searchParams
+    const params = queryParams(event)
     const { items, info } = await auth.holder.allRoles(params.get('filter') ?? undefined, readPaging(params))
     return jsonResponse(items, { headers: paginationHeaders(info) })
   })

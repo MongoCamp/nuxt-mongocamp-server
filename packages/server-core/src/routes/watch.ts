@@ -12,7 +12,7 @@ import { secretFieldsOf, withoutSecrets } from '../documents/secrets'
 import { ErrorCodes } from '../http/error-codes'
 import { MongocampError } from '../http/errors'
 import { filterParameter } from '../lucene'
-import { filterOptions, pathParam, queryParams } from './params'
+import { filterOptions, pathParam, queryParams } from '../http/input'
 
 /**
  * Live updates (2.3.0): `GET …/documents/watch` streams the changes of a collection as Server-Sent Events, scoped like every read

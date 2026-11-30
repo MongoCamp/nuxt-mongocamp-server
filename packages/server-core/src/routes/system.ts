@@ -4,11 +4,10 @@ import { decodeAny, jsonResponse } from '../bson/json'
 import type { ConfigKey } from '../config/definitions'
 import { SecretKeys, SecretMask, toStored } from '../config/persistence'
 import type { MongocampContext } from '../context'
-import { readJson } from '../http/body'
 import { MongocampError } from '../http/errors'
 import { asObject } from '../http/validate'
 import { capabilities, clusterInformation, systemStats } from '../system/info'
-import { booleanQuery, pathParam, queryParams } from './params'
+import { booleanQuery, pathParam, queryParams, readJson } from '../http/input'
 
 /** The time between the answer of `DELETE /system` and the stop of the process (the Scala server waited one second). */
 export const ShutdownDelayMillis = 1000

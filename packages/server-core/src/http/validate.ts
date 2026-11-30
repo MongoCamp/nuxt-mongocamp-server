@@ -67,11 +67,15 @@ export function optionalInteger(body: JsonObject, field: string): number | undef
   return value
 }
 
+function isStringList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every(entry => typeof entry === 'string')
+}
+
 export function stringList(value: unknown, field: string): string[] {
-  if (!Array.isArray(value) || value.some(entry => typeof entry !== 'string')) {
+  if (!isStringList(value)) {
     fail(field)
   }
-  return value as string[]
+  return value
 }
 
 /** A list field that may be missing (an empty list then). */

@@ -9,13 +9,12 @@ import type { PipelineStage } from '../documents/pipeline-guard'
 import { checkMatchBefore, checkPipeline, toBsonPipeline } from '../documents/pipeline-guard'
 import { withDeletedOf } from '../documents/scope'
 import { secretFieldsOf, withoutSecrets } from '../documents/secrets'
-import { readJson } from '../http/body'
 import { ErrorCodes } from '../http/error-codes'
 import { MongocampError } from '../http/errors'
 import { paginationHeaders, readCountMode, readPaging } from '../http/paging'
 import { asObject, optionalBoolean, optionalString } from '../http/validate'
 import { bodyFilter, filterParameter } from '../lucene'
-import { filterOptions, pathParam, queryParams } from './params'
+import { filterOptions, pathParam, queryParams, readJson } from '../http/input'
 
 /** `MongoAggregateRequest`: the stages with any JSON value (decoded like a document: ISO instants are dates, whole numbers 64 bit). */
 function readAggregateRequest(body: unknown): { pipeline: PipelineStage[], allowDiskUse: boolean, filter: string | undefined } {

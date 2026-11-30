@@ -1,12 +1,11 @@
 import type { H3, H3Event } from 'h3'
 import type { Schemas } from '../api-types'
-import { jsonResponse, parseJsonBody } from '../bson/json'
+import { jsonResponse } from '../bson/json'
 import { collectionOf, requireExistingCollection } from '../collections/names'
 import type { MongocampContext } from '../context'
-import { readJson } from '../http/body'
 import { MongocampError } from '../http/errors'
 import { createOptions, expireAfterSeconds, indexInfo, indexUsage, keysDocument, mongoIndex, readIndexCreateRequest, readIndexOptions } from '../indexes/indexes'
-import { booleanQuery, pathParam, queryParams } from './params'
+import { booleanQuery, pathParam, queryParams, readJson, readOptionalJson } from '../http/input'
 
 /** `IndexRoutes.scala`: the indexes of a collection, all with the administrate grant. */
 export function registerIndexRoutes(app: H3, context: MongocampContext): void {
@@ -21,8 +20,8 @@ export function registerIndexRoutes(app: H3, context: MongocampContext): void {
   }
   /** An optional JSON body (`Option[IndexOptionsRequest]`). */
   const optionalOptions = async (event: H3Event) => {
-    const text = await event.req.text()
-    return text.trim() === '' ? undefined : readIndexOptions(parseJsonBody(text))
+    const body = await readOptionalJson(event)
+    return body === undefined ? undefined : readIndexOptions(body)
   }
   const created = (name: string) => jsonResponse({ name } satisfies Schemas['IndexCreateResponse'])
 

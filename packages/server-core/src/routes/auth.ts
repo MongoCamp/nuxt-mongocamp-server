@@ -4,7 +4,7 @@ import { readLogin, readPasswordUpdate } from '../auth/requests'
 import { readCredentials } from '../auth/service'
 import { jsonResponse } from '../bson/json'
 import type { MongocampContext } from '../context'
-import { readJson } from '../http/body'
+import { queryParams, readJson } from '../http/input'
 
 /**
  * `AuthRoutes.scala`. Login, logout and refresh exist with `AUTH_BEARER` only, changing the own password and api key with
@@ -75,7 +75,7 @@ export function registerAuthRoutes(app: H3, context: MongocampContext): void {
 
   app.get('/auth/permissions', async (event) => {
     const user = await auth.authenticate(event.req)
-    const collection = new URL(event.req.url).searchParams.get('collection')
+    const collection = queryParams(event).get('collection')
     if (collection !== null) {
       return jsonResponse([user.permissionsFor(collection)])
     }

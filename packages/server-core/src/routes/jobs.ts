@@ -2,12 +2,11 @@ import type { H3 } from 'h3'
 import type { Schemas } from '../api-types'
 import { jsonResponse } from '../bson/json'
 import type { MongocampContext } from '../context'
-import { readJson } from '../http/body'
 import { MongocampError } from '../http/errors'
 import { asObject, requiredString } from '../http/validate'
 import type { JobConfig } from '../jobs/scheduler'
 import { DefaultJobGroup, DefaultJobPriority } from '../jobs/scheduler'
-import { pathParam } from './params'
+import { pathParam, readJson } from '../http/input'
 
 /** The body `JobConfig`; group, priority and description have the defaults of the Scala case class. */
 export function readJobConfig(value: unknown): JobConfig {

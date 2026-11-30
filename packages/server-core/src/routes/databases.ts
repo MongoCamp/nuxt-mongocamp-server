@@ -6,7 +6,7 @@ import { collectionNames, CollectionSeparator } from '../collections/names'
 import { ConfigKeys } from '../config/definitions'
 import type { MongocampContext } from '../context'
 import { MongocampError } from '../http/errors'
-import { pathParam } from './params'
+import { pathParam } from '../http/input'
 
 /** `DatabaseRoutes.scala`: the databases (admins only) and the collections of a database (filtered by the read grants). */
 export function registerDatabaseRoutes(app: H3, context: MongocampContext): void {

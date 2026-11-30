@@ -6,11 +6,10 @@ import { collectionNames } from '../collections/names'
 import { ConfigKeys } from '../config/definitions'
 import type { MongocampContext } from '../context'
 import { bucketInformation, bucketNames, bucketOf, chunksCollection, deleteFile, downloadResponse, fileInformation, filesCollection, findFile, findFiles, jsonMapParameter, updateFile, uploadFile } from '../gridfs/files'
-import { readJson } from '../http/body'
 import { MongocampError } from '../http/errors'
 import { paginationHeaders, readCountMode, readPaging } from '../http/paging'
 import { asObject } from '../http/validate'
-import { pathParam, queryParams } from './params'
+import { pathParam, queryParams, readJson } from '../http/input'
 
 /** A map field of a typed body; a missing field is an empty map. */
 function mapField(body: Record<string, unknown>, field: string): Record<string, unknown> {

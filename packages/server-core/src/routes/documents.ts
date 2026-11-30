@@ -1,6 +1,6 @@
 import type { H3, H3Event } from 'h3'
 import type { Document } from 'mongodb'
-import { decodeAny, decodeAnyObject, jsonResponse, parseJsonBody } from '../bson/json'
+import { decodeAnyObject, jsonResponse } from '../bson/json'
 import { convertFields, convertToOperationMap, isPlainObject, pathIdFilter } from '../bson/request'
 import type { ExtendedJsonMode } from '../bson/response'
 import { DefaultExtendedJsonMode, documentToJson, parseExtendedJsonMode } from '../bson/response'
@@ -16,14 +16,13 @@ import type { Page } from '../documents/query'
 import { projectionFromList, sortFromList } from '../documents/query'
 import { withDeletedOf } from '../documents/scope'
 import { referencesSecret, secretFieldsOf, withoutSecrets } from '../documents/secrets'
-import { readDocumentBody, readJson } from '../http/body'
 import { ErrorCodes } from '../http/error-codes'
 import { MongocampError } from '../http/errors'
 import { paginationHeaders, readCountMode, readPaging } from '../http/paging'
 import { asObject, optionalInteger, optionalString } from '../http/validate'
 import type { ConvertOptions } from '../lucene'
 import { bodyFilter, filterParameter } from '../lucene'
-import { booleanQuery, filterOptions, intQuery, pathParam, queryParams } from './params'
+import { booleanQuery, filterOptions, intQuery, pathParam, queryParams, readDocumentBody, readJson, readOptionalJson } from '../http/input'
 
 /** `DocumentRoutes.scala` and `DocumentManyRoutes.scala`: the documents of a collection with the read and write grants. */
 
@@ -51,7 +50,7 @@ function mapField(body: Record<string, unknown>, field: string, required = false
   if (!isPlainObject(value)) {
     throw MongocampError.decodeFailure('body', `field ${field}`)
   }
-  return decodeAny(value) as Record<string, unknown>
+  return decodeAnyObject(value, `field ${field}`)
 }
 
 /** The references to expand (2.4.0): query parameter `expand` (repeated or comma separated) and, for a body, its field `expand`. */
@@ -302,8 +301,8 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
   app.delete(`${base}/many/delete`, async (event) => {
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'write')
-    const text = await event.req.text()
-    const bodyMap = text.trim() === '' ? {} : decodeAnyObject(parseJsonBody(text))
+    const body = await readOptionalJson(event)
+    const bodyMap = body === undefined ? {} : decodeAnyObject(body)
     const params = queryParams(event)
     return jsonResponse(await service.removeMany(user, collection, manyFilter(params, bodyMap, filterOptions(params, config))))
   })

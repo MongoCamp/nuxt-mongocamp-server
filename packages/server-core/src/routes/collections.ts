@@ -1,5 +1,5 @@
 import type { H3, H3Event } from 'h3'
-import { jsonResponse, parseJsonBody } from '../bson/json'
+import { jsonResponse } from '../bson/json'
 import { copyCollection, copyResponse } from '../collections/copy'
 import type { CollectionName } from '../collections/names'
 import {
@@ -20,13 +20,12 @@ import { analyzeSchema, columnNames, DefaultSchemaSampleSize, flattenFields, jso
 import { collectionStats, removeServerFields, toCollectionStatus } from '../collections/status'
 import { ConfigKeys } from '../config/definitions'
 import type { MongocampContext } from '../context'
-import { readJson } from '../http/body'
 import { ErrorCodes } from '../http/error-codes'
 import { MongocampError } from '../http/errors'
 import { asObject, optionalBoolean, optionalString, requiredString } from '../http/validate'
 import { readScope } from '../documents/scope'
 import { bodyFilter } from '../lucene'
-import { booleanQuery, filterOptions, intQuery, pathParam, queryParams } from './params'
+import { booleanQuery, filterOptions, intQuery, pathParam, queryParams, readJson, readOptionalJson } from '../http/input'
 
 /**
  * `sampleSize` of the schema routes: 1000 documents by default (2.0.0; 1.x read the whole collection, `/fields` had the parameter
@@ -183,9 +182,8 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
   app.put('/mongodb/collections/:collectionName', async (event) => {
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'administrate')
-    const text = await event.req.text()
-    const parsed = text.trim() === '' ? null : parseJsonBody(text)
-    const options = parsed === null ? emptyOptions : readCollectionOptions(parsed)
+    const parsed = await readOptionalJson(event)
+    const options = parsed === undefined ? emptyOptions : readCollectionOptions(parsed)
     const name = parseCollectionName(collection)
     checkName(name.name, systemPrefix(), 'the name of the collection')
     checkForCreate(options)
