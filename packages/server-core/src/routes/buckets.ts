@@ -8,9 +8,11 @@ import type { MongocampContext } from '../context'
 import { bucketInformation, bucketNames, bucketOf, chunksCollection, deleteFile, downloadResponse, fileInformation, filesCollection, findFile, findFiles, jsonMapParameter, updateFile, uploadFile } from '../gridfs/files'
 import { checkDeniedFilterOperators } from '../documents/pipeline-guard'
 import { MongocampError } from '../http/errors'
-import { paginationHeaders, readCountMode, readPaging } from '../http/paging'
-import { asObject } from '../http/validate'
-import { pathParam, queryParams, readJson } from '../http/input'
+import { limitPaging, paginationHeaders, readCountMode, readPaging } from '../http/paging'
+import { asObject, optionalString } from '../http/validate'
+import { bodyFilter } from '../lucene'
+import { projectionFromList, sortFromList } from '../documents/query'
+import { filterOptions, pathParam, queryParams, readJson } from '../http/input'
 
 /** A map field of a typed body; a missing field is an empty map. */
 function mapField(body: Record<string, unknown>, field: string): Record<string, unknown> {
@@ -22,6 +24,18 @@ function mapField(body: Record<string, unknown>, field: string): Record<string, 
     throw MongocampError.decodeFailure('body', `field ${field}`)
   }
   return decodeAny(value) as Record<string, unknown>
+}
+
+/** A list of texts of a body (sort, projection); missing is empty. */
+function stringList(body: Record<string, unknown>, field: string): string[] {
+  const value = body[field]
+  if (value === undefined || value === null) {
+    return []
+  }
+  if (!Array.isArray(value) || value.some(entry => typeof entry !== 'string')) {
+    throw MongocampError.decodeFailure('body', `field ${field}`)
+  }
+  return value as string[]
 }
 
 /** `BucketRoutes.scala` and `BucketFileRoutes.scala`: buckets and their files with the bucket grants. */
@@ -77,10 +91,13 @@ export function registerBucketRoutes(app: H3, context: MongocampContext): void {
   })
 
   const filesResponse = (page: Awaited<ReturnType<typeof findFiles>>) => jsonResponse(page.items, { headers: paginationHeaders(page.info) })
-  /** The files of a JSON filter: the operators of `FILTER_OPERATORS_DENIED` are refused here too (2.5.0), as for documents. */
+  /**
+   * The files of a filter: the operators of `FILTER_OPERATORS_DENIED` are refused here too (2.5.0), as for documents; `PAGING_MAX_ROWS`
+   * applies like for documents (2.6.0).
+   */
   const files = (bucket: Parameters<typeof findFiles>[0], request: Parameters<typeof findFiles>[1], params: URLSearchParams) => {
     checkDeniedFilterOperators([request.filter, request.projection], config.list(ConfigKeys.FilterOperatorsDenied))
-    return findFiles(bucket, request, readPaging(params), readCountMode(params))
+    return findFiles(bucket, request, limitPaging(readPaging(params), config.number(ConfigKeys.PagingMaxRows)), readCountMode(params))
   }
 
   app.get(`${base}/files`, async (event) => {
@@ -95,6 +112,19 @@ export function registerBucketRoutes(app: H3, context: MongocampContext): void {
     const body = asObject(await readJson(event))
     const request = { filter: mapField(body, 'filter'), sort: mapField(body, 'sort'), projection: mapField(body, 'projection') }
     const params = queryParams(event)
+    return filesResponse(await files(bucket, request, params))
+  })
+
+  // 2.6.0: a Lucene filter like the search of documents, in the body (no URL limit)
+  app.post(`${base}/files/search`, async (event) => {
+    const { bucket } = await authorized(event, 'read')
+    const params = queryParams(event)
+    const body = asObject(await readJson(event))
+    const request = {
+      filter: bodyFilter(optionalString(body, 'filter'), filterOptions(params, config)),
+      sort: sortFromList(stringList(body, 'sort')),
+      projection: projectionFromList(stringList(body, 'projection')),
+    }
     return filesResponse(await files(bucket, request, params))
   })
 

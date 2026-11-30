@@ -1204,6 +1204,152 @@ paths:
       - httpAuth: []
       - httpAuth1: []
       - apiKeyAuth: []
+  /mongodb/buckets/{bucketName}/files/search:
+    post:
+      tags:
+      - File
+      summary: Search Files in Bucket
+      description: 'The files of the bucket with a Lucene filter (2.6.0), like the search of documents: filter, sort and projection in the request body (no URL limit), fields of the files collection (filename, length, uploadDate, metadata.*). The operators of FILTER_OPERATORS_DENIED are refused; PAGING_MAX_ROWS applies.'
+      operationId: searchFiles
+      parameters:
+      - name: bucketName
+        in: path
+        description: The name of your MongoDb Collection
+        required: true
+        schema:
+          type: string
+      - name: rowsPerPage
+        in: query
+        description: Count elements per page
+        required: false
+        schema:
+          type: integer
+          format: int64
+        example: 100
+      - name: page
+        in: query
+        description: Requested page of the ResultSets
+        required: false
+        schema:
+          type: integer
+          format: int64
+        example: 1
+      - name: count
+        in: query
+        description: 'How the result is counted: exact (default) or none (no count headers, no count query)'
+        required: false
+        schema:
+          type: string
+          enum:
+          - exact
+          - none
+          default: exact
+        example: exact
+      - name: after
+        in: query
+        description: 'Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends
+          with _id; cannot be combined with page'
+        required: false
+        schema:
+          type: string
+        example: ''
+      - name: filterCaseInsensitive
+        in: query
+        description: 'true: wildcards and prefixes of the Lucene filter ignore the case.'
+        required: false
+        schema:
+          type: boolean
+          default: false
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+            example:
+              filter: filename:report* AND metadata.year:2024
+              sort:
+              - -uploadDate
+        required: true
+      responses:
+        '200':
+          description: ''
+          headers:
+            x-pagination-count-rows:
+              description: count all elements
+              required: false
+              schema:
+                type: integer
+                format: int64
+              example: 200
+            x-pagination-rows-per-page:
+              description: Count elements per page
+              required: true
+              schema:
+                type: integer
+                format: int64
+              example: 20
+            x-pagination-current-page:
+              description: Current page
+              required: true
+              schema:
+                type: integer
+                format: int64
+              example: 1
+            x-pagination-count-pages:
+              description: Count pages
+              required: false
+              schema:
+                type: integer
+                format: int64
+              example: 10
+            x-pagination-next:
+              description: 'Cursor of the next page (only with the parameter after, missing on the last page)'
+              required: false
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FileInformation'
+        '400':
+          description: 'Invalid value for: query parameter rowsPerPage, Invalid value
+            for: query parameter page'
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
   /mongodb/buckets/{bucketName}/files:
     get:
       tags:

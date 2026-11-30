@@ -39,6 +39,11 @@ import {
     MongoFindRequestToJSON,
 } from '../models/MongoFindRequest';
 import {
+    type SearchRequest,
+    SearchRequestFromJSON,
+    SearchRequestToJSON,
+} from '../models/SearchRequest';
+import {
     type UpdateFileInformationRequest,
     UpdateFileInformationRequestFromJSON,
     UpdateFileInformationRequestToJSON,
@@ -161,6 +166,37 @@ export interface ListFilesRequest {
      * Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends with _id; cannot be combined with page
      */
     after?: string;
+}
+
+export interface SearchFilesRequest {
+    /**
+     * The name of your MongoDb Collection
+     */
+    bucketName: string;
+    /**
+     * 
+     */
+    searchRequest: SearchRequest;
+    /**
+     * Count elements per page
+     */
+    rowsPerPage?: number;
+    /**
+     * Requested page of the ResultSets
+     */
+    page?: number;
+    /**
+     * How the result is counted: exact (default) or none (no count headers, no count query)
+     */
+    count?: SearchFilesCountEnum;
+    /**
+     * Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends with _id; cannot be combined with page
+     */
+    after?: string;
+    /**
+     * true: wildcards and prefixes of the Lucene filter ignore the case.
+     */
+    filterCaseInsensitive?: boolean;
 }
 
 export interface UpdateFileInformationOperationRequest {
@@ -677,6 +713,98 @@ export class FileApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for searchFiles without sending the request
+     */
+    async searchFilesRequestOpts(requestParameters: SearchFilesRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['bucketName'] == null) {
+            throw new runtime.RequiredError(
+                'bucketName',
+                'Required parameter "bucketName" was null or undefined when calling searchFiles().'
+            );
+        }
+
+        if (requestParameters['searchRequest'] == null) {
+            throw new runtime.RequiredError(
+                'searchRequest',
+                'Required parameter "searchRequest" was null or undefined when calling searchFiles().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        if (requestParameters['rowsPerPage'] != null) {
+            queryParameters['rowsPerPage'] = requestParameters['rowsPerPage'];
+        }
+
+        if (requestParameters['page'] != null) {
+            queryParameters['page'] = requestParameters['page'];
+        }
+
+        if (requestParameters['count'] != null) {
+            queryParameters['count'] = requestParameters['count'];
+        }
+
+        if (requestParameters['after'] != null) {
+            queryParameters['after'] = requestParameters['after'];
+        }
+
+        if (requestParameters['filterCaseInsensitive'] != null) {
+            queryParameters['filterCaseInsensitive'] = requestParameters['filterCaseInsensitive'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/mongodb/buckets/{bucketName}/files/search`;
+        urlPath = urlPath.replace('{bucketName}', encodeURIComponent(String(requestParameters['bucketName'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: SearchRequestToJSON(requestParameters['searchRequest']),
+        };
+    }
+
+    /**
+     * The files of the bucket with a Lucene filter (2.6.0), like the search of documents: filter, sort and projection in the request body (no URL limit), fields of the files collection (filename, length, uploadDate, metadata.*). The operators of FILTER_OPERATORS_DENIED are refused; PAGING_MAX_ROWS applies.
+     * Search Files in Bucket
+     */
+    async searchFilesRaw(requestParameters: SearchFilesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<FileInformation>>> {
+        const requestOptions = await this.searchFilesRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(FileInformationFromJSON));
+    }
+
+    /**
+     * The files of the bucket with a Lucene filter (2.6.0), like the search of documents: filter, sort and projection in the request body (no URL limit), fields of the files collection (filename, length, uploadDate, metadata.*). The operators of FILTER_OPERATORS_DENIED are refused; PAGING_MAX_ROWS applies.
+     * Search Files in Bucket
+     */
+    async searchFiles(requestParameters: SearchFilesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<FileInformation>> {
+        const response = await this.searchFilesRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for updateFileInformation without sending the request
      */
     async updateFileInformationRequestOpts(requestParameters: UpdateFileInformationOperationRequest): Promise<runtime.RequestOpts> {
@@ -774,3 +902,11 @@ export const ListFilesCountEnum = {
     None: 'none',
 } as const;
 export type ListFilesCountEnum = typeof ListFilesCountEnum[keyof typeof ListFilesCountEnum];
+/**
+ * @export
+ */
+export const SearchFilesCountEnum = {
+    Exact: 'exact',
+    None: 'none',
+} as const;
+export type SearchFilesCountEnum = typeof SearchFilesCountEnum[keyof typeof SearchFilesCountEnum];

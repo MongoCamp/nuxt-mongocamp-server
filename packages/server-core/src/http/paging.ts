@@ -52,6 +52,11 @@ function longQuery(params: URLSearchParams, name: string): number | undefined {
  * Reads `rowsPerPage`, `page` and `after` from the query; a value that is not a whole number is a decode failure (400, code 4001), `page`
  * together with `after` a bad request.
  */
+/** `PAGING_MAX_ROWS` (2.5.0, 0: no limit): a larger `rowsPerPage` reads that many; document reads and, since 2.6.0, file lists. */
+export function limitPaging(paging: Paging, maxRows: number): Paging {
+  return maxRows > 0 && (paging.rowsPerPage ?? 0) > maxRows ? { ...paging, rowsPerPage: maxRows } : paging
+}
+
 export function readPaging(params: URLSearchParams): Paging {
   const paging: Paging = { rowsPerPage: longQuery(params, 'rowsPerPage'), page: longQuery(params, 'page') }
   if (params.has('after')) {

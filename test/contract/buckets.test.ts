@@ -116,6 +116,21 @@ describe('files (FileSuite)', () => {
     expect(sorted.body[0].filename).toBe('users.json')
   })
 
+  it('searches the files with a Lucene filter in the body (2.6.0)', async () => {
+    const search = (body: unknown, query = '') => call(adminToken, 'POST', bucketPath(Sample, `/files/search${query}`), body)
+    const names = (response: { body: Array<{ filename: string }> }) => response.body.map(file => file.filename)
+    expect(names(await search({ filter: 'filename:*.json', sort: ['-filename'] }))).toEqual(['users.json', 'geodata.json', 'accounts.json'])
+    expect(names(await search({ filter: 'filename:G*' }, '?filterCaseInsensitive=true'))).toEqual(['geodata.json'])
+    const paged = await search({ filter: 'filename:*.json' }, '?rowsPerPage=2&page=2')
+    expect([names(paged), paged.headers.get('x-pagination-count-rows')]).toEqual([['users.json'], '3'])
+    // a long filter is no problem in the body
+    const long = Array.from({ length: 400 }, (_, index) => `filename:missing_${index}`).join(' OR ')
+    expect(names(await search({ filter: `${long} OR filename:users.json` }))).toEqual(['users.json'])
+    expect((await admin().fileApi.searchFiles({ bucketName: Sample, searchRequest: { filter: 'filename:mongocamp.png' } })).map(file => file.filename)).toEqual(['mongocamp.png'])
+    expect((await search({ filter: 'filename:(' })).status).toBe(400)
+    expect((await search({ sort: 'filename' })).status).toBe(400)
+  })
+
   it('uploads a file with metadata and a file name of the query', async () => {
     const response = await files().insertFile({ bucketName: Sample, file: new Blob([fixtureBytes('geodata.json') as BlobPart]), metaData: JSON.stringify({ originalFilePath: '/tmp/geodata.json' }), fileName: 'myFileName.txt' })
     expect(response.wasAcknowledged).toBe(true)

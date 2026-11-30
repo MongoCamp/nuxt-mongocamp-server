@@ -17,6 +17,7 @@ import { ConfigKeys } from '../config/definitions'
 import type { ImportState } from './import'
 import { importStream } from './import'
 import type { CountMode, Paging, PaginationInfo } from '../http/paging'
+import { limitPaging } from '../http/paging'
 import { checkDeniedFilterOperators } from './pipeline-guard'
 import type { FindRequest } from './query'
 import { paginatedAggregation, readOptions, readPage } from './query'
@@ -130,8 +131,7 @@ export class DocumentService {
   /** The filter with the read scope of the caller. */
   /** The paging of a read with `rowsPerPage` at most `PAGING_MAX_ROWS` (2.5.0, 0: no limit); the page headers show the rows used. */
   private limited(paging: Paging): Paging {
-    const max = this.context.config.number(ConfigKeys.PagingMaxRows)
-    return max > 0 && (paging.rowsPerPage ?? 0) > max ? { ...paging, rowsPerPage: max } : paging
+    return limitPaging(paging, this.context.config.number(ConfigKeys.PagingMaxRows))
   }
 
   /** Refuses filters, projections and updates of the caller with an operator of `FILTER_OPERATORS_DENIED` (2.5.0). */

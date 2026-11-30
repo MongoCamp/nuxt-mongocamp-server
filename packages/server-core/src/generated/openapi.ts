@@ -328,6 +328,26 @@ export interface paths {
         patch: operations["updateRole"];
         trace?: never;
     };
+    "/mongodb/buckets/{bucketName}/files/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search Files in Bucket
+         * @description The files of the bucket with a Lucene filter (2.6.0), like the search of documents: filter, sort and projection in the request body (no URL limit), fields of the files collection (filename, length, uploadDate, metadata.*). The operators of FILTER_OPERATORS_DENIED are refused; PAGING_MAX_ROWS applies.
+         */
+        post: operations["searchFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mongodb/buckets/{bucketName}/files": {
         parameters: {
             query?: never;
@@ -3418,6 +3438,117 @@ export interface operations {
                 };
             };
             /** @description Invalid value for: body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    searchFiles: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Count elements per page
+                 * @example 100
+                 */
+                rowsPerPage?: number;
+                /**
+                 * @description Requested page of the ResultSets
+                 * @example 1
+                 */
+                page?: number;
+                /**
+                 * @description How the result is counted: exact (default) or none (no count headers, no count query)
+                 * @example exact
+                 */
+                count?: "exact" | "none";
+                /**
+                 * @description Cursor paging: the x-pagination-next value of the previous page, empty for the first page. The sort always ends with _id; cannot be combined with page
+                 * @example
+                 */
+                after?: string;
+                /** @description true: wildcards and prefixes of the Lucene filter ignore the case. */
+                filterCaseInsensitive?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description The name of your MongoDb Collection */
+                bucketName: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "filter": "filename:report* AND metadata.year:2024",
+                 *       "sort": [
+                 *         "-uploadDate"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["SearchRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    /**
+                     * @description count all elements
+                     * @example 200
+                     */
+                    "x-pagination-count-rows"?: number;
+                    /**
+                     * @description Count elements per page
+                     * @example 20
+                     */
+                    "x-pagination-rows-per-page": number;
+                    /**
+                     * @description Current page
+                     * @example 1
+                     */
+                    "x-pagination-current-page": number;
+                    /**
+                     * @description Count pages
+                     * @example 10
+                     */
+                    "x-pagination-count-pages"?: number;
+                    /** @description Cursor of the next page (only with the parameter after, missing on the last page) */
+                    "x-pagination-next"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileInformation"][];
+                };
+            };
+            /** @description Invalid value for: query parameter rowsPerPage, Invalid value for: query parameter page */
             400: {
                 headers: {
                     [name: string]: unknown;

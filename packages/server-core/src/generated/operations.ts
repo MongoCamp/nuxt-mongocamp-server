@@ -23,6 +23,7 @@ export const operations: Array<[string, string, string, string, string]> = [
   ['GET', '/admin/roles/:roleName', 'getRole', 'Admin', 'Get Role'],
   ['DELETE', '/admin/roles/:roleName', 'deleteRole', 'Admin', 'Delete Role'],
   ['PATCH', '/admin/roles/:roleName', 'updateRole', 'Admin', 'Update Role'],
+  ['POST', '/mongodb/buckets/:bucketName/files/search', 'searchFiles', 'File', 'Search Files in Bucket'],
   ['GET', '/mongodb/buckets/:bucketName/files', 'listFiles', 'File', 'Files in Bucket'],
   ['PUT', '/mongodb/buckets/:bucketName/files', 'insertFile', 'File', 'Insert File'],
   ['POST', '/mongodb/buckets/:bucketName/files', 'findFiles', 'File', 'Files in Bucket'],

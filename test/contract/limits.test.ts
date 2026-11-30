@@ -106,6 +106,18 @@ describe.runIf(isInProcess())('limits of a request', () => {
     const files = await (await send('GET', `/mongodb/buckets/${bucket}/files`)).json() as Array<{ filename: string }>
     expect(files.map(file => file.filename)).toEqual(['f100.bin'])
   })
+
+  it('PAGING_MAX_ROWS: applies to the file lists of buckets too (2.6.0)', async () => {
+    for (let index = 0; index < 4; index++) {
+      const form = new FormData()
+      form.append('file', new Blob([new Uint8Array(10)]), `p${index}.bin`)
+      expect((await send('PUT', `/mongodb/buckets/${bucket}/files`, form)).status).toBe(200)
+    }
+    const listed = await send('GET', `/mongodb/buckets/${bucket}/files?rowsPerPage=50`)
+    expect([((await listed.json()) as unknown[]).length, listed.headers.get('x-pagination-rows-per-page')]).toEqual([3, '3'])
+    const searched = await json('POST', `/mongodb/buckets/${bucket}/files/search?rowsPerPage=50`, { filter: 'filename:p*' })
+    expect(((await searched.json()) as unknown[]).length).toBe(3)
+  })
 })
 
 const replicaSetUrl = process.env.MONGO_RS_URL
