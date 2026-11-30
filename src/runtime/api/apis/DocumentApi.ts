@@ -152,6 +152,10 @@ export interface ExportDocumentsRequest {
      */
     collectionName: string;
     /**
+     * References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference.
+     */
+    expand?: Array<string>;
+    /**
      * Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.
      */
     withDeleted?: boolean;
@@ -199,6 +203,10 @@ export interface ExportDocumentsByBodyRequest {
      */
     exportRequest: ExportRequest;
     /**
+     * References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference.
+     */
+    expand?: Array<string>;
+    /**
      * Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.
      */
     withDeleted?: boolean;
@@ -229,6 +237,10 @@ export interface FindRequest {
      * 
      */
     mongoFindRequest: MongoFindRequest;
+    /**
+     * References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference.
+     */
+    expand?: Array<string>;
     /**
      * Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.
      */
@@ -264,6 +276,10 @@ export interface GetDocumentRequest {
      * DocumentId to read
      */
     documentId: string;
+    /**
+     * References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference.
+     */
+    expand?: Array<string>;
     /**
      * Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.
      */
@@ -340,6 +356,10 @@ export interface ListDocumentsRequest {
      */
     collectionName: string;
     /**
+     * References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference.
+     */
+    expand?: Array<string>;
+    /**
      * Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.
      */
     withDeleted?: boolean;
@@ -401,6 +421,10 @@ export interface SearchDocumentsRequest {
      * 
      */
     searchRequest: SearchRequest;
+    /**
+     * References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference.
+     */
+    expand?: Array<string>;
     /**
      * Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.
      */
@@ -829,6 +853,10 @@ export class DocumentApi extends runtime.BaseAPI {
 
         const queryParameters: any = {};
 
+        if (requestParameters['expand'] != null) {
+            queryParameters['expand'] = requestParameters['expand'];
+        }
+
         if (requestParameters['withDeleted'] != null) {
             queryParameters['withDeleted'] = requestParameters['withDeleted'];
         }
@@ -938,6 +966,10 @@ export class DocumentApi extends runtime.BaseAPI {
 
         const queryParameters: any = {};
 
+        if (requestParameters['expand'] != null) {
+            queryParameters['expand'] = requestParameters['expand'];
+        }
+
         if (requestParameters['withDeleted'] != null) {
             queryParameters['withDeleted'] = requestParameters['withDeleted'];
         }
@@ -1034,6 +1066,10 @@ export class DocumentApi extends runtime.BaseAPI {
 
         const queryParameters: any = {};
 
+        if (requestParameters['expand'] != null) {
+            queryParameters['expand'] = requestParameters['expand'];
+        }
+
         if (requestParameters['withDeleted'] != null) {
             queryParameters['withDeleted'] = requestParameters['withDeleted'];
         }
@@ -1129,6 +1165,10 @@ export class DocumentApi extends runtime.BaseAPI {
         }
 
         const queryParameters: any = {};
+
+        if (requestParameters['expand'] != null) {
+            queryParameters['expand'] = requestParameters['expand'];
+        }
 
         if (requestParameters['withDeleted'] != null) {
             queryParameters['withDeleted'] = requestParameters['withDeleted'];
@@ -1496,6 +1536,10 @@ export class DocumentApi extends runtime.BaseAPI {
 
         const queryParameters: any = {};
 
+        if (requestParameters['expand'] != null) {
+            queryParameters['expand'] = requestParameters['expand'];
+        }
+
         if (requestParameters['withDeleted'] != null) {
             queryParameters['withDeleted'] = requestParameters['withDeleted'];
         }
@@ -1674,6 +1718,10 @@ export class DocumentApi extends runtime.BaseAPI {
         }
 
         const queryParameters: any = {};
+
+        if (requestParameters['expand'] != null) {
+            queryParameters['expand'] = requestParameters['expand'];
+        }
 
         if (requestParameters['withDeleted'] != null) {
             queryParameters['withDeleted'] = requestParameters['withDeleted'];

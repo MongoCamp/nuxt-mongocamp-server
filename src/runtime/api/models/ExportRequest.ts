@@ -35,6 +35,10 @@ export interface ExportRequest {
      * 
      */
     limit?: number;
+    /**
+     * References to expand (2.4.0), like the query parameter expand.
+     */
+    expand?: Array<string>;
 }
 
 /**
@@ -58,6 +62,7 @@ export function ExportRequestFromJSONTyped(json: any, ignoreDiscriminator: boole
         'sort': json['sort'] == null ? undefined : json['sort'],
         'projection': json['projection'] == null ? undefined : json['projection'],
         'limit': json['limit'] == null ? undefined : json['limit'],
+        'expand': json['expand'] == null ? undefined : json['expand'],
     };
 }
 
@@ -76,6 +81,7 @@ export function ExportRequestToJSONTyped(value?: ExportRequest | null, ignoreDis
         'sort': value['sort'],
         'projection': value['projection'],
         'limit': value['limit'],
+        'expand': value['expand'],
     };
 }
 

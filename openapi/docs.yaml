@@ -3857,6 +3857,15 @@ paths:
       description: Get Documents paginated from given Collection
       operationId: listDocuments
       parameters:
+      - name: expand
+        in: query
+        description: 'References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference.'
+        required: false
+        explode: true
+        schema:
+          type: array
+          items:
+            type: string
       - name: withDeleted
         in: query
         description: 'Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.'
@@ -4110,6 +4119,15 @@ paths:
         Length
       operationId: find
       parameters:
+      - name: expand
+        in: query
+        description: 'References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference.'
+        required: false
+        explode: true
+        schema:
+          type: array
+          items:
+            type: string
       - name: withDeleted
         in: query
         description: 'Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.'
@@ -4429,6 +4447,15 @@ paths:
         headers are the same.'
       operationId: searchDocuments
       parameters:
+      - name: expand
+        in: query
+        description: 'References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference.'
+        required: false
+        explode: true
+        schema:
+          type: array
+          items:
+            type: string
       - name: withDeleted
         in: query
         description: 'Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.'
@@ -4609,6 +4636,15 @@ paths:
         for an end marker. POST takes the filter in the body (no URL limit).'
       operationId: exportDocuments
       parameters:
+      - name: expand
+        in: query
+        description: 'References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference.'
+        required: false
+        explode: true
+        schema:
+          type: array
+          items:
+            type: string
       - name: withDeleted
         in: query
         description: 'Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.'
@@ -4757,6 +4793,15 @@ paths:
         for an end marker. POST takes the filter in the body (no URL limit).'
       operationId: exportDocumentsByBody
       parameters:
+      - name: expand
+        in: query
+        description: 'References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference.'
+        required: false
+        explode: true
+        schema:
+          type: array
+          items:
+            type: string
       - name: withDeleted
         in: query
         description: 'Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.'
@@ -5203,6 +5248,15 @@ paths:
       description: Get one Document from given Collection
       operationId: getDocument
       parameters:
+      - name: expand
+        in: query
+        description: 'References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference.'
+        required: false
+        explode: true
+        schema:
+          type: array
+          items:
+            type: string
       - name: withDeleted
         in: query
         description: 'Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.'
@@ -7863,6 +7917,11 @@ components:
           $ref: '#/components/schemas/Map_Any'
         projection:
           $ref: '#/components/schemas/Map_Any'
+        expand:
+          type: array
+          description: 'References to expand (2.4.0), like the query parameter expand.'
+          items:
+            type: string
     MongoIndex:
       title: MongoIndex
       type: object
@@ -8283,6 +8342,11 @@ components:
         limit:
           type: integer
           format: int32
+        expand:
+          type: array
+          description: 'References to expand (2.4.0), like the query parameter expand.'
+          items:
+            type: string
     CountRequest:
       title: CountRequest
       type: object
@@ -8302,6 +8366,11 @@ components:
             type: string
         projection:
           type: array
+          items:
+            type: string
+        expand:
+          type: array
+          description: 'References to expand (2.4.0), like the query parameter expand.'
           items:
             type: string
     SettingsResponse:

@@ -9,6 +9,7 @@ Name | Type
 `filter` | string
 `sort` | Array&lt;string&gt;
 `projection` | Array&lt;string&gt;
+`expand` | Array&lt;string&gt;
 
 ## Example
 
@@ -20,6 +21,7 @@ const example = {
   "filter": null,
   "sort": null,
   "projection": null,
+  "expand": null,
 } satisfies SearchRequest
 
 console.log(example)

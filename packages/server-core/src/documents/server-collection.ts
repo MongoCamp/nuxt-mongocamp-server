@@ -43,6 +43,8 @@ export interface ServerFindOptions {
   count?: CountMode
   /** Soft-deleted documents too (administrators of the collection). */
   withDeleted?: boolean
+  /** References to expand (2.4.0): declared ref fields, read with the grant and scope of their collection. */
+  expand?: readonly string[]
 }
 
 export interface ServerPage<T> {
@@ -61,7 +63,7 @@ export interface ServerCollection<T, I = T> {
   find: (options?: ServerFindOptions) => Promise<T[]>
   findPage: (options?: ServerFindOptions) => Promise<ServerPage<T>>
   /** The document, `null` when it is missing or not in the scope of the user. */
-  findById: (id: ServerDocumentIdentity, options?: { withDeleted?: boolean }) => Promise<T | null>
+  findById: (id: ServerDocumentIdentity, options?: { withDeleted?: boolean, expand?: readonly string[] }) => Promise<T | null>
   count: (filter?: Document | string, options?: { withDeleted?: boolean }) => Promise<number>
   insert: (document: I) => Promise<Schemas['InsertResponse']>
   insertMany: (documents: I[], options?: { ordered?: boolean }) => Promise<Schemas['InsertResponse']>
@@ -153,7 +155,7 @@ export function createServerCollection<T = Document, I = T>(context: MongocampCo
     }
     const rowsPerPage = find.rowsPerPage ?? DefaultRowsPerPage
     const pageNumber = find.page ?? 1
-    const result = await service.page(await user(), name, request, { rowsPerPage, page: pageNumber }, find.count ?? 'exact', { operation: 'list', withDeleted: find.withDeleted })
+    const result = await service.page(await user(), name, request, { rowsPerPage, page: pageNumber }, find.count ?? 'exact', { operation: 'list', withDeleted: find.withDeleted, expand: find.expand })
     return {
       documents: result.documents.map(plain),
       page: pageNumber,

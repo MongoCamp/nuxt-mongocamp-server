@@ -31,6 +31,10 @@ export interface SearchRequest {
      * 
      */
     projection?: Array<string>;
+    /**
+     * References to expand (2.4.0), like the query parameter expand.
+     */
+    expand?: Array<string>;
 }
 
 /**
@@ -53,6 +57,7 @@ export function SearchRequestFromJSONTyped(json: any, ignoreDiscriminator: boole
         'filter': json['filter'] == null ? undefined : json['filter'],
         'sort': json['sort'] == null ? undefined : json['sort'],
         'projection': json['projection'] == null ? undefined : json['projection'],
+        'expand': json['expand'] == null ? undefined : json['expand'],
     };
 }
 
@@ -70,6 +75,7 @@ export function SearchRequestToJSONTyped(value?: SearchRequest | null, ignoreDis
         'filter': value['filter'],
         'sort': value['sort'],
         'projection': value['projection'],
+        'expand': value['expand'],
     };
 }
 

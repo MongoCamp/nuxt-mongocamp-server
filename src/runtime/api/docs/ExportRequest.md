@@ -10,6 +10,7 @@ Name | Type
 `sort` | Array&lt;string&gt;
 `projection` | Array&lt;string&gt;
 `limit` | number
+`expand` | Array&lt;string&gt;
 
 ## Example
 
@@ -22,6 +23,7 @@ const example = {
   "sort": null,
   "projection": null,
   "limit": null,
+  "expand": null,
 } satisfies ExportRequest
 
 console.log(example)

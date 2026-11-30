@@ -2016,6 +2016,8 @@ export interface components {
             filter: components["schemas"]["Map_Any"];
             sort: components["schemas"]["Map_Any"];
             projection: components["schemas"]["Map_Any"];
+            /** @description References to expand (2.4.0), like the query parameter expand. */
+            expand?: string[];
         };
         /** MongoIndex */
         MongoIndex: {
@@ -2215,6 +2217,8 @@ export interface components {
             projection?: string[];
             /** Format: int32 */
             limit?: number;
+            /** @description References to expand (2.4.0), like the query parameter expand. */
+            expand?: string[];
         };
         /** CountRequest */
         CountRequest: {
@@ -2226,6 +2230,8 @@ export interface components {
             filter?: string;
             sort?: string[];
             projection?: string[];
+            /** @description References to expand (2.4.0), like the query parameter expand. */
+            expand?: string[];
         };
         /** SettingsResponse */
         SettingsResponse: {
@@ -5571,6 +5577,8 @@ export interface operations {
     listDocuments: {
         parameters: {
             query?: {
+                /** @description References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. */
+                expand?: string[];
                 /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
                 /** @description MongoDB filter query, all documents by default */
@@ -5757,6 +5765,8 @@ export interface operations {
     find: {
         parameters: {
             query?: {
+                /** @description References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. */
+                expand?: string[];
                 /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
                 /**
@@ -5994,6 +6004,8 @@ export interface operations {
     searchDocuments: {
         parameters: {
             query?: {
+                /** @description References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. */
+                expand?: string[];
                 /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
                 /**
@@ -6116,6 +6128,8 @@ export interface operations {
     exportDocuments: {
         parameters: {
             query?: {
+                /** @description References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. */
+                expand?: string[];
                 /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
                 /** @description ndjson (one JSON document per line), json (one array) or csv */
@@ -6196,6 +6210,8 @@ export interface operations {
     exportDocumentsByBody: {
         parameters: {
             query?: {
+                /** @description References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. */
+                expand?: string[];
                 /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
                 /** @description ndjson (one JSON document per line), json (one array) or csv */
@@ -6539,6 +6555,8 @@ export interface operations {
     getDocument: {
         parameters: {
             query?: {
+                /** @description References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. */
+                expand?: string[];
                 /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
                 /** @description relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types). */

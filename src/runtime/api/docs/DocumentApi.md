@@ -370,7 +370,7 @@ example().catch(console.error);
 
 ## exportDocuments
 
-> string exportDocuments(collectionName, withDeleted, format, filter, sort, projection, limit, extendedJson, filterCaseInsensitive, trailer)
+> string exportDocuments(collectionName, expand, withDeleted, format, filter, sort, projection, limit, extendedJson, filterCaseInsensitive, trailer)
 
 Export Documents of a Collection
 
@@ -401,6 +401,8 @@ async function example() {
   const body = {
     // string | The name of your MongoDb Collection
     collectionName: collectionName_example,
+    // Array<string> | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. (optional)
+    expand: ...,
     // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
     // string | ndjson (one JSON document per line), json (one array) or csv (optional)
@@ -439,6 +441,7 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
+| **expand** | `Array<string>` | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. | [Optional] |
 | **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **format** | `string` | ndjson (one JSON document per line), json (one array) or csv | [Optional] [Defaults to `&#39;ndjson&#39;`] |
 | **filter** | `string` | Filter Query like on the list of documents, by default all documents are exported | [Optional] [Defaults to `undefined`] |
@@ -475,7 +478,7 @@ example().catch(console.error);
 
 ## exportDocumentsByBody
 
-> string exportDocumentsByBody(collectionName, exportRequest, withDeleted, format, extendedJson, filterCaseInsensitive, trailer)
+> string exportDocumentsByBody(collectionName, exportRequest, expand, withDeleted, format, extendedJson, filterCaseInsensitive, trailer)
 
 Export Documents of a Collection (filter in the body)
 
@@ -508,6 +511,8 @@ async function example() {
     collectionName: collectionName_example,
     // ExportRequest
     exportRequest: {"filter":"country:DE AND age:[18 TO 65]","sort":["-age"],"projection":["name","age"]},
+    // Array<string> | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. (optional)
+    expand: ...,
     // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
     // string | ndjson (one JSON document per line), json (one array) or csv (optional)
@@ -539,6 +544,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **exportRequest** | [ExportRequest](ExportRequest.md) |  | |
+| **expand** | `Array<string>` | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. | [Optional] |
 | **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **format** | `string` | ndjson (one JSON document per line), json (one array) or csv | [Optional] [Defaults to `&#39;ndjson&#39;`] |
 | **extendedJson** | `relaxed`, `canonical`, `plain` | relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({\&quot;$oid\&quot;: ...}, {\&quot;$date\&quot;: ...}, {\&quot;$numberDecimal\&quot;: ...}; canonical also {\&quot;$numberInt\&quot;: ...}, {\&quot;$numberLong\&quot;: ...} and {\&quot;$numberDouble\&quot;: ...}); a text that looks like a date is {\&quot;$string\&quot;: ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types). The default of a csv export is plain. | [Optional] [Defaults to `&#39;relaxed&#39;`] [Enum: relaxed, canonical, plain] |
@@ -571,7 +577,7 @@ example().catch(console.error);
 
 ## find
 
-> Array&lt;{ [key: string]: any | null; }&gt; find(collectionName, mongoFindRequest, withDeleted, rowsPerPage, page, count, after, extendedJson)
+> Array&lt;{ [key: string]: any | null; }&gt; find(collectionName, mongoFindRequest, expand, withDeleted, rowsPerPage, page, count, after, extendedJson)
 
 Documents in Collection
 
@@ -604,6 +610,8 @@ async function example() {
     collectionName: collectionName_example,
     // MongoFindRequest
     mongoFindRequest: {"filter":{"additionalProp1":"string","additionalProp2":123},"sort":{"additionalProp2":-1},"projection":{"additionalProp1":1,"additionalProp2":1}},
+    // Array<string> | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. (optional)
+    expand: ...,
     // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
     // number | Count elements per page (optional)
@@ -637,6 +645,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **mongoFindRequest** | [MongoFindRequest](MongoFindRequest.md) |  | |
+| **expand** | `Array<string>` | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. | [Optional] |
 | **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
 | **page** | `number` | Requested page of the ResultSets | [Optional] [Defaults to `undefined`] |
@@ -670,7 +679,7 @@ example().catch(console.error);
 
 ## getDocument
 
-> { [key: string]: any | null; } getDocument(collectionName, documentId, withDeleted, extendedJson)
+> { [key: string]: any | null; } getDocument(collectionName, documentId, expand, withDeleted, extendedJson)
 
 Document from Collection
 
@@ -703,6 +712,8 @@ async function example() {
     collectionName: collectionName_example,
     // string | DocumentId to read
     documentId: documentId_example,
+    // Array<string> | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. (optional)
+    expand: ...,
     // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
     // 'relaxed' | 'canonical' | 'plain' | relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({\"$oid\": ...}, {\"$date\": ...}, {\"$numberDecimal\": ...}; canonical also {\"$numberInt\": ...}, {\"$numberLong\": ...} and {\"$numberDouble\": ...}); a text that looks like a date is {\"$string\": ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types). (optional)
@@ -728,6 +739,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **documentId** | `string` | DocumentId to read | [Defaults to `undefined`] |
+| **expand** | `Array<string>` | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. | [Optional] |
 | **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **extendedJson** | `relaxed`, `canonical`, `plain` | relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({\&quot;$oid\&quot;: ...}, {\&quot;$date\&quot;: ...}, {\&quot;$numberDecimal\&quot;: ...}; canonical also {\&quot;$numberInt\&quot;: ...}, {\&quot;$numberLong\&quot;: ...} and {\&quot;$numberDouble\&quot;: ...}); a text that looks like a date is {\&quot;$string\&quot;: ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types). | [Optional] [Defaults to `&#39;relaxed&#39;`] [Enum: relaxed, canonical, plain] |
 
@@ -1092,7 +1104,7 @@ example().catch(console.error);
 
 ## listDocuments
 
-> Array&lt;{ [key: string]: any | null; }&gt; listDocuments(collectionName, withDeleted, filter, sort, projection, rowsPerPage, page, count, after, extendedJson, filterCaseInsensitive)
+> Array&lt;{ [key: string]: any | null; }&gt; listDocuments(collectionName, expand, withDeleted, filter, sort, projection, rowsPerPage, page, count, after, extendedJson, filterCaseInsensitive)
 
 Documents in Collection
 
@@ -1123,6 +1135,8 @@ async function example() {
   const body = {
     // string | The name of your MongoDb Collection
     collectionName: collectionName_example,
+    // Array<string> | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. (optional)
+    expand: ...,
     // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
     // string | MongoDB filter query, all documents by default (optional)
@@ -1163,6 +1177,7 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
+| **expand** | `Array<string>` | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. | [Optional] |
 | **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **filter** | `string` | MongoDB filter query, all documents by default | [Optional] [Defaults to `undefined`] |
 | **sort** | `Array<string>` | MongoDB sorting | [Optional] |
@@ -1281,7 +1296,7 @@ example().catch(console.error);
 
 ## searchDocuments
 
-> Array&lt;{ [key: string]: any | null; }&gt; searchDocuments(collectionName, searchRequest, withDeleted, rowsPerPage, page, count, after, extendedJson, filterCaseInsensitive)
+> Array&lt;{ [key: string]: any | null; }&gt; searchDocuments(collectionName, searchRequest, expand, withDeleted, rowsPerPage, page, count, after, extendedJson, filterCaseInsensitive)
 
 Search Documents in Collection
 
@@ -1314,6 +1329,8 @@ async function example() {
     collectionName: collectionName_example,
     // SearchRequest
     searchRequest: {"filter":"name:John AND age:[18 TO 65]","sort":["-age"],"projection":["name","age"]},
+    // Array<string> | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. (optional)
+    expand: ...,
     // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
     // number | Count elements per page (optional)
@@ -1349,6 +1366,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **searchRequest** | [SearchRequest](SearchRequest.md) |  | |
+| **expand** | `Array<string>` | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. | [Optional] |
 | **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
 | **page** | `number` | Requested page of the ResultSets | [Optional] [Defaults to `undefined`] |

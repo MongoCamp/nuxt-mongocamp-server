@@ -96,9 +96,31 @@ export function exportCursor(collection: Collection, query: ExportQuery): FindCu
   return cursor
 }
 
-async function* converted(cursor: FindCursor<Document>, mode?: ExtendedJsonMode, secrets: readonly string[] = []): AsyncGenerator<Record<string, unknown>> {
+/** Documents per expansion of an export (one query per reference and batch). */
+export const ExportExpandBatch = 100
+
+async function* converted(cursor: FindCursor<Document>, mode?: ExtendedJsonMode, secrets: readonly string[] = [], expand?: ExportStreamOptions['expand']): AsyncGenerator<Record<string, unknown>> {
+  if (expand === undefined) {
+    for await (const document of cursor) {
+      yield withoutSecrets(documentToJson(document, mode), secrets)
+    }
+    return
+  }
+  let batch: Document[] = []
+  const flush = async function* () {
+    for (const document of await expand(batch)) {
+      yield withoutSecrets(documentToJson(document, mode), secrets)
+    }
+    batch = []
+  }
   for await (const document of cursor) {
-    yield withoutSecrets(documentToJson(document, mode), secrets)
+    batch.push(document)
+    if (batch.length >= ExportExpandBatch) {
+      yield* flush()
+    }
+  }
+  if (batch.length > 0) {
+    yield* flush()
   }
 }
 
@@ -127,6 +149,8 @@ export interface ExportStreamOptions {
   secrets?: readonly string[]
   /** Writes `endMarker` / `errorMarker` at the end. */
   trailer?: boolean
+  /** Expands the references of a batch of documents (2.4.0, query parameter `expand`). */
+  expand?: (documents: Document[]) => Promise<Document[]>
 }
 
 /** A byte stream of the export; the cursor is closed when the stream ends, fails or the client is gone. */
@@ -134,7 +158,7 @@ export function exportStream(cursor: FindCursor<Document>, format: ExportFormat,
   const encoder = new TextEncoder()
   let count = 0
   async function* counted(): AsyncGenerator<Record<string, unknown>> {
-    for await (const document of converted(cursor, options.mode, options.secrets)) {
+    for await (const document of converted(cursor, options.mode, options.secrets, options.expand)) {
       count++
       yield document
     }

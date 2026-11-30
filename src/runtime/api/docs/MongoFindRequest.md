@@ -9,6 +9,7 @@ Name | Type
 `filter` | { [key: string]: any | null; }
 `sort` | { [key: string]: any | null; }
 `projection` | { [key: string]: any | null; }
+`expand` | Array&lt;string&gt;
 
 ## Example
 
@@ -20,6 +21,7 @@ const example = {
   "filter": null,
   "sort": null,
   "projection": null,
+  "expand": null,
 } satisfies MongoFindRequest
 
 console.log(example)

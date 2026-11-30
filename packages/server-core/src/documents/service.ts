@@ -6,6 +6,8 @@ import { convertIdValue, pathIdFilter } from '../bson/request'
 import { idToString } from '../bson/response'
 import { auditCollectionOf } from '../collections/audit'
 import { collectionOf, databaseOf, parseCollectionName } from '../collections/names'
+import type { ResolvedRef } from '../collections/refs'
+import { MaxExpands } from '../collections/refs'
 import { restoreUpdate } from '../collections/soft-delete'
 import type { MongocampContext } from '../context'
 import type { InterceptorBase, InterceptorName, ReadOperation, WriteInterceptorPayloads } from '../events/interceptors'
@@ -18,6 +20,7 @@ import type { FindRequest } from './query'
 import { paginatedAggregation, readOptions, readPage } from './query'
 import type { ScopeOptions } from './scope'
 import { readScope, readScopeParts } from './scope'
+import { secretFieldsOf, withoutSecrets } from './secrets'
 
 /**
  * The documents of the collections for one caller (2.4.0): what the document routes do, without HTTP — grants, the read scope
@@ -74,6 +77,31 @@ function writeErrorsOf(error: MongoBulkWriteError): WriteErrorLike[] {
 export interface ReadOptions extends ScopeOptions {
   /** The kind of request for the hooks of `document:beforeRead` (default by operation). */
   operation?: ReadOperation
+  /** References to expand (2.4.0): declared ref fields of the collection, at most `MaxExpands`. */
+  expand?: readonly string[]
+}
+
+/** The value at a dot path. */
+function valueAt(document: Document, path: string): unknown {
+  return path.split('.').reduce<unknown>((value, key) => (value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Document)[key] : undefined), document)
+}
+
+/** A copy of the document with the value at a dot path replaced (the objects along the path are copied, the rest is shared). */
+function withValueAt(document: Document, path: string, value: unknown): Document {
+  const [head, ...rest] = path.split('.') as [string, ...string[]]
+  if (rest.length === 0) {
+    return { ...document, [head]: value }
+  }
+  const inner = document[head]
+  if (inner === null || typeof inner !== 'object' || Array.isArray(inner)) {
+    return document
+  }
+  return { ...document, [head]: withValueAt(inner as Document, rest.join('.'), value) }
+}
+
+/** The key of an id for a map: the canonical Extended JSON (an ObjectId and its hex text are different ids). */
+function idKey(id: unknown): string {
+  return BSON.EJSON.stringify({ id }, { relaxed: false })
 }
 
 export interface PageResult {
@@ -102,11 +130,78 @@ export class DocumentService {
     return readScope(this.context, user, collection, filter, operation, options)
   }
 
-  /** A page of documents (list, find, search). */
+  /**
+   * The declared references of `fields` (2.4.0); 400 for a name that is no reference of the collection and for more than `MaxExpands`.
+   * Checked before anything is read.
+   */
+  refs(collection: string, fields: readonly string[] | undefined): ResolvedRef[] {
+    const names = [...new Set((fields ?? []).map(field => field.trim()).filter(field => field !== ''))]
+    if (names.length === 0) {
+      return []
+    }
+    if (names.length > MaxExpands) {
+      throw MongocampError.badRequest(`expand takes at most ${MaxExpands} references, got ${names.length}`)
+    }
+    const declared = this.context.collections.resolve(this.context, collection)?.refs ?? []
+    return names.map((name) => {
+      const ref = declared.find(entry => entry.field === name)
+      if (ref === undefined) {
+        const known = declared.length > 0 ? `the references are ${declared.map(entry => entry.field).join(', ')}` : 'it declares no references (refs)'
+        throw MongocampError.badRequest(`expand: ${name} is no reference of the collection ${collection}, ${known}`)
+      }
+      return ref
+    })
+  }
+
+  /**
+   * Replaces the references of the documents by the documents they point to (2.4.0). Each target is read once per reference (`$in` of the
+   * ids) with the grant and the read scope of the **target** for the same user, without its secret fields: a reference the user cannot
+   * read directly becomes `null` (an array leaves it out), so an expansion never shows more than a direct read.
+   */
+  async expand(user: AuthorizedUser, documents: Document[], refs: readonly ResolvedRef[]): Promise<Document[]> {
+    let result = documents
+    for (const ref of refs) {
+      if (result.length === 0) {
+        break
+      }
+      const ids = new Map<string, unknown>()
+      for (const document of result) {
+        const value = valueAt(document, ref.field)
+        for (const id of Array.isArray(value) ? value : [value]) {
+          if (id !== undefined && id !== null) {
+            ids.set(idKey(id), id)
+          }
+        }
+      }
+      const found = new Map<string, Document>()
+      if (ids.size > 0 && user.canRead(ref.collection)) {
+        const filter = await this.scope(user, ref.collection, { _id: { $in: [...ids.values()] } }, 'expand')
+        const secrets = secretFieldsOf(this.context.database, ref.collection)
+        for (const target of await this.collection(ref.collection).find(filter, readOptions).toArray()) {
+          found.set(idKey(target._id), withoutSecrets(target, secrets))
+        }
+      }
+      result = result.map((document) => {
+        const value = valueAt(document, ref.field)
+        if (value === undefined) {
+          return document
+        }
+        const expanded = Array.isArray(value)
+          ? value.map(id => found.get(idKey(id))).filter(target => target !== undefined)
+          : value === null ? null : found.get(idKey(value)) ?? null
+        return withValueAt(document, ref.field, expanded)
+      })
+    }
+    return result
+  }
+
+  /** A page of documents (list, find, search), with the references of `options.expand` expanded. */
   async page(user: AuthorizedUser, collection: string, request: FindRequest, paging: Paging, count: CountMode = 'exact', options: ReadOptions = {}): Promise<PageResult> {
     this.require(user, collection, 'read', options)
+    const refs = this.refs(collection, options.expand)
     const filter = await this.scope(user, collection, request.filter, options.operation ?? 'list', options)
-    return readPage(this.collection(collection), { ...request, filter }, paging, count)
+    const page = await readPage(this.collection(collection), { ...request, filter }, paging, count)
+    return refs.length > 0 ? { ...page, documents: await this.expand(user, page.documents, refs) } : page
   }
 
   /** The number of documents of a filter. */
@@ -118,7 +213,9 @@ export class DocumentService {
   /** One document by the id of the path (any type of id), `null` when it is missing or not in the scope of the caller. */
   async get(user: AuthorizedUser, collection: string, id: string, options: ReadOptions = {}): Promise<Document | null> {
     this.require(user, collection, 'read', options)
-    return this.collection(collection).findOne(await this.scope(user, collection, pathIdFilter(id), 'get', options), readOptions)
+    const refs = this.refs(collection, options.expand)
+    const document = await this.collection(collection).findOne(await this.scope(user, collection, pathIdFilter(id), 'get', options), readOptions)
+    return document !== null && refs.length > 0 ? (await this.expand(user, [document], refs))[0]! : document
   }
 
   /** The filter of an export with the scope, and the scope alone (for the column sample of a csv export). */

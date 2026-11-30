@@ -31,6 +31,10 @@ export interface MongoFindRequest {
      * 
      */
     projection: { [key: string]: any | null; };
+    /**
+     * References to expand (2.4.0), like the query parameter expand.
+     */
+    expand?: Array<string>;
 }
 
 /**
@@ -56,6 +60,7 @@ export function MongoFindRequestFromJSONTyped(json: any, ignoreDiscriminator: bo
         'filter': json['filter'],
         'sort': json['sort'],
         'projection': json['projection'],
+        'expand': json['expand'] == null ? undefined : json['expand'],
     };
 }
 
@@ -73,6 +78,7 @@ export function MongoFindRequestToJSONTyped(value?: MongoFindRequest | null, ign
         'filter': value['filter'],
         'sort': value['sort'],
         'projection': value['projection'],
+        'expand': value['expand'],
     };
 }
 

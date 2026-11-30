@@ -54,6 +54,12 @@ function mapField(body: Record<string, unknown>, field: string, required = false
   return decodeAny(value) as Record<string, unknown>
 }
 
+/** The references to expand (2.4.0): query parameter `expand` (repeated or comma separated) and, for a body, its field `expand`. */
+function expandOf(params: URLSearchParams, body?: Record<string, unknown>): string[] {
+  const fromQuery = params.getAll('expand').flatMap(value => value.split(','))
+  return [...fromQuery, ...(body !== undefined ? stringListField(body, 'expand') : [])].map(value => value.trim()).filter(value => value !== '')
+}
+
 function stringListField(body: Record<string, unknown>, field: string): string[] {
   const value = body[field]
   if (value === undefined || value === null) {
@@ -100,7 +106,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       sort: sortFromList(params.getAll('sort')),
       projection: projectionFromList(params.getAll('projection')),
     }
-    const result = await service.page(user, collection, request, readPaging(params), readCountMode(params), { operation: 'list', ...withDeletedOf(params, user, collection) })
+    const result = await service.page(user, collection, request, readPaging(params), readCountMode(params), { operation: 'list', expand: expandOf(params), ...withDeletedOf(params, user, collection) })
     return pageOf(collection, result, extendedJsonMode(params))
   })
 
@@ -132,7 +138,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       sort: sortFromList(stringListField(body, 'sort')),
       projection: projectionFromList(stringListField(body, 'projection')),
     }
-    return pageOf(collection, await service.page(user, collection, request, readPaging(params), readCountMode(params), { operation: 'search', ...withDeletedOf(params, user, collection) }), mode)
+    return pageOf(collection, await service.page(user, collection, request, readPaging(params), readCountMode(params), { operation: 'search', expand: expandOf(params, body), ...withDeletedOf(params, user, collection) }), mode)
   })
 
   app.post(base, async (event) => {
@@ -150,7 +156,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       throw MongocampError.badRequest('the projection must not read the password of the users collection')
     }
     const options = withDeletedOf(params, user, collection)
-    return pageOf(collection, await service.page(user, collection, request, readPaging(params), readCountMode(params), { operation: 'search', ...options }), mode)
+    return pageOf(collection, await service.page(user, collection, request, readPaging(params), readCountMode(params), { operation: 'search', expand: expandOf(params, body), ...options }), mode)
   })
 
   app.put(base, async (event) => {
@@ -165,7 +171,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const params = queryParams(event)
     const mode = extendedJsonMode(params)
     // not by the ObjectId only: a document can have any value as id
-    const document = await service.get(user, collection, pathParam(event, 'documentId'), withDeletedOf(params, user, collection))
+    const document = await service.get(user, collection, pathParam(event, 'documentId'), { expand: expandOf(params), ...withDeletedOf(params, user, collection) })
     if (!document) {
       throw MongocampError.notFound('could not find document')
     }
@@ -194,8 +200,13 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
 
   // `DocumentExportRoutes.scala`: a download that is written while the cursor delivers the documents
   /** The export of GET (parameters in the query) and POST (filter, sort, projection and limit in the body, no URL limit). */
-  const exportResponse = async (user: AuthorizedUser, collection: string, params: URLSearchParams, request: { filter: Record<string, unknown>, sort: string[], projection: string[], limit: number | undefined }): Promise<Response> => {
+  const exportResponse = async (user: AuthorizedUser, collection: string, params: URLSearchParams, request: { filter: Record<string, unknown>, sort: string[], projection: string[], limit: number | undefined, expand: string[] }): Promise<Response> => {
     const format = parseExportFormat(params.get('format'))
+    // a csv row has one value per column: a document in a cell is no spreadsheet
+    if (format === 'csv' && request.expand.length > 0) {
+      throw MongocampError.badRequest('expand is not possible for a csv export, use ndjson or json')
+    }
+    const refs = service.refs(collection, request.expand)
     // a csv export is for spreadsheets: plain values unless Extended JSON is asked for
     const mode = parseExtendedJsonMode(params.get('extendedJson')) ?? (format === 'csv' ? 'plain' : DefaultExtendedJsonMode)
     if (request.limit !== undefined && request.limit <= 0) {
@@ -219,7 +230,8 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       columns = columns.filter(column => !secrets.includes(column))
     }
     const trailer = booleanQuery(params, 'trailer', false)
-    return new Response(exportStream(exportCursor(target, query), format, columns, { mode, secrets, trailer }), {
+    const expand = refs.length > 0 ? (documents: Document[]) => service.expand(user, documents, refs) : undefined
+    return new Response(exportStream(exportCursor(target, query), format, columns, { mode, secrets, trailer, expand }), {
       headers: {
         'content-type': 'text/plain; charset=UTF-8',
         'content-disposition': `attachment; filename="${exportFileName(collection, format)}"`,
@@ -232,7 +244,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
     const filter = filterParameter(params.get('filter'), filterOptions(params, config))
-    return exportResponse(user, collection, params, { filter, sort: params.getAll('sort'), projection: params.getAll('projection'), limit: intQuery(params, 'limit') })
+    return exportResponse(user, collection, params, { filter, sort: params.getAll('sort'), projection: params.getAll('projection'), limit: intQuery(params, 'limit'), expand: expandOf(params) })
   })
 
   app.post(`${base}/export`, async (event) => {
@@ -245,6 +257,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       sort: stringListField(body, 'sort'),
       projection: stringListField(body, 'projection'),
       limit: optionalInteger(body, 'limit'),
+      expand: expandOf(params, body),
     })
   })
 

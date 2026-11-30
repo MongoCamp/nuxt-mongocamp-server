@@ -56,8 +56,11 @@ export interface WriteInterceptorPayloads {
   'document:beforeRead': InterceptorBase & { filter: Document, operation: ReadOperation, scopes: Document[], withDeleted: boolean }
 }
 
-/** The kind of request a `document:beforeRead` scopes; `write` for the target of an update, replace or delete. */
-export type ReadOperation = 'list' | 'search' | 'count' | 'get' | 'export' | 'distinct' | 'aggregate' | 'schema' | 'write' | 'restore' | 'watch'
+/**
+ * The kind of request a `document:beforeRead` scopes; `write` for the target of an update, replace or delete; `expand` (2.4.0) for the
+ * documents a reference of another collection is expanded to.
+ */
+export type ReadOperation = 'list' | 'search' | 'count' | 'get' | 'export' | 'distinct' | 'aggregate' | 'schema' | 'write' | 'restore' | 'watch' | 'expand'
 
 export type InterceptorName = keyof WriteInterceptorPayloads
 export type WriteInterceptor<N extends InterceptorName> = (payload: WriteInterceptorPayloads[N]) => void | Promise<void>
