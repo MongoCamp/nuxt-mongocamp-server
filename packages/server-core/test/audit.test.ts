@@ -13,6 +13,7 @@ const declared = {
   databaseName: 'shop',
   validation: 'warn' as const,
   behaviours: resolveBehaviours({ audit: { retentionDays: 10 } }),
+  indexes: [],
 }
 
 describe('audit records', () => {

@@ -10,6 +10,8 @@ import type { ValidationIssue } from '../http/errors'
 import { MongocampError } from '../http/errors'
 import type { BehaviourFlags, DeepPartial, Merge, ResolvedBehaviours, SystemFields } from './behaviours'
 import { resolveBehaviours, schemaClash, systemFields } from './behaviours'
+import type { IndexDeclaration, ResolvedIndex } from './indexes'
+import { resolveIndexes } from './indexes'
 import { validatorOf } from './mongo-jsonschema'
 import { guardedPaths, registerGuard } from './protect'
 import { ensureAuditIndexes, registerAudit } from './audit'
@@ -56,6 +58,8 @@ export interface MongocampCollectionDefinition<S extends StandardSchemaV1 = Stan
   validation?: ValidationMode
   /** A `$jsonSchema` validator for MongoDB that replaces the one converted from the schema (for schemas without JSON Schema form). */
   validator?: Document
+  /** Indexes (2.4.0): `'status'`, `'-createdAt'`, `['a', '-b']` or `{ fields, unique, ... }`; synced at the start (own indexes only). */
+  indexes?: readonly IndexDeclaration[]
   /** Where the declaration comes from (a file), for the messages; set by the Nuxt module. */
   source?: string
 }
@@ -92,7 +96,7 @@ export function defineMongocampCollection<const D extends MongocampCollectionDef
   if (definition.validation !== undefined && !validationModes.includes(definition.validation)) {
     throw new Error(`the validation of the declared collection ${definition.name} must be one of ${validationModes.join(', ')}${where}: ${String(definition.validation)}`)
   }
-  behavioursOf(definition)
+  indexesOf(definition)
   return definition
 }
 
@@ -115,12 +119,25 @@ export function behavioursOf(definition: MongocampCollectionDefinition): Resolve
 }
 
 /** A registered declaration with its database resolved. */
+/** The resolved indexes of a declaration (declared ones and the ones of its behaviours); errors name the collection and the source. */
+export function indexesOf(definition: MongocampCollectionDefinition, behaviours: ResolvedBehaviours = behavioursOf(definition)): ResolvedIndex[] {
+  try {
+    return resolveIndexes(definition.indexes, behaviours)
+  }
+  catch (error) {
+    const where = definition.source !== undefined ? ` (${definition.source})` : ''
+    throw new Error(`the declared collection ${definition.name}: ${error instanceof Error ? error.message : String(error)}${where}`, { cause: error })
+  }
+}
+
 export interface DeclaredCollection {
   definition: MongocampCollectionDefinition
   databaseName: string
   validation: ValidationMode
   /** The behaviours of the declaration with their defaults (2.3.0). */
   behaviours: ResolvedBehaviours
+  /** The indexes of the declaration and its behaviours (2.4.0); empty when there are none. */
+  indexes: ResolvedIndex[]
   /** What the start did with the validator of MongoDB (`collections()` feature). */
   sync?: ValidatorSyncResult
 }
@@ -189,11 +206,13 @@ export function declare(context: Pick<MongocampContext, 'database' | 'config'>, 
     catch (error) {
       throw new Error(`${error instanceof Error ? error.message : String(error)}${definition.source !== undefined ? ` (${definition.source})` : ''}`, { cause: error })
     }
+    const behaviours = behavioursOf(definition)
     return {
       definition,
       databaseName: databaseOf(context.database, { database: definition.database, name: definition.name }).databaseName,
       validation: definition.validation ?? DefaultValidationMode,
-      behaviours: behavioursOf(definition),
+      behaviours,
+      indexes: indexesOf(definition, behaviours),
     }
   })
 }

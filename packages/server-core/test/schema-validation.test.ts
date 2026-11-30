@@ -24,6 +24,7 @@ const declared = (schema: MongocampCollectionDefinition['schema']): DeclaredColl
   databaseName: 'main',
   validation: 'error',
   behaviours: { protectedFields: [] },
+  indexes: [],
 })
 
 describe('schema values', () => {

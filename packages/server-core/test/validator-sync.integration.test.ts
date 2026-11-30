@@ -22,7 +22,7 @@ describe('validator sync', () => {
   const logger = { info: (message: string) => logged.push(`info ${message}`), warn: (message: string) => logged.push(`warn ${message}`), error: () => {} }
 
   const declared = (name: string, validation: ValidationMode, schema: StandardSchemaV1 = orderSchemas.zod): DeclaredCollection =>
-    ({ definition: defineMongocampCollection({ name, schema, validation }), databaseName: db.databaseName, validation, behaviours: { protectedFields: [] } })
+    ({ definition: defineMongocampCollection({ name, schema, validation }), databaseName: db.databaseName, validation, behaviours: { protectedFields: [] }, indexes: [] })
   const options = async (name: string) => (await db.listCollections({ name }, { nameOnly: false }).toArray())[0]?.options ?? {}
 
   beforeAll(async () => {
