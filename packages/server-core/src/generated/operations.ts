@@ -13,7 +13,7 @@ export const operations: Array<[string, string, string, string, string]> = [
   ['GET', '/auth/authenticated', 'isAuthenticated', 'Auth', 'Check Authentication'],
   ['GET', '/admin/users', 'listUsers', 'Admin', 'List Users'],
   ['PUT', '/admin/users', 'addUser', 'Admin', 'Add User'],
-  ['PATCH', '/admin/users/:userId/apikey', 'gnerateNewApiKeyForUser', 'Admin', 'Update ApiKey'],
+  ['PATCH', '/admin/users/:userId/apikey', 'generateNewApiKeyForUser', 'Admin', 'Update ApiKey'],
   ['PATCH', '/admin/users/:userId/password', 'updatePasswordForUser', 'Admin', 'Update Password'],
   ['PATCH', '/admin/users/:userId/roles', 'updateRolesForUser', 'Admin', 'Update User Roles'],
   ['GET', '/admin/users/:userId', 'getUser', 'Admin', 'UserProfile for userId'],

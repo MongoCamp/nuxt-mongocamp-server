@@ -12,9 +12,19 @@ import {
   SystemApi,
   JobsApi,
 } from '../api'
+import { keepLongsMiddleware } from './keepLongs'
 
-export function createMongocampApis(configuration: Configuration) {
-  return {
+export interface MongocampApisOptions {
+  /** JSON answers keep integers beyond 2^53 exact as `{ $numberLong }` (2.6.0, `keepLongsMiddleware`). */
+  keepLongs?: boolean
+}
+
+/**
+ * The 11 API classes of the generated client on one configuration (base path, credentials, middleware, fetch); public since 2.6.0
+ * (`@sfxcode/nuxt-mongocamp-server/client`).
+ */
+export function createMongocampApis(configuration: Configuration, options: MongocampApisOptions = {}) {
+  const apis = {
     adminApi: new AdminApi(configuration),
     applicationApi: new ApplicationApi(configuration),
     authApi: new AuthApi(configuration),
@@ -27,4 +37,10 @@ export function createMongocampApis(configuration: Configuration) {
     systemApi: new SystemApi(configuration),
     jobApi: new JobsApi(configuration),
   }
+  if (options.keepLongs) {
+    for (const key of Object.keys(apis) as (keyof typeof apis)[]) {
+      (apis as Record<string, unknown>)[key] = apis[key].withMiddleware(keepLongsMiddleware)
+    }
+  }
+  return apis
 }

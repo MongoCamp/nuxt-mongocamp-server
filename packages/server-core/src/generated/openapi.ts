@@ -209,7 +209,7 @@ export interface paths {
          * Update ApiKey
          * @description Generate a new API key for the user
          */
-        patch: operations["gnerateNewApiKeyForUser"];
+        patch: operations["generateNewApiKeyForUser"];
         trace?: never;
     };
     "/admin/users/{userId}/password": {
@@ -2913,7 +2913,7 @@ export interface operations {
             };
         };
     };
-    gnerateNewApiKeyForUser: {
+    generateNewApiKeyForUser: {
         parameters: {
             query?: never;
             header?: never;

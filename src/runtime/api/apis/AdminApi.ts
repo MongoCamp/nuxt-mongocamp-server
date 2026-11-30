@@ -82,6 +82,13 @@ export interface DeleteUserRequest {
     userId: string;
 }
 
+export interface GenerateNewApiKeyForUserRequest {
+    /**
+     * UserId to Update
+     */
+    userId: string;
+}
+
 export interface GetRoleRequest {
     /**
      * RoleKey to search
@@ -92,13 +99,6 @@ export interface GetRoleRequest {
 export interface GetUserRequest {
     /**
      * UserId to search
-     */
-    userId: string;
-}
-
-export interface GnerateNewApiKeyForUserRequest {
-    /**
-     * UserId to Update
      */
     userId: string;
 }
@@ -424,6 +424,68 @@ export class AdminApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for generateNewApiKeyForUser without sending the request
+     */
+    async generateNewApiKeyForUserRequestOpts(requestParameters: GenerateNewApiKeyForUserRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['userId'] == null) {
+            throw new runtime.RequiredError(
+                'userId',
+                'Required parameter "userId" was null or undefined when calling generateNewApiKeyForUser().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/admin/users/{userId}/apikey`;
+        urlPath = urlPath.replace('{userId}', encodeURIComponent(String(requestParameters['userId'])));
+
+        return {
+            path: urlPath,
+            method: 'PATCH',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Generate a new API key for the user
+     * Update ApiKey
+     */
+    async generateNewApiKeyForUserRaw(requestParameters: GenerateNewApiKeyForUserRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueString>> {
+        const requestOptions = await this.generateNewApiKeyForUserRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => JsonValueStringFromJSON(jsonValue));
+    }
+
+    /**
+     * Generate a new API key for the user
+     * Update ApiKey
+     */
+    async generateNewApiKeyForUser(requestParameters: GenerateNewApiKeyForUserRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueString> {
+        const response = await this.generateNewApiKeyForUserRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for getRole without sending the request
      */
     async getRoleRequestOpts(requestParameters: GetRoleRequest): Promise<runtime.RequestOpts> {
@@ -544,68 +606,6 @@ export class AdminApi extends runtime.BaseAPI {
      */
     async getUser(requestParameters: GetUserRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<UserProfile> {
         const response = await this.getUserRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Creates request options for gnerateNewApiKeyForUser without sending the request
-     */
-    async gnerateNewApiKeyForUserRequestOpts(requestParameters: GnerateNewApiKeyForUserRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['userId'] == null) {
-            throw new runtime.RequiredError(
-                'userId',
-                'Required parameter "userId" was null or undefined when calling gnerateNewApiKeyForUser().'
-            );
-        }
-
-        const queryParameters: any = {};
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
-            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
-        }
-        if (this.configuration && this.configuration.accessToken) {
-            const token = this.configuration.accessToken;
-            const tokenString = await token("httpAuth", []);
-
-            if (tokenString) {
-                headerParameters["Authorization"] = `Bearer ${tokenString}`;
-            }
-        }
-        if (this.configuration && this.configuration.apiKey) {
-            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
-        }
-
-
-        let urlPath = `/admin/users/{userId}/apikey`;
-        urlPath = urlPath.replace('{userId}', encodeURIComponent(String(requestParameters['userId'])));
-
-        return {
-            path: urlPath,
-            method: 'PATCH',
-            headers: headerParameters,
-            query: queryParameters,
-        };
-    }
-
-    /**
-     * Generate a new API key for the user
-     * Update ApiKey
-     */
-    async gnerateNewApiKeyForUserRaw(requestParameters: GnerateNewApiKeyForUserRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueString>> {
-        const requestOptions = await this.gnerateNewApiKeyForUserRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => JsonValueStringFromJSON(jsonValue));
-    }
-
-    /**
-     * Generate a new API key for the user
-     * Update ApiKey
-     */
-    async gnerateNewApiKeyForUser(requestParameters: GnerateNewApiKeyForUserRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueString> {
-        const response = await this.gnerateNewApiKeyForUserRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -951,3 +951,16 @@ export class AdminApi extends runtime.BaseAPI {
     }
 
 }
+
+// deprecated aliases, see scripts/api-codegen-post.mjs
+/** @deprecated misspelled before 2.6.0, use {@link GenerateNewApiKeyForUserRequest} */
+export type GnerateNewApiKeyForUserRequest = GenerateNewApiKeyForUserRequest
+
+export interface AdminApi {
+  /** @deprecated misspelled before 2.6.0, use {@link AdminApi.generateNewApiKeyForUser} */
+  gnerateNewApiKeyForUser(requestParameters: GenerateNewApiKeyForUserRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueString>
+  /** @deprecated misspelled before 2.6.0, use {@link AdminApi.generateNewApiKeyForUserRaw} */
+  gnerateNewApiKeyForUserRaw(requestParameters: GenerateNewApiKeyForUserRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueString>>
+}
+AdminApi.prototype.gnerateNewApiKeyForUser = AdminApi.prototype.generateNewApiKeyForUser
+AdminApi.prototype.gnerateNewApiKeyForUserRaw = AdminApi.prototype.generateNewApiKeyForUserRaw

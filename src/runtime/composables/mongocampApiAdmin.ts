@@ -29,7 +29,7 @@ export function useMongocampApiAdmin() {
   }
 
   function generateNewApiKeyForUser(userId: string) {
-    return adminApi.gnerateNewApiKeyForUser({ userId })
+    return adminApi.generateNewApiKeyForUser({ userId })
   }
 
   function listRoles(filter?: string, rowsPerPage?: number, page?: number) {

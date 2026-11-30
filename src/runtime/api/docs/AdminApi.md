@@ -8,9 +8,9 @@ All URIs are relative to *http://localhost*
 | [**addUser**](AdminApi.md#adduser) | **PUT** /admin/users | Add User |
 | [**deleteRole**](AdminApi.md#deleterole) | **DELETE** /admin/roles/{roleName} | Delete Role |
 | [**deleteUser**](AdminApi.md#deleteuser) | **DELETE** /admin/users/{userId} | Delete User |
+| [**generateNewApiKeyForUser**](AdminApi.md#generatenewapikeyforuser) | **PATCH** /admin/users/{userId}/apikey | Update ApiKey |
 | [**getRole**](AdminApi.md#getrole) | **GET** /admin/roles/{roleName} | Get Role |
 | [**getUser**](AdminApi.md#getuser) | **GET** /admin/users/{userId} | UserProfile for userId |
-| [**gnerateNewApiKeyForUser**](AdminApi.md#gneratenewapikeyforuser) | **PATCH** /admin/users/{userId}/apikey | Update ApiKey |
 | [**listRoles**](AdminApi.md#listroles) | **GET** /admin/roles | List Roles |
 | [**listUsers**](AdminApi.md#listusers) | **GET** /admin/users | List Users |
 | [**updatePasswordForUser**](AdminApi.md#updatepasswordforuser) | **PATCH** /admin/users/{userId}/password | Update Password |
@@ -329,6 +329,83 @@ example().catch(console.error);
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
+## generateNewApiKeyForUser
+
+> JsonValueString generateNewApiKeyForUser(userId)
+
+Update ApiKey
+
+Generate a new API key for the user
+
+### Example
+
+```ts
+import {
+  Configuration,
+  AdminApi,
+} from '';
+import type { GenerateNewApiKeyForUserRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new AdminApi(config);
+
+  const body = {
+    // string | UserId to Update
+    userId: userId_example,
+  } satisfies GenerateNewApiKeyForUserRequest;
+
+  try {
+    const data = await api.generateNewApiKeyForUser(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **userId** | `string` | UserId to Update | [Defaults to `undefined`] |
+
+### Return type
+
+[**JsonValueString**](JsonValueString.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
 ## getRole
 
 > Role getRole(roleName)
@@ -463,83 +540,6 @@ example().catch(console.error);
 ### Return type
 
 [**UserProfile**](UserProfile.md)
-
-### Authorization
-
-[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
-
-### HTTP request headers
-
-- **Content-Type**: Not defined
-- **Accept**: `application/json`
-
-
-### HTTP response details
-| Status code | Description | Response headers |
-|-------------|-------------|------------------|
-| **200** |  |  -  |
-| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
-
-[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
-
-
-## gnerateNewApiKeyForUser
-
-> JsonValueString gnerateNewApiKeyForUser(userId)
-
-Update ApiKey
-
-Generate a new API key for the user
-
-### Example
-
-```ts
-import {
-  Configuration,
-  AdminApi,
-} from '';
-import type { GnerateNewApiKeyForUserRequest } from '';
-
-async function example() {
-  console.log("🚀 Testing  SDK...");
-  const config = new Configuration({ 
-    // To configure HTTP basic authorization: httpAuth1
-    username: "YOUR USERNAME",
-    password: "YOUR PASSWORD",
-    // Configure HTTP bearer authorization: httpAuth
-    accessToken: "YOUR BEARER TOKEN",
-    // To configure API key authorization: apiKeyAuth
-    apiKey: "YOUR API KEY",
-  });
-  const api = new AdminApi(config);
-
-  const body = {
-    // string | UserId to Update
-    userId: userId_example,
-  } satisfies GnerateNewApiKeyForUserRequest;
-
-  try {
-    const data = await api.gnerateNewApiKeyForUser(body);
-    console.log(data);
-  } catch (error) {
-    console.error(error);
-  }
-}
-
-// Run the test
-example().catch(console.error);
-```
-
-### Parameters
-
-
-| Name | Type | Description  | Notes |
-|------------- | ------------- | ------------- | -------------|
-| **userId** | `string` | UserId to Update | [Defaults to `undefined`] |
-
-### Return type
-
-[**JsonValueString**](JsonValueString.md)
 
 ### Authorization
 

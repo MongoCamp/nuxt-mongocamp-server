@@ -607,7 +607,7 @@ paths:
       - Admin
       summary: Update ApiKey
       description: Generate a new API key for the user
-      operationId: gnerateNewApiKeyForUser
+      operationId: generateNewApiKeyForUser
       parameters:
       - name: userId
         in: path

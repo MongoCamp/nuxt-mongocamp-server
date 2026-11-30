@@ -62,7 +62,7 @@ describe('admin routes as admin', () => {
   })
 
   it('updates the api key of a user', async () => {
-    const apiKey = await admin().gnerateNewApiKeyForUser({ userId })
+    const apiKey = await admin().generateNewApiKeyForUser({ userId })
     expect(apiKey.value.trim()).not.toBe('')
     expect((await admin().getUser({ userId })).apiKey).toBe(apiKey.value)
   })

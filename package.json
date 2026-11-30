@@ -11,6 +11,10 @@
     "./api": {
       "types": "./dist/runtime/api/index.d.ts",
       "import": "./dist/runtime/api/index.js"
+    },
+    "./client": {
+      "types": "./dist/runtime/client.d.ts",
+      "import": "./dist/runtime/client.js"
     }
   },
   "main": "./dist/module.mjs",
