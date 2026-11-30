@@ -1,11 +1,18 @@
-import type { Collection, Document } from 'mongodb'
+import type { Collection, Document, UpdateResult } from 'mongodb'
+import { BSON, MongoBulkWriteError, ObjectId } from 'mongodb'
+import type { Schemas } from '../api-types'
 import type { AuthorizedUser } from '../auth/model'
-import { pathIdFilter } from '../bson/request'
+import { convertIdValue, pathIdFilter } from '../bson/request'
+import { idToString } from '../bson/response'
 import { auditCollectionOf } from '../collections/audit'
-import { collectionOf } from '../collections/names'
+import { collectionOf, databaseOf, parseCollectionName } from '../collections/names'
+import { restoreUpdate } from '../collections/soft-delete'
 import type { MongocampContext } from '../context'
-import type { ReadOperation } from '../events/interceptors'
+import type { InterceptorBase, InterceptorName, ReadOperation, WriteInterceptorPayloads } from '../events/interceptors'
+import { removeInternalNames } from '../http/database-errors'
 import { MongocampError } from '../http/errors'
+import type { ImportState } from './import'
+import { importStream } from './import'
 import type { CountMode, Paging, PaginationInfo } from '../http/paging'
 import type { FindRequest } from './query'
 import { paginatedAggregation, readOptions, readPage } from './query'
@@ -19,6 +26,50 @@ import { readScope, readScopeParts } from './scope'
  *
  * The documents come as the driver reads them (`readOptions`: numbers keep their BSON type).
  */
+
+/** At most this many documents are read as old values of an event (`document:update`, `document:delete`). */
+export const MaxOldValues = 10_000
+
+function requireMatched(count: number): void {
+  if (count === 0) {
+    throw MongocampError.notFound('could not find document')
+  }
+}
+
+/** The ids of the answer of a change of one document: the id of the path when it was modified, else the id of an upsert. */
+export function updateResponse(result: UpdateResult, pathId?: string): Schemas['UpdateResponse'] {
+  let ids: string[] = []
+  if (pathId !== undefined && result.modifiedCount === 1 && (result.upsertedId === null || result.upsertedId === undefined)) {
+    ids = [idToString(convertIdValue(pathId))]
+  }
+  else if (result.upsertedId !== null && result.upsertedId !== undefined) {
+    ids = [idToString(result.upsertedId)]
+  }
+  return { wasAcknowledged: result.acknowledged, upsertedIds: ids, modifiedCount: result.modifiedCount, matchedCount: result.matchedCount }
+}
+
+/** Whether two `_id` values are the same BSON value (canonical Extended JSON), e.g. the `_id` of a body before and after the interceptors. */
+function sameId(before: unknown, after: unknown): boolean {
+  if (before === after) {
+    return true
+  }
+  if (before === undefined || after === undefined) {
+    return false
+  }
+  return BSON.EJSON.stringify({ id: before }, { relaxed: false }) === BSON.EJSON.stringify({ id: after }, { relaxed: false })
+}
+
+interface WriteErrorLike {
+  index: number
+  code: number
+  errmsg?: string
+  message?: string
+}
+
+function writeErrorsOf(error: MongoBulkWriteError): WriteErrorLike[] {
+  const errors = error.writeErrors as unknown
+  return (Array.isArray(errors) ? errors : errors ? [errors] : []) as WriteErrorLike[]
+}
 
 export interface ReadOptions extends ScopeOptions {
   /** The kind of request for the hooks of `document:beforeRead` (default by operation). */
@@ -94,6 +145,201 @@ export class DocumentService {
     const scoped = await this.scope(user, collection, {}, 'aggregate', options)
     const pipeline = [...(Object.keys(scoped).length > 0 ? [{ $match: scoped }] : []), ...prefix, ...stages]
     return paginatedAggregation(this.collection(collection), pipeline, allowDiskUse, paging, count)
+  }
+
+  // ----- writes -----
+
+  /**
+   * Runs the before-hooks of a write (after auth and decoding, before the old values are read and the write is done) and answers the
+   * payload with their changes. A hook that refuses the write throws.
+   */
+  private intercept<N extends InterceptorName>(name: N, user: AuthorizedUser, collection: string, fields: Omit<WriteInterceptorPayloads[N], keyof InterceptorBase>): Promise<WriteInterceptorPayloads[N]> {
+    const { interceptors, database } = this.context
+    if (!interceptors.has(name)) {
+      return Promise.resolve({ user: user.user, isAdmin: user.isAdmin, collectionName: collection, databaseName: '', ...fields } as WriteInterceptorPayloads[N])
+    }
+    const databaseName = databaseOf(database, parseCollectionName(collection)).databaseName
+    return interceptors.run(name, { user: user.user, isAdmin: user.isAdmin, collectionName: collection, databaseName, ...fields } as WriteInterceptorPayloads[N])
+  }
+
+  /**
+   * The insert hooks: they may change the documents, but not their number (the errors of an insert and of an import name the documents by
+   * their position). A hook that does not want a document refuses the write.
+   */
+  private async interceptInsert(user: AuthorizedUser, collection: string, documents: Document[], source: 'insert' | 'insertMany' | 'import', lines?: number[]) {
+    // the hooks may change the array in place: its length is taken before
+    const count = documents.length
+    const payload = await this.intercept('document:beforeInsert', user, collection, lines !== undefined ? { documents, source, lines } : { documents, source })
+    if (payload.documents.length !== count) {
+      throw new Error(`a document:beforeInsert interceptor changed the number of documents from ${count} to ${payload.documents.length}`)
+    }
+    return payload
+  }
+
+  /** The documents before a change, read only when a listener waits for them; at most `MaxOldValues`. */
+  private async oldValues(name: 'document:update' | 'document:delete', collection: string, filter: Document): Promise<Record<string, unknown>[]> {
+    if (!this.context.events.has(name, collection)) {
+      return []
+    }
+    // plain driver documents (numbers promoted) for the listeners in code
+    return this.collection(collection).find(filter).limit(MaxOldValues).toArray()
+  }
+
+  /** Deletes the documents of the filter, or applies the update of a before-hook instead (soft delete); answers the number of documents. */
+  private async deleteOrInstead(collection: string, filter: Document, many: boolean, instead: { update: Document } | undefined): Promise<{ acknowledged: boolean, count: number }> {
+    const target = this.collection(collection)
+    if (instead !== undefined) {
+      const result = many ? await target.updateMany(filter, instead.update) : await target.updateOne(filter, instead.update)
+      return { acknowledged: result.acknowledged, count: result.matchedCount }
+    }
+    const result = many ? await target.deleteMany(filter) : await target.deleteOne(filter)
+    return { acknowledged: result.acknowledged, count: result.deletedCount }
+  }
+
+  private inserted(user: AuthorizedUser, collection: string, response: Schemas['InsertResponse'], documents?: Document[]): Schemas['InsertResponse'] {
+    this.context.events.publish('document:create', { user: user.user, collectionName: collection, insertResponse: response, ...(documents !== undefined ? { documents } : {}) })
+    return response
+  }
+
+  private updated(user: AuthorizedUser, collection: string, response: Schemas['UpdateResponse'], old: Record<string, unknown>[], source: 'replace' | 'update' | 'updateMany'): Schemas['UpdateResponse'] {
+    this.context.events.publish('document:update', { user: user.user, collectionName: collection, updateResponse: response, oldValues: old, source })
+    return response
+  }
+
+  private deleted(user: AuthorizedUser, collection: string, response: Schemas['DeleteResponse'], old: Record<string, unknown>[], softDeleted: boolean): Schemas['DeleteResponse'] {
+    this.context.events.publish('document:delete', { user: user.user, collectionName: collection, deleteResponse: response, oldValues: old, ...(softDeleted ? { softDeleted } : {}) })
+    return response
+  }
+
+  /** Inserts one document (decoded). */
+  async insert(user: AuthorizedUser, collection: string, document: Document): Promise<Schemas['InsertResponse']> {
+    this.require(user, collection, 'write')
+    const { documents } = await this.interceptInsert(user, collection, [document], 'insert')
+    const result = await this.collection(collection).insertOne(documents[0]!)
+    return this.inserted(user, collection, { wasAcknowledged: result.acknowledged, insertedIds: [idToString(result.insertedId)] }, documents)
+  }
+
+  /** Inserts documents; `ordered: false` stores the ones that can be stored and reports the others in `errors`. */
+  async insertMany(user: AuthorizedUser, collection: string, input: Document[], ordered = true): Promise<Schemas['InsertResponse']> {
+    this.require(user, collection, 'write')
+    const { documents } = await this.interceptInsert(user, collection, input, 'insertMany')
+    const target = this.collection(collection)
+    if (ordered) {
+      const result = await target.insertMany(documents)
+      const ids = Object.keys(result.insertedIds).map(Number).sort((a, b) => a - b).map(index => idToString(result.insertedIds[index]))
+      return this.inserted(user, collection, { wasAcknowledged: result.acknowledged, insertedIds: ids, insertedCount: ids.length, errors: [] }, documents)
+    }
+    // the ids are set here, the database does not report the ids of the documents that were stored when others failed
+    const withIds: Document[] = documents.map(document => ('_id' in document ? document : { ...document, _id: new ObjectId() }))
+    try {
+      await target.insertMany(withIds, { ordered: false })
+      const ids = withIds.map(document => idToString(document._id))
+      return this.inserted(user, collection, { wasAcknowledged: true, insertedIds: ids, insertedCount: ids.length, errors: [] }, withIds)
+    }
+    catch (error) {
+      if (!(error instanceof MongoBulkWriteError) || writeErrorsOf(error).length === 0) {
+        throw error
+      }
+      const errors = writeErrorsOf(error)
+        .map(writeError => ({ index: Number(writeError.index), code: Number(writeError.code), message: removeInternalNames(writeError.errmsg ?? writeError.message ?? '') }))
+        .sort((a, b) => a.index - b.index)
+      const failed = new Set(errors.map(entry => entry.index))
+      const ids = withIds.filter((_, index) => !failed.has(index)).map(document => idToString(document._id))
+      return this.inserted(user, collection, { wasAcknowledged: true, insertedIds: ids, insertedCount: ids.length, errors }, withIds.filter((_, index) => !failed.has(index)))
+    }
+  }
+
+  /** Imports the lines of a body stream (all or nothing); the hooks see the valid documents of each batch. */
+  async import(user: AuthorizedUser, collection: string, body: ReadableStream<Uint8Array> | null, maxBytes: number): Promise<ImportState> {
+    this.require(user, collection, 'write')
+    const beforeBatch = this.context.interceptors.has('document:beforeInsert')
+      ? async (documents: Document[], lines: number[]) => (await this.interceptInsert(user, collection, documents, 'import', lines)).documents
+      : undefined
+    const state = await importStream(this.collection(collection), body, maxBytes, beforeBatch)
+    // published after the import is complete, an aborted import has no event
+    if (state.storedIds.length > 0) {
+      const insertedIds = state.storedIdTexts
+      this.context.events.publish('document:create', { user: user.user, collectionName: collection, insertResponse: { wasAcknowledged: true, insertedIds, insertedCount: insertedIds.length, errors: [] } })
+    }
+    return state
+  }
+
+  /** Replaces the document of the path id (decoded body); 404 when it is missing or not in the scope, 409 of a version check. */
+  async replace(user: AuthorizedUser, collection: string, id: string, body: Document): Promise<Schemas['UpdateResponse']> {
+    this.require(user, collection, 'write')
+    // the hooks change the body in place: its id is taken before
+    const bodyId = body._id
+    const { filter, document, onNoMatch } = await this.intercept('document:beforeReplace', user, collection, { filter: await this.scope(user, collection, pathIdFilter(id), 'write'), document: body })
+    // the id of the path decides which document is replaced, an interceptor must not change the id of the stored document
+    if (!sameId(bodyId, document._id)) {
+      throw MongocampError.badRequest('an interceptor must not change the _id of a replaced document')
+    }
+    const old = await this.oldValues('document:update', collection, filter)
+    const result = await this.collection(collection).replaceOne(filter, document)
+    if (result.matchedCount === 0) {
+      await onNoMatch?.()
+    }
+    requireMatched(result.matchedCount)
+    return this.updated(user, collection, updateResponse(result, id), old.slice(0, 1), 'replace')
+  }
+
+  /** Changes the document of the path id with an operator update (`$set`, ...). */
+  async update(user: AuthorizedUser, collection: string, id: string, operators: Document): Promise<Schemas['UpdateResponse']> {
+    this.require(user, collection, 'write')
+    const { filter, update, onNoMatch } = await this.intercept('document:beforeUpdate', user, collection, { filter: await this.scope(user, collection, pathIdFilter(id), 'write'), update: operators, many: false })
+    const old = await this.oldValues('document:update', collection, filter)
+    const result = await this.collection(collection).updateOne(filter, update)
+    if (result.matchedCount === 0) {
+      await onNoMatch?.()
+    }
+    requireMatched(result.matchedCount)
+    return this.updated(user, collection, updateResponse(result, id), old.slice(0, 1), 'update')
+  }
+
+  /** Changes the documents of a filter (checked by the caller: not empty unless intended). */
+  async updateMany(user: AuthorizedUser, collection: string, filter: Document, operators: Document): Promise<Schemas['UpdateResponse']> {
+    this.require(user, collection, 'write')
+    const payload = await this.intercept('document:beforeUpdate', user, collection, { filter: await this.scope(user, collection, filter, 'write'), update: operators, many: true })
+    const old = await this.oldValues('document:update', collection, payload.filter)
+    const result = await this.collection(collection).updateMany(payload.filter, payload.update)
+    return this.updated(user, collection, updateResponse(result), old, 'updateMany')
+  }
+
+  /** Deletes the document of the path id (or marks it, soft delete); 404 when it is missing or not in the scope. */
+  async remove(user: AuthorizedUser, collection: string, id: string): Promise<Schemas['DeleteResponse']> {
+    this.require(user, collection, 'write')
+    const { filter, instead } = await this.intercept('document:beforeDelete', user, collection, { filter: await this.scope(user, collection, pathIdFilter(id), 'write'), many: false })
+    const old = await this.oldValues('document:delete', collection, filter)
+    const result = await this.deleteOrInstead(collection, filter, false, instead)
+    requireMatched(result.count)
+    return this.deleted(user, collection, { wasAcknowledged: result.acknowledged, deletedCount: result.count }, old.slice(0, result.count), instead !== undefined)
+  }
+
+  /** Deletes the documents of a filter (checked by the caller). */
+  async removeMany(user: AuthorizedUser, collection: string, filter: Document): Promise<Schemas['DeleteResponse']> {
+    this.require(user, collection, 'write')
+    const { filter: scoped, instead } = await this.intercept('document:beforeDelete', user, collection, { filter: await this.scope(user, collection, filter, 'write'), many: true })
+    const old = await this.oldValues('document:delete', collection, scoped)
+    const result = await this.deleteOrInstead(collection, scoped, true, instead)
+    return this.deleted(user, collection, { wasAcknowledged: result.acknowledged, deletedCount: result.count }, old, instead !== undefined)
+  }
+
+  /** Brings a soft-deleted document back (collections declared with softDelete). */
+  async restore(user: AuthorizedUser, collection: string, id: string): Promise<Schemas['UpdateResponse']> {
+    this.require(user, collection, 'write')
+    const declared = this.context.collections.resolve(this.context, collection)
+    if (declared?.behaviours.softDelete === undefined) {
+      throw MongocampError.notFound(`the collection ${collection} has no soft delete (declare it with softDelete: true)`)
+    }
+    const filter = await this.scope(user, collection, pathIdFilter(id), 'restore')
+    const old = this.context.events.has('document:restore', collection) ? await this.collection(collection).find(filter).limit(1).toArray() : []
+    const result = await this.collection(collection).updateOne(filter, restoreUpdate(declared.behaviours, { now: new Date(), userId: user.user.userId }))
+    if (result.matchedCount === 0) {
+      throw MongocampError.notFound('could not find a deleted document with this id')
+    }
+    const response = updateResponse(result, id)
+    this.context.events.publish('document:restore', { user: user.user, collectionName: collection, updateResponse: response, oldValues: old })
+    return response
   }
 
   /** The audit records of a filter (a document or the collection), newest first. */
