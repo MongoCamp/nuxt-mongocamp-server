@@ -48,7 +48,7 @@ afterAll(async () => {
 })
 
 describe('cursor paging', () => {
-  const byGroup = (items: Array<{ n: number, group: number }>) => [...items].sort((a, b) => a.group - b.group || 0)
+  const byGroup = (items: Item[]) => [...items].sort((a, b) => a.group - b.group || 0)
 
   it('GET walks every document exactly once, ties on the sort field included', async () => {
     const items = await walk(after => admin('GET', documentsPath(collection, `?sort=group&rowsPerPage=77&after=${after}`)))
@@ -62,8 +62,8 @@ describe('cursor paging', () => {
     const viaFind = await walk(after => admin('POST', documentsPath(collection, `?rowsPerPage=50&after=${after}`), { filter: { group: 3 }, sort: { n: -1 }, projection: { name: 1 } }))
     const viaSearch = await walk(after => admin('POST', documentsPath(collection, `/search?rowsPerPage=50&after=${after}`), { filter: 'group:3', sort: ['-n'], projection: ['name'] }))
     expect(viaGet).toHaveLength(200)
-    expect(viaGet[0].name).toBe('doc998')
-    expect(Object.keys(viaGet[0]).sort()).toEqual(['_id', 'name'])
+    expect(viaGet[0]!.name).toBe('doc998')
+    expect(Object.keys(viaGet[0]!).sort()).toEqual(['_id', 'name'])
     expect(viaFind).toEqual(viaGet)
     expect(viaSearch).toEqual(viaGet)
   })

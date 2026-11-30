@@ -1,8 +1,12 @@
 import { Decimal128, Double, Int32, Long } from 'mongodb'
 
+// JSON.rawJSON (TC39 "JSON.parse source text access", Node >= 21) is not in the TypeScript lib yet; typed here, not as a global
+// augmentation, so that every program that compiles these sources (the module's typecheck too) knows it
+const { rawJSON } = JSON as JSON & { rawJSON: (text: string) => unknown }
+
 /** The JSON text of an exact number, e.g. a 64 bit integer that a JavaScript number cannot hold. */
 export function rawNumber(text: string): unknown {
-  return JSON.rawJSON(text)
+  return rawJSON(text)
 }
 
 const maxLong = 9_223_372_036_854_775_807n

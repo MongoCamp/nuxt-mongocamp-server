@@ -123,7 +123,7 @@ describe('admin routes as admin', () => {
   })
 
   it('updates a role', async () => {
-    const grant = { name: 'random', read: true, write: true, administrate: true, grantType: 'COLLECTION' }
+    const grant = { name: 'random', read: true, write: true, administrate: true, grantType: 'COLLECTION' as const }
     const role = await admin().updateRole({ roleName, updateRoleRequest: { isAdmin: true, collectionGrants: [grant] } })
     expect(role).toEqual({ name: roleName, isAdmin: true, collectionGrants: [grant] })
   })

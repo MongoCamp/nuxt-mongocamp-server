@@ -8,6 +8,11 @@ import { adminCredentials } from './setup/seed'
 import type { ExtraServer } from './setup/target'
 import { bearer, isInProcess, loginToken, startExtraServer, withDatabase } from './setup/target'
 
+/** The error of a call that must fail. */
+function failed(): never {
+  throw new Error('the call succeeded')
+}
+
 // 2.4.0 (plan 05 phase 5): server code works with a collection like the API — grants, scope, validation, behaviours, events
 
 describe.runIf(isInProcess())('server collection', () => {
@@ -64,7 +69,7 @@ describe.runIf(isInProcess())('server collection', () => {
     const asBob = server.core.collection<Order>(orders, { user: bob.user })
     expect(await asBob.findById(id)).toBeNull()
     expect((await asBob.find({ filter: 'customer:"Alice only"' }))).toEqual([])
-    const error = await asBob.update(id, { qty: 9 }).catch(caught => caught as MongocampError)
+    const error = await asBob.update(id, { qty: 9 }).then(failed, caught => caught as MongocampError)
     expect(error).toMatchObject({ status: 404 })
   })
 
@@ -73,13 +78,13 @@ describe.runIf(isInProcess())('server collection', () => {
     const id = (await asAlice.insert({ customer: 'Versioned' } as Order)).insertedIds![0]!
     const read = (await asAlice.findById(id))!
     await asAlice.update(read, { qty: 2 })
-    const conflict = await asAlice.update(read, { qty: 3 }).catch(caught => caught as MongocampError)
+    const conflict = await asAlice.update(read, { qty: 3 }).then(failed, caught => caught as MongocampError)
     expect(conflict).toMatchObject({ status: 409, code: 4092 })
     expect(conflict.current).toMatchObject({ qty: 2 })
     // driver values, not Extended JSON
     expect(conflict.current!._id).toBeInstanceOf(ObjectId)
     expect(conflict.current!.createdAt).toBeInstanceOf(Date)
-    const invalid = await asAlice.insert({ customer: '' } as Order).catch(caught => caught as MongocampError)
+    const invalid = await asAlice.insert({ customer: '' } as Order).then(failed, caught => caught as MongocampError)
     expect(invalid).toMatchObject({ status: 400 })
     expect(invalid.issues?.[0]?.path).toBe('customer')
   })

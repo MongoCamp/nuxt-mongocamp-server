@@ -14,8 +14,9 @@ export function useMongocampApi() {
   // fetch of Nuxt's request fetch gives the Response the generated client expects
   let fetchApi: FetchAPI | undefined
   if (import.meta.server && url?.startsWith('/')) {
-    const requestFetch = useRequestFetch()
-    fetchApi = ((input: RequestInfo | URL, init?: RequestInit) => requestFetch.native(input as RequestInfo, init)) as FetchAPI
+    // `native` exists at runtime (ofetch), the Nitro 3 `TypedFetch` type does not declare it
+    const requestFetch = useRequestFetch() as unknown as { native: typeof fetch }
+    fetchApi = (input, init) => requestFetch.native(input, init)
   }
 
   const configuration = new Configuration({

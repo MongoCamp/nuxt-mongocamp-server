@@ -45,7 +45,7 @@ describe('indexes (IndexSuite)', () => {
     expect((await call(adminToken, 'DELETE', indexPath(collection, '/fieldName_-1'))).status).toBe(404)
   })
 
-  it.each([
+  it.each<[string, string, unknown?]>([
     ['PUT', '', { keys: { a: -1 } }],
     ['GET', '/complexIndex'],
     ['PUT', '/field/uniqueField/unique'],

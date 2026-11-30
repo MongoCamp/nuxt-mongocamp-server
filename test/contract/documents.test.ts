@@ -75,10 +75,10 @@ describe.each(['admin', 'user'] as const)('write documents as %s', (who) => {
     const one = await api.insert({ collectionName: collection, requestBody: { index: 1, hello: 'world', uuid: 'u', name: 'n', marker } })
     expect(one.wasAcknowledged).toBe(true)
     expect(one.insertedIds).toHaveLength(1)
-    id = one.insertedIds[0]!
+    id = one.insertedIds![0]!
     const many = await api.insertMany({ collectionName: collection, requestBody: Array.from({ length: 11 }, (_, index) => ({ index, hello: 'world', marker })) })
     expect(many.insertedIds).toHaveLength(11)
-    ids = many.insertedIds
+    ids = many.insertedIds!
   })
 
   it('gets, partially updates and replaces a document', async () => {
@@ -107,7 +107,7 @@ describe.each(['admin', 'user'] as const)('write documents as %s', (who) => {
 
 describe('documents without grant', () => {
   const collection = 'notAllowedCollection'
-  it.each([
+  it.each<[string, string, unknown?]>([
     ['GET', ''],
     ['GET', '?filter=a:b'],
     ['POST', '', { filter: {}, sort: {}, projection: {} }],
@@ -139,7 +139,7 @@ describe('dates in documents (DocumentSuite)', () => {
   it('keeps a date of an ISO instant through insert and replace', async () => {
     const api = apis({ accessToken: adminToken }).documentApi
     const document = { number: 1234, metaData: { createdBy: 'x', created: '2023-04-12T16:32:01.452Z' }, list: [123, 456] }
-    const id = (await api.insert({ collectionName: collection, requestBody: document })).insertedIds[0]!
+    const id = (await api.insert({ collectionName: collection, requestBody: document })).insertedIds![0]!
     const inserted = await api.getDocument({ collectionName: collection, documentId: id })
     expect(inserted).toMatchObject({ number: 1234, metaData: { created: { $date: '2023-04-12T16:32:01.452Z' } }, list: [123, 456] })
     const replaced = await api.update({ collectionName: collection, documentId: id, requestBody: { ...document, number: 5678, list: ['hello', 'world'] } })

@@ -56,7 +56,8 @@ export interface ServerPage<T> {
 }
 
 /** A document that was read (with `_id`), or its id. */
-export type ServerDocumentIdentity = string | number | ObjectId | { _id: unknown }
+/** An id, or a document that was read (its `_id`; the schema type of a declared collection has an optional `_id`). */
+export type ServerDocumentIdentity = string | number | ObjectId | { _id?: unknown }
 
 export interface ServerCollection<T, I = T> {
   readonly name: string
@@ -84,6 +85,9 @@ export const SystemUser = new AuthorizedUser({ userId: 'system', password: '', a
 
 /** The id of a target as the routes take it (the text of the path). */
 function idOf(target: ServerDocumentIdentity): string {
+  if (isPlainObject(target) && (!('_id' in target) || target._id === undefined || target._id === null)) {
+    throw new MongocampError('the document has no _id', 400)
+  }
   const id = isPlainObject(target) && '_id' in target ? target._id : target
   return id instanceof ObjectId ? id.toHexString() : idToString(id)
 }

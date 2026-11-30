@@ -66,17 +66,17 @@ describe('useMongocampStorage', () => {
 
   it('uses a 30 day maxAge by default and honours sessionMaxAge', () => {
     useMongocampStorage()
-    expect(cookieOptions[0].maxAge).toBe(60 * 60 * 24 * 30)
+    expect(cookieOptions[0]!.maxAge).toBe(60 * 60 * 24 * 30)
 
     runtimeConfig = { public: { mongocamp: { sessionMaxAge: 120 } } }
     nuxtApp = {}
     useMongocampStorage()
-    expect(cookieOptions[1].maxAge).toBe(120)
+    expect(cookieOptions[1]!.maxAge).toBe(120)
   })
 
   it('hardens the cookie with sameSite lax', () => {
     useMongocampStorage()
-    expect(cookieOptions[0].sameSite).toBe('lax')
+    expect(cookieOptions[0]!.sameSite).toBe('lax')
   })
 })
 

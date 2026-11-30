@@ -41,18 +41,19 @@
     "test:coverage": "vitest run --coverage",
     "test:update": "vitest run --update",
     "test:update:watch": "vitest run --update --watch",
-    "api-codegen": "openapi-generator-cli generate -i ./openapi/docs.yaml -g typescript-fetch -o src/runtime/api --additional-properties=typescriptThreePlus=true,supportsES6=true",
+    "api-codegen": "openapi-generator-cli generate -i ./openapi/docs.yaml -g typescript-fetch -o src/runtime/api --additional-properties=typescriptThreePlus=true,supportsES6=true && node scripts/api-codegen-post.mjs",
     "test:contract": "vitest run --config vitest.contract.config.ts",
-    "typecheck:server": "pnpm --filter @sfxcode/mongocamp-server-core typecheck",
     "sync-versions": "node scripts/sync-versions.mjs",
     "docs:dev": "pnpm --filter mongocamp-docs dev",
     "docs:build": "pnpm --filter mongocamp-docs build",
-    "docs:preview": "pnpm --filter mongocamp-docs preview"
+    "docs:preview": "pnpm --filter mongocamp-docs preview",
+    "codegen": "pnpm api-codegen && pnpm --filter @sfxcode/mongocamp-server-core api-types && pnpm --filter @sfxcode/mongocamp-server-core operations",
+    "codegen:check": "pnpm codegen && git diff --exit-code -- src/runtime/api packages/server-core/src/generated",
+    "typecheck": "vue-tsc --noEmit && vue-tsc -b playground --noEmit && pnpm -r typecheck"
   },
   "dependencies": {
     "@nuxt/kit": "^4.7.0",
     "@sfxcode/mongocamp-server-core": "workspace:*",
-    "@vueuse/nuxt": "^15.1.0",
     "bson": "^7.3.4",
     "consola": "^3.4.2",
     "defu": "^6.1.7"
@@ -76,6 +77,7 @@
     "srvx": "1.0.8",
     "typescript": "6.0.3",
     "vitest": "^5.1.2",
+    "vue-tsc": "^3.3.14",
     "zod": "^4.6.7"
   },
   "packageManager": "pnpm@12.23.0",

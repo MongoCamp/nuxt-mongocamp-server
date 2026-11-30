@@ -162,8 +162,8 @@ describe.runIf(isInProcess())('changed configurations (ApplicationSuite, SystemC
       return { status: response.status, body: await response.json().catch(() => undefined) }
     }
     const patch = (key: string, body: unknown) => send('PATCH', key, body)
-    for (const [key, value] of [['IMPORT_MAX_BYTES', 'many'], ['AUTH_CACHE_DB', 5], ['AUTH_EXPIRING_DURATION', 'soon'], ['CORS_ORIGINS_ALLOWED', 5]]) {
-      expect((await patch(key!, { value })).status, `${key}`).toBe(400)
+    for (const [key, value] of [['IMPORT_MAX_BYTES', 'many'], ['AUTH_CACHE_DB', 5], ['AUTH_EXPIRING_DURATION', 'soon'], ['CORS_ORIGINS_ALLOWED', 5]] as const) {
+      expect((await patch(key, { value })).status, `${key}`).toBe(400)
     }
     expect((await patch('IMPORT_MAX_BYTES', {})).status).toBe(400)
     // 2.0.0: the reasons as status (1.x answered false for both)

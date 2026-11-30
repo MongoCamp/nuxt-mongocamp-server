@@ -1,3 +1,4 @@
+// @ts-nocheck generated code, see scripts/api-codegen-post.mjs
 /* tslint:disable */
 /* eslint-disable */
 export * from './AdminApi';

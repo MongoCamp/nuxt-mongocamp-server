@@ -17,7 +17,7 @@ export const CollectionsVirtualModule = '#mongocamp/collections'
 export const CollectionFilePattern = '*.{ts,mts,js,mjs}'
 
 /** The directories of the declarations: `<serverDir>/<collectionsDir>` of the application and of every layer, the application first. */
-export function collectionDirs(layers: Array<{ config: { rootDir: string, srcDir?: string, serverDir?: string } }>, collectionsDir: string): string[] {
+export function collectionDirs(layers: ReadonlyArray<{ config: { rootDir: string, srcDir?: string, serverDir?: string } }>, collectionsDir: string): string[] {
   return [...new Set(layers.map(({ config }) => join(config.serverDir ?? join(config.srcDir ?? config.rootDir, 'server'), collectionsDir)))]
 }
 

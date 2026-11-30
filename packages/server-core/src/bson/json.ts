@@ -1,7 +1,7 @@
 import { Long } from 'mongodb'
 import { MongocampError } from '../http/errors'
 import { parseIsoInstant } from './iso-instant'
-import { isLongRange } from './numbers'
+import { isLongRange, rawNumber } from './numbers'
 
 /** The key of the wrapper `{"$string": "..."}`: a text that looks like a date stays a text (`CirceSchema.TextMarker`). */
 export const TextMarker = '$string'
@@ -35,10 +35,10 @@ export function parseJsonBody(text: string): unknown {
 export function stringifyJson(value: unknown): string {
   return JSON.stringify(value, (_key, entry: unknown) => {
     if (typeof entry === 'bigint') {
-      return JSON.rawJSON(entry.toString())
+      return rawNumber(entry.toString())
     }
     if (entry instanceof Long) {
-      return JSON.rawJSON(entry.toString())
+      return rawNumber(entry.toString())
     }
     return entry
   })
