@@ -91,7 +91,8 @@ export interface AuditEntry<T> {
 }
 
 /** The id of a document: the text of the path, an `ObjectId` or a document with `_id`. */
-export type DocumentIdentity = string | number | { toHexString: () => string } | { _id: unknown }
+/** (2.5.0: `_id` optional, as in the type of a declared schema; a document without one is refused when it is used.) */
+export type DocumentIdentity = string | number | { toHexString: () => string } | { _id?: unknown }
 
 export interface TypedCollection<T, I = T, Refs = Record<string, string>> {
   readonly name: string
@@ -209,6 +210,16 @@ function setPathOf(document: Record<string, unknown>, path: string, value: unkno
 /** The id of an expanded reference (a document with `_id`), else the value as it is. */
 function idOfReference(value: unknown): unknown {
   return isDocument(value) ? value._id : value
+}
+
+/** The id of a target for the path of a request; a plain object without `_id` is refused (it is no document that was read). */
+function idOf(target: DocumentIdentity): string {
+  const plain = target !== null && typeof target === 'object' && Object.getPrototypeOf(target) === Object.prototype
+  const id = plain ? (target as { _id?: unknown })._id : target
+  if (id === undefined || id === null) {
+    throw Object.assign(new Error('the document has no _id'), { status: 400, isConflict: false })
+  }
+  return documentId(target)
 }
 
 /** Whether a target is a document that was read (with `_id`), not only an id. */
@@ -353,7 +364,7 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
     findById: async (id: DocumentIdentity, options: { expand?: readonly string[] } = {}) => {
       const expand = options.expand !== undefined && options.expand.length > 0 ? { expand: [...options.expand] } : {}
       try {
-        return markExpanded(fromExtendedJson<Record<string, unknown>>(await documentApi.getDocument({ collectionName: name, documentId: documentId(id), ...expand })), options.expand)
+        return markExpanded(fromExtendedJson<Record<string, unknown>>(await documentApi.getDocument({ collectionName: name, documentId: idOf(id), ...expand })), options.expand)
       }
       catch (error) {
         if (error instanceof ResponseError && error.response.status === 404) {
@@ -366,16 +377,16 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
     insertMany: documents => call(async () => documentApi.insertMany({ collectionName: name, requestBody: await Promise.all(documents.map(async document => toExtendedJson(await writable(document)))) })),
     replace: (target, document, options) => withRetry(target, options, current => call(async () => (requireComplete(document), documentApi.update({
       collectionName: name,
-      documentId: documentId(current),
+      documentId: idOf(current),
       requestBody: toExtendedJson({ ...(await writable(document)), ...(await versionOf(current)) }),
     })))),
     update: (target, changes, options) => withRetry(target, options, current => call(async () => documentApi.updateDocumentPartial({
       collectionName: name,
-      documentId: documentId(current),
+      documentId: idOf(current),
       requestBody: toExtendedJson({ ...(await writable(changes)), ...(await versionOf(current)) }),
     }))),
-    remove: id => call(() => documentApi._delete({ collectionName: name, documentId: documentId(id) })),
-    restore: id => call(() => documentApi.restoreDocument({ collectionName: name, documentId: documentId(id) })),
+    remove: id => call(() => documentApi._delete({ collectionName: name, documentId: idOf(id) })),
+    restore: id => call(() => documentApi.restoreDocument({ collectionName: name, documentId: idOf(id) })),
     isMine: (document) => {
       if (declaration.value === undefined) {
         void loadDeclaration()
@@ -385,7 +396,7 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
       return field !== undefined && document !== null && document !== undefined && session.value.profile.user !== '' && getPath(document, field) === session.value.profile.user
     },
     history: (id, options = {}) => call(async () => {
-      const records = await documentApi.getDocumentHistory({ collectionName: name, documentId: documentId(id), page: options.page ?? 1, rowsPerPage: options.rowsPerPage ?? defaultRows() })
+      const records = await documentApi.getDocumentHistory({ collectionName: name, documentId: idOf(id), page: options.page ?? 1, rowsPerPage: options.rowsPerPage ?? defaultRows() })
       return records.map(record => fromExtendedJson<AuditEntry<Record<string, unknown>>>(record))
     }),
     paginated: (options: Omit<CollectionFindOptions, 'page'> = {}) => {
