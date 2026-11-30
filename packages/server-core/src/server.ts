@@ -208,6 +208,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     throw error
   }
 
+  let documents: DocumentService | undefined
   const context: MongocampContext = {
     config,
     logger,
@@ -218,13 +219,14 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     events,
     interceptors,
     collections: new CollectionRegistry(),
-    // set right below: the service needs the context
-    documents: undefined as unknown as DocumentService,
+    // created on first use: the service needs the context
+    get documents() {
+      return documents ??= new DocumentService(context)
+    },
     jobs,
     systemInfo: buildInfoCache(database.db()),
     shutdown: options.shutdown,
   }
-  context.documents = new DocumentService(context)
   const cleanups: Array<() => void | Promise<void>> = []
   const used = new Set<string>()
   const use = async (feature: MongocampFeature): Promise<void> => {

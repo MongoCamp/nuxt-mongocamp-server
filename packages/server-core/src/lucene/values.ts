@@ -35,7 +35,7 @@ interface DateFields {
   second: number
   millis: number
   /** Offset in minutes; undefined for the time zone of the filter. */
-  offset?: number
+  offset?: number | undefined
 }
 
 function daysInMonth(year: number, month: number): number {

@@ -50,7 +50,7 @@ interface Entry {
   cron?: Cron
   /** Why the job has no schedule (unknown handler, invalid expression). */
   problem?: string
-  lastRun?: Date
+  lastRun?: Date | undefined
 }
 
 const keyOf = (group: string, name: string) => `${group}\u0000${name}`
@@ -184,6 +184,7 @@ export class JobScheduler {
       lastScheduledFireTime: entry.lastRun?.toISOString() ?? null,
       nextScheduledFireTime: next?.toISOString() ?? null,
       scheduleInformation,
+      // the spec declares these fields optional, the API answers `null` (as the Scala server did): the generated type has no `null`
     } as unknown as JobInformation
   }
 

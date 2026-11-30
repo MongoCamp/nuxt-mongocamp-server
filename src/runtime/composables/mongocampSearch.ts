@@ -12,12 +12,12 @@ export function useMongocampSearch() {
 
   const config = useRuntimeConfig()
 
-  const mongoFindRequest = (filter: object = {}, sort: object = {}, projection: object = {}) => {
-    return <MongoFindRequest>{ filter, sort, projection }
+  const mongoFindRequest = (filter: object = {}, sort: object = {}, projection: object = {}): MongoFindRequest => {
+    return { filter, sort, projection }
   }
 
-  const findRequest = (collection: string, searchParameter: MongoFindRequest = mongoFindRequest(), rows: number = config.public.mongocamp?.paginationSize, actualPage = 1) => {
-    return <FindRequest>{ collectionName: collection, mongoFindRequest: searchParameter, rowsPerPage: rows, page: actualPage } as FindRequest
+  const findRequest = (collection: string, searchParameter: MongoFindRequest = mongoFindRequest(), rows: number = config.public.mongocamp?.paginationSize, actualPage = 1): FindRequest => {
+    return { collectionName: collection, mongoFindRequest: searchParameter, rowsPerPage: rows, page: actualPage }
   }
 
   /** `filterCaseInsensitive`: wildcards of the filter ignore the case (server 2.0.0 matches them case-sensitively by default). */

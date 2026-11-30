@@ -13,9 +13,9 @@ export type ConfigEnv = Record<string, string | undefined>
 
 export interface ConfigSources {
   /** Environment variables, `process.env` when omitted. */
-  env?: ConfigEnv
+  env?: ConfigEnv | undefined
   /** Programmatic values (e.g. from Nuxt runtimeConfig). Strings are parsed like env values, other values are taken as they are. */
-  values?: Partial<Record<ConfigKey, unknown>>
+  values?: Partial<Record<ConfigKey, unknown>> | undefined
 }
 
 /** Converts a string (env variable) into the internal value of a configuration type, like `ConfigurationRead.convertStringToValue`. */

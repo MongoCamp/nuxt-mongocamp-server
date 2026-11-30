@@ -20,7 +20,7 @@ export function registerDatabaseRoutes(app: H3, context: MongocampContext): void
         sizeOnDisk: Number(entry.sizeOnDisk ?? 0),
         empty: entry.empty === true,
         fetched: instantString(new Date()),
-        map: legacyDocument(entry as unknown as Record<string, unknown>),
+        map: legacyDocument(entry),
       }))
       .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
   }

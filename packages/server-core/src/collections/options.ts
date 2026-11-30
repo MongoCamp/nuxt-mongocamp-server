@@ -151,10 +151,10 @@ export function toCreateCollectionOptions(options: CollectionOptions): CreateCol
     result.validator = validatorOf(options.validator)
   }
   if (options.validationLevel !== null) {
-    result.validationLevel = options.validationLevel as CreateCollectionOptions['validationLevel']
+    result.validationLevel = options.validationLevel as NonNullable<CreateCollectionOptions['validationLevel']>
   }
   if (options.validationAction !== null) {
-    result.validationAction = options.validationAction as CreateCollectionOptions['validationAction']
+    result.validationAction = options.validationAction as NonNullable<CreateCollectionOptions['validationAction']>
   }
   if (options.collation) {
     result.collation = {

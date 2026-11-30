@@ -2,7 +2,7 @@ import { statfsSync } from 'node:fs'
 import { availableParallelism, loadavg } from 'node:os'
 import type { MetricObjectWithValues, MetricValue } from '@prometheus-io/client'
 import { collectDefaultMetrics, Counter, Gauge, Histogram, Registry } from '@prometheus-io/client'
-import type { Document, MongoClient } from 'mongodb'
+import type { Document, MongoClient, MongoClientEvents } from 'mongodb'
 import { Double, Int32, Long } from 'mongodb'
 import { ConfigKeys } from '../config/definitions'
 import type { MongocampContext } from '../context'
@@ -269,16 +269,18 @@ export class MongocampMetrics {
     if (config.boolean(ConfigKeys.MetricsMongoDbCommand)) {
       const commands = new Histogram({ name: 'mongodb_driver_commands_seconds', help: 'commands of the driver', labelNames: ['command', 'status'], registers: [registry] })
       // connections created before (with a value stored only in the database) report their commands after they are replaced
-      ;(client as unknown as { monitorCommands: boolean }).monitorCommands = true
-      this.listen(client, 'commandSucceeded', (event: { commandName: string, duration: number }) => commands.observe({ command: event.commandName, status: 'SUCCESS' }, event.duration / 1000))
-      this.listen(client, 'commandFailed', (event: { commandName: string, duration: number }) => commands.observe({ command: event.commandName, status: 'FAILED' }, event.duration / 1000))
+      // `monitorCommands` is settable on the client at runtime, but not in the driver's public types
+      ;(client as MongoClient & { monitorCommands: boolean }).monitorCommands = true
+      this.listen(client, 'commandSucceeded', event => commands.observe({ command: event.commandName, status: 'SUCCESS' }, event.duration / 1000))
+      this.listen(client, 'commandFailed', event => commands.observe({ command: event.commandName, status: 'FAILED' }, event.duration / 1000))
     }
   }
 
-  private listen<E>(client: MongoClient, name: string, listener: (event: E) => void): void {
-    const emitter = client as unknown as { on: (name: string, listener: (event: E) => void) => void, off: (name: string, listener: (event: E) => void) => void }
-    emitter.on(name, listener)
-    this.cleanups.push(() => emitter.off(name, listener))
+  private listen<K extends keyof MongoClientEvents>(client: MongoClient, name: K, listener: MongoClientEvents[K]): void {
+    client.on(name, listener)
+    this.cleanups.push(() => {
+      client.off(name, listener)
+    })
   }
 
   private eventMetrics(): void {

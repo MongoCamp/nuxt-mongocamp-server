@@ -76,9 +76,9 @@ function writeErrorsOf(error: MongoBulkWriteError): WriteErrorLike[] {
 
 export interface ReadOptions extends ScopeOptions {
   /** The kind of request for the hooks of `document:beforeRead` (default by operation). */
-  operation?: ReadOperation
+  operation?: ReadOperation | undefined
   /** References to expand (2.4.0): declared ref fields of the collection, at most `MaxExpands`. */
-  expand?: readonly string[]
+  expand?: readonly string[] | undefined
 }
 
 /** The value at a dot path. */
@@ -441,6 +441,6 @@ export class DocumentService {
 
   /** The audit records of a filter (a document or the collection), newest first. */
   async auditRecords(filter: Document, paging: Paging, count: CountMode = 'exact'): Promise<PageResult> {
-    return readPage(auditCollectionOf(this.context) as unknown as Collection, { filter, sort: { at: -1, _id: -1 }, projection: {} }, paging, count)
+    return readPage(auditCollectionOf<Document>(this.context), { filter, sort: { at: -1, _id: -1 }, projection: {} }, paging, count)
   }
 }

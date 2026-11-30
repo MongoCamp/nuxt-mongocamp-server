@@ -24,7 +24,7 @@ export async function readScope(context: Pick<MongocampContext, 'interceptors' |
 
 export interface ScopeOptions {
   /** Soft-deleted documents too (an administrator's `withDeleted=true`, checked by the route). */
-  withDeleted?: boolean
+  withDeleted?: boolean | undefined
 }
 
 /** The filter of a request with the scopes (`filter`) and the scopes alone (`scope`, e.g. for the column sample of a csv export). */

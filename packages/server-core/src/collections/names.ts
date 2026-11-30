@@ -14,7 +14,7 @@ export const BucketChunksSuffix = '.chunks'
 export const MaxNameLength = 120
 
 export interface CollectionName {
-  database?: string
+  database?: string | undefined
   name: string
 }
 

@@ -30,7 +30,7 @@ export interface ResolvedRef {
 export const MaxExpands = 5
 
 /** The JSON schema node of a field path, and whether the path goes through an array before its last part. */
-function schemaAt(jsonSchema: Document | undefined, path: string): { node?: Document, throughArray: boolean } {
+function schemaAt(jsonSchema: Document | undefined, path: string): { node?: Document | undefined, throughArray: boolean } {
   let node: Document | undefined = jsonSchema
   let throughArray = false
   const parts = path.split('.')

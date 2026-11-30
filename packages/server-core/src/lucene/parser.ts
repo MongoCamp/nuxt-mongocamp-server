@@ -515,7 +515,8 @@ class Parser {
     }
     const match = quoted ? null : comparison.exec(text)
     if (match) {
-      const [, operator, bound] = match as unknown as [string, string, string]
+      const operator = match[1]
+      const bound = match[2] ?? ''
       switch (operator) {
         case '>': return { type: 'range', field, lower: bound, upper: null, includeLower: false, includeUpper: true }
         case '>=': return { type: 'range', field, lower: bound, upper: null, includeLower: true, includeUpper: true }

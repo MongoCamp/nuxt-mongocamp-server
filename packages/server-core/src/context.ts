@@ -35,9 +35,9 @@ export interface MongocampContext {
   collections: CollectionRegistry
   jobs: JobScheduler
   /** The metrics, with `METRICS_ENABLED` only. */
-  metrics?: MongocampMetrics
+  metrics?: MongocampMetrics | undefined
   /** The answer of `buildInfo`, kept for an hour. */
   systemInfo: InfoCache<SystemInfo>
   /** Stops the process (`DELETE /system`); not set when the server is embedded in an application. */
-  shutdown?: (force: boolean) => void | Promise<void>
+  shutdown?: ((force: boolean) => void | Promise<void>) | undefined
 }

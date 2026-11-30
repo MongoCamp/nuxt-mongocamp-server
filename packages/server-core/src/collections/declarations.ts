@@ -61,7 +61,7 @@ export interface MongocampCollectionDefinition<S extends StandardSchemaV1 = Stan
   /** Default `warn`. */
   validation?: ValidationMode
   /** A `$jsonSchema` validator for MongoDB that replaces the one converted from the schema (for schemas without JSON Schema form). */
-  validator?: Document
+  validator?: Document | undefined
   /** Indexes (2.4.0): `'status'`, `'-createdAt'`, `['a', '-b']` or `{ fields, unique, ... }`; synced at the start (own indexes only). */
   indexes?: readonly IndexDeclaration[]
   /** References (2.4.0): field → target collection (`'customers'`, `'db:customers'`), for `expand` on reads. */

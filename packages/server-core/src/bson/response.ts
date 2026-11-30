@@ -107,7 +107,7 @@ export function legacyValue(value: unknown): unknown {
 }
 
 /** A document in the default format. */
-export function legacyDocument(document: Record<string, unknown>): Record<string, unknown> {
+export function legacyDocument(document: object): Record<string, unknown> {
   return Object.fromEntries(Object.entries(document).map(([key, value]) => [key, legacyValue(value)]))
 }
 

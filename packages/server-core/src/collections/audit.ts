@@ -33,8 +33,8 @@ export interface AuditRecord {
 export const AuditCollection = 'audit'
 
 /** The audit records of the server: `<AUTH_PREFIX>audit` in the default database. */
-export function auditCollectionOf(context: Pick<MongocampContext, 'database'>): Collection<AuditRecord> {
-  return context.database.db().collection<AuditRecord>(context.database.internalCollectionName(AuditCollection))
+export function auditCollectionOf<T extends Document = AuditRecord>(context: Pick<MongocampContext, 'database'>): Collection<T> {
+  return context.database.db().collection<T>(context.database.internalCollectionName(AuditCollection))
 }
 
 /** The records of one write. */
@@ -43,7 +43,7 @@ export function auditRecords(input: {
   operation: AuditOperation
   user: string
   at: Date
-  documents: Array<{ before?: Document, after?: Document }>
+  documents: Array<{ before?: Document | undefined, after?: Document | undefined }>
   count?: number
 }): AuditRecord[] {
   const { declared, operation, user, at } = input

@@ -159,7 +159,8 @@ export function collation(map: Record<string, unknown>): CollationOptions {
   if (!('locale' in map)) {
     throw invalid('a collation needs a locale')
   }
-  const result: Record<string, unknown> = {}
+  // `locale` is checked above and set in the loop
+  const result: CollationOptions = { locale: '' }
   const show = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(legacyValue(value)))
   for (const [key, value] of Object.entries(map)) {
     switch (key) {
@@ -201,7 +202,7 @@ export function collation(map: Record<string, unknown>): CollationOptions {
         throw invalid(`the collation option ${key} is not known`)
     }
   }
-  return result as unknown as CollationOptions
+  return result
 }
 
 /** Seconds of a duration like `90s` or `15d` (Scala `Duration`), cut to whole seconds like `IndexOptions.expireAfter`. */
@@ -214,19 +215,19 @@ export function expireAfterSeconds(duration: string): number {
 }
 
 export interface IndexOptionsRequest {
-  name?: string
-  background?: boolean
-  defaultLanguage?: string
-  textVersion?: number
-  expireAfter?: string
-  unique?: boolean
-  max?: number
-  min?: number
-  sparse?: boolean
-  hidden?: boolean
-  partialFilterExpression?: Record<string, unknown>
-  weights?: Record<string, number>
-  collation?: Record<string, unknown>
+  name?: string | undefined
+  background?: boolean | undefined
+  defaultLanguage?: string | undefined
+  textVersion?: number | undefined
+  expireAfter?: string | undefined
+  unique?: boolean | undefined
+  max?: number | undefined
+  min?: number | undefined
+  sparse?: boolean | undefined
+  hidden?: boolean | undefined
+  partialFilterExpression?: Record<string, unknown> | undefined
+  weights?: Record<string, number> | undefined
+  collation?: Record<string, unknown> | undefined
 }
 
 function optionalNumber(body: JsonObject, field: string, integer = false): number | undefined {
@@ -289,7 +290,7 @@ export function readIndexOptions(value: unknown): IndexOptionsRequest | undefine
   }
 }
 
-export function readIndexCreateRequest(value: unknown): { keys?: Record<string, number>, orderedKeys?: IndexKey[], options?: IndexOptionsRequest } {
+export function readIndexCreateRequest(value: unknown): { keys?: Record<string, number> | undefined, orderedKeys?: IndexKey[] | undefined, options?: IndexOptionsRequest | undefined } {
   const body = asObject(value)
   const keys = integerMap(optionalObject(body, 'keys'), 'keys')
   let orderedKeys: IndexKey[] | undefined

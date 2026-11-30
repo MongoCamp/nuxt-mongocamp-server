@@ -14,9 +14,9 @@ export const PaginationHeaders = {
 
 /** `after` switches to cursor paging (`http/cursor.ts`): the token of the previous page, or empty for the first page. */
 export interface Paging {
-  rowsPerPage?: number
-  page?: number
-  after?: string
+  rowsPerPage?: number | undefined
+  page?: number | undefined
+  after?: string | undefined
 }
 
 /** Query parameter `count`: `exact` (default) counts the matching documents, `none` skips the count and its headers. */

@@ -12,7 +12,7 @@ const sampleMissing = { failingDocumentId: 'x', details: { operatorName: '$jsonS
 const sampleQuery = { failingDocumentId: 'x', details: { operatorName: '$gt', specifiedAs: { qty: { $gt: 0 } }, reason: 'comparison failed', consideredValue: -1 } }
 
 function validationError(errInfo: Record<string, unknown> | undefined): MongoServerError {
-  return new MongoServerError({ ok: 0, code: 121, codeName: 'DocumentValidationFailure', errmsg: 'Document failed validation', errInfo })
+  return new MongoServerError({ ok: 0, code: 121, codeName: 'DocumentValidationFailure', errmsg: 'Document failed validation', ...(errInfo !== undefined ? { errInfo } : {}) })
 }
 
 describe('issues of a document that the validator of MongoDB refuses', () => {

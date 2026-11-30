@@ -79,7 +79,7 @@ export interface ExportQuery {
   filter: Record<string, unknown>
   sort: Record<string, unknown>
   projection: Record<string, unknown>
-  limit?: number
+  limit?: number | undefined
 }
 
 export function exportCursor(collection: Collection, query: ExportQuery): FindCursor<Document> {
@@ -150,7 +150,7 @@ export interface ExportStreamOptions {
   /** Writes `endMarker` / `errorMarker` at the end. */
   trailer?: boolean
   /** Expands the references of a batch of documents (2.4.0, query parameter `expand`). */
-  expand?: (documents: Document[]) => Promise<Document[]>
+  expand?: ((documents: Document[]) => Promise<Document[]>) | undefined
 }
 
 /** A byte stream of the export; the cursor is closed when the stream ends, fails or the client is gone. */

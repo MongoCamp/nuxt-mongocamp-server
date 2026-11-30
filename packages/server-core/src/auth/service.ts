@@ -67,7 +67,7 @@ export class AuthService {
   /** The user of a request once it is authenticated, for the fields of its wide event (`userOf`). */
   private readonly requestUsers = new WeakMap<Request, string>()
 
-  constructor(private readonly database: MongocampDatabase, private readonly config: ConfigStore, private readonly version: VersionInfo) {
+  constructor(database: MongocampDatabase, private readonly config: ConfigStore, private readonly version: VersionInfo) {
     this.holder = createAuthHolder(database, config)
     this.tokens = new TokenCache(database, config, userId => this.holder.findUserOption(userId))
   }
