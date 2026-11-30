@@ -167,7 +167,9 @@ describe('information of all collections (CollectionInfoSuite)', () => {
 
   it('gives the collections of another database with their full names', async () => {
     const database = target().geodataDatabase
-    expect(new Set(await names(adminToken, `?database=${database}`))).toEqual(new Set([geodata('companies'), geodata('locations')]))
+    // other files create a bucket in this database for a moment (cursor-paging): its .files / .chunks are not part of this list
+    const isBucket = (name: string) => /\.(?:files|chunks)$/.test(name)
+    expect(new Set((await names(adminToken, `?database=${database}`)).filter(name => !isBucket(name)))).toEqual(new Set([geodata('companies'), geodata('locations')]))
     expect(await names(userToken, `?database=${database}`)).toEqual([geodata('locations')])
     expect(await names(adminToken, `?database=${database}&name=locations`)).toEqual([geodata('locations')])
     expect(await names(adminToken, `?database=${database}&name=${geodata('locations')}`)).toEqual([geodata('locations')])

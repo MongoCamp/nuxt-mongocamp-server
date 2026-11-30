@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const read = path => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'))
-export const syncedPackages = ['packages/server-core/package.json', 'apps/server/package.json']
+export const syncedPackages = ['packages/server-core/package.json', 'apps/server/package.json', 'docs/package.json']
 
 const { version } = read('package.json')
 for (const path of syncedPackages) {

@@ -89,6 +89,6 @@ No API route, no fetch wrapper, no type duplicated: the list updates when anothe
 - **`expand` is one level.** The customer of an order, not the customer's company too; no reverse lookups (the orders of a customer are a find) and no cascading deletes (a before-hook). For more, an aggregation with `$lookup`.
 - **No transactions across requests.** One request is one write; an import of many documents is all or nothing.
 - **Schemas describe stored documents.** Values come as MongoDB stores them (`ObjectId`, `Date`, whole numbers); `z.object` drops fields it does not know, use `z.looseObject` to keep them.
-- **Live updates need a replica set.** Without one, `useMongocampLive` polls.
+- **Live updates need a replica set.** Without one, `useMongocampLive` polls. A change of a referenced document (the customer) sends no event of the documents that refer to it (the orders).
 
 See [Declared Collections](/server/declared-collections) for every option.

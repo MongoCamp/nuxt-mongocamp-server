@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 const versionOf = (path: string) => (JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')) as { version: string }).version
 
 describe('versions of the workspace', () => {
-  it.each(['packages/server-core/package.json', 'apps/server/package.json'])('%s has the version of the main package', (path) => {
+  it.each(['packages/server-core/package.json', 'apps/server/package.json', 'docs/package.json'])('%s has the version of the main package', (path) => {
     expect(versionOf(path)).toBe(versionOf('package.json'))
   })
 })

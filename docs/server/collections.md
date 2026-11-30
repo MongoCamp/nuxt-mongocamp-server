@@ -61,6 +61,8 @@ With a sample, counts and shares are estimates and rare fields can be missing.
 
 ## Indexes
 
+For the indexes of a [declared collection](/server/declared-collections#indexes) use `indexes` in the declaration: the server creates and updates them at the start and manages only its own (`mongocamp_idx_*`). The routes below are for indexes made by hand; the server leaves those alone.
+
 | Route | |
 | --- | --- |
 | `GET .../index` | indexes with keys as a map (legacy form) |

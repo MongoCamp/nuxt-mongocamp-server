@@ -4,7 +4,11 @@ These are auto-imported in the server code of your application (`server/api`, `s
 
 ## `useMongocampApi(event, token?)`
 
-The generated client for server code. It authenticates with the module's `apiKey`. Without a key, it uses `token` (e.g. the token of the current request):
+The generated client for server code. It authenticates with the module's `apiKey`. Without a key, it uses `token` (e.g. the token of the current request).
+
+::: warning The api key wins
+With an `apiKey` in the module options every call runs with the rights of the **key's user**, also when you pass the token of the request; in development a warning says so once. For calls with the rights of the caller use [`useMongocampServerCollection(name, { user: event })`](#usemongocampservercollection-name-user), or a module without `apiKey`.
+:::
 
 ```ts
 // server/api/mongocamp/users.ts

@@ -247,6 +247,30 @@ stored. The rollback deletes documents; it is not a transaction, so readers can 
 | `TypedCollection.find`, `findPage`, `findById` and `paginated` are overloaded (typed `expand`) | `expectTypeOf(collection.find).returns` in type tests: test a call instead |
 | The document routes run on a shared service (`context.documents`); answers are unchanged | none |
 
+## Changes in 2.5
+
+2.5 adds no features: it hardens the server and the module (review of plan 06). An application keeps working; check the rows in **bold**.
+
+| Change | Action |
+| --- | --- |
+| **`$where`, `$function` and `$accumulator` are refused in the filters, projections and updates of clients and server code** (`403`, code `4031`; [`FILTER_OPERATORS_DENIED`](/server/configuration#documents-and-filters)) | if you use them on purpose: set `FILTER_OPERATORS_DENIED` to `[]` (or a shorter list) |
+| **CORS:** an origin that is not in `CORS_ORIGINS_ALLOWED` gets no `Access-Control-Allow-Origin` (before: the first allowed origin, which browsers refused anyway); an empty list answers `*` without credentials; `Vary: Origin` | none for browsers; tests that sent any origin and expected a header send an allowed one |
+| **Unexpected errors (500) answer a generic message**; the log has the error under the `x-request-id` of the answer. `MongocampError`s and database errors keep their messages | `ERRORS_EXPOSE_INTERNAL=true` for development |
+| New limits: `BODY_MAX_BYTES` (64 MiB) and `WATCH_QUEUE_MAX` (1000) on, `PAGING_MAX_ROWS`, `EXPORT_MAX_DOCUMENTS`, `GRIDFS_UPLOAD_MAX_BYTES` opt-in ([Limits](/server/configuration#limits)) | none; set the opt-in ones, see the [production checklist](/server/production) |
+| Malformed input answers `400` (code `4001`): an empty path parameter, an empty or broken body of the optional-body routes | none |
+| A `Last-Event-ID` that is no resume token starts the live update with `reset` instead of `500`; a standalone database is probed again after 30 s | none |
+| `server.close()` ends open live updates first | none |
+| New settings `SERVER_HEADER_ENABLED`, `EXPORT_CSV_ESCAPE_FORMULAS` | none |
+| Module: `url` is optional with the embedded server; `runtimeConfig.mongocampServer` only exists with `server.enabled` | code that read `mongocampServer` with an external server checks for `undefined` |
+| Module: with an external server, `useMongocampServerCollection` is not auto-imported and neither the core nor the driver is bundled | none (it needs the embedded server) |
+| Module: decoded documents (`ObjectId`, `Decimal128`, …) work in `useAsyncData` on the server (before: `500`) | none |
+| Module: no state is shared between server-rendered requests (declarations, clients, token refresh); a failed lookup of a declaration is asked again | none |
+| Module: a typed document is accepted by `update`, `replace`, `remove`, `restore`, `history` (client and server collection) without a cast; one without `_id` is refused (`400`) | remove `as never` casts |
+| Module: `useMongocampLive` keeps a patched list within its rows, reports events that are no JSON, opens no stream after a `401` / `403` | none |
+| Module: `findByField` escapes backslashes and the field name | none |
+| server-core: the entry separates the public API from building blocks (documented in the source); `ValidationIssue`, `AuthService`, `MongocampDatabase`, … are exported | none |
+| Node 22.22 or newer (`engines`) | upgrade older Node versions |
+
 ## nuxt-ui-mongocamp
 
 Places in `nuxt-ui-mongocamp` that need a change for 2.0 (checked against its main branch of 2026-11-09):

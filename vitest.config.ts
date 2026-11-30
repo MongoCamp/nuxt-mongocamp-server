@@ -9,7 +9,7 @@ export default defineConfig({
       exclude: ['src/runtime/api/**', 'packages/server-core/src/generated/**', '**/*.d.ts', 'src/runtime/types/**'],
       reporter: ['text-summary', 'json-summary'],
       // the floor of `pnpm test:coverage` (unit + integration, plan 06): measured 2026-11-30 and set a little below, raised as tests come
-      thresholds: { statements: 60, branches: 63, functions: 56, lines: 60 },
+      thresholds: { statements: 61, branches: 64, functions: 57, lines: 61 },
     },
     projects: [
       {
