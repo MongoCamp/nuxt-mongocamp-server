@@ -271,6 +271,27 @@ stored. The rollback deletes documents; it is not a transaction, so readers can 
 | server-core: the entry separates the public API from building blocks (documented in the source); `ValidationIssue`, `AuthService`, `MongocampDatabase`, … are exported | none |
 | Node 22.22 or newer (`engines`) | upgrade older Node versions |
 
+## Changes in 2.6
+
+2.6 takes over what the UI module `nuxt-ui-mongocamp` had to work around. Everything is additive; check the rows in **bold**.
+
+| Change | Action |
+| --- | --- |
+| A Lucene term with 24 hex characters on a **declared ref** matches the `ObjectId` and the text: `customerId:<hex>` finds the orders of a customer, in every route with a Lucene filter ([References](/server/declared-collections#relations)) | none; other fields are unchanged |
+| **A database created before 2.2 that still stores the old default `401` of `AUTH_GRANT_DENIED_STATUS` answers `403` after the start**: a stored `401` that no update set is upgraded once | if you want `401`: patch it again (an update is kept since 2.6) |
+| The declaration answer: `refs[].many` is always given (`false` when neither the schema nor `{ collection, many }` says an array), new `referencedBy`, and `indexes[]` with `sparse`, `origin`, `partialFilterExpression`, `partialFilterFrom`, `expireAfterSeconds` | none |
+| A capped export says so: `{"$end":true,"count":n,"capped":true}` / `# end n capped` with `trailer=true`, header `x-export-max-documents` while `EXPORT_MAX_DOCUMENTS` is on | none |
+| `/system/capabilities` tells every user `bodyMaxBytes`, `pagingMaxRows`, `exportMaxDocuments`, `gridfsUploadMaxBytes` | none |
+| `413` has codes: `4131` body (`BODY_MAX_BYTES`), `4132` upload (`GRIDFS_UPLOAD_MAX_BYTES`), `4133` import (`IMPORT_MAX_BYTES`); the messages are unchanged | clients can branch on the code instead of the message |
+| `DELETE /system/configurations/{key}` sets the default again (not for `AUTH_SECRET`) | none |
+| The `current` document of a version conflict (`409`, `4092`) uses `extendedJson` of the request (relaxed without) | none |
+| `POST /mongodb/buckets/{bucket}/files/search`: file lists with a Lucene filter in the body; **`PAGING_MAX_ROWS` applies to file lists too** | none unless you set `PAGING_MAX_ROWS` |
+| `USERS_READ_HIDE_API_KEY` (default `false`, `true` in 3.0): the document routes leave out `apiKey` of `mc_users` like `password` | set it to `true` now if no client reads api keys from the document routes |
+| Client: `@sfxcode/nuxt-mongocamp-server/client` exports the generated client, `createMongocampApis(configuration, { keepLongs })`, `keepLongsMiddleware` and `parseJsonKeepingLongs` (integers beyond 2^53 as `{ $numberLong }`) | none |
+| **Client: `AdminApi.generateNewApiKeyForUser`** is the fixed name; `gnerateNewApiKeyForUser` is a deprecated alias until 3.0 | rename the call |
+
+Two things that are not new but surprise in raw answers: `UpdateResponse.upsertedIds` holds the id of the changed document, also without a real upsert (the Scala contract); the version `_v` of a versioned collection starts at `0`, and `many/update` / `many/delete` are not checked against it but count it up.
+
 ## nuxt-ui-mongocamp
 
 Places in `nuxt-ui-mongocamp` that need a change for 2.0 (checked against its main branch of 2026-11-09):

@@ -32,6 +32,8 @@ With `trailer=true` a cut-off export can be told from a complete one:
 
 Without `trailer` the export has no marker; a `json` export can still be checked for its `]`.
 
+When `EXPORT_MAX_DOCUMENTS` cut the export (2.6), the end marker says so: `{"$end":true,"count":n,"capped":true}` / `# end n capped`. While the limit is on, every export has the header `x-export-max-documents: n` (also for `json`, which has no end marker); a `json` array of exactly `n` documents may be capped.
+
 ## Import
 
 `POST /mongodb/collections/{name}/documents/import` (write grant) stores NDJSON from the request body, which is the format the export writes. The body is read as a stream.

@@ -94,6 +94,8 @@ Only an object with exactly one of these keys is a wrapper. Any other object is 
 
 - `PATCH .../documents/many/update` and `DELETE .../documents/many/delete` refuse an empty filter (`{}`) with `400` (code `4003`). Send `matchAll=true` if all documents are meant.
 - Both take either a MongoDB filter in the body **or** a Lucene `filter` query parameter (send `{}` as the body of a delete). Both at once is `400` (code `4004`), because a filter that is silently ignored would touch more documents than intended.
+- The answer of an update keeps the Scala contract: `upsertedIds` holds the id of the changed document, also when nothing was upserted (`{"upsertedIds":["…"],"modifiedCount":1}`).
+- In a [versioned](/server/declared-collections#versioned) collection many-writes are not checked against the version, but count it up.
 
 ## Partial updates
 
@@ -113,9 +115,11 @@ Only an object with exactly one of these keys is a wrapper. Any other object is 
 
 Every field is optional. `rowsPerPage` and `page` stay query parameters. `POST .../documents` takes a MongoDB filter in the body instead.
 
+The files of a bucket have the same (2.6): `POST /mongodb/buckets/{bucket}/files/search` with a Lucene filter on the fields of the files collection (`filename:report*`, `metadata.year:2024`, `length:>1000`), `sort` and `projection` in the body. `GET …/files` (JSON filter in the query) and `POST …/files` (MongoDB filter in the body) stay. `PAGING_MAX_ROWS` applies to all three.
+
 ## The users collection
 
-The document routes never answer the `password` field of the server's users collection (`mc_users`): list, find, search, get, export, aggregate (the pipeline starts with `$unset` of it) and distinct leave it out, and a projection that copies it under another name answers `400`. Manage users with the [admin routes](/server/auth).
+The document routes never answer the `password` field of the server's users collection (`mc_users`): list, find, search, get, export, aggregate (the pipeline starts with `$unset` of it) and distinct leave it out, and a projection that copies it under another name answers `400`. With `USERS_READ_HIDE_API_KEY=true` (2.6; the default in 3.0) they leave out `apiKey` the same way. Manage users with the [admin routes](/server/auth).
 
 ## Live updates
 

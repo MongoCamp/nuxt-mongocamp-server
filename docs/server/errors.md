@@ -31,8 +31,11 @@ Unknown routes answer `404` in the same form, with CORS headers.
 | `4041` | 404 | Job not found |
 | `4042` | 404 | Job class (handler) not found |
 | `4091` | 409 | Collection (target) exists |
-| `4092` | 409 | A write based on an outdated version ([versioned](/server/declared-collections#versioned)); `current` holds the stored document |
+| `4092` | 409 | A write based on an outdated version ([versioned](/server/declared-collections#versioned)); `current` holds the stored document, in the `extendedJson` mode of the request (2.6) |
 | `4121` | 412 | Job already added |
+| `4131` | 413 | The body is greater than `BODY_MAX_BYTES` (2.6) |
+| `4132` | 413 | The uploaded file is greater than `GRIDFS_UPLOAD_MAX_BYTES` (2.6) |
+| `4133` | 413 | The import is greater than `IMPORT_MAX_BYTES` (2.6) |
 | `4281` | 428 | A versioned collection with `required: true` got a write without version |
 | `4401`, `4402` | 400 | Bad insert request, id missing for replace |
 | `5011` | 501 | [Live updates](/server/documents#live-updates) need a replica set or a sharded cluster |

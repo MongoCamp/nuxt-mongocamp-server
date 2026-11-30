@@ -11,7 +11,7 @@ Precedence, from lowest to highest:
 3. the programmatic value: `server.config` of the Nuxt module, `config` of `createMongocampServer`
 4. the **environment variable**
 
-Persistent settings can be changed at runtime with `PATCH /system/configurations/{key}`. The value is checked against the type of the setting. A setting that is set by the environment cannot be changed that way (`400`). Environment values are not written into the database.
+Persistent settings can be changed at runtime with `PATCH /system/configurations/{key}`. The value is checked against the type of the setting. A setting that is set by the environment cannot be changed that way (`400`). Environment values are not written into the database. `DELETE /system/configurations/{key}` (2.6) sets the default again, at once for a setting that needs no restart; not for `AUTH_SECRET` (its default is generated).
 
 `GET /system/configurations` lists all settings with their effective value, type and whether a change needs a restart. `CONNECTION_PASSWORD` and `AUTH_SECRET` are answered as `********`.
 
@@ -57,7 +57,7 @@ A full connection string (`connectionUri`, or `NUXT_MONGOCAMP_SERVER_CONNECTION_
 | `AUTH_REFRESH_GRACE_DURATION` | `60s` | yes | How long a token stays valid after `/auth/token/refresh` replaced it |
 | `AUTH_CACHE_DB` | `true` | yes | Keeps tokens (as SHA-256) in `mc_token_cache` so they survive restarts and are shared between instances |
 | `AUTH_APIKEYLENGTH` | `32` | yes | Length of generated API keys |
-| `AUTH_GRANT_DENIED_STATUS` | `403` | yes | Status for a logged-in user without the grant: `403`, or `401` (clients clear the session on it) |
+| `AUTH_GRANT_DENIED_STATUS` | `403` | yes | Status for a logged-in user without the grant: `403`, or `401` (clients clear the session on it). Since 2.6 a `401` that a database before 2.2 stored as default becomes `403` at the start; a patched `401` stays |
 | `AUTH_BEARER` | `true` | yes, restart | Accept bearer tokens |
 | `AUTH_BASIC` | `true` | yes, restart | Accept Basic auth |
 | `AUTH_TOKEN` | `true` | yes, restart | Accept API keys (`X-AUTH-APIKEY`) |
@@ -70,11 +70,12 @@ A full connection string (`connectionUri`, or `NUXT_MONGOCAMP_SERVER_CONNECTION_
 | `SERVER_PORT` | `8080` | Port of the standalone server (restart) |
 | `CORS_ORIGINS_ALLOWED` | `["http://localhost:8080"]` | Allowed origins. An allowed origin is answered with credentials and `Vary: Origin`; another origin gets no `Access-Control-Allow-Origin` (2.5); an empty list allows any origin with `*` and without credentials |
 | `CORS_HEADERS_ALLOWED` | `["Authorization", "Content-Type", "X-Requested-With", "X-AUTH-APIKEY"]` | `Access-Control-Allow-Headers` |
-| `CORS_HEADERS_EXPOSED` | `["Content-Type", "x-pagination-rows-per-page", "x-pagination-current-page", "x-pagination-count-rows", "x-pagination-count-pages", "x-pagination-next", "x-request-id"]` | `Access-Control-Expose-Headers` |
+| `CORS_HEADERS_EXPOSED` | `["Content-Type", "x-pagination-rows-per-page", "x-pagination-current-page", "x-pagination-count-rows", "x-pagination-count-pages", "x-pagination-next", "x-request-id", "x-export-max-documents"]` | `Access-Control-Expose-Headers` |
 | `DOCS_OPENAPI` | `true` | Serve the spec at `/docs/docs.yaml` (restart) |
 | `DOCS_SWAGGER` | `false` | Serve the Scalar API reference at `/docs` (restart) |
 | `SERVER_HEADER_ENABLED` | `true` | Send the `server` header with name and version (2.5) |
 | `ERRORS_EXPOSE_INTERNAL` | `false` | Answer the message of an unexpected error (500) instead of a generic one; for development (2.5). The log always has it |
+| `USERS_READ_HIDE_API_KEY` | `false` | The document routes (list, find, search, get, export, aggregate, distinct, expand) leave out `apiKey` of `mc_users`, like `password` (2.6; `true` in 3.0). The admin user routes keep it |
 
 ## Documents and filters
 
@@ -88,13 +89,13 @@ A full connection string (`connectionUri`, or `NUXT_MONGOCAMP_SERVER_CONNECTION_
 
 ## Limits
 
-Since 2.5. `0` means no limit. `BODY_MAX_BYTES` and `WATCH_QUEUE_MAX` are on by default, the others are opt-in. See the [production checklist](/server/production).
+Since 2.5. `0` means no limit. `BODY_MAX_BYTES` and `WATCH_QUEUE_MAX` are on by default, the others are opt-in. See the [production checklist](/server/production). Since 2.6 every user can read them in [`/system/capabilities`](/server/system) (`limits`), and each `413` has its own code (`4131` body, `4132` upload, `4133` import).
 
 | Setting | Default | Description |
 | --- | --- | --- |
 | `BODY_MAX_BYTES` | `67108864` (64 MiB) | Largest JSON body of a request; `413` beyond (the import has `IMPORT_MAX_BYTES`) |
-| `PAGING_MAX_ROWS` | `0` | Largest `rowsPerPage` of document reads; a larger value reads this many, the pagination headers show it |
-| `EXPORT_MAX_DOCUMENTS` | `0` | Most documents of one export, with or without `limit` |
+| `PAGING_MAX_ROWS` | `0` | Largest `rowsPerPage` of document reads and (2.6) the file lists of buckets; a larger value reads this many, the pagination headers show it |
+| `EXPORT_MAX_DOCUMENTS` | `0` | Most documents of one export, with or without `limit`; a capped export says so (2.6, [end marker](/server/import-export#end-marker), header `x-export-max-documents`) |
 | `GRIDFS_UPLOAD_MAX_BYTES` | `0` | Largest file of an upload; `413` beyond, the partial file is removed |
 | `WATCH_QUEUE_MAX` | `1000` | Changes waiting for a slow live-update client; beyond, it gets `reset` and the stream ends (the client loads again and reconnects) |
 | `EXPORT_CSV_ESCAPE_FORMULAS` | `false` | A csv cell that a spreadsheet would run as a formula (`=`, `+`, `-`, `@`, tab, CR) gets a leading `'` |

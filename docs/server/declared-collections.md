@@ -150,7 +150,7 @@ A unique index declared in [`indexes`](#indexes) ignores deleted documents by it
 | `field` | `_v` | the counter field |
 | `required` | `false` | a replace or partial update without version answers `428` |
 
-A replace or partial update that sends the version of the document it is based on only succeeds when the document still has it — checked in the same write. Otherwise the answer is **409** (code `4092`) with the stored document in `current`, to show or merge. Without version the last write wins. The [typed composable](/guide/client-composables#versions-and-conflicts) sends the version by itself.
+A replace or partial update that sends the version of the document it is based on only succeeds when the document still has it — checked in the same write. Otherwise the answer is **409** (code `4092`) with the stored document in `current`, to show or merge; since 2.6 `current` uses the `extendedJson` mode of the request (relaxed without). `_v` starts at `0`. `many/update` and `many/delete` are not checked against the version, but count it up. Without version the last write wins. The [typed composable](/guide/client-composables#versions-and-conflicts) sends the version by itself.
 
 ### audit
 
@@ -236,7 +236,17 @@ At the start the server compares the declared indexes with the stored ones:
 - a missing index is created, a changed one is dropped and created again (only the TTL seconds changed: `collMod`), an own index that is no longer declared is dropped;
 - a failure (duplicate values for a new unique index, no `createIndex` right) is logged with the collection and the index, and the server starts anyway.
 
-`GET …/declaration` answers the declared indexes (`indexes: [{ name, key, unique }]`).
+`GET …/declaration` answers the indexes as the index details show them, and where each one comes from (2.6):
+
+```json
+"indexes": [
+  { "name": "mongocamp_idx_email_1", "key": { "email": 1 }, "unique": true, "sparse": true, "origin": "declaration",
+    "partialFilterExpression": { "deletedAt": null }, "partialFilterFrom": "softDelete" },
+  { "name": "mongocamp_idx_owner_1", "key": { "owner": 1 }, "unique": false, "sparse": false, "origin": "owner" }
+]
+```
+
+`origin` is `declaration` or `owner` (added for the owner behaviour); `partialFilterFrom: "softDelete"` marks a partial filter that soft delete added to a unique index. `expireAfterSeconds` is given for TTL indexes.
 
 Building an index on a large collection takes time and load. Declare a new index on a big collection when the load is low, or create it by hand first under its `mongocamp_idx_` name.
 
@@ -278,7 +288,18 @@ The rules:
 
 Writing back: the client composable sends expanded references as their ids. A `replace` of a document read with `expand` is refused when a reference is `null` or an array, since references you cannot read are not in it; `update` sends only the fields you change.
 
-What `refs` does not do: no expansion of the expanded documents (one level), no reverse lookups ("the orders of this customer" is a find with a filter), no referential integrity (deleting a customer does not touch its orders — use a before-hook for that). A change of a customer does not send a live event for its orders.
+**Filtering by a reference (2.6).** A Lucene term with an id on a declared reference matches the `ObjectId` (and the same text): `customerId:6650f1…` finds the orders of that customer in lists, search, count, export, aggregation, `many/update`, `many/delete`, live updates and the server collection. `-customerId:<id>` and `OR` work; on an array of ids a term matches when one element is the id. Only declared references: on any other field a 24-hex term stays a plain text term.
+
+**Both directions in the declaration (2.6).** `GET …/declaration` answers `refs` with `many` (whether the field holds an array of ids) and `referencedBy`, the declared references to this collection, from the declarations of the server:
+
+```json
+"refs": [{ "field": "customerId", "collection": "customers", "many": false }],
+"referencedBy": [{ "collection": "invoices", "database": "shop", "field": "customerId", "many": false }]
+```
+
+`many` comes from the schema; when the schema cannot tell (no schema of the field, a loose object) declare it: `refs: { tagIds: { collection: 'tags', many: true } }` (without either it is `false`). A schema that says otherwise is an error at the start.
+
+What `refs` does not do: no expansion of the expanded documents (one level), no reverse expansion (the orders of a customer are a find with `customerId:<id>`), no referential integrity (deleting a customer does not touch its orders — use a before-hook for that). A change of a customer does not send a live event for its orders.
 
 ## The MongoDB validator
 

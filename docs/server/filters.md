@@ -22,6 +22,7 @@ A filter that cannot be parsed answers `400` (code `4001`) with the reason in `x
 - A term is a **date** only as a full date with a four-digit year (`2014-04-20`, `2014-04-20T10:00`, with or without a zone) or `20140420T100000Z`. Partial forms such as `007`, `2014-04` and `T10:00` are text.
 - Ranges: `[a TO b]` (inclusive), `{a TO b}` (exclusive), open ends with `*`, or `>=`, `>`, `<=`, `<`.
 - `field:*` and `_exists_:field` match documents that have the field.
+- On a [declared reference](/server/declared-collections#relations) a term with an id (24 hex characters) matches the `ObjectId` and the text (2.6): `customerId:6650f1c2a1b2c3d4e5f60718`. `_id` always works that way.
 - An empty filter (`filter=`) matches all documents. Update and delete many still need `matchAll=true` for it.
 
 ## Boolean rules

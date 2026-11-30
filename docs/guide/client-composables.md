@@ -21,6 +21,23 @@ Every operation of the [REST API](/api/) is a method here. The composables below
 With the embedded server the URL is relative (`/api/mongocamp-server`). During SSR these calls go through Nuxt's request fetch and are answered in-process without an HTTP round trip.
 :::
 
+### The client outside the composables
+
+`@sfxcode/nuxt-mongocamp-server/client` (2.6) exports the generated client with two helpers, for a proxy, a script or another module:
+
+```ts
+import { Configuration, createMongocampApis } from '@sfxcode/nuxt-mongocamp-server/client'
+
+const { documentApi, fileApi } = createMongocampApis(
+  new Configuration({ basePath: 'https://data.example.com', accessToken: token }),
+  { keepLongs: true },
+)
+```
+
+`keepLongs` keeps integers beyond 2^53 exact: the API writes a Long as a plain JSON number, which `JSON.parse` rounds, so such a number arrives as `{ $numberLong: "…" }` (canonical Extended JSON). The same is available as `keepLongsMiddleware` for your own `Configuration` and as `parseJsonKeepingLongs(text)` for a raw answer.
+
+Since 2.6 the api key call is `adminApi.generateNewApiKeyForUser`; the misspelled `gnerateNewApiKeyForUser` stays as a deprecated alias until 3.0.
+
 ## Search
 
 ### `useMongocampSearch()`
@@ -205,7 +222,7 @@ Collections in other databases are addressed as `database:collection` (e.g. `geo
 
 ### `useMongocampApiFiles()`
 
-GridFS buckets and files: `listBuckets()`, `getBucket(name)`, `clearBucket(name)`, `deleteBucket(name)`, `list(bucket, filter?, sort?, projection?, rowsPerPage?, page?)`, `find(bucket, mongoFindRequest, rowsPerPage?, page?)`, `info(bucket, id)`, `download(bucket, id)`, `upload(bucket, blob, metaData, fileName?)`, `update(bucket, id, request)`, `remove(bucket, id)`.
+GridFS buckets and files: `listBuckets()`, `getBucket(name)`, `clearBucket(name)`, `deleteBucket(name)`, `list(bucket, filter?, sort?, projection?, rowsPerPage?, page?)`, `find(bucket, mongoFindRequest, rowsPerPage?, page?)`, (Lucene search: `fileApi.searchFiles({ bucketName, searchRequest: { filter } })`, 2.6), `info(bucket, id)`, `download(bucket, id)`, `upload(bucket, blob, metaData, fileName?)`, `update(bucket, id, request)`, `remove(bucket, id)`.
 
 ## Jobs
 

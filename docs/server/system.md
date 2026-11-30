@@ -7,7 +7,7 @@
 | `GET /system/info` | admin | MongoDB version (cached for an hour) |
 | `GET /system/stats` | admin | uptime, connections, operation counters, replica set |
 | `GET /system/settings` | admin | settings overview |
-| `GET /system/configurations`, `PATCH .../{key}` | admin | [configuration](/server/configuration) |
+| `GET /system/configurations`, `PATCH .../{key}`, `DELETE .../{key}` (2.6) | admin | [configuration](/server/configuration) |
 | `GET /system/cluster` | admin | this process (there is no cluster) |
 | `/system/jobs/*` | admin | [jobs](/extensions/jobs) |
 | `/system/monitoring/*` | admin | [metrics](/extensions/monitoring), with the feature `metrics()` (404 without) |
@@ -24,12 +24,15 @@ A client can adapt to the server it talks to:
   "serverVersion": "2.0.0",
   "mongoDbMajor": 7,
   "features": ["permissions", "count", "searchInBody", "export", "import", "..."],
-  "limits": { "importMaxBytes": 1073741824, "grantDeniedStatus": 403 },
+  "limits": {
+    "importMaxBytes": 1073741824, "bodyMaxBytes": 67108864, "pagingMaxRows": 0,
+    "exportMaxDocuments": 0, "gridfsUploadMaxBytes": 0, "grantDeniedStatus": 403
+  },
   "aggregationStagesDenied": ["$accumulator", "$function", "$out"]
 }
 ```
 
-`features` lists the features of this version: `permissions`, `count`, `searchInBody`, `manyFilter`, `aggregateFilter`, `insertManyUnordered`, `collectionsInfo`, `collectionsInfoDatabase`, `fieldsDetail`, `indexDetails`, `indexOrderedCreate`, `collectionRename`, `collectionCopy`, `extendedJsonWrite`, `extendedJsonRead`, `export`, `import`, `systemInfo`, `systemStats` and `capabilities`. A server without the route (`404`) is older.
+`limits` (2.6: all of them, for every user; `0` is no limit) are the [limits](/server/configuration#limits) of the server. `features` lists the features of this version: `permissions`, `count`, `searchInBody`, `manyFilter`, `aggregateFilter`, `insertManyUnordered`, `collectionsInfo`, `collectionsInfoDatabase`, `fieldsDetail`, `indexDetails`, `indexOrderedCreate`, `collectionRename`, `collectionCopy`, `extendedJsonWrite`, `extendedJsonRead`, `export`, `import`, `systemInfo`, `systemStats` and `capabilities`. A server without the route (`404`) is older.
 
 ## Statistics
 
