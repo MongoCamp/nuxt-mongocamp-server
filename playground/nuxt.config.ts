@@ -11,10 +11,10 @@ export default defineNuxtConfig({
   ssr: true,
 
   runtimeConfig: {
-    // Config within public will be also exposed to the client
-    public: {
-      MONGOCAMP_ADMIN_USER: process.env.MONGOCAMP_ADMIN_USER,
-      MONGOCAMP_ADMIN_PASSWORD: process.env.MONGOCAMP_ADMIN_PASSWORD,
+    // private (server only): the administrator that server/plugins/mongocamp-admin.ts creates; never put credentials into `public`
+    playgroundAdmin: {
+      user: process.env.MONGOCAMP_ADMIN_USER ?? 'admin',
+      password: process.env.MONGOCAMP_ADMIN_PASSWORD ?? '',
     },
   },
 
@@ -34,7 +34,6 @@ export default defineNuxtConfig({
   },
 
   unocss: {
-    uno: true,
     attributify: true,
     preflight: false,
     icons: {

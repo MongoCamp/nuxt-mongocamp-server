@@ -7,7 +7,7 @@ import { useRuntimeConfig } from 'nitro/runtime-config'
 
 export default definePlugin((nitroApp) => {
   const config = useRuntimeConfig()
-  const password = config.public.MONGOCAMP_ADMIN_PASSWORD as string | undefined
+  const { user: userId, password } = config.playgroundAdmin as { user: string, password: string }
 
   nitroApp.hooks?.hook('mongocamp:ready', async (server) => {
     if (!password) {
@@ -18,8 +18,7 @@ export default definePlugin((nitroApp) => {
       if (!holder) {
         return
       }
-      const userId = config.public.MONGOCAMP_ADMIN_USER as string || 'admin'
-      // the server routes of the playground (/api/mongocamp/users, /roles) call the API with NITRO_MONGOCAMP_API_KEY
+      // the api key of .env (NITRO_MONGOCAMP_API_KEY) belongs to this administrator: server code may call the API with it
       const apiKey = config.mongocampApiKey || null
       if (await holder.findUserOption(userId)) {
         await holder.updatePassword(userId, password)

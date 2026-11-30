@@ -2,7 +2,6 @@
 import { consola } from 'consola'
 
 const url = useMongocampUrl()
-const config = useRuntimeConfig()
 
 const { systemApi } = useMongocampApi()
 const { findByField } = useMongocampSearch()
@@ -12,6 +11,8 @@ const { login, logout, isLoggedIn, userGrants } = useMongocampAuth()
 const state = useMongocampStorage()
 const user = useMongocampUser()
 
+// the playground's .env user is created by server/plugins/mongocamp-admin.ts; its password is never sent to the browser
+const credentials = reactive({ user: 'admin', password: '' })
 const loginError = ref('')
 const loginPending = ref(false)
 
@@ -19,8 +20,22 @@ const { data: version, error: versionError, refresh: reloadVersion } = await use
 
 const { data: adminRole, refresh: reloadRole } = await useLazyAsyncData('adminRole', () => findByField('mc_roles', 'name', 'admin*'))
 
-const { data: roles, refresh: reloadRoles } = useFetch('/api/mongocamp/roles')
-const { data: users, refresh: reloadUsers } = useFetch('/api/mongocamp/users')
+// users and roles with the token of the logged in user (an administrator sees them, everyone else gets a 403)
+const admin = useMongocampApiAdmin()
+const roles = ref<unknown>(null)
+const users = ref<unknown>(null)
+async function reloadAdmin() {
+  if (!isLoggedIn.value) {
+    roles.value = users.value = null
+    return
+  }
+  try {
+    [roles.value, users.value] = await Promise.all([admin.listRoles(), admin.listUsers()])
+  }
+  catch (e) {
+    roles.value = users.value = String(e)
+  }
+}
 
 // client-side only: depends on the browser session token
 const collections = ref<string[]>([])
@@ -100,7 +115,7 @@ async function actionLogin() {
   loginError.value = ''
   loginPending.value = true
   try {
-    await login(config.public.MONGOCAMP_ADMIN_USER, config.public.MONGOCAMP_ADMIN_PASSWORD)
+    await login(credentials.user, credentials.password)
   }
   catch (e) {
     loginError.value = String(e)
@@ -117,13 +132,13 @@ function actionLogout() {
 
 function actionReload() {
   reloadVersion()
-  reloadRoles()
-  reloadUsers()
+  reloadAdmin()
   reloadRole()
   if (isLoggedIn.value) loadCollections()
 }
 
 watch(isLoggedIn, (loggedIn) => {
+  reloadAdmin()
   if (loggedIn) {
     loadCollections()
     orderPages.load()
@@ -139,6 +154,7 @@ watch(isLoggedIn, (loggedIn) => {
 onMounted(() => {
   reloadVersion()
   if (isLoggedIn.value) {
+    reloadAdmin()
     loadCollections()
     orderPages.load()
     liveOrders.start()
@@ -175,6 +191,20 @@ onMounted(() => {
       <span v-if="isLoggedIn"> · user: {{ user.user }} ({{ user.isAdmin ? 'admin' : 'user' }})</span>
     </div>
     <div class="mt-2">
+      <input
+        v-model="credentials.user"
+        placeholder="user"
+        autocomplete="username"
+        class="border px-2 py-1 mr-2"
+      >
+      <input
+        v-model="credentials.password"
+        type="password"
+        placeholder="password"
+        autocomplete="current-password"
+        class="border px-2 py-1 mr-2"
+        @keyup.enter="actionLogin"
+      >
       <button
         class="btn-green"
         :disabled="loginPending"
@@ -426,7 +456,7 @@ onMounted(() => {
     </div>
 
     <h3 class="mt-6 font-semibold">
-      Server API
+      Admin API (client, token of the user)
     </h3>
     <h4 class="font-semibold">
       Roles
