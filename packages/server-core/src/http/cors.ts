@@ -10,33 +10,46 @@ import type { VersionInfo } from '../context'
 
 const allowedMethods = 'OPTIONS, POST, PUT, PATCH, GET, DELETE'
 
-function requestOrigin(request: Request): string | undefined {
+/** The origin of the request: the `origin` header, else the origin (scheme, host, port) of the `referer` — never its path. */
+export function requestOrigin(request: Request): string | undefined {
   const origin = request.headers.get('origin')
   if (origin) {
     return origin
   }
   const referer = request.headers.get('referer')
-  return referer ? referer.replace(/\/$/, '') : undefined
+  if (!referer) {
+    return undefined
+  }
+  try {
+    const { origin: refererOrigin } = new URL(referer)
+    return refererOrigin === 'null' ? undefined : refererOrigin
+  }
+  catch {
+    return undefined
+  }
 }
 
+/**
+ * The CORS headers for an origin (2.5.0, by the CORS spec):
+ * - `CORS_ORIGINS_ALLOWED` empty: any origin, `*` **without** credentials (browsers refuse `*` together with credentials);
+ * - an allowed origin: that origin, with credentials;
+ * - any other origin: no `access-control-allow-origin` at all (before 2.5 the first allowed origin, which browsers refused as well).
+ *
+ * With a list the answer depends on the origin: `Vary: Origin`, so that caches keep one answer per origin.
+ */
 export function corsHeaders(config: ConfigStore, origin: string | undefined): Record<string, string> {
   const allowedOrigins = config.list(ConfigKeys.CorsOriginsAllowed).filter(entry => entry !== '')
-  let allowOrigin: string
-  if (origin !== undefined && allowedOrigins.includes(origin)) {
-    allowOrigin = origin
-  }
-  else if (allowedOrigins.length === 0) {
-    allowOrigin = '*'
-  }
-  else {
-    allowOrigin = allowedOrigins[0]!
-  }
-  return {
-    'access-control-allow-origin': allowOrigin,
-    'access-control-allow-credentials': 'true',
+  const common = {
     'access-control-allow-headers': config.list(ConfigKeys.CorsHeadersAllowed).join(','),
     'access-control-expose-headers': config.list(ConfigKeys.CorsHeadersExposed).join(','),
   }
+  if (allowedOrigins.length === 0) {
+    return { 'access-control-allow-origin': '*', ...common }
+  }
+  if (origin !== undefined && allowedOrigins.includes(origin)) {
+    return { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'vary': 'Origin', ...common }
+  }
+  return { vary: 'Origin', ...common }
 }
 
 /** The answer to a CORS preflight request (`OPTIONS` on any path). */
@@ -60,7 +73,8 @@ export function newRequestId(): string {
 export function withCommonHeaders(response: Response, request: Request, config: ConfigStore, version: VersionInfo, requestId: string): Response {
   const headers: Record<string, string> = {
     ...corsHeaders(config, requestOrigin(request)),
-    'server': `${version.name}/${version.version}`,
+    // 2.5.0: SERVER_HEADER_ENABLED=false hides the name and version of the server
+    ...(config.boolean(ConfigKeys.ServerHeaderEnabled) ? { server: `${version.name}/${version.version}` } : {}),
     'x-request-id': requestId,
   }
   try {

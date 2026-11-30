@@ -9,7 +9,7 @@ import type { PaginationInfo, Paging } from '../http/paging'
 import { DefaultRowsPerPage, paginateList, paginationInfo, resolvePaging } from '../http/paging'
 import type { Role, UserInformation } from './model'
 import { AllNames, GrantTypes, toRole, toUserInformation } from './model'
-import { hashPassword, legacyPasswordHash } from './password'
+import { hashPassword, legacyPasswordHash, sameSecret } from './password'
 
 /** Where users and roles come from (`AuthHolder.scala`): the database (`AUTH_HANDLER=mongo`) or the configuration (`static`). */
 export interface AuthHolder {
@@ -275,7 +275,14 @@ export class StaticAuthHolder implements AuthHolder {
   }
 
   async findUserByApiKeyOption(apiKey: string) {
-    return this.users.find(user => user.apiKey === apiKey)
+    // every user is compared, in constant time: the time of the answer shows neither which key nor how much of it matched
+    let found: UserInformation | undefined
+    for (const user of this.users) {
+      if (typeof user.apiKey === 'string' && user.apiKey !== '' && sameSecret(user.apiKey, apiKey) && found === undefined) {
+        found = user
+      }
+    }
+    return found
   }
 
   async findRoles(names: string[]) {

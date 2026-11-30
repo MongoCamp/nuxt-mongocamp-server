@@ -64,6 +64,15 @@ describe('export', () => {
     expect(csvCell({ a: 1 })).toBe('"{""a"":1}"')
     expect(csvCell([1, 2])).toBe('"[1,2]"')
     expect(csvHeader(['id', 'full name', 'a,b'])).toBe('id,full name,"a,b"\r\n')
+    // 2.5.0: EXPORT_CSV_ESCAPE_FORMULAS — off by default, on: a leading quote for texts a spreadsheet would run as a formula
+    expect(csvCell('=HYPERLINK("x")')).toBe('"=HYPERLINK(""x"")"')
+    for (const formula of ['=1+1', '+1', '-1', '@SUM(A1)', '\tx', '\rx']) {
+      expect(csvCell(formula, true), formula).toMatch(/^"?'/)
+    }
+    expect(csvCell('=1+1', true)).toBe('\'=1+1')
+    expect(csvCell('plain - text', true)).toBe('plain - text')
+    expect(csvCell(-5, true)).toBe('-5')
+    expect(csvHeader(['=a', 'b'], true)).toBe('\'=a,b\r\n')
   })
 })
 

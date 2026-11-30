@@ -147,7 +147,7 @@ function createApp(context: MongocampContext): H3 {
   const app = new H3({
     // errors are answered and logged (5xx) by toErrorResponse
     silent: true,
-    onError: error => toErrorResponse(error, errorLogger(context.logger)),
+    onError: error => toErrorResponse(error, errorLogger(context.logger), { exposeInternal: context.config.boolean(ConfigKeys.ErrorsExposeInternal) }),
   })
   // the limits of every request (2.5.0); read once per request, a stored configuration change applies to the next request
   app.use((event) => {
@@ -271,7 +271,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
       response = await app.fetch(request)
     }
     catch (error) {
-      response = toErrorResponse(error, errorLogger(logger))
+      response = toErrorResponse(error, errorLogger(logger), { exposeInternal: config.boolean(ConfigKeys.ErrorsExposeInternal) })
     }
     requestEvents.completed(start, response)
     if (fetchOptions.log) {

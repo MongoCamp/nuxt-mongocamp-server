@@ -29,8 +29,8 @@ export type { ConfigDefinition, ConfigKey, ConfigType } from './config/definitio
 export { ConfigStore, ConfigurationError } from './config/store'
 
 // errors
-export { MongocampError, toErrorResponse } from './http/errors'
-export type { ErrorDescription, ValidationIssue } from './http/errors'
+export { InternalErrorMessage, MongocampError, toErrorResponse } from './http/errors'
+export type { ErrorDescription, ErrorResponseOptions, ValidationIssue } from './http/errors'
 export { ErrorCodes } from './http/error-codes'
 
 // declared collections

@@ -9,7 +9,7 @@ import {
   removeInternalNames,
   statusOfDatabaseError,
 } from '../src/http/database-errors'
-import { MongocampError, toErrorResponse } from '../src/http/errors'
+import { InternalErrorMessage, MongocampError, toErrorResponse } from '../src/http/errors'
 
 // ported from mongocamp-server `exception/DatabaseErrorDescriptionSuite.scala` (with the error classes of the Node driver)
 
@@ -108,10 +108,15 @@ describe('error responses', () => {
     expect(await response.json()).toEqual({ code: 11000, msg: 'E11000 duplicate key error, index: _id_', additionalInfo: '' })
   })
 
-  it('answers other errors with 500 and code -1', async () => {
-    const response = toErrorResponse(new Error('boom'), () => {})
+  it('answers other errors with 500, code -1 and a generic message; the message of the error only with exposeInternal (2.5.0)', async () => {
+    const logged: unknown[] = []
+    const response = toErrorResponse(new Error('boom at /srv/app/secret.ts'), error => logged.push(error))
     expect(response.status).toBe(500)
-    expect(await response.json()).toEqual({ code: -1, msg: 'boom', additionalInfo: '' })
+    expect(await response.json()).toEqual({ code: -1, msg: InternalErrorMessage, additionalInfo: '' })
+    expect(response.headers.get('x-error-message')).toBe(InternalErrorMessage)
+    expect(logged).toEqual([new Error('boom at /srv/app/secret.ts')])
+    const exposed = toErrorResponse(new Error('boom'), () => {}, { exposeInternal: true })
+    expect(await exposed.json()).toEqual({ code: -1, msg: 'boom', additionalInfo: '' })
   })
 
   it('keeps the error headers on one line', () => {

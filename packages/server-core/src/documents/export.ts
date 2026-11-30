@@ -28,14 +28,20 @@ export function parseExportFormat(value: string | null): ExportFormat {
   return format
 }
 
-/** A cell: a text as it is, nothing for null, everything else (numbers, dates, objects, lists) as JSON; quoted when it needs it. */
-export function csvCell(value: unknown): string {
+/** A text a spreadsheet would run as a formula: it starts with `=`, `+`, `-`, `@`, a tab or a carriage return (OWASP CSV injection). */
+const formulaStart = /^[=+\-@\t\r]/
+
+/**
+ * A cell: a text as it is, nothing for null, everything else (numbers, dates, objects, lists) as JSON; quoted when it needs it. With
+ * `escapeFormulas` (`EXPORT_CSV_ESCAPE_FORMULAS`, 2.5.0) a text that a spreadsheet would run as a formula gets a leading `'`.
+ */
+export function csvCell(value: unknown, escapeFormulas = false): string {
   let text: string
   if (value === null || value === undefined) {
     text = ''
   }
   else if (typeof value === 'string') {
-    text = value
+    text = escapeFormulas && formulaStart.test(value) ? `'${value}` : value
   }
   else {
     text = stringifyJson(value)
@@ -43,20 +49,20 @@ export function csvCell(value: unknown): string {
   return /[,"\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
 }
 
-export function csvHeader(columns: string[]): string {
-  return `${columns.map(csvCell).join(',')}\r\n`
+export function csvHeader(columns: string[], escapeFormulas = false): string {
+  return `${columns.map(column => csvCell(column, escapeFormulas)).join(',')}\r\n`
 }
 
-export function csvRow(columns: string[], document: Record<string, unknown>): string {
-  return `${columns.map(column => csvCell(document[column])).join(',')}\r\n`
+export function csvRow(columns: string[], document: Record<string, unknown>, escapeFormulas = false): string {
+  return `${columns.map(column => csvCell(document[column], escapeFormulas)).join(',')}\r\n`
 }
 
 /** The text pieces of an export from documents in the response format (default or Extended JSON). */
-export async function* renderExport(format: ExportFormat, documents: AsyncIterable<Record<string, unknown>>, columns: string[]): AsyncGenerator<string> {
+export async function* renderExport(format: ExportFormat, documents: AsyncIterable<Record<string, unknown>>, columns: string[], escapeFormulas = false): AsyncGenerator<string> {
   if (format === 'csv') {
-    yield csvHeader(columns)
+    yield csvHeader(columns, escapeFormulas)
     for await (const document of documents) {
-      yield csvRow(columns, document)
+      yield csvRow(columns, document, escapeFormulas)
     }
     return
   }
@@ -151,6 +157,8 @@ export interface ExportStreamOptions {
   trailer?: boolean
   /** Expands the references of a batch of documents (2.4.0, query parameter `expand`). */
   expand?: ((documents: Document[]) => Promise<Document[]>) | undefined
+  /** csv: texts that a spreadsheet would run as a formula get a leading `'` (`EXPORT_CSV_ESCAPE_FORMULAS`, 2.5.0). */
+  escapeFormulas?: boolean | undefined
 }
 
 /** A byte stream of the export; the cursor is closed when the stream ends, fails or the client is gone. */
@@ -163,7 +171,7 @@ export function exportStream(cursor: FindCursor<Document>, format: ExportFormat,
       yield document
     }
   }
-  const pieces = renderExport(format, counted(), columns)
+  const pieces = renderExport(format, counted(), columns, options.escapeFormulas ?? false)
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
       try {

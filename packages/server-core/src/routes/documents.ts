@@ -232,7 +232,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     }
     const trailer = booleanQuery(params, 'trailer', false)
     const expand = refs.length > 0 ? (documents: Document[]) => service.expand(user, documents, refs) : undefined
-    return new Response(exportStream(exportCursor(target, query), format, columns, { mode, secrets, trailer, expand }), {
+    return new Response(exportStream(exportCursor(target, query), format, columns, { mode, secrets, trailer, expand, escapeFormulas: config.boolean(ConfigKeys.ExportCsvEscapeFormulas) }), {
       headers: {
         'content-type': 'text/plain; charset=UTF-8',
         'content-disposition': `attachment; filename="${exportFileName(collection, format)}"`,

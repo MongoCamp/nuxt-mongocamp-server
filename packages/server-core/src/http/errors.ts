@@ -107,11 +107,20 @@ const defaultLogger: ErrorLogger = (error, status) => {
   }
 }
 
+export interface ErrorResponseOptions {
+  /** The message of an unexpected error in the answer (`ERRORS_EXPOSE_INTERNAL`, for development); by default only the log has it. */
+  exposeInternal?: boolean | undefined
+}
+
+/** The message of an unexpected error (2.5.0): its text stays in the log, the client gets the request id (header `x-request-id`). */
+export const InternalErrorMessage = 'internal server error, the log of the server has the details (x-request-id)'
+
 /**
  * Maps anything thrown in a handler to the error response of the Scala server (`MongoCampExceptionHandler`): a `MongocampError` as it is,
- * a database error with the status for its code and a message without internal names, everything else as 500 with code -1.
+ * a database error with the status for its code and a message without internal names, everything else as 500 with code -1 and a generic
+ * message (2.5.0; before, the message of the error, which can name internals).
  */
-export function toErrorResponse(error: unknown, log: ErrorLogger = defaultLogger): Response {
+export function toErrorResponse(error: unknown, log: ErrorLogger = defaultLogger, options: ErrorResponseOptions = {}): Response {
   // h3 wraps errors thrown in a handler in an HTTPError (the original is the cause); its own errors (404 of the router) have a plain object as cause
   const cause = error instanceof HTTPError && error.cause instanceof Error ? error.cause : error
   if (cause instanceof MongocampError) {
@@ -127,6 +136,6 @@ export function toErrorResponse(error: unknown, log: ErrorLogger = defaultLogger
     return errorResponse(cause.status, { code: -1, msg: cause.message, additionalInfo: '' })
   }
   log(cause, 500)
-  const message = cause instanceof Error ? cause.message : 'Unknown Error'
+  const message = !options.exposeInternal ? InternalErrorMessage : cause instanceof Error ? cause.message : 'Unknown Error'
   return errorResponse(500, { code: -1, msg: message, additionalInfo: '' })
 }

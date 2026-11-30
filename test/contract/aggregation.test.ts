@@ -274,7 +274,8 @@ describe('denied collection grants (GrantDeniedStatusSuite) and CORS headers on 
   })
 
   it('sends CORS headers with 401, 400 and database errors', async () => {
-    const origin = { Origin: 'http://localhost:3000' }
+    // an allowed origin (2.5.0: another origin gets no allow-origin header)
+    const origin = { Origin: 'http://localhost:8080' }
     const checks = [
       await fetch(`${target().baseUrl}/mongodb/collections`, { headers: origin }),
       await fetch(`${target().baseUrl}/mongodb/collections`, { headers: { ...origin, Authorization: 'Bearer not.a.token' } }),

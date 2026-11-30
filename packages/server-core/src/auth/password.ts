@@ -52,6 +52,14 @@ function equalBytes(a: Buffer, b: Buffer): boolean {
 }
 
 /**
+ * Compares two secrets (an api key, a token) in constant time (2.5.0): both are hashed first, so neither their content nor their length
+ * shows in the time of the comparison.
+ */
+export function sameSecret(a: string, b: string): boolean {
+  return timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest())
+}
+
+/**
  * Whether the password fits the stored hash; `upgrade` is true for a correct password with a hash of the old format, which the caller
  * replaces with `hashPassword`. A stored value that cannot be read never fits.
  */

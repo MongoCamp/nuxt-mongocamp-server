@@ -63,6 +63,10 @@ export const ConfigKeys = {
   ExportMaxDocuments: 'EXPORT_MAX_DOCUMENTS',
   GridfsUploadMaxBytes: 'GRIDFS_UPLOAD_MAX_BYTES',
   WatchQueueMax: 'WATCH_QUEUE_MAX',
+  // new in 2.5.0: what the answers of the server show (the `server` header, the messages of unexpected errors) and csv formula escaping
+  ServerHeaderEnabled: 'SERVER_HEADER_ENABLED',
+  ErrorsExposeInternal: 'ERRORS_EXPOSE_INTERNAL',
+  ExportCsvEscapeFormulas: 'EXPORT_CSV_ESCAPE_FORMULAS',
   // new in 2.0.0: the time zone of dates without offset in Lucene filters
   FilterTimeZone: 'FILTER_TIME_ZONE',
   // new in 2.0.0: drop what the Scala server left in the database at the start (`system/scala-leftovers.ts`)
@@ -147,6 +151,9 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.ExportMaxDocuments, 'Long', 0),
   define(K.GridfsUploadMaxBytes, 'Long', 0),
   define(K.WatchQueueMax, 'Long', 1000),
+  define(K.ServerHeaderEnabled, 'Boolean', true),
+  define(K.ErrorsExposeInternal, 'Boolean', false),
+  define(K.ExportCsvEscapeFormulas, 'Boolean', false),
   define(K.FilterTimeZone, 'String', 'UTC'),
   define(K.MigrationDropScalaLeftovers, 'Boolean', false, nonPersistent),
   define(K.JobsEnabled, 'Boolean', true, nonPersistent),
