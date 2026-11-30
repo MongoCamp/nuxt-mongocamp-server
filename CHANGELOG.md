@@ -1,6 +1,37 @@
 # Changelog
 
 
+## v2.4.0
+
+[compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.3.0...v2.4.0)
+
+### 🚀 Enhancements
+
+- **server-core:** Indexes in the declaration ([271160d](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/271160d))
+- Sync declared indexes at the start ([5966c7c](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/5966c7c))
+- **server-core:** Typed server collection ([195a0b7](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/195a0b7))
+- **server-core:** Refs in the declaration ([2e07380](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/2e07380))
+- **server-core:** Expand references on reads ([2ed7cc0](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/2ed7cc0))
+- Expand in live updates and the client composables ([6e2ec64](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/6e2ec64))
+
+### 💅 Refactors
+
+- **server-core:** Document service for the reads ([eddf969](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/eddf969))
+- **server-core:** Document service for the writes ([8e8888c](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/8e8888c))
+
+### 📖 Documentation
+
+- Behaviours and live updates are 2.3.0 ([6df6915](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/6df6915))
+- Indexes, relations and the server collection ([fd2f13b](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/fd2f13b))
+
+### 🤖 CI
+
+- Checkout and setup-node v5 (Node 24 actions) ([6e77783](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/6e77783))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v2.3.0
 
 [compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.2.0...v2.3.0)
