@@ -13,6 +13,7 @@ import { EventBus } from './events/bus'
 import type { InterceptorName, WriteInterceptor } from './events/interceptors'
 import { WriteInterceptors } from './events/interceptors'
 import { CollectionRegistry } from './collections/declarations'
+import { DocumentService } from './documents/service'
 import { newRequestId, preflightResponse, withCommonHeaders } from './http/cors'
 import { toErrorResponse } from './http/errors'
 import { addRequestFields } from './http/request-fields'
@@ -210,10 +211,13 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     events,
     interceptors,
     collections: new CollectionRegistry(),
+    // set right below: the service needs the context
+    documents: undefined as unknown as DocumentService,
     jobs,
     systemInfo: buildInfoCache(database.db()),
     shutdown: options.shutdown,
   }
+  context.documents = new DocumentService(context)
   const cleanups: Array<() => void | Promise<void>> = []
   const used = new Set<string>()
   const use = async (feature: MongocampFeature): Promise<void> => {

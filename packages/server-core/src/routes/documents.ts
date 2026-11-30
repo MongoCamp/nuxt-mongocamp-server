@@ -1,12 +1,11 @@
 import type { H3, H3Event } from 'h3'
-import type { Collection, Document } from 'mongodb'
+import type { Document } from 'mongodb'
 import { BSON, MongoBulkWriteError, ObjectId } from 'mongodb'
 import { decodeAny, decodeAnyObject, jsonResponse, parseJsonBody } from '../bson/json'
 import { convertFields, convertIdValue, convertToOperationMap, isPlainObject, pathIdFilter } from '../bson/request'
 import type { ExtendedJsonMode } from '../bson/response'
 import { DefaultExtendedJsonMode, documentToJson, idToString, parseExtendedJsonMode } from '../bson/response'
 import { collectionOf, databaseOf, parseCollectionName } from '../collections/names'
-import { auditCollectionOf } from '../collections/audit'
 import { declarationInfo } from '../collections/declaration-info'
 import { restoreUpdate } from '../collections/soft-delete'
 import { columnNames } from '../collections/schema'
@@ -18,9 +17,9 @@ import type { InterceptorBase, InterceptorName, ReadOperation, WriteInterceptorP
 import { ColumnSample, exportCursor, exportFileName, exportStream, parseExportFormat } from '../documents/export'
 import { importStream } from '../documents/import'
 import type { Page } from '../documents/query'
-import { paginatedFind, projectionFromList, readOptions, sortFromList } from '../documents/query'
+import { projectionFromList, sortFromList } from '../documents/query'
 import type { ScopeOptions } from '../documents/scope'
-import { readScope, readScopeParts, withDeletedOf } from '../documents/scope'
+import { readScope, withDeletedOf } from '../documents/scope'
 import { referencesSecret, secretFieldsOf, withoutSecrets } from '../documents/secrets'
 import { readDocumentBody, readJson } from '../http/body'
 import { removeInternalNames } from '../http/database-errors'
@@ -139,7 +138,10 @@ function writeErrorsOf(error: MongoBulkWriteError): WriteErrorLike[] {
 }
 
 export function registerDocumentRoutes(app: H3, context: MongocampContext): void {
-  const { auth, database, events, config, interceptors } = context
+  const { auth, database, events, config, interceptors, documents: service } = context
+  /** A page of the service as an answer: Extended JSON, without the secrets of the collection, with the paging headers. */
+  const pageOf = (collection: string, result: { documents: Document[], info: Page['info'] }, mode: ExtendedJsonMode): Response =>
+    pageResponse({ items: result.documents.map(document => documentToJson(document, mode)), info: result.info }, secretFieldsOf(database, collection))
   /** The filter of a request with the scopes of the `document:beforeRead` hooks (soft delete, owner, ...); unchanged without hooks. */
   const scope = (user: AuthorizedUser, collection: string, filter: Document, operation: ReadOperation, options: ScopeOptions = {}) => readScope(context, user, collection, filter, operation, options)
 
@@ -206,19 +208,20 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
     const request = {
-      filter: await scope(user, collection, convertFields(filterParameter(params.get('filter'), filterOptions(params, config))), 'list', withDeletedOf(params, user, collection)),
+      filter: convertFields(filterParameter(params.get('filter'), filterOptions(params, config))),
       sort: sortFromList(params.getAll('sort')),
       projection: projectionFromList(params.getAll('projection')),
     }
-    return pageResponse(await paginatedFind(collectionOf(database, collection), request, readPaging(params), extendedJsonMode(params), readCountMode(params)), secretFieldsOf(database, collection))
+    const result = await service.page(user, collection, request, readPaging(params), readCountMode(params), { operation: 'list', ...withDeletedOf(params, user, collection) })
+    return pageOf(collection, result, extendedJsonMode(params))
   })
 
   app.get(`${base}/count`, async (event) => {
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
-    const filter = await scope(user, collection, convertFields(filterParameter(params.get('filter'), filterOptions(params, config))), 'count', withDeletedOf(params, user, collection))
-    return jsonResponse({ count: await collectionOf(database, collection).countDocuments(filter) } satisfies Schemas['CountResponse'])
+    const filter = convertFields(filterParameter(params.get('filter'), filterOptions(params, config)))
+    return jsonResponse({ count: await service.count(user, collection, filter, withDeletedOf(params, user, collection)) } satisfies Schemas['CountResponse'])
   })
 
   app.post(`${base}/count`, async (event) => {
@@ -226,8 +229,8 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
     const body = asObject(await readJson(event))
-    const filter = await scope(user, collection, convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params, config))), 'count', withDeletedOf(params, user, collection))
-    return jsonResponse({ count: await collectionOf(database, collection).countDocuments(filter) } satisfies Schemas['CountResponse'])
+    const filter = convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params, config)))
+    return jsonResponse({ count: await service.count(user, collection, filter, withDeletedOf(params, user, collection)) } satisfies Schemas['CountResponse'])
   })
 
   app.post(`${base}/search`, async (event) => {
@@ -237,11 +240,11 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const mode = extendedJsonMode(params)
     const body = asObject(await readJson(event))
     const request = {
-      filter: await scope(user, collection, convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params, config))), 'search', withDeletedOf(params, user, collection)),
+      filter: convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params, config))),
       sort: sortFromList(stringListField(body, 'sort')),
       projection: projectionFromList(stringListField(body, 'projection')),
     }
-    return pageResponse(await paginatedFind(collectionOf(database, collection), request, readPaging(params), mode, readCountMode(params)), secretFieldsOf(database, collection))
+    return pageOf(collection, await service.page(user, collection, request, readPaging(params), readCountMode(params), { operation: 'search', ...withDeletedOf(params, user, collection) }), mode)
   })
 
   app.post(base, async (event) => {
@@ -251,14 +254,15 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const mode = extendedJsonMode(params)
     const body = asObject(await readJson(event))
     const request = {
-      filter: await scope(user, collection, convertFields(mapField(body, 'filter', true)), 'search', withDeletedOf(params, user, collection)),
+      filter: convertFields(mapField(body, 'filter', true)),
       sort: mapField(body, 'sort', true),
       projection: mapField(body, 'projection', true),
     }
     if (referencesSecret(request.projection, secretFieldsOf(database, collection))) {
       throw MongocampError.badRequest('the projection must not read the password of the users collection')
     }
-    return pageResponse(await paginatedFind(collectionOf(database, collection), request, readPaging(params), mode, readCountMode(params)), secretFieldsOf(database, collection))
+    const options = withDeletedOf(params, user, collection)
+    return pageOf(collection, await service.page(user, collection, request, readPaging(params), readCountMode(params), { operation: 'search', ...options }), mode)
   })
 
   app.put(base, async (event) => {
@@ -275,8 +279,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const params = queryParams(event)
     const mode = extendedJsonMode(params)
     // not by the ObjectId only: a document can have any value as id
-    const filter = await scope(user, collection, pathIdFilter(pathParam(event, 'documentId')), 'get', withDeletedOf(params, user, collection))
-    const document = await collectionOf(database, collection).findOne(filter, readOptions)
+    const document = await service.get(user, collection, pathParam(event, 'documentId'), withDeletedOf(params, user, collection))
     if (!document) {
       throw MongocampError.notFound('could not find document')
     }
@@ -337,7 +340,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     if (request.limit !== undefined && request.limit <= 0) {
       throw MongocampError.badRequest('limit has to be greater than 0')
     }
-    const scoped = await readScopeParts(context, user, collection, convertFields(request.filter), 'export', withDeletedOf(params, user, collection))
+    const scoped = await service.exportFilter(user, collection, convertFields(request.filter), withDeletedOf(params, user, collection))
     const query = {
       filter: scoped.filter,
       sort: sortFromList(request.sort),
@@ -513,8 +516,8 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     return declared
   }
   const auditPage = async (params: URLSearchParams, filter: Document): Promise<Response> => {
-    const page = await paginatedFind(auditCollectionOf(context) as unknown as Collection, { filter, sort: { at: -1, _id: -1 }, projection: {} }, readPaging(params), extendedJsonMode(params), readCountMode(params))
-    return pageResponse(page)
+    const result = await service.auditRecords(filter, readPaging(params), readCountMode(params))
+    return pageResponse({ items: result.documents.map(document => documentToJson(document, extendedJsonMode(params))), info: result.info })
   }
 
   // 2.3.0: the audit records of a document, newest first; for the users who can read the document (administrators also of deleted ones)
@@ -524,7 +527,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const declared = auditedOf(collection)
     const params = queryParams(event)
     const idFilter = pathIdFilter(pathParam(event, 'documentId'))
-    const readable = await collectionOf(database, collection).findOne(await scope(user, collection, idFilter, 'get'), { projection: { _id: 1 } })
+    const readable = await service.get(user, collection, pathParam(event, 'documentId'))
     if (readable === null && !user.canAdministrate(collection)) {
       throw MongocampError.notFound('could not find document')
     }

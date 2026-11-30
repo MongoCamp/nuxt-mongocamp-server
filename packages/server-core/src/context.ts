@@ -3,6 +3,7 @@ import type { AuthService } from './auth/service'
 import type { CollectionRegistry } from './collections/declarations'
 import type { ConfigPersistence } from './config/persistence'
 import type { ConfigStore } from './config/store'
+import type { DocumentService } from './documents/service'
 import type { MongocampDatabase } from './database'
 import type { EventBus } from './events/bus'
 import type { WriteInterceptors } from './events/interceptors'
@@ -28,6 +29,8 @@ export interface MongocampContext {
   events: EventBus
   /** The before-hooks of the document writes (awaited, may change or refuse a write). */
   interceptors: WriteInterceptors
+  /** The documents of the collections for one caller, without HTTP (2.4.0): the routes and the server collection use it. */
+  documents: DocumentService
   /** The declared collections (`server.use(collections([...]))`), empty without. */
   collections: CollectionRegistry
   jobs: JobScheduler

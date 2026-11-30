@@ -151,11 +151,16 @@ export class AuthService {
 
   async requireCollection(request: Request, collection: string, right: 'read' | 'write' | 'administrate'): Promise<AuthorizedUser> {
     const user = await this.authenticate(request)
+    this.requireRight(user, collection, right)
+    return user
+  }
+
+  /** The grant of an authenticated user for a collection (the routes and the document service, 2.4.0). */
+  requireRight(user: AuthorizedUser, collection: string, right: 'read' | 'write' | 'administrate'): void {
     const allowed = right === 'read' ? user.canRead(collection) : right === 'write' ? user.canWrite(collection) : user.canAdministrate(collection)
     if (!allowed) {
       throw this.grantDenied('user not authorized for collection')
     }
-    return user
   }
 
   async requireBucket(request: Request, bucket: string, right: 'read' | 'write' | 'administrate'): Promise<AuthorizedUser> {
