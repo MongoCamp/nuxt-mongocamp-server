@@ -1,33 +1,94 @@
+// The entry of @sfxcode/mongocamp-server-core.
+//
+// Public API: the exports of the first part — creating and embedding the server, configuration, errors, declared collections, the server
+// collection, events, hooks, features and jobs. They follow semver.
+//
+// Building blocks: the second part exports the pieces the server is made of (Extended JSON conversion, Lucene, behaviours, index and
+// validator sync, ...). They are exported for advanced integrations and for the Nuxt module, are documented only in the source, and may
+// change in a minor release.
+
+// ---------------------------------------------------------------------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------------------------------------------------------------------
+
+// the server
 export { createMongocampServer } from './server'
 export type { FetchOptions, MongocampServer, MongocampServerOptions } from './server'
+export type { MongocampContext, VersionInfo } from './context'
+export type { AuthService } from './auth/service'
+export type { MongocampDatabase } from './database'
+export type { ConfigPersistence } from './config/persistence'
+export type { MongocampMetrics } from './features/metrics'
+export type { InfoCache, SystemInfo } from './system/info'
 export { consoleLogger } from './logger'
 export type { MongocampLogger, RequestLog } from './logger'
-export { requestFields } from './http/request-fields'
-export type { MongocampRequestFields } from './http/request-fields'
-export type { MongocampContext, VersionInfo } from './context'
+
+// configuration
 export { ConfigKeys, configDefinitions } from './config/definitions'
 export type { ConfigDefinition, ConfigKey, ConfigType } from './config/definitions'
 export { ConfigStore, ConfigurationError } from './config/store'
+
+// errors
 export { MongocampError, toErrorResponse } from './http/errors'
-export type { ErrorDescription } from './http/errors'
+export type { ErrorDescription, ValidationIssue } from './http/errors'
 export { ErrorCodes } from './http/error-codes'
-export { PaginationHeaders, DefaultRowsPerPage } from './http/paging'
+
+// declared collections
+export { collections, CollectionRegistry, DefaultValidationMode, defineMongocampCollection } from './collections/declarations'
+export type { DeclaredCollection, InferDocument, InferDocumentInput, MongocampCollectionDefinition, ValidationMode } from './collections/declarations'
+export type { AuditOptions, BehaviourFlags, OwnerOptions, ReadScope, ResolvedBehaviours, SoftDeleteOptions, SystemFields, TimestampsOptions, VersionedOptions } from './collections/behaviours'
+export type { IndexDeclaration, IndexDirection, IndexOptions, ResolvedIndex } from './collections/indexes'
+export type { ExpandedDocument, InferRefs, RefDeclaration, RefTargets, ResolvedRef } from './collections/refs'
+export type { AuditOperation, AuditRecord } from './collections/audit'
+export type { StandardSchemaV1 } from '@standard-schema/spec'
+
+// the server collection and its users
+export { createServerCollection, SystemUser } from './documents/server-collection'
+export type { ServerCollection, ServerCollectionOptions, ServerCollectionUser, ServerDocumentIdentity, ServerFindOptions, ServerPage } from './documents/server-collection'
+export { AuthorizedUser } from './auth/model'
+export type { Grant, Role, UserInformation } from './auth/model'
+
+// paging
+export { DefaultRowsPerPage, PaginationHeaders } from './http/paging'
 export type { PaginationInfo, Paging } from './http/paging'
+
+// events, before-hooks and Nitro hooks
+export { EventBus } from './events/bus'
+export type { EventListener, EventName, EventTarget, MongocampEvent, MongocampEvents } from './events/bus'
+export { WriteInterceptors } from './events/interceptors'
+export type { InterceptorBase, InterceptorName, InterceptorStage, InterceptorTarget, ReadOperation, WriteInterceptor, WriteInterceptorPayloads } from './events/interceptors'
+export { connectHooks, forwardEventsToHooks, forwardInterceptorsToHooks, HookPrefix } from './events/hooks'
+export type { HookSystem, MongocampHooks } from './events/hooks'
+
+// optional features and jobs
+export { metrics, requestLogging } from './features'
+export type { MongocampFeature } from './features'
+export { CleanUpTokenJob, CleanUpTokenJobClass, JobScheduler } from './jobs/scheduler'
+export type { JobConfig, JobHandler, JobInformation, JobRun } from './jobs/scheduler'
+
+// the request fields of the wide events (logging)
+export { requestFields } from './http/request-fields'
+export type { MongocampRequestFields } from './http/request-fields'
+
+// ---------------------------------------------------------------------------------------------------------------------------------------
+// Building blocks (may change in a minor release)
+// ---------------------------------------------------------------------------------------------------------------------------------------
+
+// Extended JSON and the BSON values of requests and responses
 export { decodeAny, parseJson, stringifyJson, TextMarker } from './bson/json'
 export { convertFields, convertIdValue, pathIdFilter } from './bson/request'
 export { documentToJson, parseExtendedJsonMode } from './bson/response'
 export type { ExtendedJsonMode } from './bson/response'
+
+// Lucene filters
 export { filterParameter, FilterDefaultField, luceneQueryToFilter, luceneToFilter, LuceneQueryError, parseLuceneQuery } from './lucene'
 export type { ConvertOptions, LuceneQuery } from './lucene'
-export { EventBus } from './events/bus'
-export type { EventListener, EventName, EventTarget, MongocampEvent, MongocampEvents } from './events/bus'
-export { WriteInterceptors } from './events/interceptors'
-export { CollectionRegistry, collections, DefaultValidationMode, defineMongocampCollection, refsOf } from './collections/declarations'
-export type { DeclaredCollection, InferDocument, InferDocumentInput, MongocampCollectionDefinition, ValidationMode } from './collections/declarations'
+
+// the behaviours of declared collections, one by one
+export { refsOf } from './collections/declarations'
 export { BehaviourDefaults, resolveBehaviours, systemFields } from './collections/behaviours'
-export type { AuditOptions, BehaviourFlags, OwnerOptions, ReadScope, ResolvedBehaviours, SoftDeleteOptions, SystemFields, TimestampsOptions, VersionedOptions } from './collections/behaviours'
-export type { StandardSchemaV1 } from '@standard-schema/spec'
 export { bsonMarkerOptions, toMongoJsonSchema, validatorOf, withSystemFields } from './collections/mongo-jsonschema'
+export type { ConversionResult } from './collections/mongo-jsonschema'
 export { guardedPaths, stripDocument, stripUpdate } from './collections/protect'
 export { combineScopes, readScope, withDeletedOf } from './documents/scope'
 export type { ScopeOptions } from './documents/scope'
@@ -35,27 +96,14 @@ export { notDeleted, purgeIndexName, restoreUpdate, syncPurgeIndex } from './col
 export { ownedBy } from './collections/owner'
 export { OwnIndexPrefix, resolveIndexes } from './collections/indexes'
 export { syncIndexes } from './collections/index-sync'
-export { MaxExpands, resolveRefs } from './collections/refs'
-export type { ExpandedDocument, InferRefs, RefDeclaration, RefTargets, ResolvedRef } from './collections/refs'
-export { createServerCollection, SystemUser } from './documents/server-collection'
-export { AuthorizedUser } from './auth/model'
-export type { Grant, Role, UserInformation } from './auth/model'
-export type { ServerCollection, ServerCollectionOptions, ServerCollectionUser, ServerDocumentIdentity, ServerFindOptions, ServerPage } from './documents/server-collection'
-export { DocumentService } from './documents/service'
 export type { IndexSyncResult } from './collections/index-sync'
-export type { IndexDeclaration, IndexDirection, IndexOptions, ResolvedIndex } from './collections/indexes'
+export { MaxExpands, resolveRefs } from './collections/refs'
 export { AuditCollection, auditCollectionOf, auditRecords, ensureAuditIndexes } from './collections/audit'
-export type { AuditOperation, AuditRecord } from './collections/audit'
 export { versionInDocument, versionInUpdate, withIncrement, withVersion } from './collections/versioned'
 export { stampInsert, stampReplace, stampUpdate } from './collections/timestamps'
 export type { WriteStamp } from './collections/timestamps'
-export type { ConversionResult } from './collections/mongo-jsonschema'
 export { sameValidator, syncValidator, SyncValidationLevel } from './collections/validator-sync'
 export type { ValidatorSyncAction, ValidatorSyncResult } from './collections/validator-sync'
-export type { InterceptorBase, InterceptorName, InterceptorStage, InterceptorTarget, ReadOperation, WriteInterceptor, WriteInterceptorPayloads } from './events/interceptors'
-export { connectHooks, forwardEventsToHooks, forwardInterceptorsToHooks, HookPrefix } from './events/hooks'
-export type { HookSystem, MongocampHooks } from './events/hooks'
-export { metrics, requestLogging } from './features'
-export type { MongocampFeature } from './features'
-export { CleanUpTokenJob, CleanUpTokenJobClass, JobScheduler } from './jobs/scheduler'
-export type { JobConfig, JobHandler, JobInformation, JobRun } from './jobs/scheduler'
+
+// the service behind the document routes and the server collection
+export { DocumentService } from './documents/service'

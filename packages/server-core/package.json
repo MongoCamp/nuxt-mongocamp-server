@@ -49,6 +49,12 @@
         "types": "./dist/index.d.mts",
         "import": "./dist/index.mjs"
       }
-    }
-  }
+    },
+    "types": "./dist/index.d.mts",
+    "module": "./dist/index.mjs"
+  },
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "sideEffects": false
 }
