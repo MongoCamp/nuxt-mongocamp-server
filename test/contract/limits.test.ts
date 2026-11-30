@@ -31,11 +31,18 @@ describe.runIf(isInProcess())('limits of a request', () => {
     await server?.close()
   })
 
+  it('tells every user the limits in the capabilities (2.6.0)', async () => {
+    const { limits } = await (await send('GET', '/system/capabilities')).json() as { limits: Record<string, number> }
+    expect(limits).toMatchObject({ bodyMaxBytes: 2048, pagingMaxRows: 3, exportMaxDocuments: 4, gridfsUploadMaxBytes: 100 })
+  })
+
   it('BODY_MAX_BYTES: 413 for a larger body, with and without content-length; a body at the limit is read', async () => {
     const large = JSON.stringify({ text: 'x'.repeat(4096) })
     const declared = await json('PUT', documentsPath(collection), { text: 'x'.repeat(4096) })
     expect(declared.status).toBe(413)
     expect(declared.headers.get('x-error-message')).toBe('the body of the request is greater than BODY_MAX_BYTES')
+    // 2.6.0: an own code for each limit
+    expect(declared.headers.get('x-error-code')).toBe('4131')
     // a streamed body has no content-length: it is cut at the limit
     const streamed = new ReadableStream({
       start(controller) {
@@ -93,6 +100,7 @@ describe.runIf(isInProcess())('limits of a request', () => {
     }
     const tooLarge = await upload(1000)
     expect(tooLarge.status).toBe(413)
+    expect(tooLarge.headers.get('x-error-code')).toBe('4132')
     expect((await upload(101)).status).toBe(413)
     expect((await upload(100)).status).toBe(200)
     const files = await (await send('GET', `/mongodb/buckets/${bucket}/files`)).json() as Array<{ filename: string }>

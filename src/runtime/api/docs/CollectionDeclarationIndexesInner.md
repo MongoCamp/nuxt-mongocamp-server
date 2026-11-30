@@ -9,6 +9,11 @@ Name | Type
 `name` | string
 `key` | { [key: string]: any; }
 `unique` | boolean
+`sparse` | boolean
+`origin` | string
+`partialFilterExpression` | { [key: string]: any; }
+`partialFilterFrom` | string
+`expireAfterSeconds` | number
 
 ## Example
 
@@ -20,6 +25,11 @@ const example = {
   "name": null,
   "key": null,
   "unique": null,
+  "sparse": null,
+  "origin": null,
+  "partialFilterExpression": null,
+  "partialFilterFrom": null,
+  "expireAfterSeconds": null,
 } satisfies CollectionDeclarationIndexesInner
 
 console.log(example)

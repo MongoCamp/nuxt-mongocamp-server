@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream'
+import { ErrorCodes } from '../http/error-codes'
 import { pipeline } from 'node:stream/promises'
 import busboy from 'busboy'
 import { lookup } from 'mime-types'
@@ -176,7 +177,7 @@ export async function uploadFile(bucket: Bucket, request: Request, fileNameOverr
   await uploaded
   if (truncated) {
     await deleteFile(bucket, id)
-    throw new MongocampError('the file is greater than GRIDFS_UPLOAD_MAX_BYTES', 413)
+    throw new MongocampError('the file is greater than GRIDFS_UPLOAD_MAX_BYTES', 413, ErrorCodes.uploadTooLarge)
   }
   if (!metadataWithUpload && metadataText !== undefined) {
     await filesCollection(bucket).updateOne({ _id: id }, { $set: { metadata: uploadMetadata(metadataText) } })

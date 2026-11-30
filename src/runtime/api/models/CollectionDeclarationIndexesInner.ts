@@ -31,7 +31,46 @@ export interface CollectionDeclarationIndexesInner {
      * 
      */
     unique: boolean;
+    /**
+     * 2.6.0
+     */
+    sparse: boolean;
+    /**
+     * Declared, or added for a behaviour (owner = the index on the owner field), 2.6.0.
+     */
+    origin: CollectionDeclarationIndexesInnerOriginEnum;
+    /**
+     * The partial filter as relaxed Extended JSON (2.6.0), as index details show it.
+     */
+    partialFilterExpression?: { [key: string]: any; };
+    /**
+     * softDelete when the soft delete behaviour added the partial filter to a unique index (2.6.0).
+     */
+    partialFilterFrom?: CollectionDeclarationIndexesInnerPartialFilterFromEnum;
+    /**
+     * 2.6.0
+     */
+    expireAfterSeconds?: number;
 }
+
+
+/**
+ * @export
+ */
+export const CollectionDeclarationIndexesInnerOriginEnum = {
+    Declaration: 'declaration',
+    Owner: 'owner',
+} as const;
+export type CollectionDeclarationIndexesInnerOriginEnum = typeof CollectionDeclarationIndexesInnerOriginEnum[keyof typeof CollectionDeclarationIndexesInnerOriginEnum];
+
+/**
+ * @export
+ */
+export const CollectionDeclarationIndexesInnerPartialFilterFromEnum = {
+    SoftDelete: 'softDelete',
+} as const;
+export type CollectionDeclarationIndexesInnerPartialFilterFromEnum = typeof CollectionDeclarationIndexesInnerPartialFilterFromEnum[keyof typeof CollectionDeclarationIndexesInnerPartialFilterFromEnum];
+
 
 /**
  * Check if a given object implements the CollectionDeclarationIndexesInner interface.
@@ -40,6 +79,8 @@ export function instanceOfCollectionDeclarationIndexesInner(value: object): valu
     if (!('name' in value) || value['name'] === undefined) return false;
     if (!('key' in value) || value['key'] === undefined) return false;
     if (!('unique' in value) || value['unique'] === undefined) return false;
+    if (!('sparse' in value) || value['sparse'] === undefined) return false;
+    if (!('origin' in value) || value['origin'] === undefined) return false;
     return true;
 }
 
@@ -56,6 +97,11 @@ export function CollectionDeclarationIndexesInnerFromJSONTyped(json: any, ignore
         'name': json['name'],
         'key': json['key'],
         'unique': json['unique'],
+        'sparse': json['sparse'],
+        'origin': json['origin'],
+        'partialFilterExpression': json['partialFilterExpression'] == null ? undefined : json['partialFilterExpression'],
+        'partialFilterFrom': json['partialFilterFrom'] == null ? undefined : json['partialFilterFrom'],
+        'expireAfterSeconds': json['expireAfterSeconds'] == null ? undefined : json['expireAfterSeconds'],
     };
 }
 
@@ -73,6 +119,11 @@ export function CollectionDeclarationIndexesInnerToJSONTyped(value?: CollectionD
         'name': value['name'],
         'key': value['key'],
         'unique': value['unique'],
+        'sparse': value['sparse'],
+        'origin': value['origin'],
+        'partialFilterExpression': value['partialFilterExpression'],
+        'partialFilterFrom': value['partialFilterFrom'],
+        'expireAfterSeconds': value['expireAfterSeconds'],
     };
 }
 

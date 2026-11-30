@@ -1,4 +1,5 @@
 import type { H3Event } from 'h3'
+import { ErrorCodes } from './error-codes'
 import { getRouterParam } from 'h3'
 import { decodeAnyObject, parseJsonBody } from '../bson/json'
 import { convertFields } from '../bson/request'
@@ -78,7 +79,7 @@ declare module 'h3' {
 }
 
 function tooLarge(): MongocampError {
-  return new MongocampError('the body of the request is greater than BODY_MAX_BYTES', 413)
+  return new MongocampError('the body of the request is greater than BODY_MAX_BYTES', 413, ErrorCodes.bodyTooLarge)
 }
 
 /**

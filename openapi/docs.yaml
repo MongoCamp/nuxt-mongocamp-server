@@ -7121,9 +7121,29 @@ components:
       type: object
       required:
       - importMaxBytes
+      - bodyMaxBytes
+      - pagingMaxRows
+      - exportMaxDocuments
+      - gridfsUploadMaxBytes
       - grantDeniedStatus
       properties:
         importMaxBytes:
+          type: integer
+          format: int64
+        bodyMaxBytes:
+          description: BODY_MAX_BYTES (2.6.0); 0 is no limit.
+          type: integer
+          format: int64
+        pagingMaxRows:
+          description: PAGING_MAX_ROWS (2.6.0); 0 is no limit.
+          type: integer
+          format: int64
+        exportMaxDocuments:
+          description: EXPORT_MAX_DOCUMENTS (2.6.0); 0 is no limit.
+          type: integer
+          format: int64
+        gridfsUploadMaxBytes:
+          description: GRIDFS_UPLOAD_MAX_BYTES (2.6.0); 0 is no limit.
           type: integer
           format: int64
         grantDeniedStatus:
@@ -8199,7 +8219,7 @@ components:
                 description: 2.6.0
                 type: boolean
               origin:
-                description: Declared, or added for a behaviour (owner: the index on the owner field), 2.6.0.
+                description: 'Declared, or added for a behaviour (owner = the index on the owner field), 2.6.0.'
                 type: string
                 enum:
                 - declaration

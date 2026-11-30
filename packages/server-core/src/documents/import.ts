@@ -207,7 +207,7 @@ async function readLines(collection: Collection, body: ReadableStream<Uint8Array
       }
       bytes += value.byteLength
       if (bytes > maxBytes) {
-        throw new MongocampError('the body of the request is greater than IMPORT_MAX_BYTES', 413)
+        throw new MongocampError('the body of the request is greater than IMPORT_MAX_BYTES', 413, ErrorCodes.importTooLarge)
       }
       pending += decoder.decode(value, { stream: true })
       let newline = pending.indexOf('\n')

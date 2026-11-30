@@ -24,6 +24,22 @@ export interface CapabilityLimits {
      */
     importMaxBytes: number;
     /**
+     * BODY_MAX_BYTES (2.6.0); 0 is no limit.
+     */
+    bodyMaxBytes: number;
+    /**
+     * PAGING_MAX_ROWS (2.6.0); 0 is no limit.
+     */
+    pagingMaxRows: number;
+    /**
+     * EXPORT_MAX_DOCUMENTS (2.6.0); 0 is no limit.
+     */
+    exportMaxDocuments: number;
+    /**
+     * GRIDFS_UPLOAD_MAX_BYTES (2.6.0); 0 is no limit.
+     */
+    gridfsUploadMaxBytes: number;
+    /**
      * 
      */
     grantDeniedStatus: number;
@@ -34,6 +50,10 @@ export interface CapabilityLimits {
  */
 export function instanceOfCapabilityLimits(value: object): value is CapabilityLimits {
     if (!('importMaxBytes' in value) || value['importMaxBytes'] === undefined) return false;
+    if (!('bodyMaxBytes' in value) || value['bodyMaxBytes'] === undefined) return false;
+    if (!('pagingMaxRows' in value) || value['pagingMaxRows'] === undefined) return false;
+    if (!('exportMaxDocuments' in value) || value['exportMaxDocuments'] === undefined) return false;
+    if (!('gridfsUploadMaxBytes' in value) || value['gridfsUploadMaxBytes'] === undefined) return false;
     if (!('grantDeniedStatus' in value) || value['grantDeniedStatus'] === undefined) return false;
     return true;
 }
@@ -49,6 +69,10 @@ export function CapabilityLimitsFromJSONTyped(json: any, ignoreDiscriminator: bo
     return {
         
         'importMaxBytes': json['importMaxBytes'],
+        'bodyMaxBytes': json['bodyMaxBytes'],
+        'pagingMaxRows': json['pagingMaxRows'],
+        'exportMaxDocuments': json['exportMaxDocuments'],
+        'gridfsUploadMaxBytes': json['gridfsUploadMaxBytes'],
         'grantDeniedStatus': json['grantDeniedStatus'],
     };
 }
@@ -65,6 +89,10 @@ export function CapabilityLimitsToJSONTyped(value?: CapabilityLimits | null, ign
     return {
         
         'importMaxBytes': value['importMaxBytes'],
+        'bodyMaxBytes': value['bodyMaxBytes'],
+        'pagingMaxRows': value['pagingMaxRows'],
+        'exportMaxDocuments': value['exportMaxDocuments'],
+        'gridfsUploadMaxBytes': value['gridfsUploadMaxBytes'],
         'grantDeniedStatus': value['grantDeniedStatus'],
     };
 }

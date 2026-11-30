@@ -161,6 +161,11 @@ export async function systemStats(admin: Db): Promise<Schemas['SystemStats']> {
 export function capabilityLimits(config: ConfigStore): Schemas['CapabilityLimits'] {
   return {
     importMaxBytes: config.number(ConfigKeys.ImportMaxBytes),
+    // 2.6.0: the limits of 2.5 for every user, 0 is no limit
+    bodyMaxBytes: config.number(ConfigKeys.BodyMaxBytes),
+    pagingMaxRows: config.number(ConfigKeys.PagingMaxRows),
+    exportMaxDocuments: config.number(ConfigKeys.ExportMaxDocuments),
+    gridfsUploadMaxBytes: config.number(ConfigKeys.GridfsUploadMaxBytes),
     grantDeniedStatus: config.number(ConfigKeys.AuthGrantDeniedStatus) === 401 ? 401 : 403,
   }
 }

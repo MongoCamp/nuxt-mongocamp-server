@@ -7,6 +7,10 @@
 Name | Type
 ------------ | -------------
 `importMaxBytes` | number
+`bodyMaxBytes` | number
+`pagingMaxRows` | number
+`exportMaxDocuments` | number
+`gridfsUploadMaxBytes` | number
 `grantDeniedStatus` | number
 
 ## Example
@@ -17,6 +21,10 @@ import type { CapabilityLimits } from ''
 // TODO: Update the object below with actual values
 const example = {
   "importMaxBytes": null,
+  "bodyMaxBytes": null,
+  "pagingMaxRows": null,
+  "exportMaxDocuments": null,
+  "gridfsUploadMaxBytes": null,
   "grantDeniedStatus": null,
 } satisfies CapabilityLimits
 

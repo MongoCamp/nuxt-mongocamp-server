@@ -275,7 +275,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const maxBytes = context.config.number(ConfigKeys.ImportMaxBytes)
     const length = Number(event.req.headers.get('content-length') ?? Number.NaN)
     if (Number.isFinite(length) && length > maxBytes) {
-      throw new MongocampError('the body of the request is greater than IMPORT_MAX_BYTES', 413)
+      throw new MongocampError('the body of the request is greater than IMPORT_MAX_BYTES', 413, ErrorCodes.importTooLarge)
     }
     // all or nothing (2.0.0): an aborted import deletes what it stored before; the hooks see the valid documents of each batch
     const state = await service.import(user, collection, event.req.body, maxBytes)

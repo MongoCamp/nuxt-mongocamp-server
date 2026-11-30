@@ -1619,6 +1619,26 @@ export interface components {
         CapabilityLimits: {
             /** Format: int64 */
             importMaxBytes: number;
+            /**
+             * Format: int64
+             * @description BODY_MAX_BYTES (2.6.0); 0 is no limit.
+             */
+            bodyMaxBytes: number;
+            /**
+             * Format: int64
+             * @description PAGING_MAX_ROWS (2.6.0); 0 is no limit.
+             */
+            pagingMaxRows: number;
+            /**
+             * Format: int64
+             * @description EXPORT_MAX_DOCUMENTS (2.6.0); 0 is no limit.
+             */
+            exportMaxDocuments: number;
+            /**
+             * Format: int64
+             * @description GRIDFS_UPLOAD_MAX_BYTES (2.6.0); 0 is no limit.
+             */
+            gridfsUploadMaxBytes: number;
             /** Format: int32 */
             grantDeniedStatus: number;
         };
@@ -2146,6 +2166,27 @@ export interface components {
                     [key: string]: unknown;
                 };
                 unique: boolean;
+                /** @description 2.6.0 */
+                sparse: boolean;
+                /**
+                 * @description Declared, or added for a behaviour (owner = the index on the owner field), 2.6.0.
+                 * @enum {string}
+                 */
+                origin: "declaration" | "owner";
+                /** @description The partial filter as relaxed Extended JSON (2.6.0), as index details show it. */
+                partialFilterExpression?: {
+                    [key: string]: unknown;
+                };
+                /**
+                 * @description softDelete when the soft delete behaviour added the partial filter to a unique index (2.6.0).
+                 * @enum {string}
+                 */
+                partialFilterFrom?: "softDelete";
+                /**
+                 * Format: int64
+                 * @description 2.6.0
+                 */
+                expireAfterSeconds?: number;
             }[];
             /** @description The references of the declaration (2.4.0), the fields a read can expand (query parameter expand). */
             refs: {

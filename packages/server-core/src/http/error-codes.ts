@@ -28,6 +28,13 @@ export const ErrorCodes = {
   unauthorizedUser: 4011,
   unauthorizedUserForOtherUser: 4012,
 
+  /** 413 (2.6.0): the body is greater than `BODY_MAX_BYTES`. */
+  bodyTooLarge: 4131,
+  /** 413 (2.6.0): the uploaded file is greater than `GRIDFS_UPLOAD_MAX_BYTES`. */
+  uploadTooLarge: 4132,
+  /** 413 (2.6.0): the import is greater than `IMPORT_MAX_BYTES`. */
+  importTooLarge: 4133,
+
   forbiddenStage: 4031,
   forbiddenCollectionInStage: 4032,
 

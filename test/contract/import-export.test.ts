@@ -213,7 +213,9 @@ describe('import (DocumentImportSuite)', () => {
       const big = Array.from({ length: 200 }, (_, index) => `{"n": ${index + 1}, "text": "${'y'.repeat(50)}"}`).join('\n')
       expect(big.length).toBeGreaterThan(2000)
       const name = `importLimit_${suffix}`
-      expect((await importLines(big, token, name, server.baseUrl)).status).toBe(413)
+      const refused = await importLines(big, token, name, server.baseUrl)
+      expect(refused.status).toBe(413)
+      expect(refused.body.code).toBe(4133)
       // a chunked body without a length is cut off at the limit too
       const stream = new ReadableStream({
         start(controller) {

@@ -66,7 +66,7 @@ describe('capabilities (SystemCapabilitiesSuite)', () => {
       expect(result.serverVersion).toBe((await admin().systemApi.version()).version)
       expect(result.mongoDbMajor).toBeGreaterThanOrEqual(6)
       expect(result.features).toEqual(expect.arrayContaining(['export', 'import', 'collectionCopy', 'collectionRename', 'systemInfo', 'capabilities']))
-      expect(result.limits).toEqual({ importMaxBytes: 1_073_741_824, grantDeniedStatus: 403 })
+      expect(result.limits).toEqual({ importMaxBytes: 1_073_741_824, bodyMaxBytes: 67_108_864, pagingMaxRows: 0, exportMaxDocuments: 0, gridfsUploadMaxBytes: 0, grantDeniedStatus: 403 })
       expect(result.aggregationStagesDenied).toEqual(expect.arrayContaining(['$function', '$out']))
     }
   })
@@ -146,7 +146,7 @@ describe.runIf(isInProcess())('changed configurations (ApplicationSuite, SystemC
     expect((await update('IMPORT_MAX_BYTES', 2000)).value).toBe(true)
     expect((await update('AGGREGATION_STAGES_DENIED', ['$limit', '$skip'])).value).toBe(true)
     const result = await apis({ accessToken: userTokenOfServer }, server.baseUrl).systemApi.systemCapabilities()
-    expect(result.limits).toEqual({ importMaxBytes: 2000, grantDeniedStatus: 403 })
+    expect(result.limits).toMatchObject({ importMaxBytes: 2000, grantDeniedStatus: 403 })
     expect(result.aggregationStagesDenied).toEqual(['$limit', '$skip'])
     // the status is active for the routes too
     expect((await request('/system/info', { headers: { authorization: `Bearer ${userTokenOfServer}` } }, server.baseUrl)).status).toBe(403)
