@@ -21,8 +21,8 @@ let server: Promise<MongocampServer> | undefined
  * The MongoCamp server of this Nitro instance, created with the first request. The env variables of the Scala server (`CONNECTION_*`,
  * `AUTH_*`, ...) are read by the core and win over `config`.
  */
-export function useMongocampCore(settings: EmbeddedServerConfig = useRuntimeConfig().mongocampServer as EmbeddedServerConfig): Promise<MongocampServer> {
-  if (!settings.enabled) {
+export function useMongocampCore(settings: EmbeddedServerConfig | undefined = useRuntimeConfig().mongocampServer as EmbeddedServerConfig | undefined): Promise<MongocampServer> {
+  if (!settings?.enabled) {
     return Promise.reject(new Error('[mongocamp] the embedded server is not enabled (module option "server.enabled")'))
   }
   server ??= createMongocampServer({
