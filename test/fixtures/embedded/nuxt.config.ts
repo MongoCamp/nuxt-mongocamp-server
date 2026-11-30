@@ -1,0 +1,26 @@
+import MyModule from '../../../src/module'
+
+// The e2e fixture of the embedded server (plan 06, phase 14): two users of the static auth handler, a declared collection with owner and
+// timestamps, a page that renders it on the server and a Nitro route with the server collection. The database comes from the test.
+const users = [
+  { userId: 'alice', password: 'alice-password', roles: ['writer'] },
+  { userId: 'bob', password: 'bob-password', roles: ['writer'] },
+]
+const roles = [{ name: 'writer', isAdmin: false, collectionGrants: [{ name: '*', read: true, write: true, administrate: false, grantType: 'COLLECTION' }] }]
+
+export default defineNuxtConfig({
+  modules: [MyModule],
+  mongocamp: {
+    server: {
+      enabled: true,
+      jobs: false,
+      connectionUri: process.env.MONGO_URL ?? 'mongodb://localhost:27017',
+      config: {
+        CONNECTION_DATABASE: process.env.E2E_DATABASE ?? 'mongocamp_e2e',
+        AUTH_HANDLER: 'static',
+        AUTH_USERS: JSON.stringify(users),
+        AUTH_ROLES: JSON.stringify(roles),
+      },
+    },
+  },
+})

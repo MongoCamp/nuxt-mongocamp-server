@@ -1,5 +1,5 @@
 import { isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
-import { addImports, addImportsDir, addServerHandler, addServerImports, addServerPlugin, addServerTemplate, addTypeTemplate, createResolver, defineNuxtModule, resolveFiles, updateTemplates, useLogger } from '@nuxt/kit'
+import { addImports, addImportsDir, addPlugin, addServerHandler, addServerImports, addServerPlugin, addServerTemplate, addTypeTemplate, createResolver, defineNuxtModule, resolveFiles, updateTemplates, useLogger } from '@nuxt/kit'
 import { defu } from 'defu'
 import { name, version } from '../package.json'
 import type { ResolvedServerOptions, ServerOptions } from './server-options'
@@ -110,6 +110,8 @@ export default defineNuxtModule<ModuleOptions>({
     const runtimeDir = resolve('./runtime')
 
     addImportsDir(resolve(runtimeDir, 'composables'))
+    // the BSON values of decoded documents (ObjectId, Decimal128, ...) in the payload of server side rendering (2.5.0)
+    addPlugin(resolve(runtimeDir, 'plugins/bson-payload'))
     // Extended JSON helpers for the documents of the server (relaxed Extended JSON since 2.0.0)
     addImports(['fromExtendedJson', 'toExtendedJson', 'documentId'].map(name => ({ name, from: resolve(runtimeDir, 'utils/extendedJson') })))
     // server composables (2.5.0: explicit, so that an application with an external server bundles neither the core nor the driver)

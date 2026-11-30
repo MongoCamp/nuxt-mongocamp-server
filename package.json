@@ -53,7 +53,8 @@
     "codegen": "pnpm api-codegen && pnpm --filter @sfxcode/mongocamp-server-core api-types && pnpm --filter @sfxcode/mongocamp-server-core operations",
     "codegen:check": "pnpm codegen && git diff --exit-code -- src/runtime/api packages/server-core/src/generated",
     "typecheck": "vue-tsc --noEmit && vue-tsc -b playground --noEmit && pnpm -r typecheck",
-    "test:contract:coverage": "vitest run --config vitest.contract.config.ts --coverage"
+    "test:contract:coverage": "vitest run --config vitest.contract.config.ts --coverage",
+    "test:e2e": "vitest run --project e2e"
   },
   "dependencies": {
     "@nuxt/kit": "^4.7.0",

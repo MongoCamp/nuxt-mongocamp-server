@@ -16,7 +16,16 @@ export default defineConfig({
         test: {
           name: 'module',
           include: ['test/**/*.test.ts'],
-          exclude: ['test/contract/**', '**/node_modules/**'],
+          exclude: ['test/contract/**', 'test/e2e/**', '**/node_modules/**'],
+        },
+      },
+      {
+        // a production build of a Nuxt app with the embedded server; needs the local MongoDB (plan 06)
+        test: {
+          name: 'e2e',
+          include: ['test/e2e/**/*.test.ts'],
+          testTimeout: 30_000,
+          hookTimeout: 300_000,
         },
       },
       {

@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "name": "embedded",
+  "type": "module",
+  "dependencies": {
+    "nitro": "3.0.261103-rc"
+  }
+}
