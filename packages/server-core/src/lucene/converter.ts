@@ -1,3 +1,4 @@
+import { ObjectId } from 'mongodb'
 import type { LuceneQuery } from './query'
 import { LuceneQueryError } from './query'
 import { convertTermValue } from './values'
@@ -15,6 +16,10 @@ import { convertTermValue } from './values'
  * - ranges are `$gte`/`$gt`/`$lte`/`$lt`, `[* TO *]`, `field:*` and `_exists_:field` are `$exists`
  *
  * With `searchWithValueAndString` a value that converts (e.g. the number `123`) is also searched as the text (`"123"`).
+ *
+ * 2.6.0: a term with 24 hex characters on a field of `idFields` (the declared refs of the collection) matches the `ObjectId` and the text
+ * (`$in` / `$nin`), so `customerId:<hex>` finds the orders of a customer; an array ref matches when one element is the id. Only declared
+ * refs: a 24-hex text on any other field stays a plain term (no other filter changes its results).
  */
 
 type Filter = Record<string, unknown>
@@ -25,16 +30,21 @@ export interface ConvertOptions {
   caseInsensitive?: boolean
   /** The time zone of dates without offset (`FILTER_TIME_ZONE`), UTC by default. */
   timeZone?: string
+  /** Fields whose 24-hex terms also match the `ObjectId` (2.6.0: the declared refs of the collection). */
+  idFields?: Iterable<string>
 }
 
 interface Settings {
   both: boolean
   caseInsensitive: boolean
   timeZone: string
+  idFields: ReadonlySet<string>
 }
 
+const ObjectIdHex = /^[0-9a-f]{24}$/i
+
 export function luceneQueryToFilter(query: LuceneQuery, options: ConvertOptions = {}): Filter {
-  const settings = { both: options.searchWithValueAndString ?? false, caseInsensitive: options.caseInsensitive ?? false, timeZone: options.timeZone ?? 'UTC' }
+  const settings = { both: options.searchWithValueAndString ?? false, caseInsensitive: options.caseInsensitive ?? false, timeZone: options.timeZone ?? 'UTC', idFields: new Set(options.idFields ?? []) }
   return searchMap(query, false, settings)
 }
 
@@ -162,6 +172,10 @@ function appendTerm(negated: boolean, result: Filter, field: string, termText: s
   // finds a text that looks like a date
   const both = settings.both || quoted
   const text = termText.includes('*') ? unescape(termText) : termText
+  if (settings.idFields.has(field) && ObjectIdHex.test(text)) {
+    result[field] = { [negated ? '$nin' : '$in']: [new ObjectId(text), text] }
+    return
+  }
   const value = convertTermValue(text, settings.timeZone)
   const operator = negated ? '$ne' : '$eq'
   if (!both || value === text) {

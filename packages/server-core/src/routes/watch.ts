@@ -99,7 +99,7 @@ export function registerWatchRoutes(app: H3, context: MongocampContext): void {
     const params = queryParams(event)
     // 2.4.0: the references of each upsert are expanded like a read (a change of the referenced document sends no event)
     const refs = context.documents.refs(collection, params.getAll('expand').flatMap(value => value.split(',')))
-    const scope = await readScope(context, user, collection, convertFields(filterParameter(params.get('filter'), filterOptions(params, config))), 'watch')
+    const scope = await readScope(context, user, collection, convertFields(filterParameter(params.get('filter'), filterOptions(params, config, context.collections.refFields(context, collection)))), 'watch')
     const target = collectionOf(database, collection)
     const secrets = secretFieldsOf(database, collection)
     const lastEventId = event.req.headers.get('last-event-id')?.trim() ?? ''

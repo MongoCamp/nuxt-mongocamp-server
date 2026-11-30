@@ -2152,8 +2152,17 @@ export interface components {
                 field: string;
                 /** @description The target collection (name or database:name). */
                 collection: string;
-                /** @description Whether the field holds an array of ids (from the schema); missing when the schema does not tell. */
-                many?: boolean;
+                /** @description Whether the field holds an array of ids (from the schema or the declaration); false when neither tells (2.6.0, before it was missing then). */
+                many: boolean;
+            }[];
+            /** @description The references of the declared collections to this collection (2.6.0), from the declarations of the server; empty when none. */
+            referencedBy: {
+                /** @description The referencing collection as the routes name it (name or database:name). */
+                collection: string;
+                database: string;
+                /** @description The field of the referencing collection that holds the id. */
+                field: string;
+                many: boolean;
             }[];
             timestamps?: {
                 createdAt: string;

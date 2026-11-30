@@ -40,6 +40,13 @@ describe('refs', () => {
     expect(refsOf(loose)).toEqual([{ field: 'customerId', collection: 'customers' }])
   })
 
+  it('take many from the declaration when the schema does not tell, and refuse a contradiction (2.6.0)', () => {
+    const loose = { name: 'loose', schema: z.looseObject({}), refs: { tagIds: { collection: 'tags', many: true }, customerId: { collection: 'customers', many: false } } }
+    expect(refsOf(loose)).toEqual([{ field: 'tagIds', collection: 'tags', many: true }, { field: 'customerId', collection: 'customers', many: false }])
+    expect(() => defineMongocampCollection({ name: 'orders', schema: orders.schema, refs: { tagIds: { collection: 'tags', many: false } } })).toThrow(/tagIds is declared with many: false, but the schema says an array/)
+    expect(() => defineMongocampCollection({ name: 'orders', schema: orders.schema, refs: { customerId: { collection: 'customers', many: 'yes' as never } } })).toThrow(/many of customerId must be a boolean/)
+  })
+
   it('refuse _id, fields of behaviours, paths through arrays and bad targets', () => {
     const base = { name: 'orders', schema: orders.schema }
     expect(() => defineMongocampCollection({ ...base, refs: { _id: 'customers' } })).toThrow(/declared collection orders: a field of refs cannot be _id/)

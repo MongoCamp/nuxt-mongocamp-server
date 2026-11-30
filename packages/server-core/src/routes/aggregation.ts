@@ -51,8 +51,8 @@ export function registerAggregationRoutes(app: H3, context: MongocampContext): v
       throw MongocampError.badRequest('send the filter in the query or in the body, not in both', ErrorCodes.ambiguousFilter)
     }
     const matchFilter = request.filter !== undefined
-      ? bodyFilter(request.filter, filterOptions(params, config))
-      : filterParameter(queryFilter, filterOptions(params, config))
+      ? bodyFilter(request.filter, filterOptions(params, config, context.collections.refFields(context, collection)))
+      : filterParameter(queryFilter, filterOptions(params, config, context.collections.refFields(context, collection)))
     checkPipeline(user, collection, request.pipeline, config.list(ConfigKeys.AggregationStagesDenied))
     const prefix: Document[] = []
     if (Object.keys(matchFilter).length > 0) {

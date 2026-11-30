@@ -95,13 +95,15 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
 
   const base = '/mongodb/collections/:collectionName/documents'
   const collectionParam = (event: H3Event) => pathParam(event, 'collectionName')
+  /** The declared refs of the collection: a Lucene term with an id matches their `ObjectId` (2.6.0). */
+  const refFields = (collection: string) => context.collections.refFields(context, collection)
 
   app.get(base, async (event) => {
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
     const request = {
-      filter: convertFields(filterParameter(params.get('filter'), filterOptions(params, config))),
+      filter: convertFields(filterParameter(params.get('filter'), filterOptions(params, config, refFields(collection)))),
       sort: sortFromList(params.getAll('sort')),
       projection: projectionFromList(params.getAll('projection')),
     }
@@ -113,7 +115,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
-    const filter = convertFields(filterParameter(params.get('filter'), filterOptions(params, config)))
+    const filter = convertFields(filterParameter(params.get('filter'), filterOptions(params, config, refFields(collection))))
     return jsonResponse({ count: await service.count(user, collection, filter, withDeletedOf(params, user, collection)) } satisfies Schemas['CountResponse'])
   })
 
@@ -122,7 +124,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
     const body = asObject(await readJson(event))
-    const filter = convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params, config)))
+    const filter = convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params, config, refFields(collection))))
     return jsonResponse({ count: await service.count(user, collection, filter, withDeletedOf(params, user, collection)) } satisfies Schemas['CountResponse'])
   })
 
@@ -133,7 +135,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const mode = extendedJsonMode(params)
     const body = asObject(await readJson(event))
     const request = {
-      filter: convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params, config))),
+      filter: convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params, config, refFields(collection)))),
       sort: sortFromList(stringListField(body, 'sort')),
       projection: projectionFromList(stringListField(body, 'projection')),
     }
@@ -244,7 +246,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
-    const filter = filterParameter(params.get('filter'), filterOptions(params, config))
+    const filter = filterParameter(params.get('filter'), filterOptions(params, config, refFields(collection)))
     return exportResponse(user, collection, params, { filter, sort: params.getAll('sort'), projection: params.getAll('projection'), limit: intQuery(params, 'limit'), expand: expandOf(params) })
   })
 
@@ -254,7 +256,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const params = queryParams(event)
     const body = asObject(await readJson(event))
     return exportResponse(user, collection, params, {
-      filter: bodyFilter(optionalString(body, 'filter'), filterOptions(params, config)),
+      filter: bodyFilter(optionalString(body, 'filter'), filterOptions(params, config, refFields(collection))),
       sort: stringListField(body, 'sort'),
       projection: stringListField(body, 'projection'),
       limit: optionalInteger(body, 'limit'),
@@ -296,7 +298,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const body = asObject(await readJson(event))
     const document = mapField(body, 'document', true)
     const params = queryParams(event)
-    const filter = manyFilter(params, mapField(body, 'filter'), filterOptions(params, config))
+    const filter = manyFilter(params, mapField(body, 'filter'), filterOptions(params, config, refFields(collection)))
     return jsonResponse(await service.updateMany(user, collection, filter, convertToOperationMap(convertFields(document))))
   })
 
@@ -306,7 +308,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const body = await readOptionalJson(event)
     const bodyMap = body === undefined ? {} : decodeAnyObject(body)
     const params = queryParams(event)
-    return jsonResponse(await service.removeMany(user, collection, manyFilter(params, bodyMap, filterOptions(params, config))))
+    return jsonResponse(await service.removeMany(user, collection, manyFilter(params, bodyMap, filterOptions(params, config, refFields(collection)))))
   })
 
   // 2.3.0: a soft-deleted document back (collections declared with softDelete)
@@ -324,7 +326,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     if (declared === undefined) {
       throw MongocampError.notFound(`the collection ${collection} is not declared`)
     }
-    return jsonResponse(declarationInfo(declared))
+    return jsonResponse(declarationInfo(declared, context.collections.referencesTo(context, declared)))
   })
 
   /** The declaration of an audited collection, 404 with the hint to the flag otherwise. */

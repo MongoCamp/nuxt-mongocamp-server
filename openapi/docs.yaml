@@ -8155,6 +8155,7 @@ components:
       - protectedFields
       - indexes
       - refs
+      - referencedBy
       properties:
         name:
           type: string
@@ -8200,6 +8201,7 @@ components:
             required:
             - field
             - collection
+            - many
             properties:
               field:
                 type: string
@@ -8207,7 +8209,28 @@ components:
                 description: The target collection (name or database:name).
                 type: string
               many:
-                description: Whether the field holds an array of ids (from the schema); missing when the schema does not tell.
+                description: Whether the field holds an array of ids (from the schema or the declaration); false when neither tells (2.6.0, before it was missing then).
+                type: boolean
+        referencedBy:
+          description: The references of the declared collections to this collection (2.6.0), from the declarations of the server; empty when none.
+          type: array
+          items:
+            type: object
+            required:
+            - collection
+            - database
+            - field
+            - many
+            properties:
+              collection:
+                description: The referencing collection as the routes name it (name or database:name).
+                type: string
+              database:
+                type: string
+              field:
+                description: The field of the referencing collection that holds the id.
+                type: string
+              many:
                 type: boolean
         timestamps:
           type: object

@@ -168,6 +168,14 @@ export interface DeclaredCollection {
   sync?: ValidatorSyncResult
 }
 
+/** A reference of a declared collection to another one (2.6.0, `referencedBy` of the declaration answer). */
+export interface ReferenceTo {
+  collection: string
+  database: string
+  field: string
+  many: boolean
+}
+
 /** The declarations of a server by database and collection; `context.collections`. */
 export class CollectionRegistry {
   private readonly entries = new Map<string, DeclaredCollection>()
@@ -188,6 +196,26 @@ export class CollectionRegistry {
     }
     const name = parseCollectionName(collection)
     return this.find(databaseOf(context.database, name).databaseName, name.name)
+  }
+
+  /** The fields of the declared refs of a collection (2.6.0: a Lucene term with an id matches their `ObjectId`); empty without a declaration. */
+  refFields(context: Pick<MongocampContext, 'database'>, collection: string): string[] {
+    return this.resolve(context, collection)?.refs.map(ref => ref.field) ?? []
+  }
+
+  /**
+   * The references of the declared collections to a declaration (2.6.0, `referencedBy` of its answer), from the registry (no database
+   * read). `collection` is the name as the routes take it (`database:name` when the declaration names its database).
+   */
+  referencesTo(context: Pick<MongocampContext, 'database'>, target: DeclaredCollection): ReferenceTo[] {
+    return this.all().flatMap(entry => entry.refs
+      .filter(ref => this.resolve(context, ref.collection) === target)
+      .map(ref => ({
+        collection: entry.definition.database !== undefined ? `${entry.definition.database}${CollectionSeparator}${entry.definition.name}` : entry.definition.name,
+        database: entry.databaseName,
+        field: ref.field,
+        many: ref.many ?? false,
+      })))
   }
 
   get size(): number {

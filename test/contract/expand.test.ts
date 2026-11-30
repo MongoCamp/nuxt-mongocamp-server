@@ -124,6 +124,36 @@ describe.runIf(isInProcess())('expand', () => {
     expect(lines.map(line => line.customerId?.name ?? null)).toEqual(['Ada', null, null, null, null])
   })
 
+  it('filters a declared ref by the id of its target with Lucene (2.6.0)', async () => {
+    const ada = ids.ada!.toHexString()
+    const count = async (filter: string) => (await get(adminToken, `${orders}/documents/count?filter=${encodeURIComponent(filter)}`)).body.count
+    expect(await count(`customerId:${ada}`)).toBe(1)
+    expect(await count(`customerId:"${ada}"`)).toBe(1)
+    expect(await count(`tagIds:${ids.red!.toHexString()}`)).toBe(1)
+    expect(await count(`customerId:${ada} OR customerId:${ids.bobs!.toHexString()}`)).toBe(2)
+    expect(await count(`number:[1 TO 3] AND -customerId:${ada}`)).toBe(2)
+    // vaultId is a ref too, a field without a ref declaration keeps the plain text term
+    expect(await count(`vaultId:${ids.secret!.toHexString()}`)).toBe(1)
+    expect(await count(`number:1 AND otherId:${ada}`)).toBe(0)
+    const searched = JSON.parse((await post(adminToken, `${orders}/documents/search`, { filter: `customerId:${ada}` })).text)
+    expect(searched.map((order: any) => order.number)).toEqual([1])
+    const exported = await fetch(`${server.baseUrl}/mongodb/collections/${orders}/documents/export?format=ndjson&filter=${encodeURIComponent(`customerId:${ada}`)}`, { headers: bearer(adminToken) })
+    expect((await exported.text()).trim().split('\n').filter(line => !line.includes('$end'))).toHaveLength(1)
+    const aggregated = JSON.parse((await post(adminToken, `${orders}/aggregate`, { pipeline: [{ stage: 'count', value: 'n' }], filter: `customerId:${ada}` })).text)
+    expect(aggregated).toEqual([{ n: 1 }])
+    const served = await server.core.collection(orders, { user: 'system' }).count(`customerId:${ada}`)
+    expect(served).toBe(1)
+  })
+
+  it('tells the references in both directions in the declaration (2.6.0)', async () => {
+    const target = (await get(aliceToken, `${customers}/declaration`)).body
+    expect(target.referencedBy).toEqual([{ collection: orders, database: server.core.context.database.db().databaseName, field: 'customerId', many: false }])
+    const source = (await get(aliceToken, `${orders}/declaration`)).body
+    expect(source.refs).toContainEqual({ field: 'tagIds', collection: tags, many: true })
+    expect(source.refs.every((ref: any) => typeof ref.many === 'boolean')).toBe(true)
+    expect(source.referencedBy).toEqual([])
+  })
+
   it('refuses unknown references, too many and a csv export', async () => {
     const unknown = await get(aliceToken, `${orders}/documents?expand=number`)
     expect(unknown.status).toBe(400)

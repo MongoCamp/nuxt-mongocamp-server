@@ -28,9 +28,9 @@ export interface CollectionDeclarationRefsInner {
      */
     collection: string;
     /**
-     * Whether the field holds an array of ids (from the schema); missing when the schema does not tell.
+     * Whether the field holds an array of ids (from the schema or the declaration); false when neither tells (2.6.0, before it was missing then).
      */
-    many?: boolean;
+    many: boolean;
 }
 
 /**
@@ -39,6 +39,7 @@ export interface CollectionDeclarationRefsInner {
 export function instanceOfCollectionDeclarationRefsInner(value: object): value is CollectionDeclarationRefsInner {
     if (!('field' in value) || value['field'] === undefined) return false;
     if (!('collection' in value) || value['collection'] === undefined) return false;
+    if (!('many' in value) || value['many'] === undefined) return false;
     return true;
 }
 
@@ -54,7 +55,7 @@ export function CollectionDeclarationRefsInnerFromJSONTyped(json: any, ignoreDis
         
         'field': json['field'],
         'collection': json['collection'],
-        'many': json['many'] == null ? undefined : json['many'],
+        'many': json['many'],
     };
 }
 

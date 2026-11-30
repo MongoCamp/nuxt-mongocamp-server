@@ -122,7 +122,7 @@ export function createServerCollection<T = Document, I = T>(context: MongocampCo
     if (filter === undefined) {
       return {}
     }
-    return typeof filter === 'string' ? filterParameter(filter, { timeZone: context.config.string(ConfigKeys.FilterTimeZone) }) : filter
+    return typeof filter === 'string' ? filterParameter(filter, { timeZone: context.config.string(ConfigKeys.FilterTimeZone), idFields: context.collections.refFields(context, name) }) : filter
   }
   const plain = (document: Document): T => plainNumbers(document) as T
   /** A version conflict carries the stored document as Extended JSON (for the API); server code gets it as driver values. */

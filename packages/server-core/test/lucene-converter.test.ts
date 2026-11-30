@@ -1,4 +1,4 @@
-import { Long } from 'mongodb'
+import { Long, ObjectId } from 'mongodb'
 import { afterEach, describe, expect, it } from 'vitest'
 import { instantString } from '../src/bson/iso-instant'
 import { convertTermValue, filterParameter, luceneToFilter, parseDate, parseLuceneQuery } from '../src/lucene'
@@ -359,6 +359,43 @@ describe('Lucene query converter', () => {
     assertQuery('name: Hallo Welt', '{"$or": [{"name": {"$eq": "Hallo"}}, {"nickname": {"$eq": "Welt"}}]}', 'nickname')
     assertQuery('(a:1)', '{"a": {"$eq": 1}}')
     assertQuery('a:\'\'', '{}')
+  })
+})
+
+describe('ids on declared refs (2.6.0)', () => {
+  const hex = '507f1f77bcf86cd799439011'
+  const refs = { idFields: ['customerId', 'tagIds'] }
+  const filter = (query: string) => luceneToFilter(query, '', refs)
+
+  it('matches the ObjectId and the text of a ref, quoted or not', () => {
+    for (const query of [`customerId:${hex}`, `customerId:"${hex}"`, `customerId:${hex.toUpperCase()}`]) {
+      const { customerId } = filter(query) as { customerId: { $in: unknown[] } }
+      expect(customerId.$in[0]).toBeInstanceOf(ObjectId)
+      expect((customerId.$in[0] as ObjectId).toHexString()).toBe(hex)
+      expect(customerId.$in[1]).toBe(query.includes('"') ? hex : query.split(':')[1])
+    }
+  })
+
+  it('negates with $nin and combines with OR', () => {
+    expect(filter(`-customerId:${hex}`)).toEqual({ customerId: { $nin: [new ObjectId(hex), hex] } })
+    const other = '507f1f77bcf86cd799439012'
+    expect(filter(`customerId:${hex} OR tagIds:${other}`)).toEqual({ $or: [
+      { customerId: { $in: [new ObjectId(hex), hex] } },
+      { tagIds: { $in: [new ObjectId(other), other] } },
+    ] })
+  })
+
+  it('leaves other fields, other values, prefixes and ranges as they were', () => {
+    expect(filter(`otherId:${hex}`)).toEqual({ otherId: { $eq: hex } })
+    expect(filter('customerId:123')).toEqual({ customerId: { $eq: 123 } })
+    expect(filter('customerId:507f1f77bcf86cd79943901z')).toEqual({ customerId: { $eq: '507f1f77bcf86cd79943901z' } })
+    expect(filter(`customerId:${hex.slice(0, 6)}*`)).toEqual({ customerId: { $regex: `^${hex.slice(0, 6)}`, $options: 's' } })
+    expect(filter(`customerId:[${hex} TO *]`)).toEqual({ customerId: { $gte: hex } })
+    expect(luceneToFilter(`customerId:${hex}`, '')).toEqual({ customerId: { $eq: hex } })
+  })
+
+  it('is passed by the filter parameter', () => {
+    expect(filterParameter(`customerId:${hex}`, refs)).toEqual({ customerId: { $in: [new ObjectId(hex), hex] } })
   })
 })
 

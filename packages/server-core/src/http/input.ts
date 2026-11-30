@@ -59,14 +59,15 @@ export function booleanQuery(params: URLSearchParams, name: string, defaultValue
 /**
  * The options of a Lucene filter: `filterCaseInsensitive=true` makes wildcards and prefixes ignore the case (the default before 2.0.0),
  * `FILTER_TIME_ZONE` is the time zone of dates without offset (UTC by default; 1.x used the time zone of the process). An unknown time
- * zone name is a configuration error of the server (500).
+ * zone name is a configuration error of the server (500). `idFields` are the declared refs of the collection (2.6.0, their 24-hex terms also
+ * match the `ObjectId`).
  */
-export function filterOptions(params: URLSearchParams, config: ConfigStore): ConvertOptions {
+export function filterOptions(params: URLSearchParams, config: ConfigStore, idFields: Iterable<string> = []): ConvertOptions {
   const timeZone = config.string(ConfigKeys.FilterTimeZone)
   if (!isTimeZone(timeZone)) {
     throw new MongocampError(`${ConfigKeys.FilterTimeZone} is no time zone: ${timeZone}`, 500)
   }
-  return { caseInsensitive: booleanQuery(params, 'filterCaseInsensitive', false), timeZone }
+  return { caseInsensitive: booleanQuery(params, 'filterCaseInsensitive', false), timeZone, idFields }
 }
 
 declare module 'h3' {

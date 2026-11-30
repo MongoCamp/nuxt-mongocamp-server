@@ -14,8 +14,11 @@ import { CollectionSeparator, parseCollectionName } from './names'
  *   }
  */
 
-/** The target collection (`name` or `database:name`), or an object with it. */
-export type RefDeclaration = string | { readonly collection: string }
+/**
+ * The target collection (`name` or `database:name`), or an object with it. `many` (2.6.0) says that the field holds an array of ids when
+ * the schema cannot tell (no schema of the field, a loose object); a schema that tells otherwise is an error.
+ */
+export type RefDeclaration = string | { readonly collection: string, readonly many?: boolean }
 
 export interface ResolvedRef {
   /** The field path of the reference. */
@@ -79,7 +82,16 @@ export function resolveRefs(refs: Readonly<Record<string, RefDeclaration>> | und
     if (throughArray) {
       throw new Error(`refs: ${field} goes through an array, only the last part of a reference may be an array`)
     }
-    return { field, collection: collection!, ...(node !== undefined ? { many: isArrayNode(node) } : {}) }
+    const declaredMany = typeof declaration === 'object' && declaration !== null ? declaration.many : undefined
+    if (declaredMany !== undefined && typeof declaredMany !== 'boolean') {
+      throw new Error(`refs: many of ${field} must be a boolean`)
+    }
+    const schemaMany = node !== undefined ? isArrayNode(node) : undefined
+    if (declaredMany !== undefined && schemaMany !== undefined && declaredMany !== schemaMany) {
+      throw new Error(`refs: ${field} is declared with many: ${declaredMany}, but the schema says ${schemaMany ? 'an array' : 'no array'}`)
+    }
+    const many = schemaMany ?? declaredMany
+    return { field, collection: collection!, ...(many !== undefined ? { many } : {}) }
   })
 }
 

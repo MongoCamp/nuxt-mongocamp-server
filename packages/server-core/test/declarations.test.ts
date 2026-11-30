@@ -62,6 +62,26 @@ describe('declared collections', () => {
     expect(ctx.collections.resolve(ctx, 'other:orders')).toBeUndefined()
   })
 
+  it('list the references to a declaration, also from another database (2.6.0)', () => {
+    const ctx = context()
+    const schema = z.looseObject({})
+    ctx.collections.add(declare(ctx, [
+      defineMongocampCollection({ name: 'customers', schema }),
+      defineMongocampCollection({ name: 'tags', schema }),
+      defineMongocampCollection({ name: 'invoices', schema: z.object({ customerId: z.string(), tagIds: z.array(z.string()) }), refs: { customerId: 'customers', tagIds: 'tags' } }),
+      defineMongocampCollection({ name: 'tickets', database: 'support', schema, refs: { buyer: { collection: 'main:customers', many: false }, watchers: { collection: 'customers', many: true } } }),
+    ]))
+    const customers = ctx.collections.resolve(ctx, 'customers')!
+    expect(ctx.collections.referencesTo(ctx, customers)).toEqual([
+      { collection: 'invoices', database: 'main', field: 'customerId', many: false },
+      { collection: 'support:tickets', database: 'support', field: 'buyer', many: false },
+      { collection: 'support:tickets', database: 'support', field: 'watchers', many: true },
+    ])
+    expect(ctx.collections.referencesTo(ctx, ctx.collections.resolve(ctx, 'support:tickets')!)).toEqual([])
+    expect(ctx.collections.refFields(ctx, 'invoices')).toEqual(['customerId', 'tagIds'])
+    expect(ctx.collections.refFields(ctx, 'unknown')).toEqual([])
+  })
+
   it('refuse a collection that is declared twice, naming both sources, and add nothing then', () => {
     const ctx = context()
     const first = defineMongocampCollection({ name: 'orders', schema: z.object({}), source: 'a.ts' })

@@ -13,6 +13,7 @@ Name | Type
 `protectedFields` | Array&lt;string&gt;
 `indexes` | [Array&lt;CollectionDeclarationIndexesInner&gt;](CollectionDeclarationIndexesInner.md)
 `refs` | [Array&lt;CollectionDeclarationRefsInner&gt;](CollectionDeclarationRefsInner.md)
+`referencedBy` | [Array&lt;CollectionDeclarationReferencedByInner&gt;](CollectionDeclarationReferencedByInner.md)
 `timestamps` | [CollectionDeclarationTimestamps](CollectionDeclarationTimestamps.md)
 `owner` | [CollectionDeclarationOwner](CollectionDeclarationOwner.md)
 `softDelete` | [CollectionDeclarationSoftDelete](CollectionDeclarationSoftDelete.md)
@@ -33,6 +34,7 @@ const example = {
   "protectedFields": null,
   "indexes": null,
   "refs": null,
+  "referencedBy": null,
   "timestamps": null,
   "owner": null,
   "softDelete": null,
