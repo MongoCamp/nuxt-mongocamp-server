@@ -123,6 +123,15 @@ export class AuthService {
   }
 
   /** The logged in user of a request with the current roles. */
+  /** A user by id with its roles (2.4.0, the server collection acting for a user); 401 for a user that does not exist. */
+  async authorizedUser(userId: string): Promise<AuthorizedUser> {
+    const user = await this.holder.findUserOption(userId)
+    if (user === undefined) {
+      throw MongocampError.unauthorized(`the user ${userId} does not exist`)
+    }
+    return new AuthorizedUser(user, await this.holder.findRoles(user.roles))
+  }
+
   async authenticate(request: Request): Promise<AuthorizedUser> {
     const user = await this.authenticateUser(readCredentials(request))
     this.requestUsers.set(request, user.userId)

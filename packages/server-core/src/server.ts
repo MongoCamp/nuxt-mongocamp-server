@@ -14,6 +14,8 @@ import type { InterceptorName, WriteInterceptor } from './events/interceptors'
 import { WriteInterceptors } from './events/interceptors'
 import { CollectionRegistry } from './collections/declarations'
 import { DocumentService } from './documents/service'
+import type { ServerCollection, ServerCollectionOptions } from './documents/server-collection'
+import { createServerCollection } from './documents/server-collection'
 import { newRequestId, preflightResponse, withCommonHeaders } from './http/cors'
 import { toErrorResponse } from './http/errors'
 import { addRequestFields } from './http/request-fields'
@@ -108,6 +110,11 @@ export interface MongocampServer {
    * same name is used once; it is stopped by `close`.
    */
   use: (feature: MongocampFeature) => Promise<void>
+  /**
+   * The documents of a collection for a user in server code (2.4.0): the same grants, scope, validation, behaviours and events as the API.
+   * `user`: an id, an authorized user, a request (its credentials) or `'system'`.
+   */
+  collection: <T = Record<string, unknown>, I = T>(name: string, options: ServerCollectionOptions) => ServerCollection<T, I>
   close: () => Promise<void>
 }
 
@@ -276,6 +283,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     interceptors,
     registerJobHandler: (className, handler) => jobs.registerHandler(className, handler),
     use,
+    collection: (name, collectionOptions) => createServerCollection(context, name, collectionOptions),
     routes: () => app['~routes'].filter(route => route.route && route.method).map(route => `${route.method} ${route.route}`),
     close: async () => {
       // the features finish their writes before the database client is closed
