@@ -79,11 +79,11 @@ jobs:
         run: npm run dev:prepare
 
       - name: Test
-        run: npm run test
+        run: npm run test:coverage
         env:
           MONGO_RS_URL: mongodb://localhost:27018/?replicaSet=rs0
 
       - name: Contract tests
-        run: npm run test:contract
+        run: npm run test:contract:coverage
         env:
           MONGO_RS_URL: mongodb://localhost:27018/?replicaSet=rs0

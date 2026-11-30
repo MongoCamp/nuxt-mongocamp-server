@@ -92,7 +92,8 @@ describe.runIf(isInProcess() && replicaSetUrl !== undefined)('WATCH_QUEUE_MAX (r
   beforeAll(async () => {
     const users = [{ userId: 'limits_admin', password: 'limits-admin-password', roles: ['limitsAdmin'] }]
     const roles = [{ name: 'limitsAdmin', isAdmin: true, collectionGrants: [] }]
-    server = await startExtraServer({ WATCH_QUEUE_MAX: 1, AUTH_HANDLER: 'static', AUTH_USERS: JSON.stringify(users), AUTH_ROLES: JSON.stringify(roles) }, { featureSwitches: false, connectionUri: replicaSetUrl })
+    // an own database: the one of watch.test.ts on the replica set is dropped when that file ends
+    server = await startExtraServer({ CONNECTION_DATABASE: `limits_watch_${suffix}`, WATCH_QUEUE_MAX: 1, AUTH_HANDLER: 'static', AUTH_USERS: JSON.stringify(users), AUTH_ROLES: JSON.stringify(roles) }, { featureSwitches: false, connectionUri: replicaSetUrl })
     client = new MongoClient(replicaSetUrl!)
     await client.connect()
   })
