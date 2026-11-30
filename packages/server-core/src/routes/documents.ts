@@ -216,11 +216,13 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const scoped = await service.exportFilter(user, collection, convertFields(request.filter), withDeletedOf(params, user, collection))
     // 2.5.0: EXPORT_MAX_DOCUMENTS caps the export (0: no limit), also one without limit
     const maxDocuments = config.number(ConfigKeys.ExportMaxDocuments)
+    const cap = maxDocuments > 0 && (request.limit === undefined || request.limit > maxDocuments) ? maxDocuments : undefined
     const query = {
       filter: scoped.filter,
       sort: sortFromList(request.sort),
       projection: projectionFromList(request.projection),
-      limit: maxDocuments > 0 ? Math.min(request.limit ?? maxDocuments, maxDocuments) : request.limit,
+      // 2.6.0: one more than the cap, so the end marker can tell that the cap cut the export
+      limit: cap !== undefined ? cap + 1 : request.limit,
     }
     const target = collectionOf(database, collection)
     const secrets = secretFieldsOf(database, collection)
@@ -234,10 +236,12 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     }
     const trailer = booleanQuery(params, 'trailer', false)
     const expand = refs.length > 0 ? (documents: Document[]) => service.expand(user, documents, refs) : undefined
-    return new Response(exportStream(exportCursor(target, query), format, columns, { mode, secrets, trailer, expand, escapeFormulas: config.boolean(ConfigKeys.ExportCsvEscapeFormulas) }), {
+    return new Response(exportStream(exportCursor(target, query), format, columns, { mode, secrets, trailer, expand, escapeFormulas: config.boolean(ConfigKeys.ExportCsvEscapeFormulas), cap }), {
       headers: {
         'content-type': 'text/plain; charset=UTF-8',
         'content-disposition': `attachment; filename="${exportFileName(collection, format)}"`,
+        // 2.6.0: the cap before the body (a json array has no end marker)
+        ...(maxDocuments > 0 ? { 'x-export-max-documents': String(maxDocuments) } : {}),
       },
     })
   }

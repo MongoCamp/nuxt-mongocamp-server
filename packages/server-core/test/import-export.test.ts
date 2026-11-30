@@ -97,6 +97,8 @@ describe('end marker of trailer=true (2.1.0)', () => {
     expect(endMarker('ndjson', 3)).toBe('{"$end":true,"count":3}\n')
     expect(endMarker('csv', 3)).toBe('# end 3\r\n')
     expect(endMarker('json', 3)).toBe('')
+    expect(endMarker('ndjson', 3, true)).toBe('{"$end":true,"count":3,"capped":true}\n')
+    expect(endMarker('csv', 3, true)).toBe('# end 3 capped\r\n')
     expect(errorMarker('ndjson', new Error('lost'))).toBe('{"$error":"lost"}\n')
     expect(errorMarker('csv', new Error('a\nb'))).toBe('# error a b\r\n')
     expect(errorMarker('json', new Error('lost'))).toBe('')

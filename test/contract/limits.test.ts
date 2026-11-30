@@ -67,6 +67,24 @@ describe.runIf(isInProcess())('limits of a request', () => {
     expect(await lines('&limit=2')).toHaveLength(2)
   })
 
+  it('EXPORT_MAX_DOCUMENTS: a capped export says so in the end marker and the header (2.6.0)', async () => {
+    const exported = async (query: string) => {
+      const response = await send('GET', documentsPath(collection, `/export?trailer=true${query}`))
+      return { header: response.headers.get('x-export-max-documents'), lines: (await response.text()).trim().split(/\r?\n/) }
+    }
+    const ndjson = await exported('&format=ndjson')
+    expect(ndjson.header).toBe('4')
+    expect(ndjson.lines).toHaveLength(5)
+    expect(JSON.parse(ndjson.lines.at(-1)!)).toEqual({ $end: true, count: 4, capped: true })
+    expect((await exported('&format=csv')).lines.at(-1)).toBe('# end 4 capped')
+    // a limit within the cap or exactly the matching documents: not capped
+    expect(JSON.parse((await exported('&format=ndjson&limit=2')).lines.at(-1)!)).toEqual({ $end: true, count: 2 })
+    expect(JSON.parse((await exported('&format=ndjson&filter=n:[0 TO 3]')).lines.at(-1)!)).toEqual({ $end: true, count: 4 })
+    const json = await exported('&format=json')
+    expect(json.header).toBe('4')
+    expect(JSON.parse(json.lines.join('\n'))).toHaveLength(4)
+  })
+
   it('GRIDFS_UPLOAD_MAX_BYTES: 413 for a larger file, nothing stays in the bucket', async () => {
     const upload = async (bytes: number) => {
       const form = new FormData()

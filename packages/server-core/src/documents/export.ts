@@ -105,7 +105,7 @@ export function exportCursor(collection: Collection, query: ExportQuery): FindCu
 /** Documents per expansion of an export (one query per reference and batch). */
 export const ExportExpandBatch = 100
 
-async function* converted(cursor: FindCursor<Document>, mode?: ExtendedJsonMode, secrets: readonly string[] = [], expand?: ExportStreamOptions['expand']): AsyncGenerator<Record<string, unknown>> {
+async function* converted(cursor: AsyncIterable<Document>, mode?: ExtendedJsonMode, secrets: readonly string[] = [], expand?: ExportStreamOptions['expand']): AsyncGenerator<Record<string, unknown>> {
   if (expand === undefined) {
     for await (const document of cursor) {
       yield withoutSecrets(documentToJson(document, mode), secrets)
@@ -134,11 +134,11 @@ async function* converted(cursor: FindCursor<Document>, mode?: ExtendedJsonMode,
  * The end marker of `trailer=true` (2.1.0): a cut-off stream can be told from a complete one. ndjson and csv get a last line on success
  * and on failure; a json array is complete with its `]`, a failed one ends without it.
  */
-export function endMarker(format: ExportFormat, count: number): string {
+export function endMarker(format: ExportFormat, count: number, capped = false): string {
   if (format === 'ndjson') {
-    return `${stringifyJson({ $end: true, count })}\n`
+    return `${stringifyJson(capped ? { $end: true, count, capped: true } : { $end: true, count })}\n`
   }
-  return format === 'csv' ? `# end ${count}\r\n` : ''
+  return format === 'csv' ? `# end ${count}${capped ? ' capped' : ''}\r\n` : ''
 }
 
 export function errorMarker(format: ExportFormat, error: unknown): string {
@@ -159,14 +159,33 @@ export interface ExportStreamOptions {
   expand?: ((documents: Document[]) => Promise<Document[]>) | undefined
   /** csv: texts that a spreadsheet would run as a formula get a leading `'` (`EXPORT_CSV_ESCAPE_FORMULAS`, 2.5.0). */
   escapeFormulas?: boolean | undefined
+  /**
+   * `EXPORT_MAX_DOCUMENTS` when it cuts the export (2.6.0): the cursor reads one document more, the stream stops at the cap and the end
+   * marker says `capped` when there was more.
+   */
+  cap?: number | undefined
+}
+
+/** The documents of the cursor up to `cap`; `onCapped` when there is one more. */
+async function* upTo(cursor: FindCursor<Document>, cap: number | undefined, onCapped: () => void): AsyncGenerator<Document> {
+  let count = 0
+  for await (const document of cursor) {
+    if (cap !== undefined && count >= cap) {
+      onCapped()
+      return
+    }
+    count++
+    yield document
+  }
 }
 
 /** A byte stream of the export; the cursor is closed when the stream ends, fails or the client is gone. */
 export function exportStream(cursor: FindCursor<Document>, format: ExportFormat, columns: string[], options: ExportStreamOptions = {}): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder()
   let count = 0
+  let capped = false
   async function* counted(): AsyncGenerator<Record<string, unknown>> {
-    for await (const document of converted(cursor, options.mode, options.secrets, options.expand)) {
+    for await (const document of converted(upTo(cursor, options.cap, () => (capped = true)), options.mode, options.secrets, options.expand)) {
       count++
       yield document
     }
@@ -178,7 +197,7 @@ export function exportStream(cursor: FindCursor<Document>, format: ExportFormat,
         const { value, done } = await pieces.next()
         if (done) {
           if (options.trailer) {
-            const marker = endMarker(format, count)
+            const marker = endMarker(format, count, capped)
             if (marker) {
               controller.enqueue(encoder.encode(marker))
             }

@@ -163,7 +163,7 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.FileHandler, 'String', 'gridfs', restart),
   define(K.FileCacheAge, 'String', '7776000'),
   define(K.CorsHeadersAllowed, 'List[String]', ['Authorization', 'Content-Type', 'X-Requested-With', 'X-AUTH-APIKEY']),
-  define(K.CorsHeadersExposed, 'List[String]', ['Content-Type', 'x-pagination-rows-per-page', 'x-pagination-current-page', 'x-pagination-count-rows', 'x-pagination-count-pages', 'x-pagination-next', 'x-request-id']),
+  define(K.CorsHeadersExposed, 'List[String]', ['Content-Type', 'x-pagination-rows-per-page', 'x-pagination-current-page', 'x-pagination-count-rows', 'x-pagination-count-pages', 'x-pagination-next', 'x-request-id', 'x-export-max-documents']),
   define(K.CorsOriginsAllowed, 'List[String]', ['http://localhost:8080']),
   define(K.DocsSwagger, 'Boolean', false, restart),
   define(K.DocsOpenApi, 'Boolean', true, restart),
