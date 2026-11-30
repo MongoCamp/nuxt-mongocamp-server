@@ -16,6 +16,9 @@ hero:
       text: Get Started
       link: /guide/getting-started
     - theme: alt
+      text: Tutorial
+      link: /tutorial/
+    - theme: alt
       text: What is MongoCamp?
       link: /guide/
     - theme: alt

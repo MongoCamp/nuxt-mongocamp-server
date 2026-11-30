@@ -15,6 +15,8 @@ export default defineConfig({
   description: 'MongoDB over REST: a Nuxt module with an embedded server, and a standalone server, on Nitro 3.',
   base: '/nuxt-mongocamp-server/',
   cleanUrls: true,
+  // the app of the tutorial is a Nuxt app next to its pages, not a part of the site
+  srcExclude: ['tutorial/app/**'],
   lastUpdated: true,
 
   head: [
@@ -43,6 +45,7 @@ export default defineConfig({
 
     nav: [
       { text: 'Guide', link: '/guide/', activeMatch: '/guide/' },
+      { text: 'Tutorial', link: '/tutorial/', activeMatch: '/tutorial/' },
       { text: 'Server', link: '/server/', activeMatch: '/server/' },
       { text: 'Extensions', link: '/extensions/', activeMatch: '/extensions/' },
       { text: 'REST API', link: '/api/', activeMatch: '/api/' },
@@ -63,6 +66,7 @@ export default defineConfig({
           items: [
             { text: 'What is MongoCamp?', link: '/guide/' },
             { text: 'Getting Started', link: '/guide/getting-started' },
+            { text: 'Tutorial: a small shop', link: '/tutorial/' },
             { text: 'Coming from Mongoose', link: '/guide/coming-from-mongoose' },
           ],
         },
@@ -83,6 +87,24 @@ export default defineConfig({
           ],
         },
       ],
+      '/tutorial/': [
+        {
+          text: 'Tutorial: a small shop',
+          items: [
+            { text: 'Overview', link: '/tutorial/' },
+            { text: '1. Setup', link: '/tutorial/01-setup' },
+            { text: '2. First collection', link: '/tutorial/02-first-collection' },
+            { text: '3. Validation', link: '/tutorial/03-validation' },
+            { text: '4. Behaviours', link: '/tutorial/04-behaviours' },
+            { text: '5. Hooks', link: '/tutorial/05-hooks' },
+            { text: '6. Indexes', link: '/tutorial/06-indexes' },
+            { text: '7. Relations', link: '/tutorial/07-relations' },
+            { text: '8. Live updates', link: '/tutorial/08-live' },
+            { text: '9. Server code', link: '/tutorial/09-server-code' },
+            { text: '10. Going to production', link: '/tutorial/10-production' },
+          ],
+        },
+      ],
       '/server/': [
         {
           text: 'Server',
@@ -90,6 +112,7 @@ export default defineConfig({
             { text: 'Overview', link: '/server/' },
             { text: 'Standalone & Docker', link: '/server/standalone' },
             { text: 'Configuration', link: '/server/configuration' },
+            { text: 'Production Checklist', link: '/server/production' },
           ],
         },
         {

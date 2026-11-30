@@ -68,11 +68,13 @@ A full connection string (`connectionUri`, or `NUXT_MONGOCAMP_SERVER_CONNECTION_
 | --- | --- | --- |
 | `SERVER_INTERFACE` | `0.0.0.0` | Listener of the standalone server (restart) |
 | `SERVER_PORT` | `8080` | Port of the standalone server (restart) |
-| `CORS_ORIGINS_ALLOWED` | `["http://localhost:8080"]` | Allowed origins |
+| `CORS_ORIGINS_ALLOWED` | `["http://localhost:8080"]` | Allowed origins. An allowed origin is answered with credentials and `Vary: Origin`; another origin gets no `Access-Control-Allow-Origin` (2.5); an empty list allows any origin with `*` and without credentials |
 | `CORS_HEADERS_ALLOWED` | `["Authorization", "Content-Type", "X-Requested-With", "X-AUTH-APIKEY"]` | `Access-Control-Allow-Headers` |
 | `CORS_HEADERS_EXPOSED` | `["Content-Type", "x-pagination-rows-per-page", "x-pagination-current-page", "x-pagination-count-rows", "x-pagination-count-pages", "x-pagination-next", "x-request-id"]` | `Access-Control-Expose-Headers` |
 | `DOCS_OPENAPI` | `true` | Serve the spec at `/docs/docs.yaml` (restart) |
 | `DOCS_SWAGGER` | `false` | Serve the Scalar API reference at `/docs` (restart) |
+| `SERVER_HEADER_ENABLED` | `true` | Send the `server` header with name and version (2.5) |
+| `ERRORS_EXPOSE_INTERNAL` | `false` | Answer the message of an unexpected error (500) instead of a generic one; for development (2.5). The log always has it |
 
 ## Documents and filters
 
@@ -82,6 +84,20 @@ A full connection string (`connectionUri`, or `NUXT_MONGOCAMP_SERVER_CONNECTION_
 | `FILTER_TIME_ZONE` | `UTC` | Time zone of dates without a zone in Lucene filters: an IANA name (`Europe/Berlin`) or an offset (`+05:30`) |
 | `IMPORT_MAX_BYTES` | `1073741824` (1 GiB) | Largest body of an import, read for every request |
 | `WATCH_MAX_STREAMS` | `100` | Open [live updates](/server/documents#live-updates) of one instance (each holds a change stream); `503` beyond |
+| `FILTER_OPERATORS_DENIED` | `["$where", "$function", "$accumulator"]` | Operators refused anywhere in the filters, projections and updates of clients and server code (`403`, code `4031`, 2.5). An empty list allows them |
+
+## Limits
+
+Since 2.5. `0` means no limit. `BODY_MAX_BYTES` and `WATCH_QUEUE_MAX` are on by default, the others are opt-in. See the [production checklist](/server/production).
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `BODY_MAX_BYTES` | `67108864` (64 MiB) | Largest JSON body of a request; `413` beyond (the import has `IMPORT_MAX_BYTES`) |
+| `PAGING_MAX_ROWS` | `0` | Largest `rowsPerPage` of document reads; a larger value reads this many, the pagination headers show it |
+| `EXPORT_MAX_DOCUMENTS` | `0` | Most documents of one export, with or without `limit` |
+| `GRIDFS_UPLOAD_MAX_BYTES` | `0` | Largest file of an upload; `413` beyond, the partial file is removed |
+| `WATCH_QUEUE_MAX` | `1000` | Changes waiting for a slow live-update client; beyond, it gets `reset` and the stream ends (the client loads again and reconnects) |
+| `EXPORT_CSV_ESCAPE_FORMULAS` | `false` | A csv cell that a spreadsheet would run as a formula (`=`, `+`, `-`, `@`, tab, CR) gets a leading `'` |
 
 ## Files
 

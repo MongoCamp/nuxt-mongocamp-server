@@ -118,6 +118,7 @@ async function signIn() {
 
 ## Next steps
 
+- [Tutorial: a small shop](/tutorial/): schemas, validation, behaviours, hooks, indexes, relations, live updates and server code, step by step
 - [Declared collections](/server/declared-collections): a schema, typed documents, validation and behaviours (timestamps, owner, soft delete, versions, audit)
 - [Coming from Mongoose](/guide/coming-from-mongoose): the same tasks side by side
 - [Module options](/guide/module-options): every option of `mongocamp` in `nuxt.config.ts`
