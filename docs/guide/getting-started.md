@@ -20,6 +20,12 @@ yarn add @sfxcode/nuxt-mongocamp-server nitro
 
 :::
 
+For [declared collections](/server/declared-collections) add a [Standard Schema](https://standardschema.dev) library and `mongodb` (for `ObjectId` in your schemas):
+
+```bash
+pnpm add zod mongodb
+```
+
 ::: warning Nitro 3 is required
 Without `nitro` in the dependencies the module stops the build with
 `the module needs Nitro 3: add "nitro" to the dependencies of the application`.
@@ -112,6 +118,8 @@ async function signIn() {
 
 ## Next steps
 
+- [Declared collections](/server/declared-collections): a schema, typed documents, validation and behaviours (timestamps, owner, soft delete, versions, audit)
+- [Coming from Mongoose](/guide/coming-from-mongoose): the same tasks side by side
 - [Module options](/guide/module-options): every option of `mongocamp` in `nuxt.config.ts`
 - [Client composables](/guide/client-composables): search, collections, files, jobs, admin
 - [Server composables](/guide/server-composables): call the API from your server routes

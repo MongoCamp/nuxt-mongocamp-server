@@ -32,13 +32,14 @@ Since 2.4. The documents of a collection in server code, typed like [`useMongoca
 
 ```ts
 // server/api/orders/[id]/close.post.ts
-import { defineHandler, getRouterParam } from 'nitro'
+import { defineHandler } from 'nitro'
+import { getRouterParam, HTTPError } from 'nitro/h3'
 
 export default defineHandler(async (event) => {
   const orders = useMongocampServerCollection('orders', { user: event })  // the caller of the request
   const order = await orders.findById(getRouterParam(event, 'id')!)
   if (!order) {
-    throw new Error('not found')
+    throw new HTTPError({ status: 404, message: 'no such order' })
   }
   await orders.update(order, { status: 'done' })  // version checked: 409 when someone changed it in between
   return orders.findById(order, { expand: ['customerId'] })
@@ -65,6 +66,31 @@ export default defineHandler(async (event) => {
 | `history(target)` | the audit records, newest first |
 
 Documents come and go as driver values (`ObjectId`, `Date`), numbers as JavaScript numbers. Errors are `MongocampError`s with `status`, `issues` (invalid documents) and `current` (version conflicts).
+
+### Errors in server routes
+
+A `MongocampError` that leaves a Nitro route is an unexpected error for Nitro: the client gets `500`. Answer it like the API does with `toErrorResponse`, so the client composables see the status, the message and the `issues`:
+
+```ts
+// server/api/orders.post.ts
+import { toErrorResponse } from '@sfxcode/mongocamp-server-core'
+import { defineHandler } from 'nitro'
+import { readBody } from 'nitro/h3'
+
+export default defineHandler(async (event) => {
+  try {
+    const orders = useMongocampServerCollection('orders', { user: event })
+    return await orders.insert(await readBody(event))
+  }
+  catch (error) {
+    return toErrorResponse(error)  // 400 with issues, 403, 404, 409 with current, ...; other errors: 500 without internals
+  }
+})
+```
+
+::: tip Imports in Nitro code
+`defineHandler` and `definePlugin` come from `nitro`, the h3 helpers (`readBody`, `getRouterParam`, `HTTPError`, ...) from `nitro/h3`.
+:::
 
 With your own host the same is `server.collection('orders', { user })` of `@sfxcode/mongocamp-server-core`.
 

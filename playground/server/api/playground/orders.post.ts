@@ -2,7 +2,8 @@
 // The customer is looked up by name or created, the order refers to it (refs: { customerId: 'playground_customers' }).
 import { toErrorResponse } from '@sfxcode/mongocamp-server-core'
 import { ObjectId } from 'mongodb'
-import { defineHandler, readBody } from 'nitro/h3'
+import { defineHandler } from 'nitro'
+import { readBody } from 'nitro/h3'
 
 export default defineHandler(async (event) => {
   try {
