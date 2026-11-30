@@ -11,6 +11,7 @@ Name | Type
 `validation` | string
 `systemFields` | Array&lt;string&gt;
 `protectedFields` | Array&lt;string&gt;
+`indexes` | [Array&lt;CollectionDeclarationIndexesInner&gt;](CollectionDeclarationIndexesInner.md)
 `timestamps` | [CollectionDeclarationTimestamps](CollectionDeclarationTimestamps.md)
 `owner` | [CollectionDeclarationOwner](CollectionDeclarationOwner.md)
 `softDelete` | [CollectionDeclarationSoftDelete](CollectionDeclarationSoftDelete.md)
@@ -29,6 +30,7 @@ const example = {
   "validation": null,
   "systemFields": null,
   "protectedFields": null,
+  "indexes": null,
   "timestamps": null,
   "owner": null,
   "softDelete": null,

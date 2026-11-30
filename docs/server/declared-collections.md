@@ -138,7 +138,7 @@ A delete sets `deletedAt` (with `timestamps` also the change time) instead of re
 | `purgeAfterDays` | removes deleted documents for good after that many days (a TTL index, kept in sync with the option) |
 | `field` | default `deletedAt` |
 
-A unique index also counts deleted documents; make it partial (`partialFilterExpression: { deletedAt: { $exists: false } }`) when a deleted value may be used again.
+A unique index declared in [`indexes`](#indexes) ignores deleted documents by itself (partial on `{ deletedAt: null }`), so a deleted value can be used again; a unique index made by hand needs that partial filter too (`$exists: false` is not allowed in partial indexes).
 
 ### versioned
 

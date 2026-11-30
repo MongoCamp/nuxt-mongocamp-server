@@ -41,7 +41,7 @@ describe('index declarations', () => {
 
   it('make unique indexes partial on documents that are not deleted, keeping an own partial filter', () => {
     const softDelete = resolveBehaviours({ softDelete: true })
-    expect(resolveIndexes([{ fields: { number: 1 }, unique: true }], softDelete)[0]!.options).toEqual({ unique: true, partialFilterExpression: { deletedAt: { $exists: false } } })
+    expect(resolveIndexes([{ fields: { number: 1 }, unique: true }], softDelete)[0]!.options).toEqual({ unique: true, partialFilterExpression: { deletedAt: null } })
     expect(resolveIndexes([{ fields: { number: 1 }, unique: true, partialFilterExpression: { number: { $type: 'string' } } }], softDelete)[0]!.options.partialFilterExpression).toEqual({ number: { $type: 'string' } })
     expect(resolveIndexes(['status'], softDelete)[0]!.options).toEqual({})
   })

@@ -10,6 +10,8 @@ import type { ValidationIssue } from '../http/errors'
 import { MongocampError } from '../http/errors'
 import type { BehaviourFlags, DeepPartial, Merge, ResolvedBehaviours, SystemFields } from './behaviours'
 import { resolveBehaviours, schemaClash, systemFields } from './behaviours'
+import type { IndexSyncResult } from './index-sync'
+import { syncIndexes } from './index-sync'
 import type { IndexDeclaration, ResolvedIndex } from './indexes'
 import { resolveIndexes } from './indexes'
 import { validatorOf } from './mongo-jsonschema'
@@ -138,6 +140,8 @@ export interface DeclaredCollection {
   behaviours: ResolvedBehaviours
   /** The indexes of the declaration and its behaviours (2.4.0); empty when there are none. */
   indexes: ResolvedIndex[]
+  /** What the start did with the indexes (2.4.0). */
+  indexSync?: IndexSyncResult
   /** What the start did with the validator of MongoDB (`collections()` feature). */
   sync?: ValidatorSyncResult
 }
@@ -350,6 +354,8 @@ export function collections(definitions: MongocampCollectionDefinition[]): Mongo
         if (entry.behaviours.softDelete !== undefined) {
           await syncPurgeIndex(context.database.db(entry.databaseName), entry, context.logger)
         }
+        // also without declared indexes: own indexes of an earlier declaration are dropped then
+        entry.indexSync = await syncIndexes(context.database.db(entry.databaseName), entry, context.logger)
       }
       const own = new Set<MongocampCollectionDefinition>(definitions)
       const stopValidation = declared.some(entry => entry.validation !== 'off') ? validationInterceptors(context, own) : () => {}

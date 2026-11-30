@@ -2137,6 +2137,14 @@ export interface components {
             /** @description The fields the server writes (timestamps, owner, version, deleted mark); clients do not send them. */
             systemFields: string[];
             protectedFields: string[];
+            /** @description The indexes of the declaration and its behaviours (2.4.0), synced at the start. */
+            indexes: {
+                name: string;
+                key: {
+                    [key: string]: unknown;
+                };
+                unique: boolean;
+            }[];
             timestamps?: {
                 createdAt: string;
                 updatedAt: string;

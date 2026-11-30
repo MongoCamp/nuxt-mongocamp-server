@@ -9,6 +9,7 @@ export * from './ClusterMemberInformation';
 export * from './CollectionCollation';
 export * from './CollectionDeclaration';
 export * from './CollectionDeclarationAudit';
+export * from './CollectionDeclarationIndexesInner';
 export * from './CollectionDeclarationOwner';
 export * from './CollectionDeclarationSoftDelete';
 export * from './CollectionDeclarationTimestamps';

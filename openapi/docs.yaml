@@ -8085,6 +8085,7 @@ components:
       - validation
       - systemFields
       - protectedFields
+      - indexes
       properties:
         name:
           type: string
@@ -8105,6 +8106,23 @@ components:
           type: array
           items:
             type: string
+        indexes:
+          description: The indexes of the declaration and its behaviours (2.4.0), synced at the start.
+          type: array
+          items:
+            type: object
+            required:
+            - name
+            - key
+            - unique
+            properties:
+              name:
+                type: string
+              key:
+                type: object
+                additionalProperties: true
+              unique:
+                type: boolean
         timestamps:
           type: object
           properties:

@@ -14,6 +14,7 @@ export function declarationInfo(declared: DeclaredCollection): Schemas['Collecti
     validation: declared.validation,
     systemFields: systemFields(behaviours).map(entry => entry.path),
     protectedFields: [...behaviours.protectedFields],
+    indexes: declared.indexes.map(index => ({ name: index.name, key: { ...index.key }, unique: index.options.unique === true })),
     ...(behaviours.timestamps !== undefined ? { timestamps: { ...behaviours.timestamps } } : {}),
     ...(behaviours.owner !== undefined ? { owner: { field: behaviours.owner.field, read: typeof behaviours.owner.read === 'function' ? 'custom' : behaviours.owner.read } } : {}),
     ...(behaviours.softDelete !== undefined ? { softDelete: { ...behaviours.softDelete } } : {}),

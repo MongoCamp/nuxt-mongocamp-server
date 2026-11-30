@@ -124,8 +124,9 @@ export function resolveIndexes(declarations: readonly IndexDeclaration[] | undef
       }
     }
     if (indexOptions.unique === true && behaviours.softDelete !== undefined && indexOptions.partialFilterExpression === undefined) {
-      // a deleted document keeps its value: without this, a deleted value could not be used again
-      indexOptions.partialFilterExpression = { [behaviours.softDelete.field]: { $exists: false } }
+      // a deleted document keeps its value: without this, a deleted value could not be used again. `null` matches a missing field;
+      // `$exists: false` is not allowed in a partial index (it is a $not)
+      indexOptions.partialFilterExpression = { [behaviours.softDelete.field]: null }
     }
     return resolved(key, indexOptions, options.name, 'declaration')
   })
