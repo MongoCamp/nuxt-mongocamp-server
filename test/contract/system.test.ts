@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { call } from './setup/http'
 import { adminCredentials, seedUsersAndRoles } from './setup/seed'
 import type { ExtraServer } from './setup/target'
-import { apis, isInProcess, loginToken, request, startExtraServer, target, withDatabase } from './setup/target'
+import { apis, bearer, isInProcess, loginToken, request, startExtraServer, target, withDatabase } from './setup/target'
 
 // ported from mongocamp-server `tests/ApplicationSuite.scala`, `SystemInfoSuite.scala`, `SystemStatsSuite.scala` and
 // `SystemCapabilitiesSuite.scala`, plus cluster and shutdown
@@ -138,6 +138,37 @@ describe.runIf(isInProcess())('changed configurations (ApplicationSuite, SystemC
   it('edits a configuration for a key', async () => {
     expect((await client().applicationApi.updateConfiguration({ configurationKey: 'SERVER_INTERFACE', jsonValueAny: { value: 'localhost' } })).value).toBe(true)
     expect(await client().applicationApi.getConfig({ configurationKey: 'SERVER_INTERFACE' })).toMatchObject({ key: 'SERVER_INTERFACE', configType: 'String', value: 'localhost', needsRestartForActivation: true })
+  })
+
+  it('resets a configuration to its default (2.6.0)', async () => {
+    const api = client().applicationApi
+    expect((await api.updateConfiguration({ configurationKey: 'BODY_MAX_BYTES', jsonValueAny: { value: 2000 } })).value).toBe(true)
+    expect((await client().systemApi.systemCapabilities()).limits.bodyMaxBytes).toBe(2000)
+    expect((await api.resetConfiguration({ configurationKey: 'BODY_MAX_BYTES' })).value).toBe(true)
+    expect((await client().systemApi.systemCapabilities()).limits.bodyMaxBytes).toBe(67_108_864)
+    expect(await api.getConfig({ configurationKey: 'BODY_MAX_BYTES' })).toMatchObject({ value: 67_108_864, comment: '' })
+    const reset = (key: string) => request(`/system/configurations/${key}`, { method: 'DELETE', headers: bearer(token) }, server.baseUrl)
+    expect((await reset('UNKNOWN_KEY')).status).toBe(404)
+    expect((await reset('CONNECTION_DATABASE')).status).toBe(400)
+    expect((await reset('AUTH_SECRET')).status).toBe(400)
+    expect((await request('/system/configurations/BODY_MAX_BYTES', { method: 'DELETE', headers: bearer(userTokenOfServer) }, server.baseUrl)).status).toBe(403)
+  })
+
+  it('answers 403 for a missing grant on a database that stored the old default 401 (2.6.0)', async () => {
+    const legacy = `${database}_legacy`
+    await withDatabase(async (db) => {
+      await seedUsersAndRoles(db.client.db(legacy), target().geodataDatabase)
+      await db.client.db(legacy).collection('mc_configuration').insertOne({ key: 'AUTH_GRANT_DENIED_STATUS', value: 401, configType: 'Long', comment: '', needsRestartForActivation: false })
+    })
+    const old = await startExtraServer({ CONNECTION_DATABASE: legacy })
+    try {
+      const userToken = await loginToken(target().testUser, old.baseUrl)
+      expect((await request('/admin/users', { headers: bearer(userToken) }, old.baseUrl)).status).toBe(403)
+    }
+    finally {
+      await old.close()
+      await withDatabase(db => db.client.db(legacy).dropDatabase())
+    }
   })
 
   it('puts a changed configuration into the capabilities at once and back', async () => {

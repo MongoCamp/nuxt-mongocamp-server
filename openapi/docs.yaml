@@ -3543,6 +3543,62 @@ paths:
       - httpAuth: []
       - httpAuth1: []
       - apiKeyAuth: []
+    delete:
+      tags:
+      - Application
+      summary: Reset Configuration
+      description: 'Reset the Configuration to its default value (2.6.0), at once for a key that needs no restart. 404 for an unknown key, 400 for a key that is read at the start only, set by the environment or has a generated default (AUTH_SECRET).'
+      operationId: resetConfiguration
+      parameters:
+      - name: configurationKey
+        in: path
+        description: configurationKey to reset
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonValue_Boolean'
+        '400':
+          description: 'Invalid value for: path parameter configurationKey'
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
   /system:
     delete:
       tags:

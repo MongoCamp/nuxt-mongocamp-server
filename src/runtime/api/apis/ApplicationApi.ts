@@ -46,6 +46,13 @@ export interface GetConfigRequest {
     configurationKey: string;
 }
 
+export interface ResetConfigurationRequest {
+    /**
+     * configurationKey to reset
+     */
+    configurationKey: string;
+}
+
 export interface ShutdownRequest {
     /**
      * Shutdown Server and don't send reboot event.
@@ -182,6 +189,68 @@ export class ApplicationApi extends runtime.BaseAPI {
      */
     async listConfigurations(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<MongoCampConfiguration>> {
         const response = await this.listConfigurationsRaw(initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for resetConfiguration without sending the request
+     */
+    async resetConfigurationRequestOpts(requestParameters: ResetConfigurationRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['configurationKey'] == null) {
+            throw new runtime.RequiredError(
+                'configurationKey',
+                'Required parameter "configurationKey" was null or undefined when calling resetConfiguration().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/system/configurations/{configurationKey}`;
+        urlPath = urlPath.replace('{configurationKey}', encodeURIComponent(String(requestParameters['configurationKey'])));
+
+        return {
+            path: urlPath,
+            method: 'DELETE',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Reset the Configuration to its default value (2.6.0), at once for a key that needs no restart. 404 for an unknown key, 400 for a key that is read at the start only, set by the environment or has a generated default (AUTH_SECRET).
+     * Reset Configuration
+     */
+    async resetConfigurationRaw(requestParameters: ResetConfigurationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
+        const requestOptions = await this.resetConfigurationRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => JsonValueBooleanFromJSON(jsonValue));
+    }
+
+    /**
+     * Reset the Configuration to its default value (2.6.0), at once for a key that needs no restart. 404 for an unknown key, 400 for a key that is read at the start only, set by the environment or has a generated default (AUTH_SECRET).
+     * Reset Configuration
+     */
+    async resetConfiguration(requestParameters: ResetConfigurationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
+        const response = await this.resetConfigurationRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

@@ -55,6 +55,7 @@ export const operations: Array<[string, string, string, string, string]> = [
   ['GET', '/system/configurations', 'listConfigurations', 'Application', 'List Configurations'],
   ['GET', '/system/configurations/:configurationKey', 'getConfig', 'Application', 'Configuration for configurationKey'],
   ['PATCH', '/system/configurations/:configurationKey', 'updateConfiguration', 'Application', 'Update Configuration'],
+  ['DELETE', '/system/configurations/:configurationKey', 'resetConfiguration', 'Application', 'Reset Configuration'],
   ['DELETE', '/system', 'shutdown', 'Application', 'Shutdown MongoCamp'],
   ['GET', '/mongodb/databases', 'ListDatabases', 'Database', 'List of Databases'],
   ['GET', '/mongodb/databases/infos', 'databaseInfos', 'Database', 'List of Database Infos'],

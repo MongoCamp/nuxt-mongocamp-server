@@ -131,6 +131,7 @@ export class ConfigPersistence {
       }
       await this.collection.updateOne({ key: definition.key }, { $setOnInsert: document }, { upsert: true })
     }
+    await this.upgradeLegacyDefaults()
     await this.refresh(true)
     if (refreshMillis !== false) {
       this.timer = setInterval(() => {
@@ -138,6 +139,15 @@ export class ConfigPersistence {
       }, refreshMillis)
       this.timer.unref?.()
     }
+  }
+
+  /**
+   * 2.6.0: a database created before 2.2.0 stored the old default 401 of `AUTH_GRANT_DENIED_STATUS` at its first start, and kept answering
+   * 401 for a missing grant. A stored 401 that no update set (no `changedAt`, written since 2.6.0) becomes the default 403 once; an
+   * administrator who wants 401 patches it again (then it is marked and stays).
+   */
+  private async upgradeLegacyDefaults(): Promise<void> {
+    await this.collection.updateOne({ key: 'AUTH_GRANT_DENIED_STATUS', value: 401, changedAt: { $exists: false } }, { $set: { value: 403 } })
   }
 
   /** Reads the stored values; at startup also the keys that need a restart, later only the ones that are active at once. */
@@ -206,11 +216,31 @@ export class ConfigPersistence {
     }
     const internal = valueForUpdate(definition, value)
     const stored = toStored(definition.type, internal)
-    const before = await this.collection.findOneAndUpdate({ key }, { $set: { value: stored } })
+    // 2.6.0: changedAt marks a value an administrator set (a stored default has none)
+    const before = await this.collection.findOneAndUpdate({ key }, { $set: { value: stored, changedAt: new Date() } })
     if (!before) {
       return false
     }
     this.events?.publish('config:update', { key, newValue: SecretKeys.has(key) ? SecretMask : stored, oldValue: SecretKeys.has(key) ? SecretMask : before.value, callingMethod: 'updateConfig' })
+    if (!definition.needsRestartForActivation) {
+      this.config.applyPersisted(key, internal)
+    }
+    return true
+  }
+
+  /**
+   * 2.6.0: the default again (`DELETE /system/configurations/{key}`), at once in this instance for a key that needs no restart. The
+   * reasons it is not possible are answered by the route (unknown, not persistent, set by the environment, a generated default).
+   */
+  async reset(key: string): Promise<boolean> {
+    const definition = this.config.definition(key)
+    if (!definition?.persistent || this.config.overrideOf(key) === 'env' || typeof definition.defaultValue === 'function') {
+      return false
+    }
+    const internal = definition.defaultValue
+    const stored = toStored(definition.type, internal)
+    const before = await this.collection.findOneAndUpdate({ key }, { $set: { value: stored, comment: '' }, $unset: { changedAt: '' } }, { upsert: true })
+    this.events?.publish('config:update', { key, newValue: SecretKeys.has(key) ? SecretMask : stored, oldValue: SecretKeys.has(key) ? SecretMask : before?.value ?? null, callingMethod: 'resetConfig' })
     if (!definition.needsRestartForActivation) {
       this.config.applyPersisted(key, internal)
     }

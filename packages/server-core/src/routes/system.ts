@@ -66,6 +66,26 @@ export function registerConfigurationRoutes(app: H3, context: MongocampContext):
     return jsonResponse({ value: updated } satisfies Schemas['JsonValue_Boolean'])
   })
 
+  // 2.6.0: the default value again; it is stored like a value that was never changed
+  app.delete('/system/configurations/:configurationKey', async (event) => {
+    await auth.requireAdmin(event.req)
+    const key = pathParam(event, 'configurationKey')
+    const definition = config.definition(key)
+    if (!definition) {
+      throw MongocampError.notFound('configuration not found')
+    }
+    if (!definition.persistent) {
+      throw MongocampError.badRequest(`${key} cannot be changed at runtime, it is read at the start only`)
+    }
+    if (config.overrideOf(key) === 'env') {
+      throw MongocampError.badRequest(`${key} is set by the environment and cannot be changed`)
+    }
+    if (typeof definition.defaultValue === 'function') {
+      throw MongocampError.badRequest(`${key} has a generated default and cannot be reset`)
+    }
+    return jsonResponse({ value: await configurations.reset(key) } satisfies Schemas['JsonValue_Boolean'])
+  })
+
   app.delete('/system', async (event) => {
     await auth.requireAdmin(event.req)
     const shutdown = context.shutdown

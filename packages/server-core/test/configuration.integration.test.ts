@@ -112,4 +112,28 @@ describe('the collection mc_configuration', () => {
     expect(await withEnv.persistence.update('IMPORT_MAX_BYTES', 7)).toBe(false)
     expect((await first.persistence.collection.findOne({ key: 'IMPORT_MAX_BYTES' }))?.value).toBe(1_073_741_824)
   })
+
+  it('resets a value to its default, marked as never changed (2.6.0)', async () => {
+    expect(await first.persistence.update('IMPORT_MAX_BYTES', 2000)).toBe(true)
+    expect((await first.persistence.collection.findOne({ key: 'IMPORT_MAX_BYTES' }))?.changedAt).toBeInstanceOf(Date)
+    expect(await first.persistence.reset('IMPORT_MAX_BYTES')).toBe(true)
+    expect(first.config.number(ConfigKeys.ImportMaxBytes)).toBe(1_073_741_824)
+    const stored = await first.persistence.collection.findOne({ key: 'IMPORT_MAX_BYTES' })
+    expect(stored?.value).toBe(1_073_741_824)
+    expect(stored).not.toHaveProperty('changedAt')
+    expect(await first.persistence.reset('UNKNOWN')).toBe(false)
+    expect(await first.persistence.reset('CONNECTION_DATABASE')).toBe(false)
+    expect(await first.persistence.reset('AUTH_SECRET')).toBe(false)
+    expect(await (await instance({ IMPORT_MAX_BYTES: '5' })).persistence.reset('IMPORT_MAX_BYTES')).toBe(false)
+  })
+
+  it('upgrades a stored 401 of AUTH_GRANT_DENIED_STATUS that nobody set, keeps one an administrator set (2.6.0)', async () => {
+    const collection = first.persistence.collection
+    await collection.updateOne({ key: 'AUTH_GRANT_DENIED_STATUS' }, { $set: { value: new Long(401) }, $unset: { changedAt: '' } })
+    expect((await instance()).config.number(ConfigKeys.AuthGrantDeniedStatus)).toBe(403)
+    expect((await collection.findOne({ key: 'AUTH_GRANT_DENIED_STATUS' }))?.value).toBe(403)
+    expect(await first.persistence.update('AUTH_GRANT_DENIED_STATUS', 401)).toBe(true)
+    expect((await instance()).config.number(ConfigKeys.AuthGrantDeniedStatus)).toBe(401)
+    expect(await first.persistence.reset('AUTH_GRANT_DENIED_STATUS')).toBe(true)
+  })
 })
