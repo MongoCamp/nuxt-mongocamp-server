@@ -65,6 +65,19 @@ describe.runIf(isInProcess())('behaviour versioned', () => {
     expect(await read(counted, id)).toMatchObject({ text: 'second', _v: 2 })
   })
 
+  it('answers the stored document of a conflict in the Extended JSON mode of the request (2.6.0)', async () => {
+    const id = await insert(counted, { text: 'm' })
+    expect((await call('PATCH', `${documents(counted)}/${id}/partial`, { text: 'm1', _v: 0 })).status).toBe(200)
+    const canonical = await call('PATCH', `${documents(counted)}/${id}/partial?extendedJson=canonical`, { text: 'm2', _v: 0 })
+    expect(canonical.status).toBe(409)
+    const { current } = await canonical.json()
+    expect(current.text).toBe('m1')
+    expect(current._v).toEqual({ $numberInt: '1' })
+    expect(current._id).toEqual({ $oid: id })
+    const relaxed = await (await call('PATCH', `${documents(counted)}/${id}/partial`, { text: 'm2', _v: 0 })).json()
+    expect(relaxed.current._v).toBe(1)
+  })
+
   it('checks a replace against the version and counts it up', async () => {
     const id = await insert(counted, { text: 'c' })
     expect((await call('PATCH', `${documents(counted)}/${id}`, { text: 'c1', _v: 0 })).status).toBe(200)

@@ -115,7 +115,7 @@ describe('capabilities (CapabilitiesService)', () => {
     const result = await capabilities(config, '1.2.3', new InfoCache(async () => {
       throw new Error('no database')
     }, 1000))
-    expect(result).toEqual({ serverVersion: '1.2.3', mongoDbMajor: null, features: [...Features], limits: { importMaxBytes: 2000, grantDeniedStatus: 403 }, aggregationStagesDenied: ['$limit', '$skip'] })
+    expect(result).toEqual({ serverVersion: '1.2.3', mongoDbMajor: null, features: [...Features], limits: { importMaxBytes: 2000, bodyMaxBytes: 67_108_864, pagingMaxRows: 0, exportMaxDocuments: 0, gridfsUploadMaxBytes: 0, grantDeniedStatus: 403 }, aggregationStagesDenied: ['$limit', '$skip'] })
     // 2.1.0: 401 only when configured, any other value is the default 403
     const unauthorized = new ConfigStore({ env: { AUTH_GRANT_DENIED_STATUS: '401' } })
     expect((await capabilities(unauthorized, '1', new InfoCache(async () => seven, 1000))).limits.grantDeniedStatus).toBe(401)

@@ -26,6 +26,12 @@ export const ErrorHeaders = {
 
 /** Counterpart of `MongoCampException`: a status code plus the error code, message and additional info for the client. */
 export class MongocampError extends Error {
+  /**
+   * 2.6.0: the stored document of a version conflict with the values of the driver (without secrets), so the answer can use the Extended
+   * JSON mode of the request (`currentIn`); `current` is relaxed.
+   */
+  storedDocument?: Record<string, unknown>
+
   constructor(
     message: string,
     public readonly status: number,
@@ -59,8 +65,12 @@ export class MongocampError extends Error {
   }
 
   /** 409 for a write based on an outdated version, with the stored document (as Extended JSON) for the client to show or merge. */
-  static versionConflict(current: Record<string, unknown>): MongocampError {
-    return new MongocampError('the document was changed in the meantime: read it again (current) and repeat the change', 409, ErrorCodes.versionConflict, '', undefined, current)
+  static versionConflict(current: Record<string, unknown>, storedDocument?: Record<string, unknown>): MongocampError {
+    const error = new MongocampError('the document was changed in the meantime: read it again (current) and repeat the change', 409, ErrorCodes.versionConflict, '', undefined, current)
+    if (storedDocument !== undefined) {
+      error.storedDocument = storedDocument
+    }
+    return error
   }
 
   /** 403 and not 401: a client such as the UI clears its session on 401, but the session is fine, only this request is refused. */
@@ -110,6 +120,11 @@ const defaultLogger: ErrorLogger = (error, status) => {
 export interface ErrorResponseOptions {
   /** The message of an unexpected error in the answer (`ERRORS_EXPOSE_INTERNAL`, for development); by default only the log has it. */
   exposeInternal?: boolean | undefined
+  /**
+   * 2.6.0: the `current` document of a version conflict in the Extended JSON mode of the request (query parameter `extendedJson`);
+   * relaxed without.
+   */
+  currentIn?: ((document: Record<string, unknown>) => Record<string, unknown>) | undefined
 }
 
 /** The message of an unexpected error (2.5.0): its text stays in the log, the client gets the request id (header `x-request-id`). */
@@ -124,7 +139,11 @@ export function toErrorResponse(error: unknown, log: ErrorLogger = defaultLogger
   // h3 wraps errors thrown in a handler in an HTTPError (the original is the cause); its own errors (404 of the router) have a plain object as cause
   const cause = error instanceof HTTPError && error.cause instanceof Error ? error.cause : error
   if (cause instanceof MongocampError) {
-    return errorResponse(cause.status, cause.description)
+    const description = cause.description
+    if (cause.storedDocument !== undefined && options.currentIn !== undefined) {
+      description.current = options.currentIn(cause.storedDocument)
+    }
+    return errorResponse(cause.status, description)
   }
   const databaseError = findDatabaseError(cause)
   if (databaseError) {

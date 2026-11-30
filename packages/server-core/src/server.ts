@@ -17,7 +17,10 @@ import { DocumentService } from './documents/service'
 import type { ServerCollection, ServerCollectionOptions } from './documents/server-collection'
 import { createServerCollection } from './documents/server-collection'
 import { newRequestId, preflightResponse, withCommonHeaders } from './http/cors'
+import type { ErrorResponseOptions } from './http/errors'
 import { toErrorResponse } from './http/errors'
+import type { ExtendedJsonMode } from './bson/response'
+import { DefaultExtendedJsonMode, documentToJson, parseExtendedJsonMode } from './bson/response'
 import { addRequestFields } from './http/request-fields'
 import { RequestEvents } from './http/request-events'
 import type { JobHandler } from './jobs/scheduler'
@@ -143,11 +146,23 @@ const routeGroups: Array<(app: H3, context: MongocampContext) => void> = [
   registerBucketRoutes,
 ]
 
+/** The options of an error answer: `ERRORS_EXPOSE_INTERNAL`, and the Extended JSON mode of the request for a version conflict (2.6.0). */
+function errorOptions(config: ConfigStore, url: URL): ErrorResponseOptions {
+  let mode: ExtendedJsonMode = DefaultExtendedJsonMode
+  try {
+    mode = parseExtendedJsonMode(url.searchParams.get('extendedJson')) ?? DefaultExtendedJsonMode
+  }
+  catch {
+    // an invalid mode was refused by the route already; the error answer keeps relaxed
+  }
+  return { exposeInternal: config.boolean(ConfigKeys.ErrorsExposeInternal), currentIn: document => documentToJson(document, mode) }
+}
+
 function createApp(context: MongocampContext): H3 {
   const app = new H3({
     // errors are answered and logged (5xx) by toErrorResponse
     silent: true,
-    onError: error => toErrorResponse(error, errorLogger(context.logger), { exposeInternal: context.config.boolean(ConfigKeys.ErrorsExposeInternal) }),
+    onError: (error, event) => toErrorResponse(error, errorLogger(context.logger), errorOptions(context.config, event.url)),
   })
   // the limits of every request (2.5.0); read once per request, a stored configuration change applies to the next request
   app.use((event) => {
@@ -271,7 +286,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
       response = await app.fetch(request)
     }
     catch (error) {
-      response = toErrorResponse(error, errorLogger(logger), { exposeInternal: config.boolean(ConfigKeys.ErrorsExposeInternal) })
+      response = toErrorResponse(error, errorLogger(logger), errorOptions(config, new URL(request.url)))
     }
     requestEvents.completed(start, response)
     if (fetchOptions.log) {

@@ -116,7 +116,8 @@ export function registerVersioned(context: MongocampContext, own: Set<MongocampC
   const conflictCheck = (collection: string, filter: Document) => async (): Promise<void> => {
     const stored = await collectionOf(context.database, collection).findOne(filter)
     if (stored !== null) {
-      throw MongocampError.versionConflict(withoutSecrets(documentToJson(stored), secretFieldsOf(context.database, collection)))
+      const secrets = secretFieldsOf(context.database, collection)
+      throw MongocampError.versionConflict(withoutSecrets(documentToJson(stored), secrets), withoutSecrets(stored, secrets))
     }
   }
   const removers = [
