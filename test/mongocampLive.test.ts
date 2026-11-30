@@ -1,6 +1,7 @@
 import { ObjectId } from 'bson'
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import type { Ref } from 'vue'
+import { ResponseError } from '../src/runtime/api'
 import { createSseParser } from '../src/runtime/utils/sse'
 
 // 2.3.0 (plan 04 phase 12): the live list, Server-Sent Events read with fetch, polling without a replica set
@@ -40,6 +41,7 @@ function sseResponse() {
   return {
     response: new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
     send: (event: string, data: unknown, id = 'token-1') => controller.enqueue(encoder.encode(`id: ${id}\nevent: ${event}\ndata: ${JSON.stringify(data)}\n\n`)),
+    raw: (text: string) => controller.enqueue(encoder.encode(text)),
     end: () => controller.close(),
   }
 }
@@ -64,6 +66,23 @@ describe('sse parser', () => {
     parse('sert\ndata: {"a":\ndata: 1}\n\n')
     parse('event: reset\r\n\r\n')
     expect(events).toEqual([{ id: '1', event: 'upsert', data: '{"a":\n1}' }, { event: 'reset', data: '' }])
+  })
+
+  it('gives the same events however a CRLF stream is cut into chunks (2.5.0)', () => {
+    const stream = 'id: 1\r\nevent: upsert\r\ndata: {"a":1}\r\n\r\n: ping\r\n\r\nid: 2\r\nevent: remove\r\ndata: {"b":2}\r\n\r\n'
+    const all: unknown[] = []
+    createSseParser(event => all.push(event))(stream)
+    expect(all).toHaveLength(2)
+    for (let cut = 1; cut < stream.length; cut++) {
+      for (let second = cut + 1; second < stream.length; second += 7) {
+        const events: unknown[] = []
+        const parse = createSseParser(event => events.push(event))
+        parse(stream.slice(0, cut))
+        parse(stream.slice(cut, second))
+        parse(stream.slice(second))
+        expect(events, `cut at ${cut} and ${second}`).toEqual(all)
+      }
+    }
   })
 })
 
@@ -124,6 +143,53 @@ describe('useMongocampLive', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(fetchMock.mock.calls[1]![1].headers['last-event-id']).toBe('resume-here')
     live.stop()
+  })
+
+  it('does not grow a patched list beyond its rows: a new document on a full list loads the page (2.5.0)', async () => {
+    documentApi.listDocuments.mockResolvedValue([wire(a, 'Ada')])
+    const stream = sseResponse()
+    fetchMock.mockResolvedValue(stream.response)
+    const live = useMongocampLive('live_orders', { rowsPerPage: 1, immediate: false })
+    await live.start()
+    await tick()
+    stream.send('upsert', { id: { $oid: b.toHexString() }, document: wire(b, 'Bob') })
+    await tick(300)
+    expect(live.documents.value).toHaveLength(1)
+    expect(documentApi.listDocuments).toHaveBeenCalledTimes(2)
+    // a change of a document in the list is still patched
+    stream.send('upsert', { id: { $oid: a.toHexString() }, document: wire(a, 'Ada', 9) })
+    await tick(5)
+    expect(live.documents.value[0]!.qty).toBe(9)
+    live.stop()
+  })
+
+  it('reports an event that is no JSON and stays connected (2.5.0)', async () => {
+    documentApi.listDocuments.mockResolvedValue([])
+    const stream = sseResponse()
+    fetchMock.mockResolvedValue(stream.response)
+    const live = useMongocampLive('live_orders', { immediate: false })
+    await live.start()
+    await tick()
+    stream.raw('id: t2\nevent: upsert\ndata: {not json\n\n')
+    await tick(5)
+    expect(live.error.value?.message).toContain('no JSON')
+    expect(live.status.value).toBe('live')
+    // the next event is applied on the same stream
+    stream.send('upsert', { id: { $oid: b.toHexString() }, document: wire(b, 'Bob') })
+    await tick(5)
+    expect(live.documents.value.map(document => document.customer)).toEqual(['Bob'])
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    live.stop()
+  })
+
+  it('opens no stream when the first load is not allowed (401 / 403, 2.5.0)', async () => {
+    documentApi.listDocuments.mockRejectedValue(new ResponseError(new Response('{"msg":"user not authorized","code":4011}', { status: 401 }), 'failed'))
+    const live = useMongocampLive('live_orders', { immediate: false })
+    await live.start()
+    await tick()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(live.status.value).toBe('error')
+    expect(live.error.value).toMatchObject({ status: 401 })
   })
 
   it('polls without a replica set (501), and stops on 401', async () => {

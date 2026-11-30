@@ -7,6 +7,7 @@ import type { CollectionFindOptions, MongocampRequestError } from './mongocampCo
 import { markExpanded, useMongocampCollection } from './mongocampCollection'
 import { useMongocampStorage } from './mongocampStorage'
 import { useMongocampUrl } from './mongocampUrl'
+import { useRuntimeConfig } from '#app'
 
 /**
  * A live list in one line (2.3.0): `const { documents, status } = useMongocampLive('orders', { filter: 'status:open' })`. The documents
@@ -51,6 +52,8 @@ export function useMongocampLive(name: string, options: LiveOptions = {}): LiveS
   const collection = useMongocampCollection(name)
   const url = useMongocampUrl()
   const session = useMongocampStorage()
+  // the rows of the first load (the default of the module when none is given): a patch never grows the list beyond them (2.5.0)
+  const rows = options.rowsPerPage ?? useRuntimeConfig().public.mongocamp?.paginationSize
   const mode = options.mode ?? (options.sort !== undefined || options.page !== undefined ? 'refetch' : 'patch')
 
   const documents = ref<Record<string, unknown>[]>([]) as Ref<Record<string, unknown>[]>
@@ -74,14 +77,18 @@ export function useMongocampLive(name: string, options: LiveOptions = {}): LiveS
     }
   }
 
+  const refetch = (): void => {
+    clearTimeout(debounce)
+    debounce = setTimeout(() => void reload(), RefetchDebounce)
+  }
+
   const apply = (event: string, data: Record<string, unknown>): void => {
     if (event === 'reset') {
       void reload()
       return
     }
     if (mode === 'refetch') {
-      clearTimeout(debounce)
-      debounce = setTimeout(() => void reload(), RefetchDebounce)
+      refetch()
       return
     }
     const id = documentId(fromExtendedJson({ _id: data.id }))
@@ -92,6 +99,11 @@ export function useMongocampLive(name: string, options: LiveOptions = {}): LiveS
     else if (event === 'upsert' && data.document !== undefined) {
       const document = markExpanded(fromExtendedJson<Record<string, unknown>>(data.document), options.expand)
       const index = documents.value.findIndex(entry => documentId(entry) === id)
+      if (index < 0 && typeof rows === 'number' && rows > 0 && documents.value.length >= rows) {
+        // a new document on a full list: the server decides which documents the first rows are
+        refetch()
+        return
+      }
       documents.value = index < 0 ? [...documents.value, document] : documents.value.map((entry, position) => (position === index ? document : entry))
     }
   }
@@ -146,7 +158,16 @@ export function useMongocampLive(name: string, options: LiveOptions = {}): LiveS
         if (message.id !== undefined) {
           lastEventId = message.id
         }
-        apply(message.event, message.data === '' ? {} : JSON.parse(message.data) as Record<string, unknown>)
+        let data: Record<string, unknown>
+        try {
+          data = message.data === '' ? {} : JSON.parse(message.data) as Record<string, unknown>
+        }
+        catch {
+          // 2.5.0: an event that is no JSON is reported and skipped; before, it ended the stream and reconnected silently
+          error.value = new Error(`live updates: the data of the event ${message.event} is no JSON`)
+          return
+        }
+        apply(message.event, data)
       })
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
       for (;;) {
@@ -182,6 +203,13 @@ export function useMongocampLive(name: string, options: LiveOptions = {}): LiveS
     }
     stopped = false
     await reload()
+    // 2.5.0: a session that is not valid or a missing grant (401 / 403 of the first load): no stream that would fail the same way
+    const failedStatus = (error.value as { status?: number } | null)?.status
+    if (failedStatus === 401 || failedStatus === 403) {
+      status.value = 'error'
+      stopped = true
+      return
+    }
     void connect()
   }
 

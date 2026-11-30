@@ -11,8 +11,15 @@ export interface SseEvent {
 
 export function createSseParser(onEvent: (event: SseEvent) => void): (chunk: string) => void {
   let buffer = ''
+  // a `\r` at the end of a chunk may be the first half of `\r\n` (2.5.0: before, a CRLF split over two chunks ended an event early)
+  let carriedReturn = false
   return (chunk: string) => {
-    buffer += chunk.replace(/\r\n?/g, '\n')
+    let text = (carriedReturn ? '\r' : '') + chunk
+    carriedReturn = text.endsWith('\r')
+    if (carriedReturn) {
+      text = text.slice(0, -1)
+    }
+    buffer += text.replace(/\r\n?/g, '\n')
     let end = buffer.indexOf('\n\n')
     while (end >= 0) {
       const block = buffer.slice(0, end)
