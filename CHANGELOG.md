@@ -1,6 +1,51 @@
 # Changelog
 
 
+## v2.5.0
+
+[compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.4.0...v2.5.0)
+
+### 🚀 Enhancements
+
+- **server-core:** Deny JavaScript operators in client filters ([9966cfc](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/9966cfc))
+- **server-core:** Configurable request limits ([521b776](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/521b776))
+
+### 🩹 Fixes
+
+- **playground:** No credentials in public config, no api-key routes ([8f55142](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/8f55142))
+- **server-core:** CORS by the spec, constant-time api keys, generic 500s ([b4b291d](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/b4b291d))
+- **server-core:** Close live updates first, retry the change stream probe ([d3892f1](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/d3892f1))
+- **module:** No state shared between requests, latest page wins ([cef06a9](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/cef06a9))
+- **module:** SSE chunking, bounded live patches, escaped field filters ([2cbb71f](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/2cbb71f))
+- **module:** Typed documents are accepted as targets of writes ([7511f04](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/7511f04))
+- **server-core:** Deny JavaScript operators in bucket file filters, keep Vary ([29807cd](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/29807cd))
+
+### 💅 Refactors
+
+- **server-core:** Stricter compiler flags, fewer casts ([aba1651](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/aba1651))
+- **server-core:** Documented public API, missing type exports ([eaf7894](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/eaf7894))
+- **server-core:** One input layer for every route ([9ce0b2d](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/9ce0b2d))
+- **module:** Defaults, kit logger, no server bundle with an external server ([9c37730](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/9c37730))
+
+### 📖 Documentation
+
+- Install line, next steps and errors of server routes ([d3e064e](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/d3e064e))
+- Tutorial "a small shop" with a tested app, production checklist ([0fbd852](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/0fbd852))
+- Changes in 2.5, consistency pass, final coverage floor ([a1a6986](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/a1a6986))
+
+### 🏡 Chore
+
+- Typecheck and generated-code checks in CI ([6f371b8](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/6f371b8))
+
+### ✅ Tests
+
+- Coverage floors, tests for copy, auth bodies, secrets, status ([a1d2f05](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/a1d2f05))
+- Nuxt e2e with the embedded server; fix BSON values in the SSR payload ([5f5c73b](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/5f5c73b))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v2.4.0
 
 [compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.3.0...v2.4.0)
