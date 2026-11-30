@@ -253,7 +253,7 @@ stored. The rollback deletes documents; it is not a transaction, so readers can 
 
 | Change | Action |
 | --- | --- |
-| **`$where`, `$function` and `$accumulator` are refused in the filters, projections and updates of clients and server code** (`403`, code `4031`; [`FILTER_OPERATORS_DENIED`](/server/configuration#documents-and-filters)) | if you use them on purpose: set `FILTER_OPERATORS_DENIED` to `[]` (or a shorter list) |
+| **`$where`, `$function` and `$accumulator` are refused in the filters, projections and updates of clients and server code, and in the JSON filter of the file list of a bucket** (`403`, code `4031`; [`FILTER_OPERATORS_DENIED`](/server/configuration#documents-and-filters)) | if you use them on purpose: set `FILTER_OPERATORS_DENIED` to `[]` (or a shorter list) |
 | **CORS:** an origin that is not in `CORS_ORIGINS_ALLOWED` gets no `Access-Control-Allow-Origin` (before: the first allowed origin, which browsers refused anyway); an empty list answers `*` without credentials; `Vary: Origin` | none for browsers; tests that sent any origin and expected a header send an allowed one |
 | **Unexpected errors (500) answer a generic message**; the log has the error under the `x-request-id` of the answer. `MongocampError`s and database errors keep their messages | `ERRORS_EXPOSE_INTERNAL=true` for development |
 | New limits: `BODY_MAX_BYTES` (64 MiB) and `WATCH_QUEUE_MAX` (1000) on, `PAGING_MAX_ROWS`, `EXPORT_MAX_DOCUMENTS`, `GRIDFS_UPLOAD_MAX_BYTES` opt-in ([Limits](/server/configuration#limits)) | none; set the opt-in ones, see the [production checklist](/server/production) |

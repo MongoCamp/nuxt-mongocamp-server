@@ -77,18 +77,21 @@ export function withCommonHeaders(response: Response, request: Request, config: 
     ...(config.boolean(ConfigKeys.ServerHeaderEnabled) ? { server: `${version.name}/${version.version}` } : {}),
     'x-request-id': requestId,
   }
-  try {
+  // `Vary` is added to what the response already varies by (e.g. `Accept-Encoding`), every other header is set
+  const apply = (target: Headers) => {
     for (const [name, value] of Object.entries(headers)) {
-      response.headers.set(name, value)
+      const existing = name === 'vary' ? target.get('vary') : null
+      target.set(name, existing && !existing.split(',').some(entry => entry.trim().toLowerCase() === 'origin') ? `${existing}, ${value}` : existing ?? value)
     }
+  }
+  try {
+    apply(response.headers)
     return response
   }
   catch {
     // responses with immutable headers (e.g. from fetch) are copied
     const copy = new Response(response.body, response)
-    for (const [name, value] of Object.entries(headers)) {
-      copy.headers.set(name, value)
-    }
+    apply(copy.headers)
     return copy
   }
 }

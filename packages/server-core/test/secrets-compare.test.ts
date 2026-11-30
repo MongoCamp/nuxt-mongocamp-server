@@ -21,3 +21,16 @@ describe('the origin of a request', () => {
     expect(origin({})).toBeUndefined()
   })
 })
+
+describe('the Vary header of the common headers', () => {
+  it('is added to an existing Vary, once', async () => {
+    const { withCommonHeaders } = await import('../src/http/cors')
+    const { ConfigStore } = await import('../src/config/store')
+    const config = new ConfigStore({ env: {} })
+    const request = new Request('http://server.test/x', { headers: { origin: 'http://localhost:8080' } })
+    const vary = (initial?: string) => withCommonHeaders(new Response('', initial ? { headers: { vary: initial } } : {}), request, config, { name: 'n', version: '1.0.0', builtAt: new Date() }, 'id').headers.get('vary')
+    expect(vary()).toBe('Origin')
+    expect(vary('Accept-Encoding')).toBe('Accept-Encoding, Origin')
+    expect(vary('Origin')).toBe('Origin')
+  })
+})

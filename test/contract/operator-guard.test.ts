@@ -34,6 +34,18 @@ describe('denied operators in client filters', () => {
     expect(response.headers.get('x-error-message')).toMatch(/the operator \$(where|function) is not allowed in a filter/)
   })
 
+  it('also in the JSON filter and projection of the file list of a bucket (GET and POST)', async () => {
+    const bucket = `/mongodb/buckets/${collection}/files`
+    for (const response of [
+      await call(token, 'GET', `${bucket}?filter=${encodeURIComponent(JSON.stringify(where))}`),
+      await call(token, 'POST', bucket, { filter: where, sort: {}, projection: {} }),
+      await call(token, 'POST', bucket, { filter: {}, sort: {}, projection: { x: { $function: { body: 'function() { return 1 }', args: [], lang: 'js' } } } }),
+    ]) {
+      expect(response.status).toBe(403)
+      expect(response.headers.get('x-error-code')).toBe('4031')
+    }
+  })
+
   it('leaves the documents alone', async () => {
     const response = await call(token, 'POST', documentsPath(collection), { filter: {}, sort: {}, projection: {} })
     expect(response.body).toHaveLength(2)

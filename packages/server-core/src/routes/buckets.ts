@@ -6,6 +6,7 @@ import { collectionNames } from '../collections/names'
 import { ConfigKeys } from '../config/definitions'
 import type { MongocampContext } from '../context'
 import { bucketInformation, bucketNames, bucketOf, chunksCollection, deleteFile, downloadResponse, fileInformation, filesCollection, findFile, findFiles, jsonMapParameter, updateFile, uploadFile } from '../gridfs/files'
+import { checkDeniedFilterOperators } from '../documents/pipeline-guard'
 import { MongocampError } from '../http/errors'
 import { paginationHeaders, readCountMode, readPaging } from '../http/paging'
 import { asObject } from '../http/validate'
@@ -76,12 +77,17 @@ export function registerBucketRoutes(app: H3, context: MongocampContext): void {
   })
 
   const filesResponse = (page: Awaited<ReturnType<typeof findFiles>>) => jsonResponse(page.items, { headers: paginationHeaders(page.info) })
+  /** The files of a JSON filter: the operators of `FILTER_OPERATORS_DENIED` are refused here too (2.5.0), as for documents. */
+  const files = (bucket: Parameters<typeof findFiles>[0], request: Parameters<typeof findFiles>[1], params: URLSearchParams) => {
+    checkDeniedFilterOperators([request.filter, request.projection], config.list(ConfigKeys.FilterOperatorsDenied))
+    return findFiles(bucket, request, readPaging(params), readCountMode(params))
+  }
 
   app.get(`${base}/files`, async (event) => {
     const { bucket } = await authorized(event, 'read')
     const params = queryParams(event)
     const request = { filter: jsonMapParameter(params.get('filter')), sort: jsonMapParameter(params.get('sort')), projection: jsonMapParameter(params.get('projection')) }
-    return filesResponse(await findFiles(bucket, request, readPaging(params), readCountMode(params)))
+    return filesResponse(await files(bucket, request, params))
   })
 
   app.post(`${base}/files`, async (event) => {
@@ -89,7 +95,7 @@ export function registerBucketRoutes(app: H3, context: MongocampContext): void {
     const body = asObject(await readJson(event))
     const request = { filter: mapField(body, 'filter'), sort: mapField(body, 'sort'), projection: mapField(body, 'projection') }
     const params = queryParams(event)
-    return filesResponse(await findFiles(bucket, request, readPaging(params), readCountMode(params)))
+    return filesResponse(await files(bucket, request, params))
   })
 
   app.put(`${base}/files`, async (event) => {
