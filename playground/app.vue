@@ -1,6 +1,5 @@
 <script setup lang='ts'>
 import { consola } from 'consola'
-import type { MongocampRequestError } from '..'
 
 const url = useMongocampUrl()
 const config = useRuntimeConfig()
@@ -68,7 +67,8 @@ async function selectCollection(name: string) {
 
 // a declared collection (server/mongocamp/playground_orders.ts): typed and decoded documents, the issues of an invalid insert
 const orders = useMongocampCollection('playground_orders')
-const orderPages = orders.paginated({ rowsPerPage: 5, sort: ['-_id'] })
+// 2.4: expand the customer of each order (read with the rights of the user on playground_customers)
+const orderPages = orders.paginated({ rowsPerPage: 5, sort: ['-_id'], expand: ['customerId'] })
 // the same collection live: other tabs and other clients change it (replica set: Server-Sent Events, else polling)
 const liveOrders = useMongocampLive('playground_orders', { immediate: false })
 const newOrder = reactive({ customer: '', qty: 1 })
@@ -79,14 +79,20 @@ async function addOrder() {
   orderIssues.value = []
   orderError.value = ''
   try {
-    await orders.insert({ customer: newOrder.customer, qty: newOrder.qty })
+    // 2.4: a Nitro route with useMongocampServerCollection creates the customer and the order (server/api/playground/orders.post.ts)
+    await $fetch('/api/playground/orders', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${useMongocampStorage().value.token}` },
+      body: { customer: newOrder.customer, qty: newOrder.qty },
+    })
     newOrder.customer = ''
     await orderPages.load()
   }
   catch (e) {
-    const error = e as MongocampRequestError
-    orderIssues.value = error.issues ?? []
-    orderError.value = error.message
+    // the route answers the error body of the API: msg and, for an invalid document, issues
+    const body = (e as { data?: { msg?: string, issues?: Array<{ path: string, message: string }> } }).data
+    orderIssues.value = body?.issues ?? []
+    orderError.value = body?.msg ?? String(e)
   }
 }
 
@@ -410,6 +416,9 @@ onMounted(() => {
             </td>
             <td class="pr-4 text-gray-500">
               {{ order.createdBy }}
+            </td>
+            <td class="pr-4 text-gray-500">
+              {{ order.customerId?.name ?? '' }} {{ order.customerId?.createdAt?.toLocaleDateString() ?? '' }}
             </td>
           </tr>
         </tbody>

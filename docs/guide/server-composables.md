@@ -26,6 +26,50 @@ The lower-level factory when you need another URL or credential:
 const { documentApi } = useMongocampServerApi('https://mongocamp.example.com', process.env.OTHER_API_KEY)
 ```
 
+## `useMongocampServerCollection(name, { user })`
+
+Since 2.4. The documents of a collection in server code, typed like [`useMongocampCollection`](/guide/client-composables#typed-collections) and with the **same rules as the API**: grants, the read scope (owner, soft delete, your hooks), validation, the behaviours (timestamps, owner, version, audit) and the events. Only with the embedded server.
+
+```ts
+// server/api/orders/[id]/close.post.ts
+import { defineHandler, getRouterParam } from 'nitro'
+
+export default defineHandler(async (event) => {
+  const orders = useMongocampServerCollection('orders', { user: event })  // the caller of the request
+  const order = await orders.findById(getRouterParam(event, 'id')!)
+  if (!order) {
+    throw new Error('not found')
+  }
+  await orders.update(order, { status: 'done' })  // version checked: 409 when someone changed it in between
+  return orders.findById(order, { expand: ['customerId'] })
+})
+```
+
+`user` decides whose rights apply:
+
+| `user` | Acts as |
+| --- | --- |
+| the event | the caller of the request (its token, API key or basic auth); `401` without credentials |
+| a user id (`'ops'`) | that user with its roles |
+| an `AuthorizedUser` | that user |
+| `'system'` | an administrator: every grant, no owner rule. For jobs, seeds and plugins. |
+
+| Method | |
+| --- | --- |
+| `find(options)`, `findPage(options)` | `filter` as object (`{ status: 'open' }`) or Lucene text, `sort` (`{ qty: -1 }` or `['-qty']`), `projection`, `page`, `rowsPerPage`, `withDeleted`, `expand` |
+| `findById(id, { expand })` | the document or `null` (also when it is not in the scope of the user) |
+| `count(filter)` | |
+| `insert(document)`, `insertMany(documents, { ordered })` | |
+| `replace(target, document)`, `update(target, changes)` | given the document that was read, its version is checked; `null` in `changes` removes a field |
+| `updateMany(filter, changes)`, `remove(target)`, `removeMany(filter)`, `restore(target)` | |
+| `history(target)` | the audit records, newest first |
+
+Documents come and go as driver values (`ObjectId`, `Date`), numbers as JavaScript numbers. Errors are `MongocampError`s with `status`, `issues` (invalid documents) and `current` (version conflicts).
+
+With your own host the same is `server.collection('orders', { user })` of `@sfxcode/mongocamp-server-core`.
+
+Use the driver (`(await useMongocampCore()).context.database`) for work that must not go through the rules: migrations, bulk fixes, reports over all data.
+
 ## `useMongocampCore()`
 
 Only with `server.enabled`. Resolves to the embedded server instance (`MongocampServer` of `@sfxcode/mongocamp-server-core`):
@@ -37,6 +81,7 @@ interface MongocampServer {
   context: MongocampContext // configuration, database, auth holder, scheduler
   registerJobHandler: (className: string, handler: JobHandler) => () => void // see Extensions → Jobs
   use: (feature: MongocampFeature) => Promise<void> // requestLogging(), metrics()
+  collection: (name: string, options: { user }) => ServerCollection // 2.4, see useMongocampServerCollection
   routes: () => string[]
   close: () => Promise<void>
 }

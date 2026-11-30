@@ -232,6 +232,21 @@ stored. The rollback deletes documents; it is not a transaction, so readers can 
 | New setting `WATCH_MAX_STREAMS` (50 configurations are listed) | none |
 | `useMongocampCollection`: `replace` / `update` with a document send its version, inputs leave out system and protected fields | none (behaviours only) |
 
+## Changes in 2.4
+
+2.4 adds indexes and references to declared collections and a typed collection for server code. Nothing changes for an application that uses none of them.
+
+| Change | Action |
+| --- | --- |
+| New: [`indexes`](/server/declared-collections#indexes) in the declaration, synced at the start (own indexes `mongocamp_idx_*` only) | none; indexes you made by hand stay. Declare them to have them in one place |
+| New: [`refs`](/server/declared-collections#relations) in the declaration and `expand` on list, get, find, search, export and watch | none |
+| New: [`useMongocampServerCollection`](/guide/server-composables#usemongocampservercollection-name-user) / `server.collection(name, { user })` | none; replaces `useMongocampApi` calls in your routes where you want types and the caller's rights |
+| `GET …/declaration` answers `indexes` and `refs` | regenerate clients that read it |
+| `ReadOperation` of `document:beforeRead` has the new value `'expand'` (the documents of an expansion) | a hook that switches over all operations handles it like a read |
+| `DeclaredCollection` has the fields `indexes` and `refs` | code that builds one by hand adds `indexes: [], refs: []` |
+| `TypedCollection.find`, `findPage`, `findById` and `paginated` are overloaded (typed `expand`) | `expectTypeOf(collection.find).returns` in type tests: test a call instead |
+| The document routes run on a shared service (`context.documents`); answers are unchanged | none |
+
 ## nuxt-ui-mongocamp
 
 Places in `nuxt-ui-mongocamp` that need a change for 2.0 (checked against its main branch of 2026-11-09):

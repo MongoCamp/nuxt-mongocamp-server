@@ -118,6 +118,27 @@ export default defineMongocampCollection({
 const { documents, status } = useMongocampLive('orders', { filter: 'status:open' })
 ```
 
+Since 2.4 the declaration also holds the indexes and the references to other collections — Mongoose's `index` and `populate`
+([indexes](https://mongocamp.github.io/nuxt-mongocamp-server/server/declared-collections#indexes),
+[relations](https://mongocamp.github.io/nuxt-mongocamp-server/server/declared-collections#relations)):
+
+```ts
+export default defineMongocampCollection({
+  name: 'orders',
+  schema,
+  indexes: ['status', ['customerId', '-createdAt'], { fields: { number: 1 }, unique: true }], // created at the start
+  refs: { customerId: 'customers' },
+})
+```
+
+```ts
+const list = await useMongocampCollection('orders').find({ expand: ['customerId'] }) // customerId: Customer | null, read with your rights
+
+// server/api/orders.post.ts: the same rules as the API, for the caller of the request
+const orders = useMongocampServerCollection('orders', { user: event })
+await orders.insert({ customerId, total: 12.5 })
+```
+
 **Upgrading** from an older MongoCamp server or a 1.x version of this module: see the migration guides ([`docs/migration/to-2.0.md`](docs/migration/to-2.0.md), [`docs/migration/from-scala.md`](docs/migration/from-scala.md)).
 
 ### Standalone server
@@ -185,7 +206,7 @@ A missing `url` throws during `nuxi dev`/`nuxi build`/`nuxi generate` (not durin
 | `useMongocampUrl()`                 | The configured base URL.                                                |
 | `useMongocampSearch()`              | `find`/`findAll`/`findByField` document search helpers. `find(..., filterCaseInsensitive)` makes wildcards of the filter ignore the case (case-sensitive by default). |
 | `usePaginatedFind(collection, opts)`| Reactive pagination wrapper (`page`, `documents`, `pending`, `error`, `nextPage`/`previousPage`/`goToPage`); `opts.filterCaseInsensitive` as for `find`. |
-| `useMongocampCollection(name)`      | Typed and decoded documents of a declared collection (or `<T>(name)` for any other): `find`, `findPage`, `findById`, `insert`, `replace`, `update`, `remove`, `restore`, `history`, `isMine`, `paginated()`; versions sent automatically, errors with `status`, `issues`, `isConflict`, `current`. |
+| `useMongocampCollection(name)`      | Typed and decoded documents of a declared collection (or `<T>(name)` for any other): `find`, `findPage`, `findById`, `insert`, `replace`, `update`, `remove`, `restore`, `history`, `isMine`, `paginated()`; `expand` of references (typed); versions sent automatically, errors with `status`, `issues`, `isConflict`, `current`. |
 | `useMongocampLive(name, opts)`      | A live list kept in sync with the server (Server-Sent Events on change streams, polling without a replica set). |
 | `useMongocampApiCollection(name)`   | Per-collection insert/update/delete/aggregate/schema helpers, `suggestValidator()`. |
 | `useMongocampApiCollections()`      | List collections/databases, database info.                             |
@@ -210,6 +231,7 @@ The server returns documents as relaxed MongoDB Extended JSON: `{"_id": {"$oid":
 | `useMongocampApi(event, token?)`               | Builds authenticated API clients using the module's `apiKey`, or the given `token` as a fallback. With the embedded server the calls are answered in-process. |
 | `useMongocampCore()`                           | The embedded server (`server.enabled` only) in server routes; plugins get it on the hook `mongocamp:ready`. |
 | `useMongocampServerApi(url, key?, token?)`     | Lower-level factory when you need to authenticate against a different URL/credential explicitly. |
+| `useMongocampServerCollection(name, { user })` | Typed documents of a collection in server code with the rules of the API (grants, scope, validation, behaviours, events) for the event's caller, a user id or `'system'` (2.4, embedded server). |
 
 ```ts
 // server/api/mongocamp/users.ts

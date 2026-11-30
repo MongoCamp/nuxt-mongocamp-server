@@ -37,6 +37,8 @@ export default defineMongocampCollection({
 | `schema` | — | A Standard Schema of the documents **as they are stored**. |
 | `validation` | `'warn'` | `'off'`, `'warn'` or `'error'`, see below. |
 | `validator` | converted from `schema` | An explicit `$jsonSchema` validator for MongoDB, for schemas that cannot be converted. |
+| `indexes` | — | The [indexes](#indexes) of the collection (2.4), created at the start. |
+| `refs` | — | [References](#relations) to documents of other collections (2.4), for `expand` on reads. |
 
 Layers can declare collections too; a file of the application wins over a layer file with the same name. The directory is the module option [`server.collectionsDir`](/guide/module-options#embedded-server).
 
@@ -201,6 +203,82 @@ export default definePlugin((nitroApp) => {
 ```
 
 Without the behaviours this needs proxy routes in the app that set the metadata, scope every read, check the owner on every write, compare the update time for lost updates and remove protected fields — with the behaviours the generic API does it. Field visibility per reader (others see only some fields), cascading deletes and replay-safe inserts with client-chosen ids stay app code (before-hooks).
+
+## Indexes
+
+Since 2.4 the declaration lists the indexes; the server creates them at the start:
+
+```ts
+export default defineMongocampCollection({
+  name: 'orders',
+  schema,
+  indexes: [
+    'status',                                            // { status: 1 }
+    '-createdAt',                                        // { createdAt: -1 }
+    ['customerId', '-createdAt'],                        // compound
+    { fields: { number: 1 }, unique: true },             // with options
+    { fields: { title: 'text', notes: 'text' } },        // text index
+    { fields: { expiresAt: 1 }, expireAfterSeconds: 0 }, // TTL: expires at the date of the field
+  ],
+})
+```
+
+The options of an index are `unique`, `sparse`, `expireAfterSeconds`, `partialFilterExpression`, `collation` and `name`. A collection has at most one text index; a TTL index has one field.
+
+Behaviours add what they need:
+
+- `owner`: an index on the owner field, unless an index already starts with it;
+- `softDelete`: every **unique** index becomes partial on the documents that are not deleted (`{ deletedAt: null }`), so a deleted document does not block its value: a new `{ number: 7 }` can be inserted while a deleted one has number 7.
+
+At the start the server compares the declared indexes with the stored ones:
+
+- it only manages **its own indexes**: their names start with `mongocamp_idx_`. Indexes made in the shell, by other services or by `POST …/indexes` are left alone; they are reported (`foreign`) in the log;
+- a missing index is created, a changed one is dropped and created again (only the TTL seconds changed: `collMod`), an own index that is no longer declared is dropped;
+- a failure (duplicate values for a new unique index, no `createIndex` right) is logged with the collection and the index, and the server starts anyway.
+
+`GET …/declaration` answers the declared indexes (`indexes: [{ name, key, unique }]`).
+
+Building an index on a large collection takes time and load. Declare a new index on a big collection when the load is low, or create it by hand first under its `mongocamp_idx_` name.
+
+## Relations
+
+A reference is a field that holds the `_id` of a document of another collection. `refs` names the target collection of each field:
+
+```ts
+// server/mongocamp/orders.ts
+export default defineMongocampCollection({
+  name: 'orders',
+  schema: z.object({
+    _id: z.instanceof(ObjectId).optional(),
+    customerId: z.instanceof(ObjectId),
+    tagIds: z.array(z.instanceof(ObjectId)).default([]),
+    total: z.number(),
+  }),
+  refs: { customerId: 'customers', tagIds: 'tags' },     // 'database:collection' for another database
+})
+```
+
+A read with `expand` replaces the ids by the documents:
+
+```ts
+const orders = await useMongocampCollection('orders').find({ expand: ['customerId'] })
+orders[0].customerId?.name      // typed as the declared customers document | null
+```
+
+The same works on every read route (`?expand=customerId&expand=tagIds`, or `expand=customerId,tagIds`), in [live updates](/guide/client-composables#usemongocamplive-name-options) and in [server code](/guide/server-composables#usemongocampservercollection-name-user).
+
+The rules:
+
+- **Never more than a direct read.** The referenced documents are read with the caller's grant and read scope on **their** collection: owner rules, soft delete and your `document:beforeRead` hooks apply. A reference the caller cannot read becomes `null`; in an array it is left out. The answer is still `200`.
+- A reference to a document that does not exist is `null` (left out of an array), a field without a value stays as it is.
+- An array of ids becomes an array of documents in the order of the ids.
+- The password of the users collection is never part of an expansion.
+- At most 5 references per request, only declared ones (`400` otherwise, with the names of the declared references). A csv export cannot expand (`400`), ndjson and json can.
+- **Cost:** one query per expanded field and page (all ids with `$in`), not one per document.
+
+Writing back: the client composable sends expanded references as their ids. A `replace` of a document read with `expand` is refused when a reference is `null` or an array, since references you cannot read are not in it; `update` sends only the fields you change.
+
+What `refs` does not do: no expansion of the expanded documents (one level), no reverse lookups ("the orders of this customer" is a find with a filter), no referential integrity (deleting a customer does not touch its orders — use a before-hook for that). A change of a customer does not send a live event for its orders.
 
 ## The MongoDB validator
 

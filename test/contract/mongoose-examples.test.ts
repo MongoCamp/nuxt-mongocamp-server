@@ -111,3 +111,55 @@ describe('the ownership example of "Declared Collections"', () => {
     expectTypeOf<InferDocument<typeof _notes>['metaData']>().toEqualTypeOf<{ tags?: string[] | undefined, created: Date, updated: Date, createdBy: string, updatedBy: string }>()
   })
 })
+
+// 2.4.0 (plan 05 phase 9): indexes, refs and expand of the README and of "Declared Collections", as they are there
+describe.runIf(isInProcess())('the indexes and relations example', () => {
+  const suffix = randomBytes(3).toString('hex')
+  const name = `mongoose_rel_orders_${suffix}`
+  const customersName = `mongoose_rel_customers_${suffix}`
+  let server: ExtraServer
+  let token: string
+
+  beforeAll(async () => {
+    server = await startExtraServer({}, { featureSwitches: false })
+    await server.core.use(collections([
+      defineMongocampCollection({ name: customersName, schema: z.object({ _id: z.instanceof(ObjectId).optional(), name: z.string() }) }),
+      defineMongocampCollection({
+        name,
+        schema: z.object({
+          _id: z.instanceof(ObjectId).optional(),
+          number: z.int(),
+          status: z.enum(['open', 'done']).default('open'),
+          customerId: z.instanceof(ObjectId),
+          createdAt: z.date().optional(),
+        }),
+        indexes: ['status', ['customerId', '-createdAt'], { fields: { number: 1 }, unique: true }],
+        refs: { customerId: customersName },
+      }),
+    ]))
+    token = await loginToken(adminCredentials, server.baseUrl)
+  })
+
+  afterAll(async () => {
+    await withDatabase(async (db) => {
+      await db.collection(name).drop().catch(() => false)
+      await db.collection(customersName).drop().catch(() => false)
+    })
+    await server?.close()
+  })
+
+  it('creates the declared indexes at the start', async () => {
+    const names = (await withDatabase(db => db.collection(name).indexes())).map(index => index.name)
+    expect(names).toEqual(expect.arrayContaining(['mongocamp_idx_status_1', 'mongocamp_idx_customerId_1_createdAt_-1', 'mongocamp_idx_number_1']))
+  })
+
+  it('inserts in server code and expands the customer on the client route', async () => {
+    const system = server.core.collection(name, { user: 'system' })
+    const customerId = new ObjectId((await server.core.collection(customersName, { user: 'system' }).insert({ name: 'Ada' })).insertedIds![0]!)
+    await system.insert({ number: 1, customerId })
+    await expect(system.insert({ number: 1, customerId })).rejects.toThrow()
+    const response = await fetch(`${server.baseUrl}/mongodb/collections/${name}/documents?expand=customerId`, { headers: bearer(token) })
+    const [order] = await response.json() as Array<{ customerId: { name: string } | null }>
+    expect(order!.customerId).toMatchObject({ name: 'Ada' })
+  })
+})

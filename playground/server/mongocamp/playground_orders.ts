@@ -11,6 +11,8 @@ export default defineMongocampCollection({
     customer: z.string().min(1),
     qty: z.int().min(1).default(1),
     status: z.enum(['open', 'done']).default('open'),
+    // 2.4: a reference to playground_customers, expanded on reads with expand: ['customerId']
+    customerId: z.instanceof(ObjectId).optional(),
   }),
   validation: 'error',
   // 2.3: behaviours, one flag each; createdBy is the owner, the version goes with every edit of the typed composable
@@ -19,4 +21,7 @@ export default defineMongocampCollection({
   softDelete: true,
   versioned: true,
   audit: true,
+  // 2.4: indexes created at the start, references for expand
+  indexes: ['status', ['customerId', '-createdAt']],
+  refs: { customerId: 'playground_customers' },
 })

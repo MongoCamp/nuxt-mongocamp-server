@@ -32,6 +32,20 @@ A CSV export stays plain unless `extendedJson` is sent. Distinct values are plai
 
 The Nuxt module has helpers for these documents. See [Extended JSON](/guide/extended-json).
 
+## Expanding references
+
+Since 2.4. For a [declared collection with `refs`](/server/declared-collections#relations) the read routes take `expand` (list, get, find, search, export, watch): `?expand=customerId&expand=tagIds` or `?expand=customerId,tagIds`; find, search and the export by body also take a body field `expand: ["customerId"]`.
+
+```http
+GET /mongodb/collections/orders/documents?expand=customerId
+```
+
+```json
+[{ "_id": { "$oid": "…" }, "total": 12.5, "customerId": { "_id": { "$oid": "…" }, "name": "Ada" } }]
+```
+
+The referenced documents are read with the caller's grant and read scope on their collection: one that cannot be read is `null` (left out of an array), never an error. At most 5 references; an unknown one, more than 5 or a csv export with `expand` answer `400`.
+
 ## Writing: dates and numbers in JSON bodies
 
 A string in the body of an insert, update or filter is stored as a **date** if it is a full ISO-8601 instant: date, time with seconds, an optional fraction and a zone (`Z` or an offset).

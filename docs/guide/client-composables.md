@@ -140,6 +140,21 @@ const entries = await orders.history(id) // audit: [{ operation, user, at, befor
 orders.isMine(order) // owner: for edit buttons (reactive)
 ```
 
+### Expanding references
+
+For a collection with [`refs`](/server/declared-collections#relations) (2.4) a read can bring the referenced documents along:
+
+```ts
+const orders = useMongocampCollection('orders')
+const list = await orders.find({ filter: 'status:open', expand: ['customerId'] })
+list[0].customerId?.name // the customers document | null, typed
+
+const one = await orders.findById(id, { expand: ['customerId', 'tagIds'] })
+const { documents } = orders.paginated({ expand: ['customerId'] })
+```
+
+Only declared references can be expanded (TypeScript knows the names). A reference you cannot read is `null`, or left out of an array. Writing back sends the ids again; `replace` refuses a document read with `expand` whose reference is `null` or an array (you might not see all of it), `update` sends only what you change.
+
 ### `useMongocampLive(name, options)`
 
 A live list in one line (2.3):
@@ -147,6 +162,8 @@ A live list in one line (2.3):
 ```ts
 const { documents, status, error, stop, reload } = useMongocampLive('orders', { filter: 'status:open' })
 ```
+
+`expand` works here too (2.4): the first load and every changed document come with the referenced documents. A change of a referenced document (the customer) does not update the list.
 
 The documents are loaded typed and decoded and kept in sync with the [live updates](/server/documents#live-updates) of the server: an inserted or changed order appears, one that no longer matches the filter or is deleted goes. With `sort` or `page` every change loads the page again (`mode: 'refetch'`), else the list is patched. A lost connection is opened again and resumes where it stopped. Without a replica set the server cannot stream: `status` is `polling` and the list is loaded every `pollInterval` (default 5 s). In a component it starts when mounted and stops when unmounted; `immediate: false` and `start()` for other places.
 
