@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { Int32, Long } from 'mongodb'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ConfigKeys } from '../src/config/definitions'
-import { ConfigPersistence, fromStored, LegacyCorsHeadersExposed, SecretMask, toStored, valueForUpdate } from '../src/config/persistence'
+import { ConfigPersistence, fromStored, LegacyAggregationStagesDenied, LegacyCorsHeadersExposed, LegacyDefaults, SecretMask, toStored, valueForUpdate } from '../src/config/persistence'
 import { ConfigStore } from '../src/config/store'
 import { MongocampDatabase } from '../src/database'
 import { MongocampError } from '../src/http/errors'
@@ -159,5 +159,38 @@ describe('the collection mc_configuration', () => {
     await collection.updateOne({ key: 'CORS_HEADERS_EXPOSED' }, { $set: { value: reordered }, $unset: { changedAt: '' } })
     expect((await instance()).config.list(ConfigKeys.CorsHeadersExposed)).toEqual(reordered)
     expect(await first.persistence.reset('CORS_HEADERS_EXPOSED')).toBe(true)
+  })
+
+  it('upgrades the Scala defaults of AGGREGATION_STAGES_DENIED and DOCS_SWAGGER that nobody set, keeps patched ones (2.7.2)', async () => {
+    const collection = first.persistence.collection
+    const scalaStages = LegacyAggregationStagesDenied[0]!
+    await collection.updateOne({ key: 'AGGREGATION_STAGES_DENIED' }, { $set: { value: scalaStages }, $unset: { changedAt: '' } })
+    await collection.updateOne({ key: 'DOCS_SWAGGER' }, { $set: { value: true }, $unset: { changedAt: '' } })
+    const upgraded = await instance()
+    expect(upgraded.config.list(ConfigKeys.AggregationStagesDenied)).toEqual(expect.arrayContaining(['$collStats', '$indexStats', ...scalaStages]))
+    expect(upgraded.config.boolean(ConfigKeys.DocsSwagger)).toBe(false)
+    expect((await collection.findOne({ key: 'DOCS_SWAGGER' }))?.value).toBe(false)
+    // patched values stay
+    expect(await first.persistence.update('AGGREGATION_STAGES_DENIED', scalaStages)).toBe(true)
+    expect(await first.persistence.update('DOCS_SWAGGER', true)).toBe(true)
+    const patched = await instance()
+    expect(patched.config.list(ConfigKeys.AggregationStagesDenied)).toEqual(scalaStages)
+    expect(patched.config.boolean(ConfigKeys.DocsSwagger)).toBe(true)
+    // the env wins and nothing is stored
+    const withEnv = await instance({ DOCS_SWAGGER: 'true' })
+    expect(withEnv.config.boolean(ConfigKeys.DocsSwagger)).toBe(true)
+    expect(await first.persistence.reset('AGGREGATION_STAGES_DENIED')).toBe(true)
+    expect(await first.persistence.reset('DOCS_SWAGGER')).toBe(true)
+  })
+
+  it('names every legacy default against a known key with a value of its type', () => {
+    for (const { key, values } of LegacyDefaults) {
+      const definition = first.config.definition(key)
+      expect(definition?.persistent, key).toBe(true)
+      for (const value of values) {
+        expect(fromStored(definition!.type, value), `${key}=${JSON.stringify(value)}`).not.toBeUndefined()
+        expect(value, `${key}: an old default is not the current one`).not.toEqual(definition!.defaultValue)
+      }
+    }
   })
 })

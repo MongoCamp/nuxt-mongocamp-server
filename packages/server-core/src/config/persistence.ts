@@ -43,6 +43,27 @@ export const LegacyCorsHeadersExposed: string[][] = [
   ['Content-Type', 'x-pagination-rows-per-page', 'x-pagination-current-page', 'x-pagination-count-rows', 'x-pagination-count-pages', 'x-pagination-next', 'x-request-id'],
 ]
 
+/** 2.7.2: the Scala server's default of `AGGREGATION_STAGES_DENIED`, without `$collStats` and `$indexStats`. */
+export const LegacyAggregationStagesDenied: string[][] = [
+  ['$function', '$accumulator', '$where', '$out', '$merge', '$currentOp', '$listSessions'],
+]
+
+/**
+ * Stored values that earlier servers wrote as their default at the first start of a database, per key. At the start, a stored value
+ * that equals one of them and that no update set (no `changedAt`) becomes the current default; a list matches only exactly, in this
+ * order. An administrator who wants the old value patches it again (then it is marked and stays).
+ */
+export const LegacyDefaults: ReadonlyArray<{ key: ConfigKey, since: string, values: unknown[] }> = [
+  // a database created before 2.2.0 kept answering 401 for a missing grant
+  { key: ConfigKeys.AuthGrantDeniedStatus, since: '2.6.0', values: [401] },
+  // without x-pagination-next a browser cannot read the cursor, and a cursor read ends after the first page without saying so
+  { key: ConfigKeys.CorsHeadersExposed, since: '2.7.1', values: LegacyCorsHeadersExposed },
+  // the Scala server allowed $collStats and $indexStats
+  { key: ConfigKeys.AggregationStagesDenied, since: '2.7.2', values: LegacyAggregationStagesDenied },
+  // the Scala server served the API reference by default
+  { key: ConfigKeys.DocsSwagger, since: '2.7.2', values: [true] },
+]
+
 /** Interval in which an instance reads the changes of other instances. */
 export const RefreshIntervalMillis = 60_000
 
@@ -152,22 +173,17 @@ export class ConfigPersistence {
     }
   }
 
-  /**
-   * 2.6.0: a database created before 2.2.0 stored the old default 401 of `AUTH_GRANT_DENIED_STATUS` at its first start, and kept answering
-   * 401 for a missing grant. A stored 401 that no update set (no `changedAt`, written since 2.6.0) becomes the default 403 once; an
-   * administrator who wants 401 patches it again (then it is marked and stays).
-   *
-   * 2.7.1: the same for an old default of `CORS_HEADERS_EXPOSED` (see `LegacyCorsHeadersExposed`). Without `x-pagination-next` a browser
-   * cannot read the cursor, and a cursor read (nuxt-ui-mongocamp `fetchAllDocuments`) ends after the first page without saying so.
-   */
+  /** Replaces the stored old defaults of `LegacyDefaults` that nobody set (no `changedAt`, written since 2.6.0) by the current ones. */
   private async upgradeLegacyDefaults(): Promise<void> {
-    await this.collection.updateOne({ key: 'AUTH_GRANT_DENIED_STATUS', value: 401, changedAt: { $exists: false } }, { $set: { value: 403 } })
-    const corsHeadersExposed = this.config.definition(ConfigKeys.CorsHeadersExposed)
-    if (corsHeadersExposed) {
-      // an array query value matches only the exact list in this order
+    for (const { key, values } of LegacyDefaults) {
+      const definition = this.config.definition(key)
+      if (!definition) {
+        continue
+      }
+      // an array query value matches only the exact list in this order; a number matches Int32, Int64 and Double alike
       await this.collection.updateOne(
-        { key: corsHeadersExposed.key, value: { $in: LegacyCorsHeadersExposed }, changedAt: { $exists: false } },
-        { $set: { value: toStored(corsHeadersExposed.type, defaultOf(corsHeadersExposed)) } },
+        { key, value: { $in: values }, changedAt: { $exists: false } },
+        { $set: { value: toStored(definition.type, defaultOf(definition)) } },
       )
     }
   }

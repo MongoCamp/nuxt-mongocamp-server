@@ -50,8 +50,8 @@ A full connection string (`connectionUri`, or `NUXT_MONGOCAMP_SERVER_CONNECTION_
 | --- | --- | --- | --- |
 | `AUTH_PREFIX` | `mc_` | no | Prefix of the server's collections (`mc_users`, `mc_roles`, `mc_token_cache`, `mc_configuration`, `mc_jobs`, ...) |
 | `AUTH_HANDLER` | `mongo` | yes, restart | `mongo`: users and roles in the database. `static`: from `AUTH_USERS` / `AUTH_ROLES` |
-| `AUTH_USERS` | `[]` | no | Users of the static handler, see [Authentication](/guide/authentication#users-roles-and-grants) |
-| `AUTH_ROLES` | `[]` | no | Roles of the static handler |
+| `AUTH_USERS` | `["{}"]` (none) | no | Users of the static handler, see [Authentication](/guide/authentication#users-roles-and-grants) |
+| `AUTH_ROLES` | `["{}"]` (none) | no | Roles of the static handler |
 | `AUTH_SECRET` | random, stored | yes | Secret that signs the tokens. Generated at the first start and stored, so all instances and restarts share it |
 | `AUTH_EXPIRING_DURATION` | `6h` | yes | Lifetime of a token |
 | `AUTH_REFRESH_GRACE_DURATION` | `60s` | yes | How long a token stays valid after `/auth/token/refresh` replaced it |
@@ -72,7 +72,7 @@ A full connection string (`connectionUri`, or `NUXT_MONGOCAMP_SERVER_CONNECTION_
 | `CORS_HEADERS_ALLOWED` | `["Authorization", "Content-Type", "X-Requested-With", "X-AUTH-APIKEY"]` | `Access-Control-Allow-Headers` |
 | `CORS_HEADERS_EXPOSED` | `["Content-Type", "x-pagination-rows-per-page", "x-pagination-current-page", "x-pagination-count-rows", "x-pagination-count-pages", "x-pagination-next", "x-request-id", "x-export-max-documents"]` | `Access-Control-Expose-Headers`. Since 2.7.1 an older default that a database stored at its first start (without `x-pagination-next` or `x-export-max-documents`) becomes this list at the start; a patched list stays |
 | `DOCS_OPENAPI` | `true` | Serve the spec at `/docs/docs.yaml` (restart) |
-| `DOCS_SWAGGER` | `false` | Serve the Scalar API reference at `/docs` (restart) |
+| `DOCS_SWAGGER` | `false` | Serve the Scalar API reference at `/docs` (restart). Since 2.7.2 a `true` that the Scala server stored as default becomes `false` at the start; a patched `true` stays |
 | `SERVER_HEADER_ENABLED` | `true` | Send the `server` header with name and version (2.5) |
 | `ERRORS_EXPOSE_INTERNAL` | `false` | Answer the message of an unexpected error (500) instead of a generic one; for development (2.5). The log always has it |
 | `USERS_READ_HIDE_API_KEY` | `false` | The document routes (list, find, search, get, export, aggregate, distinct, expand) leave out `apiKey` of `mc_users`, like `password` (2.6; `true` in 3.0). The admin user routes keep it |
@@ -81,7 +81,7 @@ A full connection string (`connectionUri`, or `NUXT_MONGOCAMP_SERVER_CONNECTION_
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `AGGREGATION_STAGES_DENIED` | `["$function", "$accumulator", "$where", "$out", "$merge", "$currentOp", "$listSessions", "$collStats", "$indexStats"]` | Operators refused anywhere in an aggregation pipeline. See [Aggregation](/server/aggregation) |
+| `AGGREGATION_STAGES_DENIED` | `["$function", "$accumulator", "$where", "$out", "$merge", "$currentOp", "$listSessions", "$collStats", "$indexStats"]` | Operators refused anywhere in an aggregation pipeline. See [Aggregation](/server/aggregation). Since 2.7.2 the Scala server's stored default (without `$collStats` and `$indexStats`) becomes this list at the start; a patched list stays |
 | `FILTER_TIME_ZONE` | `UTC` | Time zone of dates without a zone in Lucene filters: an IANA name (`Europe/Berlin`) or an offset (`+05:30`) |
 | `IMPORT_MAX_BYTES` | `1073741824` (1 GiB) | Largest body of an import, read for every request |
 | `WATCH_MAX_STREAMS` | `100` | Open [live updates](/server/documents#live-updates) of one instance (each holds a change stream); `503` beyond |
