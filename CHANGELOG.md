@@ -1,6 +1,18 @@
 # Changelog
 
 
+## v2.7.2
+
+[compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.7.1...v2.7.2)
+
+### 🩹 Fixes
+
+- **server-core:** Upgrade the Scala defaults of AGGREGATION_STAGES_DENIED and DOCS_SWAGGER ([4c453fc](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/4c453fc))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v2.7.1
 
 [compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.7.0...v2.7.1)
