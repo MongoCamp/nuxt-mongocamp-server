@@ -1,6 +1,18 @@
 # Changelog
 
 
+## v2.6.1
+
+[compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.6.0...v2.6.1)
+
+### 🩹 Fixes
+
+- **server-core:** Downloads of files with non-ASCII names ([bf48a96](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/bf48a96))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v2.6.0
 
 [compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.5.0...v2.6.0)
