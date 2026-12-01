@@ -70,7 +70,7 @@ A full connection string (`connectionUri`, or `NUXT_MONGOCAMP_SERVER_CONNECTION_
 | `SERVER_PORT` | `8080` | Port of the standalone server (restart) |
 | `CORS_ORIGINS_ALLOWED` | `["http://localhost:8080"]` | Allowed origins. An allowed origin is answered with credentials and `Vary: Origin`; another origin gets no `Access-Control-Allow-Origin` (2.5); an empty list allows any origin with `*` and without credentials |
 | `CORS_HEADERS_ALLOWED` | `["Authorization", "Content-Type", "X-Requested-With", "X-AUTH-APIKEY"]` | `Access-Control-Allow-Headers` |
-| `CORS_HEADERS_EXPOSED` | `["Content-Type", "x-pagination-rows-per-page", "x-pagination-current-page", "x-pagination-count-rows", "x-pagination-count-pages", "x-pagination-next", "x-request-id", "x-export-max-documents"]` | `Access-Control-Expose-Headers` |
+| `CORS_HEADERS_EXPOSED` | `["Content-Type", "x-pagination-rows-per-page", "x-pagination-current-page", "x-pagination-count-rows", "x-pagination-count-pages", "x-pagination-next", "x-request-id", "x-export-max-documents"]` | `Access-Control-Expose-Headers`. Since 2.7.1 an older default that a database stored at its first start (without `x-pagination-next` or `x-export-max-documents`) becomes this list at the start; a patched list stays |
 | `DOCS_OPENAPI` | `true` | Serve the spec at `/docs/docs.yaml` (restart) |
 | `DOCS_SWAGGER` | `false` | Serve the Scalar API reference at `/docs` (restart) |
 | `SERVER_HEADER_ENABLED` | `true` | Send the `server` header with name and version (2.5) |

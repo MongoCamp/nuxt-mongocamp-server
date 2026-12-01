@@ -4,6 +4,7 @@ import type { MongocampDatabase } from '../database'
 import type { EventBus } from '../events/bus'
 import { MongocampError } from '../http/errors'
 import type { ConfigDefinition, ConfigKey, ConfigType } from './definitions'
+import { ConfigKeys } from './definitions'
 import { formatDuration, parseDuration } from './duration'
 import type { ConfigStore } from './store'
 import { convertStringToValue } from './store'
@@ -31,6 +32,16 @@ export const EnvComment = 'updated by env'
 /** Values that the API does not give away (the password of the database, the secret of the tokens). */
 export const SecretKeys = new Set<string>(['CONNECTION_PASSWORD', 'AUTH_SECRET'])
 export const SecretMask = '********'
+
+/**
+ * The earlier defaults of `CORS_HEADERS_EXPOSED`, stored at the first start of a database: the Scala server's, the Nitro server's before
+ * cursor paging (2.0.0) and the one before `x-export-max-documents` (2.6.0). A stored one that nobody set becomes the current default.
+ */
+export const LegacyCorsHeadersExposed: string[][] = [
+  ['Content-Type', 'x-pagination-rows-per-page', 'x-pagination-current-page', 'x-pagination-count-rows', 'x-pagination-count-pages'],
+  ['Content-Type', 'x-pagination-rows-per-page', 'x-pagination-current-page', 'x-pagination-count-rows', 'x-pagination-count-pages', 'x-request-id'],
+  ['Content-Type', 'x-pagination-rows-per-page', 'x-pagination-current-page', 'x-pagination-count-rows', 'x-pagination-count-pages', 'x-pagination-next', 'x-request-id'],
+]
 
 /** Interval in which an instance reads the changes of other instances. */
 export const RefreshIntervalMillis = 60_000
@@ -145,9 +156,20 @@ export class ConfigPersistence {
    * 2.6.0: a database created before 2.2.0 stored the old default 401 of `AUTH_GRANT_DENIED_STATUS` at its first start, and kept answering
    * 401 for a missing grant. A stored 401 that no update set (no `changedAt`, written since 2.6.0) becomes the default 403 once; an
    * administrator who wants 401 patches it again (then it is marked and stays).
+   *
+   * 2.7.1: the same for an old default of `CORS_HEADERS_EXPOSED` (see `LegacyCorsHeadersExposed`). Without `x-pagination-next` a browser
+   * cannot read the cursor, and a cursor read (nuxt-ui-mongocamp `fetchAllDocuments`) ends after the first page without saying so.
    */
   private async upgradeLegacyDefaults(): Promise<void> {
     await this.collection.updateOne({ key: 'AUTH_GRANT_DENIED_STATUS', value: 401, changedAt: { $exists: false } }, { $set: { value: 403 } })
+    const corsHeadersExposed = this.config.definition(ConfigKeys.CorsHeadersExposed)
+    if (corsHeadersExposed) {
+      // an array query value matches only the exact list in this order
+      await this.collection.updateOne(
+        { key: corsHeadersExposed.key, value: { $in: LegacyCorsHeadersExposed }, changedAt: { $exists: false } },
+        { $set: { value: toStored(corsHeadersExposed.type, defaultOf(corsHeadersExposed)) } },
+      )
+    }
   }
 
   /** Reads the stored values; at startup also the keys that need a restart, later only the ones that are active at once. */

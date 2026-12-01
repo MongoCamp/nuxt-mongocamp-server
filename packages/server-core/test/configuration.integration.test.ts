@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { Int32, Long } from 'mongodb'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ConfigKeys } from '../src/config/definitions'
-import { ConfigPersistence, fromStored, SecretMask, toStored, valueForUpdate } from '../src/config/persistence'
+import { ConfigPersistence, fromStored, LegacyCorsHeadersExposed, SecretMask, toStored, valueForUpdate } from '../src/config/persistence'
 import { ConfigStore } from '../src/config/store'
 import { MongocampDatabase } from '../src/database'
 import { MongocampError } from '../src/http/errors'
@@ -135,5 +135,29 @@ describe('the collection mc_configuration', () => {
     expect(await first.persistence.update('AUTH_GRANT_DENIED_STATUS', 401)).toBe(true)
     expect((await instance()).config.number(ConfigKeys.AuthGrantDeniedStatus)).toBe(401)
     expect(await first.persistence.reset('AUTH_GRANT_DENIED_STATUS')).toBe(true)
+  })
+
+  it('upgrades an old default of CORS_HEADERS_EXPOSED that nobody set, keeps an own list (2.7.1)', async () => {
+    const collection = first.persistence.collection
+    const current = first.config.definition('CORS_HEADERS_EXPOSED')!.defaultValue as string[]
+    expect(current).toContain('x-pagination-next')
+    for (const legacy of LegacyCorsHeadersExposed) {
+      await collection.updateOne({ key: 'CORS_HEADERS_EXPOSED' }, { $set: { value: legacy }, $unset: { changedAt: '' } })
+      expect((await instance()).config.list(ConfigKeys.CorsHeadersExposed), legacy.join(',')).toEqual(current)
+      expect((await collection.findOne({ key: 'CORS_HEADERS_EXPOSED' }))?.value).toEqual(current)
+    }
+    // a list an administrator set stays, even when it equals an old default
+    const legacy = LegacyCorsHeadersExposed[0]!
+    expect(await first.persistence.update('CORS_HEADERS_EXPOSED', legacy)).toBe(true)
+    expect((await instance()).config.list(ConfigKeys.CorsHeadersExposed)).toEqual(legacy)
+    // an own list from before 2.6.0 (no changedAt) that is no old default stays too
+    const own = ['Content-Type', 'x-pagination-next', 'x-own']
+    await collection.updateOne({ key: 'CORS_HEADERS_EXPOSED' }, { $set: { value: own }, $unset: { changedAt: '' } })
+    expect((await instance()).config.list(ConfigKeys.CorsHeadersExposed)).toEqual(own)
+    // the same headers in another order are no stored default
+    const reordered = [...LegacyCorsHeadersExposed[0]!].reverse()
+    await collection.updateOne({ key: 'CORS_HEADERS_EXPOSED' }, { $set: { value: reordered }, $unset: { changedAt: '' } })
+    expect((await instance()).config.list(ConfigKeys.CorsHeadersExposed)).toEqual(reordered)
+    expect(await first.persistence.reset('CORS_HEADERS_EXPOSED')).toBe(true)
   })
 })

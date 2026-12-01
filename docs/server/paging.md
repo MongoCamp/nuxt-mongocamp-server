@@ -13,7 +13,7 @@ The document list, find, search, aggregate, distinct and the file list are paged
 | `x-pagination-count-rows` | all matching documents |
 | `x-pagination-count-pages` | number of pages |
 
-The headers are exposed through CORS (`CORS_HEADERS_EXPOSED`), so browsers can read them.
+The headers are exposed through CORS (`CORS_HEADERS_EXPOSED`), so browsers can read them. A browser that cannot read `x-pagination-next` ends a cursor read after the first page; check with `curl -sD - -o /dev/null -H "Origin: <site>" <server>/version`. A database that still stores an old default gets the current list at the start since 2.7.1.
 
 ## Skipping the count: `count=none`
 
