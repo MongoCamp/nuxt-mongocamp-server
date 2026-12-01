@@ -169,6 +169,19 @@ describe('files (FileSuite)', () => {
     expect(Buffer.from(await response.arrayBuffer()).equals(samplePng)).toBe(true)
   })
 
+  it('downloads a file with a non-ASCII name (2.6.1: 2.6.0 answered 500, the raw name broke the header)', async () => {
+    const bucket = `umlaut-${suffix}`
+    for (const name of ['größe.png', 'die-burg-wa\u0308chst.png']) {
+      const hochgeladen = await upload(bucket, samplePng, { fileName: name })
+      expect(hochgeladen.status, name).toBe(200)
+      const response = await request(bucketPath(bucket, `/files/${hochgeladen.body.insertedIds[0]}/file`), { headers: bearer(adminToken) })
+      expect(response.status, name).toBe(200)
+      expect(response.headers.get('content-disposition'), name).toBe(`inline; filename="${name.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^\x20-\x7E]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`)
+      expect(Buffer.from(await response.arrayBuffer()).equals(samplePng), name).toBe(true)
+    }
+    expect((await call(adminToken, 'DELETE', bucketPath(bucket))).status).toBe(200)
+  })
+
   it('updates the file name, the metadata and both', async () => {
     const update = (filename?: string, metadata?: Record<string, unknown>) =>
       files().updateFileInformation({ bucketName: Sample, fileId, updateFileInformationRequest: { filename, metadata } })

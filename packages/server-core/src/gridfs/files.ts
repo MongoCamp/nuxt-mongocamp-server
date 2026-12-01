@@ -15,6 +15,7 @@ import type { MongocampDatabase } from '../database'
 import { readOptions, readPage } from '../documents/query'
 import { MongocampError } from '../http/errors'
 import type { CountMode, PaginationInfo, Paging } from '../http/paging'
+import { contentDisposition } from '../http/content-disposition'
 
 /**
  * GridFS buckets (`BucketRoutes.scala`, `BucketFileRoutes.scala`, `GridFsFileAdapter.scala`): a bucket `name` is the pair of collections
@@ -195,7 +196,7 @@ export function downloadResponse(bucket: Bucket, document: Document, cacheAge: s
     headers: {
       'content-type': contentType,
       'content-length': String(info.length),
-      'content-disposition': `${disposition}; filename="${info.filename.replaceAll('"', '\\"')}"`,
+      'content-disposition': contentDisposition(disposition, info.filename),
       'cache-control': `max-age=${cacheAge}`,
     },
   })
