@@ -120,6 +120,7 @@ Per-document access without writing routes: the creator owns the document; the o
 | `read` | `'own'` | `'own'`: only the owner reads; `'all'`: everybody with the read grant; a function `({ user, collectionName }) => filter` |
 | `field` | `createdBy` of timestamps, else `owner` | the field with the user id |
 | `adminBypass` | `true` | administrators read and write every document |
+| `preserveOnInsert` | `false` | an insert by an administrator (also one [acting for a user](/guide/authentication#acting-for-a-user)) keeps the owner it sends — imports that create documents for their users; without one the user of the request owns it (2.7.0) |
 
 Only the owner updates, replaces, deletes and restores. A document of someone else answers **404**, like a missing one, so nobody learns which ids exist; a write of many documents counts it as not matched. The collection grants still apply first: owner rules narrow them, never widen them.
 

@@ -14,6 +14,7 @@ describe.runIf(isInProcess())('act as a user', () => {
   const suffix = randomBytes(3).toString('hex')
   const notes = `actas_notes_${suffix}`
   const stamped = `actas_stamped_${suffix}`
+  const owned = `actas_owned_${suffix}`
   const role = `actas_role_${suffix}`
   const alice = { user: `actas_alice_${suffix}`, password: 'actas-alice-password' }
   const bob = { user: `actas_bob_${suffix}`, password: 'actas-bob-password' }
@@ -41,6 +42,7 @@ describe.runIf(isInProcess())('act as a user', () => {
     await server.core.use(collections([
       defineMongocampCollection({ name: notes, schema, timestamps: { ...metaData, preserveOnInsert: true }, owner: true, versioned: { mode: 'timestamp' } }),
       defineMongocampCollection({ name: stamped, schema, timestamps: metaData }),
+      defineMongocampCollection({ name: owned, schema, owner: { field: 'metaData.createdBy', preserveOnInsert: true } }),
     ]))
     tokens.admin = await loginToken(adminCredentials, server.baseUrl)
     // alice and bob have no grant at all: they reach the collection only through the administrator acting for them
@@ -48,7 +50,7 @@ describe.runIf(isInProcess())('act as a user', () => {
       expect((await call('admin', 'PUT', '/admin/users', { userId: credentials.user, password: credentials.password, roles: [] })).status).toBe(200)
       tokens[key] = await loginToken(credentials, server.baseUrl)
     }
-    const grants = [notes, stamped].map(name => ({ name, read: true, write: true, administrate: false, grantType: 'COLLECTION' }))
+    const grants = [notes, stamped, owned].map(name => ({ name, read: true, write: true, administrate: false, grantType: 'COLLECTION' }))
     expect((await call('admin', 'PUT', '/admin/roles', { name: role, isAdmin: false, collectionGrants: grants })).status).toBe(200)
     expect((await call('admin', 'PUT', '/admin/users', { userId: carol.user, password: carol.password, roles: [role] })).status).toBe(200)
     tokens.carol = await loginToken(carol, server.baseUrl)
@@ -56,7 +58,7 @@ describe.runIf(isInProcess())('act as a user', () => {
 
   afterAll(async () => {
     await withDatabase(async (db) => {
-      for (const name of [notes, stamped]) {
+      for (const name of [notes, stamped, owned]) {
         await db.collection(name).drop().catch(() => false)
       }
     })
@@ -135,7 +137,26 @@ describe.runIf(isInProcess())('act as a user', () => {
     expect((plain.created as Date).getTime()).toBeGreaterThan(Date.parse(created))
   })
 
+  it('keeps the owner an administrator\'s insert sends with owner.preserveOnInsert, else the user of the request owns it', async () => {
+    const ownerOf = async (id: string) => ((await stored(owned, id))!.metaData as { createdBy?: string } | undefined)?.createdBy
+    const insert = async (who: string, document: Record<string, unknown>, actAs?: string) => {
+      const response = await call(who, 'PUT', documents(owned), document, actAs)
+      expect(response.status).toBe(200)
+      return (await response.json()).insertedIds[0] as string
+    }
+    expect(await ownerOf(await insert('admin', { text: 'import', metaData: { createdBy: bob.user } }))).toBe(bob.user)
+    expect(await ownerOf(await insert('admin', { text: 'import-no-owner' }))).toBe(adminCredentials.user)
+    expect(await ownerOf(await insert('admin', { text: 'acting-no-owner' }, alice.user))).toBe(alice.user)
+    expect(await ownerOf(await insert('carol', { text: 'carol', metaData: { createdBy: bob.user } }))).toBe(carol.user)
+    // a write keeps the stored owner, whatever it sends
+    const id = await insert('admin', { text: 'owned-by-bob', metaData: { createdBy: bob.user } })
+    expect((await call('admin', 'PATCH', `${documents(owned)}/${id}/partial`, { text: 'changed', metaData: { createdBy: alice.user } }, bob.user)).status).toBe(200)
+    expect(await ownerOf(id)).toBe(bob.user)
+    expect((await call('admin', 'PATCH', `${documents(owned)}/${id}/partial`, { text: 'not alice' }, alice.user)).status).toBe(404)
+  })
+
   it('refuses a preserveOnInsert that is no boolean', () => {
+    expect(() => defineMongocampCollection({ name: 'y', schema: z.looseObject({}), owner: { preserveOnInsert: 'yes' as unknown as boolean } })).toThrow(/preserveOnInsert/)
     expect(() => defineMongocampCollection({ name: 'x', schema: z.looseObject({}), timestamps: { preserveOnInsert: 'yes' as unknown as boolean } })).toThrow(/preserveOnInsert/)
   })
 })

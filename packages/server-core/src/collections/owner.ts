@@ -4,6 +4,7 @@ import type { WriteInterceptorPayloads } from '../events/interceptors'
 import type { ResolvedBehaviours } from './behaviours'
 import type { MongocampCollectionDefinition } from './declarations'
 import { getPath, setPath } from './protect'
+import { preservesOwnerOnInsert } from './behaviours'
 
 /**
  * The behaviour `owner` (2.3.0): every document belongs to the user who created it. Only the owner changes, replaces, deletes and restores
@@ -34,8 +35,12 @@ export function registerOwner(context: MongocampContext, own: Set<MongocampColle
     context.interceptors.on('document:beforeInsert', (event: WriteInterceptorPayloads['document:beforeInsert']) => {
       const found = declaredFor(event.collectionName)
       if (found !== undefined && found.owner.field !== found.behaviours.timestamps?.createdBy) {
+        // preserveOnInsert (2.7.0): an administrator's insert keeps the owner it sends
+        const keepSent = preservesOwnerOnInsert(found.owner, event)
         for (const document of event.documents) {
-          setPath(document, found.owner.field, event.user.userId)
+          if (!keepSent || getPath(document, found.owner.field) === undefined) {
+            setPath(document, found.owner.field, event.user.userId)
+          }
         }
       }
     }, { stage: 'system' }),

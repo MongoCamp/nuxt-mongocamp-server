@@ -3,7 +3,7 @@ import { isPlainObject } from '../bson/request'
 import type { MongocampContext } from '../context'
 import type { WriteInterceptorPayloads } from '../events/interceptors'
 import type { ResolvedBehaviours } from './behaviours'
-import { preservesOnInsert, systemFields, timestampPaths } from './behaviours'
+import { preservesOnInsert, preservesOwnerOnInsert, systemFields, timestampPaths } from './behaviours'
 import type { DeclaredCollection, MongocampCollectionDefinition } from './declarations'
 import { collectionOf } from './names'
 
@@ -140,8 +140,12 @@ export function registerGuard(context: MongocampContext, own: Set<MongocampColle
       const guard = guardedFor(event.collectionName)
       if (guard !== undefined) {
         // timestamps with preserveOnInsert: an administrator's insert keeps the values it sends (imports, restores)
-        const timestamps = guard.declared.behaviours.timestamps
-        const kept = timestamps !== undefined && preservesOnInsert(timestamps, event) ? timestampPaths(timestamps) : []
+        // and owner with preserveOnInsert the owner it sends
+        const { timestamps, owner } = guard.declared.behaviours
+        const kept = [
+          ...(timestamps !== undefined && preservesOnInsert(timestamps, event) ? timestampPaths(timestamps) : []),
+          ...(owner !== undefined && preservesOwnerOnInsert(owner, event) ? [owner.field] : []),
+        ]
         const stripped = guard.all.filter(path => !kept.includes(path))
         event.documents = event.documents.map(document => stripDocument(document, stripped))
       }

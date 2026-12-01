@@ -41,6 +41,11 @@ export interface OwnerOptions {
   read?: 'own' | 'all' | ReadScope
   /** Administrators read and write every document (default true). */
   adminBypass?: boolean
+  /**
+   * An insert by an administrator — also one acting for a user (`X-AUTH-ACT-AS`) — keeps the owner it sends (2.7.0; imports that create
+   * documents for their users); without one the user of the request owns the document as usual. Default false.
+   */
+  preserveOnInsert?: boolean
 }
 
 export interface SoftDeleteOptions {
@@ -77,7 +82,7 @@ export interface BehaviourFlags {
 
 export interface ResolvedBehaviours {
   timestamps?: { createdAt: string, updatedAt: string, createdBy?: string, updatedBy?: string, preserveOnInsert?: boolean }
-  owner?: { field: string, read: 'own' | 'all' | ReadScope, adminBypass: boolean }
+  owner?: { field: string, read: 'own' | 'all' | ReadScope, adminBypass: boolean, preserveOnInsert?: boolean }
   softDelete?: { field: string, purgeAfterDays?: number }
   versioned?: { mode: 'counter' | 'timestamp', field: string, required: boolean }
   audit?: { retentionDays: number }
@@ -97,7 +102,7 @@ export const BehaviourDefaults = {
 
 const optionKeys: Record<Exclude<keyof BehaviourFlags, 'protectedFields'>, readonly string[]> = {
   timestamps: ['createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'preserveOnInsert'],
-  owner: ['field', 'read', 'adminBypass'],
+  owner: ['field', 'read', 'adminBypass', 'preserveOnInsert'],
   softDelete: ['field', 'purgeAfterDays'],
   versioned: ['mode', 'field', 'required'],
   audit: ['retentionDays'],
@@ -183,6 +188,14 @@ export function resolveBehaviours(flags: BehaviourFlags): ResolvedBehaviours {
       read,
       adminBypass: owner.adminBypass ?? true,
     }
+    if (owner.preserveOnInsert !== undefined) {
+      if (typeof owner.preserveOnInsert !== 'boolean') {
+        throw new TypeError('owner.preserveOnInsert must be true or false')
+      }
+      if (owner.preserveOnInsert) {
+        resolved.owner.preserveOnInsert = true
+      }
+    }
   }
   const softDelete = options<SoftDeleteOptions>(flags.softDelete, 'softDelete')
   if (softDelete !== undefined) {
@@ -234,9 +247,19 @@ export function timestampPaths(timestamps: NonNullable<ResolvedBehaviours['times
   return [timestamps.createdAt, timestamps.updatedAt, timestamps.createdBy, timestamps.updatedBy].filter((path): path is string => path !== undefined)
 }
 
+/** Whether a write was sent by an administrator: itself, or acting for a user (`actedBy`, 2.7.0). */
+export function byAdministrator(event: { isAdmin?: boolean, actedBy?: unknown }): boolean {
+  return event.isAdmin === true || event.actedBy !== undefined
+}
+
 /** Whether an insert keeps the sent values of the timestamps (`preserveOnInsert`, sent by an administrator or for one acting for a user). */
 export function preservesOnInsert(timestamps: NonNullable<ResolvedBehaviours['timestamps']> | undefined, event: { isAdmin?: boolean, actedBy?: unknown }): boolean {
-  return timestamps?.preserveOnInsert === true && (event.isAdmin === true || event.actedBy !== undefined)
+  return timestamps?.preserveOnInsert === true && byAdministrator(event)
+}
+
+/** Whether an insert keeps the sent owner (`owner.preserveOnInsert`, sent by an administrator or for one acting for a user). */
+export function preservesOwnerOnInsert(owner: ResolvedBehaviours['owner'], event: { isAdmin?: boolean, actedBy?: unknown }): boolean {
+  return owner?.preserveOnInsert === true && byAdministrator(event)
 }
 
 /** The fields the behaviours write, with the behaviour that writes them (the version of mode `timestamp` is the updatedAt field). */

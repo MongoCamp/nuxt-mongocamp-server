@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Role, UserInformation } from '../src/auth/model'
 import { actingIdentity, actingUser, AuthorizedUser } from '../src/auth/model'
-import { preservesOnInsert, resolveBehaviours, timestampPaths } from '../src/collections/behaviours'
+import { byAdministrator, preservesOnInsert, preservesOwnerOnInsert, resolveBehaviours, timestampPaths } from '../src/collections/behaviours'
 import { stampInsert } from '../src/collections/timestamps'
 
 // 2.7.0: an administrator acting for a user (X-AUTH-ACT-AS) and timestamps.preserveOnInsert
@@ -51,6 +51,15 @@ describe('timestamps.preserveOnInsert', () => {
     expect(preservesOnInsert(timestamps, { isAdmin: false })).toBe(false)
     expect(preservesOnInsert(resolveBehaviours({ timestamps: true }).timestamps, { isAdmin: true })).toBe(false)
     expect(preservesOnInsert(undefined, { isAdmin: true })).toBe(false)
+  })
+
+  it('resolves owner.preserveOnInsert the same way', () => {
+    const owner = resolveBehaviours({ owner: { field: 'm.by', preserveOnInsert: true } }).owner
+    expect(owner).toEqual({ field: 'm.by', read: 'own', adminBypass: true, preserveOnInsert: true })
+    expect(preservesOwnerOnInsert(owner, { isAdmin: true })).toBe(true)
+    expect(preservesOwnerOnInsert(owner, { isAdmin: false })).toBe(false)
+    expect(preservesOwnerOnInsert(resolveBehaviours({ owner: true }).owner, { isAdmin: true })).toBe(false)
+    expect(byAdministrator({ actedBy: user('service') })).toBe(true)
   })
 
   it('stamps only the missing fields when the sent ones are kept', () => {
