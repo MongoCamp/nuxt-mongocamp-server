@@ -1,6 +1,18 @@
 # Changelog
 
 
+## v2.7.1
+
+[compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.7.0...v2.7.1)
+
+### 🩹 Fixes
+
+- **server-core:** Upgrade a stored old default of CORS_HEADERS_EXPOSED ([e351cdd](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/e351cdd))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v2.7.0
 
 [compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.6.1...v2.7.0)
