@@ -1,6 +1,19 @@
 # Changelog
 
 
+## v2.7.0
+
+[compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.6.1...v2.7.0)
+
+### 🚀 Enhancements
+
+- **server-core:** Act for a user (X-AUTH-ACT-AS) and timestamps.preserveOnInsert ([f2e3ce4](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/f2e3ce4))
+- **server-core:** Owner.preserveOnInsert keeps the owner an administrator's insert sends ([aeb0b98](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/aeb0b98))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v2.6.1
 
 [compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.6.0...v2.6.1)
