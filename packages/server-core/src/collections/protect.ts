@@ -3,7 +3,7 @@ import { isPlainObject } from '../bson/request'
 import type { MongocampContext } from '../context'
 import type { WriteInterceptorPayloads } from '../events/interceptors'
 import type { ResolvedBehaviours } from './behaviours'
-import { systemFields } from './behaviours'
+import { preservesOnInsert, systemFields, timestampPaths } from './behaviours'
 import type { DeclaredCollection, MongocampCollectionDefinition } from './declarations'
 import { collectionOf } from './names'
 
@@ -139,7 +139,11 @@ export function registerGuard(context: MongocampContext, own: Set<MongocampColle
     context.interceptors.on('document:beforeInsert', (event: WriteInterceptorPayloads['document:beforeInsert']) => {
       const guard = guardedFor(event.collectionName)
       if (guard !== undefined) {
-        event.documents = event.documents.map(document => stripDocument(document, guard.all))
+        // timestamps with preserveOnInsert: an administrator's insert keeps the values it sends (imports, restores)
+        const timestamps = guard.declared.behaviours.timestamps
+        const kept = timestamps !== undefined && preservesOnInsert(timestamps, event) ? timestampPaths(timestamps) : []
+        const stripped = guard.all.filter(path => !kept.includes(path))
+        event.documents = event.documents.map(document => stripDocument(document, stripped))
       }
     }, { stage: 'guard' }),
 

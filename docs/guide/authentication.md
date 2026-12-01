@@ -57,6 +57,26 @@ export default defineHandler(async (event) => {
 
 Create the technical user with an API key once, e.g. in the admin UI or with `PATCH /admin/users/{userId}/apikey`. Then set `NUXT_MONGOCAMP_API_KEY`.
 
+### Acting for a user
+
+Since 2.7.0 an administrator can send a request **for** another user with the header `X-AUTH-ACT-AS: <userId>` (`ActAsHeader` of the core). It is meant for a trusted backend — server routes that check their own rules and call MongoCamp with an administrator API key — that still wants the [behaviours](/server/declared-collections#behaviours) of declared collections to work per user:
+
+- the **rights** stay the administrator's: the users need no grants, and the generic API stays closed to them;
+- the **behaviours** (`owner` scopes and 404 for foreign documents, `timestamps` users, `versioned`, `audit`), the read scopes and the document events see the acting user; `adminBypass` does not apply, because that user is no administrator;
+- the events and interceptor payloads carry the administrator as `actedBy`.
+
+A caller that is no administrator gets **403**, an unknown user **401**; an empty header is ignored. The header is not in the default `CORS_HEADERS_ALLOWED`: browsers are not meant to send it.
+
+```ts
+// server/utils/data.ts: as the user of the request, through the module's server client with the api key
+const fetchApi = (input: RequestInfo | URL, init?: RequestInit) => {
+  const request = new Request(input, init)
+  request.headers.set('X-AUTH-ACT-AS', currentUser)
+  return fetch(request)
+}
+const { documentApi } = useMongocampServerApi(url, apiKey, undefined, fetchApi)
+```
+
 ## Users, roles and grants
 
 - **Users** have a password, an optional API key and a list of roles.

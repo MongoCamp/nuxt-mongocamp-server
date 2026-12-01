@@ -101,6 +101,7 @@ export default defineMongocampCollection({
 | --- | --- | --- |
 | `createdAt`, `updatedAt` | `createdAt`, `updatedAt` | the creation and change time |
 | `createdBy`, `updatedBy` | not written | `true` or a path: the user of the request |
+| `preserveOnInsert` | `false` | an insert by an administrator (also one [acting for a user](/guide/authentication#acting-for-a-user)) keeps the values it sends for these fields; missing ones are written as usual (2.7.0) |
 
 `timestamps: true` is the Mongoose behaviour. Nested paths keep the metadata together:
 
@@ -108,7 +109,7 @@ export default defineMongocampCollection({
 timestamps: { createdAt: 'metaData.created', updatedAt: 'metaData.updated', createdBy: 'metaData.createdBy', updatedBy: 'metaData.updatedBy' }
 ```
 
-The creation values are written once and stay on every later write (also a replace). A schema object that a behaviour writes into (`metaData` above) exists on every document, so its own fields must be optional — a required field there is refused when the collection is declared.
+The creation values are written once and stay on every later write (also a replace). Clients cannot send them — except with `preserveOnInsert`, where an administrator's insert keeps them: restores of a backup and imports keep their creation time and users. Every other caller's values are still replaced. A schema object that a behaviour writes into (`metaData` above) exists on every document, so its own fields must be optional — a required field there is refused when the collection is declared.
 
 ### owner
 
@@ -128,6 +129,8 @@ owner: { read: ({ user }) => ({ $or: [{ owner: user.userId }, { sharedWith: user
 ```
 
 Documents stored before the behaviour have no owner: only administrators can change them until the field is set (a migration script with the driver).
+
+A backend that checks its own rules can use the behaviours without giving its users grants: its administrator API key [acts for the user](/guide/authentication#acting-for-a-user) of the request (`X-AUTH-ACT-AS`), so owner, timestamps, versioned and audit see that user while the rights stay the administrator's (2.7.0).
 
 ### softDelete
 

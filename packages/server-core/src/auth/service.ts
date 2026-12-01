@@ -30,6 +30,13 @@ export interface LoginResult {
 
 export const ApiKeyHeader = 'X-AUTH-APIKEY'
 
+/**
+ * The header with the id of the user an administrator acts for (2.7.0): a trusted backend (e.g. the server routes of an application with
+ * the api key of an administrator) writes and reads documents as its user, so owner, timestamps, versioned and audit see that user. The
+ * rights stay the administrator's. Refused (403) for every caller that is no administrator, 401 for a user that does not exist.
+ */
+export const ActAsHeader = 'X-AUTH-ACT-AS'
+
 /** Reads the credentials of a request from the `Authorization` (Bearer or Basic) and the `X-AUTH-APIKEY` header. */
 export function readCredentials(request: Request): Credentials {
   const credentials: Credentials = {}
@@ -135,7 +142,15 @@ export class AuthService {
   async authenticate(request: Request): Promise<AuthorizedUser> {
     const user = await this.authenticateUser(readCredentials(request))
     this.requestUsers.set(request, user.userId)
-    return new AuthorizedUser(user, await this.holder.findRoles(user.roles))
+    const authorized = new AuthorizedUser(user, await this.holder.findRoles(user.roles))
+    const actAs = request.headers.get(ActAsHeader)?.trim()
+    if (actAs === undefined || actAs === '') {
+      return authorized
+    }
+    if (!authorized.isAdmin) {
+      throw this.grantDenied(`only an administrator can act for another user (${ActAsHeader})`)
+    }
+    return authorized.actingAs(await this.authorizedUser(actAs))
   }
 
   /** The id of the user a request was authenticated as, `undefined` before (or without) the authentication. */

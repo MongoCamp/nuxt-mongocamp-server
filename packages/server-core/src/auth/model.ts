@@ -80,14 +80,32 @@ type Right = 'read' | 'write' | 'administrate'
 export class AuthorizedUser {
   readonly grants: Grant[]
   readonly isAdmin: boolean
+  /**
+   * The user an administrator acts for (2.7.0, header `X-AUTH-ACT-AS`): the rights of the request stay the administrator's, but the
+   * behaviours (owner, timestamps, versioned, audit), the read scopes and the events see this user.
+   */
+  readonly actingFor?: AuthorizedUser
 
-  constructor(readonly user: UserInformation, readonly roles: Role[]) {
+  constructor(readonly user: UserInformation, readonly roles: Role[], actingFor?: AuthorizedUser) {
     this.grants = mergeGrants(roles)
     this.isAdmin = roles.some(role => role.isAdmin)
+    if (actingFor !== undefined) {
+      this.actingFor = actingFor
+    }
   }
 
   get userId(): string {
     return this.user.userId
+  }
+
+  /** The user the request acts for: the one of `X-AUTH-ACT-AS`, else the logged in user itself. */
+  get acting(): AuthorizedUser {
+    return this.actingFor ?? this
+  }
+
+  /** This user acting for another one (2.7.0). */
+  actingAs(other: AuthorizedUser): AuthorizedUser {
+    return new AuthorizedUser(this.user, this.roles, other)
   }
 
   /** Collection grants, and the bucket meta grants as grants for the `.files` collection of the bucket. */
@@ -141,6 +159,16 @@ export class AuthorizedUser {
   toProfile(): UserProfile {
     return toUserProfile(this.user, this.roles)
   }
+}
+
+/** The user of the events of a request (2.7.0): the one it acts for, with the administrator who sent it as `actedBy`. */
+export function actingUser(user: AuthorizedUser): { user: UserInformation, actedBy?: UserInformation } {
+  return user.actingFor === undefined ? { user: user.user } : { user: user.actingFor.user, actedBy: user.user }
+}
+
+/** `actingUser` with the administrator flag of the acting user, for the interceptor payloads (owner's `adminBypass`, ...). */
+export function actingIdentity(user: AuthorizedUser): { user: UserInformation, isAdmin: boolean, actedBy?: UserInformation } {
+  return { ...actingUser(user), isAdmin: user.acting.isAdmin }
 }
 
 export function toUserProfile(user: UserInformation, roles: Role[]): UserProfile {

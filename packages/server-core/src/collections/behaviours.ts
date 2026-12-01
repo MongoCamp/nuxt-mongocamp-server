@@ -23,6 +23,12 @@ export interface TimestampsOptions {
   createdBy?: FieldOption
   /** The user of the last change (`true`: `updatedBy`); not written unless set. */
   updatedBy?: FieldOption
+  /**
+   * An insert by an administrator — also one acting for a user (`X-AUTH-ACT-AS`) — keeps the values it sends for these fields (2.7.0;
+   * imports and restores keep their creation time and users); missing ones are written as usual. Other callers cannot send them.
+   * Default false.
+   */
+  preserveOnInsert?: boolean
 }
 
 /** The documents a user may read when the read rule is a function: a filter combined with every read (it can only narrow). */
@@ -70,7 +76,7 @@ export interface BehaviourFlags {
 }
 
 export interface ResolvedBehaviours {
-  timestamps?: { createdAt: string, updatedAt: string, createdBy?: string, updatedBy?: string }
+  timestamps?: { createdAt: string, updatedAt: string, createdBy?: string, updatedBy?: string, preserveOnInsert?: boolean }
   owner?: { field: string, read: 'own' | 'all' | ReadScope, adminBypass: boolean }
   softDelete?: { field: string, purgeAfterDays?: number }
   versioned?: { mode: 'counter' | 'timestamp', field: string, required: boolean }
@@ -90,7 +96,7 @@ export const BehaviourDefaults = {
 } as const
 
 const optionKeys: Record<Exclude<keyof BehaviourFlags, 'protectedFields'>, readonly string[]> = {
-  timestamps: ['createdAt', 'updatedAt', 'createdBy', 'updatedBy'],
+  timestamps: ['createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'preserveOnInsert'],
   owner: ['field', 'read', 'adminBypass'],
   softDelete: ['field', 'purgeAfterDays'],
   versioned: ['mode', 'field', 'required'],
@@ -154,6 +160,14 @@ export function resolveBehaviours(flags: BehaviourFlags): ResolvedBehaviours {
       ...(timestamps.createdBy !== undefined ? { createdBy: field(timestamps.createdBy, BehaviourDefaults.createdBy, 'timestamps.createdBy') } : {}),
       ...(timestamps.updatedBy !== undefined ? { updatedBy: field(timestamps.updatedBy, BehaviourDefaults.updatedBy, 'timestamps.updatedBy') } : {}),
     }
+    if (timestamps.preserveOnInsert !== undefined) {
+      if (typeof timestamps.preserveOnInsert !== 'boolean') {
+        throw new TypeError('timestamps.preserveOnInsert must be true or false')
+      }
+      if (timestamps.preserveOnInsert) {
+        resolved.timestamps.preserveOnInsert = true
+      }
+    }
   }
   const owner = options<OwnerOptions>(flags.owner, 'owner')
   if (owner !== undefined) {
@@ -213,6 +227,16 @@ export function resolveBehaviours(flags: BehaviourFlags): ResolvedBehaviours {
   }
   checkOverlaps(resolved)
   return resolved
+}
+
+/** The paths of the fields of `timestamps`. */
+export function timestampPaths(timestamps: NonNullable<ResolvedBehaviours['timestamps']>): string[] {
+  return [timestamps.createdAt, timestamps.updatedAt, timestamps.createdBy, timestamps.updatedBy].filter((path): path is string => path !== undefined)
+}
+
+/** Whether an insert keeps the sent values of the timestamps (`preserveOnInsert`, sent by an administrator or for one acting for a user). */
+export function preservesOnInsert(timestamps: NonNullable<ResolvedBehaviours['timestamps']> | undefined, event: { isAdmin?: boolean, actedBy?: unknown }): boolean {
+  return timestamps?.preserveOnInsert === true && (event.isAdmin === true || event.actedBy !== undefined)
 }
 
 /** The fields the behaviours write, with the behaviour that writes them (the version of mode `timestamp` is the updatedAt field). */

@@ -1,5 +1,6 @@
 import type { Document } from 'mongodb'
 import type { AuthorizedUser } from '../auth/model'
+import { actingIdentity } from '../auth/model'
 import { databaseOf, parseCollectionName } from '../collections/names'
 import type { MongocampContext } from '../context'
 import type { ReadOperation } from '../events/interceptors'
@@ -33,7 +34,7 @@ export async function readScopeParts(context: Pick<MongocampContext, 'intercepto
     return { filter, scope: {} }
   }
   const databaseName = databaseOf(context.database, parseCollectionName(collection)).databaseName
-  const payload = await context.interceptors.run('document:beforeRead', { user: user.user, isAdmin: user.isAdmin, collectionName: collection, databaseName, filter, operation, scopes: [], withDeleted: options.withDeleted === true })
+  const payload = await context.interceptors.run('document:beforeRead', { ...actingIdentity(user), collectionName: collection, databaseName, filter, operation, scopes: [], withDeleted: options.withDeleted === true })
   return { filter: combineScopes(filter, payload.scopes), scope: combineScopes({}, payload.scopes) }
 }
 

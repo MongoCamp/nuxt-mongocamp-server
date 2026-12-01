@@ -16,7 +16,8 @@ export interface EventBase {
   name: string
 }
 
-type ByUser<T = object> = { user: UserInformation } & T
+/** `actedBy` (2.7.0): the administrator who sent the request when it acted for `user` (header `X-AUTH-ACT-AS`). */
+type ByUser<T = object> = { user: UserInformation, actedBy?: UserInformation } & T
 type Document = Record<string, unknown>
 
 /** The fields of `HttpRequestStartEvent` / `HttpRequestCompletedEvent`. */

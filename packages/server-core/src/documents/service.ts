@@ -2,6 +2,7 @@ import type { Collection, Document, UpdateResult } from 'mongodb'
 import { BSON, MongoBulkWriteError, ObjectId } from 'mongodb'
 import type { Schemas } from '../api-types'
 import type { AuthorizedUser } from '../auth/model'
+import { actingIdentity, actingUser } from '../auth/model'
 import { convertIdValue, pathIdFilter } from '../bson/request'
 import { idToString } from '../bson/response'
 import { auditCollectionOf } from '../collections/audit'
@@ -269,10 +270,10 @@ export class DocumentService {
   private intercept<N extends InterceptorName>(name: N, user: AuthorizedUser, collection: string, fields: Omit<WriteInterceptorPayloads[N], keyof InterceptorBase>): Promise<WriteInterceptorPayloads[N]> {
     const { interceptors, database } = this.context
     if (!interceptors.has(name)) {
-      return Promise.resolve({ user: user.user, isAdmin: user.isAdmin, collectionName: collection, databaseName: '', ...fields } as WriteInterceptorPayloads[N])
+      return Promise.resolve({ ...actingIdentity(user), collectionName: collection, databaseName: '', ...fields } as WriteInterceptorPayloads[N])
     }
     const databaseName = databaseOf(database, parseCollectionName(collection)).databaseName
-    return interceptors.run(name, { user: user.user, isAdmin: user.isAdmin, collectionName: collection, databaseName, ...fields } as WriteInterceptorPayloads[N])
+    return interceptors.run(name, { ...actingIdentity(user), collectionName: collection, databaseName, ...fields } as WriteInterceptorPayloads[N])
   }
 
   /**
@@ -310,17 +311,17 @@ export class DocumentService {
   }
 
   private inserted(user: AuthorizedUser, collection: string, response: Schemas['InsertResponse'], documents?: Document[]): Schemas['InsertResponse'] {
-    this.context.events.publish('document:create', { user: user.user, collectionName: collection, insertResponse: response, ...(documents !== undefined ? { documents } : {}) })
+    this.context.events.publish('document:create', { ...actingUser(user), collectionName: collection, insertResponse: response, ...(documents !== undefined ? { documents } : {}) })
     return response
   }
 
   private updated(user: AuthorizedUser, collection: string, response: Schemas['UpdateResponse'], old: Record<string, unknown>[], source: 'replace' | 'update' | 'updateMany'): Schemas['UpdateResponse'] {
-    this.context.events.publish('document:update', { user: user.user, collectionName: collection, updateResponse: response, oldValues: old, source })
+    this.context.events.publish('document:update', { ...actingUser(user), collectionName: collection, updateResponse: response, oldValues: old, source })
     return response
   }
 
   private deleted(user: AuthorizedUser, collection: string, response: Schemas['DeleteResponse'], old: Record<string, unknown>[], softDeleted: boolean): Schemas['DeleteResponse'] {
-    this.context.events.publish('document:delete', { user: user.user, collectionName: collection, deleteResponse: response, oldValues: old, ...(softDeleted ? { softDeleted } : {}) })
+    this.context.events.publish('document:delete', { ...actingUser(user), collectionName: collection, deleteResponse: response, oldValues: old, ...(softDeleted ? { softDeleted } : {}) })
     return response
   }
 
@@ -372,7 +373,7 @@ export class DocumentService {
     // published after the import is complete, an aborted import has no event
     if (state.storedIds.length > 0) {
       const insertedIds = state.storedIdTexts
-      this.context.events.publish('document:create', { user: user.user, collectionName: collection, insertResponse: { wasAcknowledged: true, insertedIds, insertedCount: insertedIds.length, errors: [] } })
+      this.context.events.publish('document:create', { ...actingUser(user), collectionName: collection, insertResponse: { wasAcknowledged: true, insertedIds, insertedCount: insertedIds.length, errors: [] } })
     }
     return state
   }
@@ -449,12 +450,12 @@ export class DocumentService {
     }
     const filter = await this.scope(user, collection, pathIdFilter(id), 'restore')
     const old = this.context.events.has('document:restore', collection) ? await this.collection(collection).find(filter).limit(1).toArray() : []
-    const result = await this.collection(collection).updateOne(filter, restoreUpdate(declared.behaviours, { now: new Date(), userId: user.user.userId }))
+    const result = await this.collection(collection).updateOne(filter, restoreUpdate(declared.behaviours, { now: new Date(), userId: user.acting.userId }))
     if (result.matchedCount === 0) {
       throw MongocampError.notFound('could not find a deleted document with this id')
     }
     const response = updateResponse(result, id)
-    this.context.events.publish('document:restore', { user: user.user, collectionName: collection, updateResponse: response, oldValues: old })
+    this.context.events.publish('document:restore', { ...actingUser(user), collectionName: collection, updateResponse: response, oldValues: old })
     return response
   }
 

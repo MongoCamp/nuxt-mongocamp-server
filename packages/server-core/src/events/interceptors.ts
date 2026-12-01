@@ -25,6 +25,11 @@ export interface InterceptorBase {
   databaseName: string
   /** The user has an administrator role (2.3.0; set by the routes, absent in payloads built elsewhere). */
   isAdmin?: boolean
+  /**
+   * The administrator who sent the request when it acts for `user` (2.7.0, header `X-AUTH-ACT-AS`); `user` and `isAdmin` are then the
+   * ones of the user it acts for.
+   */
+  actedBy?: UserInformation
 }
 
 export interface WriteInterceptorPayloads {

@@ -3,6 +3,7 @@ import { isPlainObject } from '../bson/request'
 import type { MongocampContext } from '../context'
 import type { WriteInterceptorPayloads } from '../events/interceptors'
 import type { ResolvedBehaviours } from './behaviours'
+import { preservesOnInsert } from './behaviours'
 import type { MongocampCollectionDefinition } from './declarations'
 import { getPath, setPath } from './protect'
 
@@ -20,15 +21,20 @@ export interface WriteStamp {
   userId: string
 }
 
-/** Sets the creation and change fields of a new document. */
-export function stampInsert(document: Document, timestamps: Timestamps, stamp: WriteStamp): void {
-  setPath(document, timestamps.createdAt, stamp.now)
-  setPath(document, timestamps.updatedAt, stamp.now)
+/** Sets the creation and change fields of a new document; with `keepSent` the fields the document already has stay. */
+export function stampInsert(document: Document, timestamps: Timestamps, stamp: WriteStamp, keepSent = false): void {
+  const write = (path: string, value: unknown) => {
+    if (!keepSent || getPath(document, path) === undefined) {
+      setPath(document, path, value)
+    }
+  }
+  write(timestamps.createdAt, stamp.now)
+  write(timestamps.updatedAt, stamp.now)
   if (timestamps.createdBy !== undefined) {
-    setPath(document, timestamps.createdBy, stamp.userId)
+    write(timestamps.createdBy, stamp.userId)
   }
   if (timestamps.updatedBy !== undefined) {
-    setPath(document, timestamps.updatedBy, stamp.userId)
+    write(timestamps.updatedBy, stamp.userId)
   }
 }
 
@@ -71,8 +77,9 @@ export function registerTimestamps(context: MongocampContext, own: Set<Mongocamp
       const timestamps = timestampsFor(event.collectionName)
       if (timestamps !== undefined) {
         const stamp = stampOf(event.user)
+        const keepSent = preservesOnInsert(timestamps, event)
         for (const document of event.documents) {
-          stampInsert(document, timestamps, stamp)
+          stampInsert(document, timestamps, stamp, keepSent)
         }
       }
     }, { stage: 'system' }),
