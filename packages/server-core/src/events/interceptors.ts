@@ -30,6 +30,11 @@ export interface InterceptorBase {
    * ones of the user it acts for.
    */
   actedBy?: UserInformation
+  /**
+   * An administrator asked to keep the `updatedAt` / `updatedBy` it sends (2.8.0, header `X-MONGOCAMP-KEEP-TIMESTAMPS`, or the option
+   * `keepTimestamps` of a server collection); honoured where `timestamps.preserveOnUpdate` is set.
+   */
+  keepTimestamps?: true
 }
 
 export interface WriteInterceptorPayloads {

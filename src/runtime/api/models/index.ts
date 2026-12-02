@@ -23,6 +23,7 @@ export * from './CollectionSummary';
 export * from './ConnectionStats';
 export * from './CopyRequest';
 export * from './CopyResponse';
+export * from './CoreVersion';
 export * from './CountRequest';
 export * from './CountResponse';
 export * from './CreateCollectionResponse';

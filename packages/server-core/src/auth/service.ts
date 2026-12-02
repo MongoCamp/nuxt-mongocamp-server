@@ -36,6 +36,8 @@ export const ApiKeyHeader = 'X-AUTH-APIKEY'
  * rights stay the administrator's. Refused (403) for every caller that is no administrator, 401 for a user that does not exist.
  */
 export const ActAsHeader = 'X-AUTH-ACT-AS'
+/** 2.8.0: an administrator's write keeps the `updatedAt` / `updatedBy` it sends where `timestamps.preserveOnUpdate` allows it. */
+export const KeepTimestampsHeader = 'X-MONGOCAMP-KEEP-TIMESTAMPS'
 
 /** Reads the credentials of a request from the `Authorization` (Bearer or Basic) and the `X-AUTH-APIKEY` header. */
 export function readCredentials(request: Request): Credentials {
@@ -142,7 +144,9 @@ export class AuthService {
   async authenticate(request: Request): Promise<AuthorizedUser> {
     const user = await this.authenticateUser(readCredentials(request))
     this.requestUsers.set(request, user.userId)
-    const authorized = new AuthorizedUser(user, await this.holder.findRoles(user.roles))
+    const roles = await this.holder.findRoles(user.roles)
+    const keep = request.headers.get(KeepTimestampsHeader)?.trim().toLowerCase() === 'true'
+    const authorized = keep ? new AuthorizedUser(user, roles).keepingTimestamps() : new AuthorizedUser(user, roles)
     const actAs = request.headers.get(ActAsHeader)?.trim()
     if (actAs === undefined || actAs === '') {
       return authorized

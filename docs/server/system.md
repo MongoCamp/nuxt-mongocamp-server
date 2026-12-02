@@ -2,7 +2,7 @@
 
 | Route | Access | Answer |
 | --- | --- | --- |
-| `GET /version` | public | name, version, build date of the server |
+| `GET /version` | public | name, version, build date of the server; since 2.8 also `core: { name, version }`, the server core that runs (the name and version above are the ones of the application) |
 | `GET /system/capabilities` | logged in | features, limits and the denied aggregation operators |
 | `GET /system/info` | admin | MongoDB version (cached for an hour) |
 | `GET /system/stats` | admin | uptime, connections, operation counters, replica set |

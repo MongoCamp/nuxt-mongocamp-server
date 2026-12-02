@@ -1401,7 +1401,7 @@ example().catch(console.error);
 
 ## update
 
-> UpdateResponse update(collectionName, documentId, requestBody)
+> UpdateResponse update(collectionName, documentId, requestBody, extendedJson)
 
 Update Document in Collection
 
@@ -1436,6 +1436,8 @@ async function example() {
     documentId: documentId_example,
     // { [key: string]: any | null; }
     requestBody: Object,
+    // 'relaxed' | 'canonical' | 'plain' | 2.8.0 in the spec (read since 2.6.0): the mode of the document current of a version conflict (409, code 4092): relaxed (default) or canonical Extended JSON, or plain. (optional)
+    extendedJson: extendedJson_example,
   } satisfies UpdateRequest;
 
   try {
@@ -1458,6 +1460,7 @@ example().catch(console.error);
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **documentId** | `string` | DocumentId to update | [Defaults to `undefined`] |
 | **requestBody** | `{ [key: string]: any | null; }` |  | |
+| **extendedJson** | `relaxed`, `canonical`, `plain` | 2.8.0 in the spec (read since 2.6.0): the mode of the document current of a version conflict (409, code 4092): relaxed (default) or canonical Extended JSON, or plain. | [Optional] [Defaults to `undefined`] [Enum: relaxed, canonical, plain] |
 
 ### Return type
 
@@ -1485,7 +1488,7 @@ example().catch(console.error);
 
 ## updateDocumentPartial
 
-> UpdateResponse updateDocumentPartial(collectionName, documentId, requestBody)
+> UpdateResponse updateDocumentPartial(collectionName, documentId, requestBody, extendedJson)
 
 Update Document Parts in Collection
 
@@ -1520,6 +1523,8 @@ async function example() {
     documentId: documentId_example,
     // { [key: string]: any | null; }
     requestBody: Object,
+    // 'relaxed' | 'canonical' | 'plain' | 2.8.0 in the spec (read since 2.6.0): the mode of the document current of a version conflict (409, code 4092): relaxed (default) or canonical Extended JSON, or plain. (optional)
+    extendedJson: extendedJson_example,
   } satisfies UpdateDocumentPartialRequest;
 
   try {
@@ -1542,6 +1547,7 @@ example().catch(console.error);
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **documentId** | `string` | DocumentId to update | [Defaults to `undefined`] |
 | **requestBody** | `{ [key: string]: any | null; }` |  | |
+| **extendedJson** | `relaxed`, `canonical`, `plain` | 2.8.0 in the spec (read since 2.6.0): the mode of the document current of a version conflict (409, code 4092): relaxed (default) or canonical Extended JSON, or plain. | [Optional] [Defaults to `undefined`] [Enum: relaxed, canonical, plain] |
 
 ### Return type
 

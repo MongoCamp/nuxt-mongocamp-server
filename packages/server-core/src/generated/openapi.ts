@@ -1784,6 +1784,11 @@ export interface components {
             count: number;
             /** Format: int32 */
             indexes: number;
+            /**
+             * Format: int32
+             * @description 2.8.0: own indexes of a declaration (mongocamp_idx_*) that were not copied, because the target is not declared (no index sync would manage them there)
+             */
+            skippedIndexes?: number;
         };
         /** CountResponse */
         CountResponse: {
@@ -2054,6 +2059,15 @@ export interface components {
             configType: string;
             comment: string;
             needsRestartForActivation: boolean;
+            /**
+             * @description 2.8.0: where the active value comes from — env, an option of the server, an administrator's update (patched), a value stored without update (stored, e.g. the default an older server wrote at the first start), or the default
+             * @enum {string}
+             */
+            source?: "env" | "option" | "patched" | "stored" | "default";
+            /** @description 2.8.0: the current default in the form of value; left out for a generated default (AUTH_SECRET) */
+            defaultValue?: unknown;
+            /** @description 2.8.0: value is the current default */
+            isDefault?: boolean;
         };
         /** MongoFindRequest */
         MongoFindRequest: {
@@ -2370,6 +2384,13 @@ export interface components {
             version: string;
             /** Format: date-time */
             builtAt: string;
+            /** @description 2.8.0: the package of the server core that runs (name and version of the application above may differ) */
+            core?: components["schemas"]["CoreVersion"];
+        };
+        /** CoreVersion */
+        CoreVersion: {
+            name: string;
+            version: string;
         };
     };
     responses: never;
@@ -6894,7 +6915,10 @@ export interface operations {
     };
     update: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 2.8.0 in the spec (read since 2.6.0): the mode of the document current of a version conflict (409, code 4092): relaxed (default) or canonical Extended JSON, or plain. */
+                extendedJson?: "relaxed" | "canonical" | "plain";
+            };
             header?: never;
             path: {
                 /** @description The name of your MongoDb Collection */
@@ -6954,7 +6978,10 @@ export interface operations {
     };
     updateDocumentPartial: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 2.8.0 in the spec (read since 2.6.0): the mode of the document current of a version conflict (409, code 4092): relaxed (default) or canonical Extended JSON, or plain. */
+                extendedJson?: "relaxed" | "canonical" | "plain";
+            };
             header?: never;
             path: {
                 /** @description The name of your MongoDb Collection */

@@ -102,6 +102,7 @@ export default defineMongocampCollection({
 | `createdAt`, `updatedAt` | `createdAt`, `updatedAt` | the creation and change time |
 | `createdBy`, `updatedBy` | not written | `true` or a path: the user of the request |
 | `preserveOnInsert` | `false` | an insert by an administrator (also one [acting for a user](/guide/authentication#acting-for-a-user)) keeps the values it sends for these fields; missing ones are written as usual (2.7.0) |
+| `preserveOnUpdate` | `false` | an update or replace by an administrator (also acting) that asks for it with the header `X-MONGOCAMP-KEEP-TIMESTAMPS: true` keeps the `updatedAt` / `updatedBy` it sends; missing ones are written as usual (2.8.0) |
 
 `timestamps: true` is the Mongoose behaviour. Nested paths keep the metadata together:
 
@@ -109,7 +110,11 @@ export default defineMongocampCollection({
 timestamps: { createdAt: 'metaData.created', updatedAt: 'metaData.updated', createdBy: 'metaData.createdBy', updatedBy: 'metaData.updatedBy' }
 ```
 
-The creation values are written once and stay on every later write (also a replace). Clients cannot send them — except with `preserveOnInsert`, where an administrator's insert keeps them: restores of a backup and imports keep their creation time and users. Every other caller's values are still replaced. A schema object that a behaviour writes into (`metaData` above) exists on every document, so its own fields must be optional — a required field there is refused when the collection is declared.
+The creation values are written once and stay on every later write (also a replace). Clients cannot send them — except with `preserveOnInsert`, where an administrator's insert keeps them: restores of a backup and imports keep their creation time and users. Every other caller's values are still replaced.
+
+`preserveOnUpdate` is for maintenance writes — a script that marks its change (`updatedBy: 'script:convert'`) or keeps the change time of a document a person edited. The collection allows it, and each write asks for it: the header `X-MONGOCAMP-KEEP-TIMESTAMPS: true` (`KeepTimestampsHeader` of the core), or `keepTimestamps: true` of a [server collection](/guide/server-composables#usemongocampservercollection-name-user). Both are needed, so the ordinary writes of a backend that acts for its users are still stamped. Only `$set` of the change fields is kept (no `$unset` or `$inc`); the creation fields stay protected. With `versioned` in mode `timestamp` the sent `updatedAt` is also the expected version: the write is checked like any other and **does not advance the version**, so an edit that a person started before the script still saves. The header has no effect for callers that are no administrators, and on collections without the option.
+
+A schema object that a behaviour writes into (`metaData` above) exists on every document, so its own fields must be optional — a required field there is refused when the collection is declared.
 
 ### owner
 
@@ -154,7 +159,7 @@ A unique index declared in [`indexes`](#indexes) ignores deleted documents by it
 | `field` | `_v` | the counter field |
 | `required` | `false` | a replace or partial update without version answers `428` |
 
-A replace or partial update that sends the version of the document it is based on only succeeds when the document still has it — checked in the same write. Otherwise the answer is **409** (code `4092`) with the stored document in `current`, to show or merge; since 2.6 `current` uses the `extendedJson` mode of the request (relaxed without). `_v` starts at `0`. `many/update` and `many/delete` are not checked against the version, but count it up. Without version the last write wins. The [typed composable](/guide/client-composables#versions-and-conflicts) sends the version by itself.
+A replace or partial update that sends the version of the document it is based on only succeeds when the document still has it — checked in the same write. Otherwise the answer is **409** (code `4092`) with the stored document in `current`, to show or merge; since 2.6 `current` uses the `extendedJson` mode of the request (relaxed without); since 2.8 the generated client's `update` and `updateDocumentPartial` take it as `extendedJson`. `_v` starts at `0`. `many/update` and `many/delete` are not checked against the version, but count it up. Without version the last write wins. The [typed composable](/guide/client-composables#versions-and-conflicts) sends the version by itself.
 
 ### audit
 

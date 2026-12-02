@@ -3,7 +3,7 @@ import { isPlainObject } from '../bson/request'
 import type { MongocampContext } from '../context'
 import type { WriteInterceptorPayloads } from '../events/interceptors'
 import type { ResolvedBehaviours } from './behaviours'
-import { preservesOnInsert, preservesOwnerOnInsert, systemFields, timestampPaths } from './behaviours'
+import { changePaths, preservesOnInsert, preservesOnUpdate, preservesOwnerOnInsert, systemFields, timestampPaths } from './behaviours'
 import type { DeclaredCollection, MongocampCollectionDefinition } from './declarations'
 import { collectionOf } from './names'
 
@@ -88,7 +88,7 @@ function flatten(value: Document, prefix: string): Array<[string, unknown]> {
  * An update without the guarded paths: keys at or below a guarded path are removed; a `$set` of an object on a parent of a field of a
  * behaviour is set field by field, without the guarded fields; other operators on such a parent are removed.
  */
-export function stripUpdate(update: Document, guarded: readonly string[], system: readonly string[]): Document {
+export function stripUpdate(update: Document, guarded: readonly string[], system: readonly string[], setOnly: readonly string[] = []): Document {
   const result: Document = {}
   for (const [operator, fields] of Object.entries(update)) {
     if (!operator.startsWith('$') || !isPlainObject(fields)) {
@@ -97,7 +97,7 @@ export function stripUpdate(update: Document, guarded: readonly string[], system
     }
     const kept: Document = {}
     for (const [path, value] of Object.entries(fields)) {
-      if (guarded.some(entry => isAtOrBelow(path, entry))) {
+      if (guarded.some(entry => isAtOrBelow(path, entry)) || (operator !== '$set' && setOnly.some(entry => isAtOrBelow(path, entry)))) {
         continue
       }
       const parentOfSystem = system.some(entry => entry.startsWith(`${path}.`))
@@ -157,7 +157,10 @@ export function registerGuard(context: MongocampContext, own: Set<MongocampColle
         return
       }
       const stored = await collectionOf(context.database, event.collectionName).findOne(event.filter, { projection: Object.fromEntries(guard.all.map(path => [path, 1])) })
-      const document = stripDocument(event.document, guard.all)
+      // timestamps with preserveOnUpdate (2.8.0): the change fields an administrator sends with keepTimestamps stay
+      const { timestamps } = guard.declared.behaviours
+      const kept = timestamps !== undefined && preservesOnUpdate(timestamps, event) ? changePaths(timestamps).filter(path => getPath(event.document, path) !== undefined) : []
+      const document = stripDocument(event.document, guard.all.filter(path => !kept.includes(path)))
       for (const path of guard.protected) {
         const value = stored === null ? undefined : getPath(stored, path)
         if (value !== undefined) {
@@ -165,7 +168,7 @@ export function registerGuard(context: MongocampContext, own: Set<MongocampColle
         }
       }
       if (stored !== null) {
-        preservedSystemValues.set(event, guard.system.map(path => [path, getPath(stored, path)] as [string, unknown]).filter(([, value]) => value !== undefined))
+        preservedSystemValues.set(event, guard.system.filter(path => !kept.includes(path)).map(path => [path, getPath(stored, path)] as [string, unknown]).filter(([, value]) => value !== undefined))
       }
       event.document = document
     }, { stage: 'guard' }),
@@ -181,7 +184,10 @@ export function registerGuard(context: MongocampContext, own: Set<MongocampColle
     context.interceptors.on('document:beforeUpdate', (event: WriteInterceptorPayloads['document:beforeUpdate']) => {
       const guard = guardedFor(event.collectionName)
       if (guard !== undefined) {
-        event.update = stripUpdate(event.update, guard.all, guard.system)
+        // timestamps with preserveOnUpdate (2.8.0): a $set of the change fields an administrator sends with keepTimestamps stays
+        const { timestamps } = guard.declared.behaviours
+        const kept = timestamps !== undefined && preservesOnUpdate(timestamps, event) ? changePaths(timestamps) : []
+        event.update = stripUpdate(event.update, guard.all.filter(path => !kept.includes(path)), guard.system, kept)
       }
     }, { stage: 'guard' }),
   ]

@@ -30,6 +30,17 @@ describe('OpenAPI spec and routes', () => {
     expect(missing).toEqual([])
   })
 
+  it('declares extendedJson on every operation that answers documents or a version conflict (2.8.0)', () => {
+    const typed = spec as unknown as { paths: Record<string, Record<string, { operationId?: string, parameters?: Array<{ name: string }>, responses?: Record<string, unknown> }>> }
+    const all = Object.values(typed.paths).flatMap(item => Object.values(item)).filter(operation => operation.operationId !== undefined)
+    // a 409 of a versioned collection carries the stored document (current) in the mode of the request
+    const conflicts = ['update', 'updateDocumentPartial']
+    const answering = all.filter(operation => /Map_Any/.test(JSON.stringify(operation.responses?.['200'] ?? {})) || conflicts.includes(operation.operationId!))
+    expect(answering.length).toBeGreaterThanOrEqual(7)
+    const missing = answering.filter(operation => !(operation.parameters ?? []).some(parameter => parameter.name === 'extendedJson')).map(operation => operation.operationId)
+    expect(missing).toEqual([])
+  })
+
   it('serves the spec with the name, version and path of this server', async () => {
     const response = await request('/docs/docs.yaml', { headers: { 'x-forwarded-prefix': '/api/mongocamp-server' } })
     expect(response.headers.get('content-type')).toBe('text/yaml')

@@ -3,7 +3,7 @@ import { isPlainObject } from '../bson/request'
 import type { MongocampContext } from '../context'
 import type { WriteInterceptorPayloads } from '../events/interceptors'
 import type { ResolvedBehaviours } from './behaviours'
-import { preservesOnInsert } from './behaviours'
+import { preservesOnInsert, preservesOnUpdate } from './behaviours'
 import type { MongocampCollectionDefinition } from './declarations'
 import { getPath, setPath } from './protect'
 
@@ -42,24 +42,28 @@ export function stampInsert(document: Document, timestamps: Timestamps, stamp: W
  * Sets the change fields of a replacing document; the creation fields stay as stored (put back by the guard), a document without them
  * (stored before the behaviour was switched on) gets the values of this write.
  */
-export function stampReplace(document: Document, timestamps: Timestamps, stamp: WriteStamp): void {
+export function stampReplace(document: Document, timestamps: Timestamps, stamp: WriteStamp, keepSent = false): void {
   if (getPath(document, timestamps.createdAt) === undefined) {
     setPath(document, timestamps.createdAt, stamp.now)
   }
   if (timestamps.createdBy !== undefined && getPath(document, timestamps.createdBy) === undefined) {
     setPath(document, timestamps.createdBy, stamp.userId)
   }
-  setPath(document, timestamps.updatedAt, stamp.now)
-  if (timestamps.updatedBy !== undefined) {
+  if (!keepSent || getPath(document, timestamps.updatedAt) === undefined) {
+    setPath(document, timestamps.updatedAt, stamp.now)
+  }
+  if (timestamps.updatedBy !== undefined && (!keepSent || getPath(document, timestamps.updatedBy) === undefined)) {
     setPath(document, timestamps.updatedBy, stamp.userId)
   }
 }
 
 /** An update with the change fields set (`$set` with dot paths, so the creation fields next to them stay). */
-export function stampUpdate(update: Document, timestamps: Timestamps, stamp: WriteStamp): Document {
+export function stampUpdate(update: Document, timestamps: Timestamps, stamp: WriteStamp, keepSent = false): Document {
   const set: Document = isPlainObject(update.$set) ? { ...update.$set } : {}
-  set[timestamps.updatedAt] = stamp.now
-  if (timestamps.updatedBy !== undefined) {
+  if (!keepSent || set[timestamps.updatedAt] === undefined) {
+    set[timestamps.updatedAt] = stamp.now
+  }
+  if (timestamps.updatedBy !== undefined && (!keepSent || set[timestamps.updatedBy] === undefined)) {
     set[timestamps.updatedBy] = stamp.userId
   }
   return { ...update, $set: set }
@@ -86,13 +90,13 @@ export function registerTimestamps(context: MongocampContext, own: Set<Mongocamp
     context.interceptors.on('document:beforeReplace', (event: WriteInterceptorPayloads['document:beforeReplace']) => {
       const timestamps = timestampsFor(event.collectionName)
       if (timestamps !== undefined) {
-        stampReplace(event.document, timestamps, stampOf(event.user))
+        stampReplace(event.document, timestamps, stampOf(event.user), preservesOnUpdate(timestamps, event))
       }
     }, { stage: 'system' }),
     context.interceptors.on('document:beforeUpdate', (event: WriteInterceptorPayloads['document:beforeUpdate']) => {
       const timestamps = timestampsFor(event.collectionName)
       if (timestamps !== undefined) {
-        event.update = stampUpdate(event.update, timestamps, stampOf(event.user))
+        event.update = stampUpdate(event.update, timestamps, stampOf(event.user), preservesOnUpdate(timestamps, event))
       }
     }, { stage: 'system' }),
   ]

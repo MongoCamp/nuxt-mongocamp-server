@@ -17,8 +17,15 @@ describe('GET /version', () => {
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toContain('application/json')
     const body = await response.json() as Record<string, unknown>
-    expect(Object.keys(body).sort()).toEqual(['builtAt', 'name', 'version'])
+    expect(Object.keys(body).sort()).toEqual(['builtAt', 'core', 'name', 'version'])
     expect(body.builtAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/)
+  })
+
+  it('names the core and its version (2.8.0)', async () => {
+    const body = await (await request('/version')).json() as { core: { name: string, version: string } }
+    expect(body.core.name).toBe('@sfxcode/mongocamp-server-core')
+    expect(body.core.version).toMatch(/^\d+\.\d+\.\d+/)
+    expect((await apis().systemApi.version()).core).toEqual(body.core)
   })
 })
 

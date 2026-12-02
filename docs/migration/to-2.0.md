@@ -292,6 +292,20 @@ stored. The rollback deletes documents; it is not a transaction, so readers can 
 
 Two things that are not new but surprise in raw answers: `UpdateResponse.upsertedIds` holds the id of the changed document, also without a real upsert (the Scala contract); the version `_v` of a versioned collection starts at `0`, and `many/update` / `many/delete` are not checked against it but count it up.
 
+## Changes in 2.8
+
+2.8 takes over a second round of findings from the applications on 2.6/2.7. Everything is additive; check the rows in **bold**.
+
+| Change | Action |
+| --- | --- |
+| `GET /system/configurations` says where each value comes from: `source` (`env`, `option`, `patched`, `stored`, `default`), `defaultValue` and `isDefault` ([Configuration](/server/configuration#where-settings-come-from)) | none |
+| **The start logs one warning with the keys whose stored value nobody set and that differ from the current default** (an old default of an earlier server, or a value set before 2.6) — keys only | after an upgrade, read it once: `DELETE /system/configurations/{key}` takes the current default, `PATCH` keeps the value. 3.0 is planned to stop storing defaults |
+| `timestamps.preserveOnUpdate` with the header `X-MONGOCAMP-KEEP-TIMESTAMPS: true` (or `keepTimestamps` of a server collection): an administrator's update or replace keeps the `updatedAt` / `updatedBy` it sends. With `versioned: timestamp` such a maintenance write is checked and does not advance the version ([timestamps](/server/declared-collections#timestamps)) | none |
+| `GET /version` adds `core: { name, version }`, the server core that runs | none; an application that bumped its own version only to report the core can stop |
+| **Server code: `useMongocampEventApi(event, token?)`** is the name of the generated client for server routes; `useMongocampApi(event)` there is a deprecated alias until 3.0 (it shared the name of the browser composable, so editors picked the wrong one) | rename the calls in `server/` |
+| A copy with `withIndexes` leaves out the own indexes of a declaration (`mongocamp_idx_*`) unless the target is declared; the answer counts them as `skippedIndexes` | none |
+| Client: `update` and `updateDocumentPartial` take `extendedJson` (the mode of `current` in a version conflict) | none |
+
 ## nuxt-ui-mongocamp
 
 Places in `nuxt-ui-mongocamp` that need a change for 2.0 (checked against its main branch of 2026-11-09):

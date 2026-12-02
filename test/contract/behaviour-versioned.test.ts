@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { collections, defineMongocampCollection } from '@sfxcode/mongocamp-server-core'
 import { adminCredentials } from './setup/seed'
 import type { ExtraServer } from './setup/target'
-import { bearer, isInProcess, loginToken, startExtraServer, withDatabase } from './setup/target'
+import { apis, bearer, isInProcess, loginToken, startExtraServer, withDatabase } from './setup/target'
 
 // 2.3.0 (plan 04 phase 8): versioned writes — a change based on an outdated version answers 409 with the stored document
 
@@ -76,6 +76,24 @@ describe.runIf(isInProcess())('behaviour versioned', () => {
     expect(current._id).toEqual({ $oid: id })
     const relaxed = await (await call('PATCH', `${documents(counted)}/${id}/partial`, { text: 'm2', _v: 0 })).json()
     expect(relaxed.current._v).toBe(1)
+  })
+
+  it('asks for the mode of the conflict through the generated client, update and partial update (2.8.0)', async () => {
+    const id = await insert(counted, { text: 'g' })
+    expect((await call('PATCH', `${documents(counted)}/${id}/partial`, { text: 'g1', _v: 0 })).status).toBe(200)
+    const { documentApi } = apis({ accessToken: token }, server.baseUrl)
+    const conflictOf = async (write: () => Promise<unknown>) => {
+      const error = await write().then(() => undefined, (failure: { response?: Response }) => failure)
+      expect(error?.response?.status).toBe(409)
+      return (JSON.parse(await error!.response!.text()) as { current: Record<string, unknown> }).current
+    }
+    const partial = await conflictOf(() => documentApi.updateDocumentPartial({ collectionName: counted, documentId: id, requestBody: { text: 'g2', _v: 0 }, extendedJson: 'canonical' }))
+    expect(partial._v).toEqual({ $numberInt: '1' })
+    const replace = await conflictOf(() => documentApi.update({ collectionName: counted, documentId: id, requestBody: { text: 'g2', _v: 0 }, extendedJson: 'canonical' }))
+    expect(replace._v).toEqual({ $numberInt: '1' })
+    const plain = await conflictOf(() => documentApi.update({ collectionName: counted, documentId: id, requestBody: { text: 'g2', _v: 0 }, extendedJson: 'plain' }))
+    expect([plain._v, plain._id]).toEqual([1, id])
+    expect((await conflictOf(() => documentApi.update({ collectionName: counted, documentId: id, requestBody: { text: 'g2', _v: 0 } })))._v).toBe(1)
   })
 
   it('checks a replace against the version and counts it up', async () => {

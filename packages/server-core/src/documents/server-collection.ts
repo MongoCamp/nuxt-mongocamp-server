@@ -30,6 +30,11 @@ export type ServerCollectionUser = string | AuthorizedUser | Request | 'system'
 
 export interface ServerCollectionOptions {
   user: ServerCollectionUser
+  /**
+   * Updates and replaces keep the `updatedAt` / `updatedBy` they send (2.8.0), where the collection's `timestamps.preserveOnUpdate`
+   * allows it and the user is an administrator (or `'system'`). Like the header `X-MONGOCAMP-KEEP-TIMESTAMPS` of the API.
+   */
+  keepTimestamps?: boolean
 }
 
 export interface ServerFindOptions {
@@ -100,23 +105,24 @@ export function createServerCollection<T = Document, I = T>(context: MongocampCo
   const service = context.documents
   let resolved: Promise<AuthorizedUser> | undefined
   const user = (): Promise<AuthorizedUser> => {
-    resolved ??= (async () => {
-      const given = options.user
-      if (given === 'system') {
-        return SystemUser
-      }
-      if (given instanceof AuthorizedUser) {
-        return given
-      }
-      if (given instanceof Request) {
-        return context.auth.authenticate(given)
-      }
-      if (typeof given === 'string' && given !== '') {
-        return context.auth.authorizedUser(given)
-      }
-      throw MongocampError.unauthorized('the server collection needs a user (an id, a request or \'system\')')
-    })()
+    resolved ??= resolveUser().then(authorized => options.keepTimestamps === true ? authorized.keepingTimestamps() : authorized)
     return resolved
+  }
+  const resolveUser = async (): Promise<AuthorizedUser> => {
+    const given = options.user
+    if (given === 'system') {
+      return SystemUser
+    }
+    if (given instanceof AuthorizedUser) {
+      return given
+    }
+    if (given instanceof Request) {
+      return context.auth.authenticate(given)
+    }
+    if (typeof given === 'string' && given !== '') {
+      return context.auth.authorizedUser(given)
+    }
+    throw MongocampError.unauthorized('the server collection needs a user (an id, a request or \'system\')')
   }
   const filterOf = (filter: Document | string | undefined): Document => {
     if (filter === undefined) {

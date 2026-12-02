@@ -18,6 +18,8 @@ import { useMongocampCore } from '../mongocamp/core'
 
 export interface ServerCollectionUserOptions {
   user: H3Event | string | AuthorizedUser | 'system'
+  /** 2.8.0: updates and replaces keep the `updatedAt` / `updatedBy` they send where `timestamps.preserveOnUpdate` allows it (administrators). */
+  keepTimestamps?: boolean
 }
 
 const methods = ['find', 'findPage', 'findById', 'count', 'insert', 'insertMany', 'replace', 'update', 'updateMany', 'remove', 'removeMany', 'restore', 'history'] as const
@@ -31,7 +33,7 @@ export function useMongocampServerCollection<T = Record<string, unknown>, I = T>
 export function useMongocampServerCollection(name: string, options: ServerCollectionUserOptions): ServerCollection<Record<string, unknown>> {
   const user = isEvent(options.user) ? options.user.req : options.user
   let collection: Promise<ServerCollection<Record<string, unknown>>> | undefined
-  const get = () => (collection ??= useMongocampCore().then(core => core.collection(name, { user })))
+  const get = () => (collection ??= useMongocampCore().then(core => core.collection(name, { user, ...(options.keepTimestamps === true ? { keepTimestamps: true } : {}) })))
   const lazy = Object.fromEntries(methods.map(method => [method, (...args: unknown[]) => get().then(target => (target[method] as (...values: unknown[]) => unknown)(...args))]))
   return { name, ...lazy } as unknown as ServerCollection<Record<string, unknown>>
 }

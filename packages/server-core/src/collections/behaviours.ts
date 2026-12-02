@@ -29,6 +29,12 @@ export interface TimestampsOptions {
    * Default false.
    */
   preserveOnInsert?: boolean
+  /**
+   * An update or replace by an administrator — also one acting for a user — keeps the `updatedAt` / `updatedBy` it sends (2.8.0; scripts
+   * that mark their writes or keep the change time of a document); missing ones are written as usual. With `versioned` in mode
+   * `timestamp` a sent `updatedAt` is also the expected version, so such a write is checked and does not advance the version. Default false.
+   */
+  preserveOnUpdate?: boolean
 }
 
 /** The documents a user may read when the read rule is a function: a filter combined with every read (it can only narrow). */
@@ -81,7 +87,7 @@ export interface BehaviourFlags {
 }
 
 export interface ResolvedBehaviours {
-  timestamps?: { createdAt: string, updatedAt: string, createdBy?: string, updatedBy?: string, preserveOnInsert?: boolean }
+  timestamps?: { createdAt: string, updatedAt: string, createdBy?: string, updatedBy?: string, preserveOnInsert?: boolean, preserveOnUpdate?: boolean }
   owner?: { field: string, read: 'own' | 'all' | ReadScope, adminBypass: boolean, preserveOnInsert?: boolean }
   softDelete?: { field: string, purgeAfterDays?: number }
   versioned?: { mode: 'counter' | 'timestamp', field: string, required: boolean }
@@ -101,7 +107,7 @@ export const BehaviourDefaults = {
 } as const
 
 const optionKeys: Record<Exclude<keyof BehaviourFlags, 'protectedFields'>, readonly string[]> = {
-  timestamps: ['createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'preserveOnInsert'],
+  timestamps: ['createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'preserveOnInsert', 'preserveOnUpdate'],
   owner: ['field', 'read', 'adminBypass', 'preserveOnInsert'],
   softDelete: ['field', 'purgeAfterDays'],
   versioned: ['mode', 'field', 'required'],
@@ -165,12 +171,14 @@ export function resolveBehaviours(flags: BehaviourFlags): ResolvedBehaviours {
       ...(timestamps.createdBy !== undefined ? { createdBy: field(timestamps.createdBy, BehaviourDefaults.createdBy, 'timestamps.createdBy') } : {}),
       ...(timestamps.updatedBy !== undefined ? { updatedBy: field(timestamps.updatedBy, BehaviourDefaults.updatedBy, 'timestamps.updatedBy') } : {}),
     }
-    if (timestamps.preserveOnInsert !== undefined) {
-      if (typeof timestamps.preserveOnInsert !== 'boolean') {
-        throw new TypeError('timestamps.preserveOnInsert must be true or false')
-      }
-      if (timestamps.preserveOnInsert) {
-        resolved.timestamps.preserveOnInsert = true
+    for (const flag of ['preserveOnInsert', 'preserveOnUpdate'] as const) {
+      if (timestamps[flag] !== undefined) {
+        if (typeof timestamps[flag] !== 'boolean') {
+          throw new TypeError(`timestamps.${flag} must be true or false`)
+        }
+        if (timestamps[flag]) {
+          resolved.timestamps[flag] = true
+        }
       }
     }
   }
@@ -255,6 +263,19 @@ export function byAdministrator(event: { isAdmin?: boolean, actedBy?: unknown })
 /** Whether an insert keeps the sent values of the timestamps (`preserveOnInsert`, sent by an administrator or for one acting for a user). */
 export function preservesOnInsert(timestamps: NonNullable<ResolvedBehaviours['timestamps']> | undefined, event: { isAdmin?: boolean, actedBy?: unknown }): boolean {
   return timestamps?.preserveOnInsert === true && byAdministrator(event)
+}
+
+/**
+ * Whether an update or replace keeps the sent change fields: the collection allows it (`preserveOnUpdate`), the request asks for it
+ * (`keepTimestamps`, 2.8.0) and an administrator sent it (also acting for a user).
+ */
+export function preservesOnUpdate(timestamps: NonNullable<ResolvedBehaviours['timestamps']> | undefined, event: { isAdmin?: boolean, actedBy?: unknown, keepTimestamps?: boolean }): boolean {
+  return timestamps?.preserveOnUpdate === true && event.keepTimestamps === true && byAdministrator(event)
+}
+
+/** The paths of the change fields of `timestamps` (`updatedAt`, `updatedBy`). */
+export function changePaths(timestamps: NonNullable<ResolvedBehaviours['timestamps']>): string[] {
+  return [timestamps.updatedAt, timestamps.updatedBy].filter((path): path is string => path !== undefined)
 }
 
 /** Whether an insert keeps the sent owner (`owner.preserveOnInsert`, sent by an administrator or for one acting for a user). */

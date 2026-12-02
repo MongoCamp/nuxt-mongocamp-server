@@ -11,6 +11,9 @@ Name | Type
 `configType` | string
 `comment` | string
 `needsRestartForActivation` | boolean
+`source` | string
+`defaultValue` | any
+`isDefault` | boolean
 
 ## Example
 
@@ -24,6 +27,9 @@ const example = {
   "configType": null,
   "comment": null,
   "needsRestartForActivation": null,
+  "source": null,
+  "defaultValue": null,
+  "isDefault": null,
 } satisfies MongoCampConfiguration
 
 console.log(example)

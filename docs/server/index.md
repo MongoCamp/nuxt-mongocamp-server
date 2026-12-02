@@ -29,7 +29,7 @@ It does not depend on a framework, so any runtime that speaks `Request`/`Respons
 | `connectionUri` | MongoDB connection string. Without it the `CONNECTION_*` settings build one. |
 | `config` | Settings by key ([Configuration](/server/configuration)). Environment variables win. |
 | `env` | The environment to read settings from (default `process.env`). |
-| `version` | `{ name, version }` reported by `/version`, the `server` header and the served spec. |
+| `version` | `{ name, version }` reported by `/version`, the `server` header and the served spec. `/version` adds the core's own version as `core` (2.8). |
 | `on` | Event listeners that must already be registered at startup (e.g. `server:started`). |
 | `logger` | `{ info, warn, error }` for the messages of the server (default `console`). See [Request Logging & Metrics](/extensions/monitoring#wide-events-evlog). |
 | `jobs` | `false`, or `{ enabled, handlers, refresh }`: see [Jobs](/extensions/jobs). Handlers can also be added later with `server.registerJobHandler()`. |

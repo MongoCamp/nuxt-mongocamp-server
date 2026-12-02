@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { ObjectId } from 'mongodb'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { ActAsHeader, collections, defineMongocampCollection } from '@sfxcode/mongocamp-server-core'
+import { ActAsHeader, collections, defineMongocampCollection, KeepTimestampsHeader } from '@sfxcode/mongocamp-server-core'
 import { adminCredentials } from './setup/seed'
 import type { ExtraServer } from './setup/target'
 import { bearer, isInProcess, loginToken, startExtraServer, withDatabase } from './setup/target'
@@ -15,6 +15,7 @@ describe.runIf(isInProcess())('act as a user', () => {
   const notes = `actas_notes_${suffix}`
   const stamped = `actas_stamped_${suffix}`
   const owned = `actas_owned_${suffix}`
+  const maintained = `actas_maintained_${suffix}`
   const role = `actas_role_${suffix}`
   const alice = { user: `actas_alice_${suffix}`, password: 'actas-alice-password' }
   const bob = { user: `actas_bob_${suffix}`, password: 'actas-bob-password' }
@@ -23,9 +24,9 @@ describe.runIf(isInProcess())('act as a user', () => {
   let server: ExtraServer
   const tokens: Record<string, string> = {}
 
-  const call = (who: string, method: string, path: string, body?: unknown, actAs?: string) => fetch(`${server.baseUrl}${path}`, {
+  const call = (who: string, method: string, path: string, body?: unknown, actAs?: string, keepTimestamps = false) => fetch(`${server.baseUrl}${path}`, {
     method,
-    headers: { ...bearer(tokens[who]!), 'content-type': 'application/json', ...(actAs !== undefined ? { [ActAsHeader]: actAs } : {}) },
+    headers: { ...bearer(tokens[who]!), 'content-type': 'application/json', ...(actAs !== undefined ? { [ActAsHeader]: actAs } : {}), ...(keepTimestamps ? { [KeepTimestampsHeader]: 'true' } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   const documents = (collection: string) => `/mongodb/collections/${collection}/documents`
@@ -43,6 +44,7 @@ describe.runIf(isInProcess())('act as a user', () => {
       defineMongocampCollection({ name: notes, schema, timestamps: { ...metaData, preserveOnInsert: true }, owner: true, versioned: { mode: 'timestamp' } }),
       defineMongocampCollection({ name: stamped, schema, timestamps: metaData }),
       defineMongocampCollection({ name: owned, schema, owner: { field: 'metaData.createdBy', preserveOnInsert: true } }),
+      defineMongocampCollection({ name: maintained, schema, timestamps: { ...metaData, preserveOnUpdate: true }, versioned: { mode: 'timestamp' } }),
     ]))
     tokens.admin = await loginToken(adminCredentials, server.baseUrl)
     // alice and bob have no grant at all: they reach the collection only through the administrator acting for them
@@ -50,7 +52,7 @@ describe.runIf(isInProcess())('act as a user', () => {
       expect((await call('admin', 'PUT', '/admin/users', { userId: credentials.user, password: credentials.password, roles: [] })).status).toBe(200)
       tokens[key] = await loginToken(credentials, server.baseUrl)
     }
-    const grants = [notes, stamped, owned].map(name => ({ name, read: true, write: true, administrate: false, grantType: 'COLLECTION' }))
+    const grants = [notes, stamped, owned, maintained].map(name => ({ name, read: true, write: true, administrate: false, grantType: 'COLLECTION' }))
     expect((await call('admin', 'PUT', '/admin/roles', { name: role, isAdmin: false, collectionGrants: grants })).status).toBe(200)
     expect((await call('admin', 'PUT', '/admin/users', { userId: carol.user, password: carol.password, roles: [role] })).status).toBe(200)
     tokens.carol = await loginToken(carol, server.baseUrl)
@@ -58,7 +60,7 @@ describe.runIf(isInProcess())('act as a user', () => {
 
   afterAll(async () => {
     await withDatabase(async (db) => {
-      for (const name of [notes, stamped, owned]) {
+      for (const name of [notes, stamped, owned, maintained]) {
         await db.collection(name).drop().catch(() => false)
       }
     })
@@ -153,6 +155,77 @@ describe.runIf(isInProcess())('act as a user', () => {
     expect((await call('admin', 'PATCH', `${documents(owned)}/${id}/partial`, { text: 'changed', metaData: { createdBy: alice.user } }, bob.user)).status).toBe(200)
     expect(await ownerOf(id)).toBe(bob.user)
     expect((await call('admin', 'PATCH', `${documents(owned)}/${id}/partial`, { text: 'not alice' }, alice.user)).status).toBe(404)
+  })
+
+  it('keeps the change fields a maintenance write sends with preserveOnUpdate and X-MONGOCAMP-KEEP-TIMESTAMPS (2.8.0)', async () => {
+    const id = await insertAs(alice.user, maintained, { text: 'draft' })
+    const read = async () => ((await (await call('admin', 'GET', `${documents(maintained)}/${id}?extendedJson=plain`, undefined, alice.user)).json()) as { text: string, metaData: { updated: string, updatedBy: string } })
+    const version = (await read()).metaData.updated
+    // a script acting for alice marks its write and keeps the change time: checked against the version, which does not advance
+    const script = await call('admin', 'PATCH', `${documents(maintained)}/${id}/partial`, { text: 'converted', metaData: { updated: version, updatedBy: 'script:convert' } }, alice.user, true)
+    expect(script.status).toBe(200)
+    expect((await read())).toMatchObject({ text: 'converted', metaData: { updated: version, updatedBy: 'script:convert' } })
+    // an edit that started before the script still saves (same version); a normal write stamps and advances the version
+    await new Promise(resolve => setTimeout(resolve, 5))
+    const edit = await call('admin', 'PATCH', `${documents(maintained)}/${id}/partial`, { text: 'edited', metaData: { updated: version } }, alice.user)
+    expect(edit.status).toBe(200)
+    const edited = await read()
+    expect(edited.metaData.updatedBy).toBe(alice.user)
+    expect(Date.parse(edited.metaData.updated)).toBeGreaterThan(Date.parse(version))
+    // a maintenance write on an outdated version is a conflict like any other
+    const stale = await call('admin', 'PATCH', `${documents(maintained)}/${id}/partial`, { text: 'late', metaData: { updated: version, updatedBy: 'script:convert' } }, alice.user, true)
+    expect(stale.status).toBe(409)
+  })
+
+  it('keeps the sent change fields of a replace, stamps the missing ones (2.8.0)', async () => {
+    const id = await insertAs(alice.user, maintained, { text: 'replace-me' })
+    const changedBy = 'script:replace'
+    const response = await call('admin', 'PATCH', `${documents(maintained)}/${id}`, { text: 'replaced', metaData: { updatedBy: changedBy } }, undefined, true)
+    expect(response.status).toBe(200)
+    const after = (await stored(maintained, id))!.metaData as Record<string, unknown>
+    expect([after.updatedBy, after.createdBy]).toEqual([changedBy, alice.user])
+  })
+
+  it('ignores the header for every other caller, and without preserveOnUpdate (2.8.0)', async () => {
+    const id = await insertAs(alice.user, maintained, { text: 'guarded' })
+    expect((await call('carol', 'PATCH', `${documents(maintained)}/${id}/partial`, { text: 'carol', metaData: { updatedBy: 'script:x' } }, undefined, true)).status).toBe(200)
+    expect(((await stored(maintained, id))!.metaData as Record<string, unknown>).updatedBy).toBe(carol.user)
+    // an administrator without the header: stamped as usual
+    expect((await call('admin', 'PATCH', `${documents(maintained)}/${id}/partial`, { text: 'admin', metaData: { updatedBy: 'script:x' } }, alice.user)).status).toBe(200)
+    expect(((await stored(maintained, id))!.metaData as Record<string, unknown>).updatedBy).toBe(alice.user)
+    // a collection without preserveOnUpdate
+    const plain = await insertAs(alice.user, stamped, { text: 'plain' })
+    expect((await call('admin', 'PATCH', `${documents(stamped)}/${plain}/partial`, { text: 'x', metaData: { updatedBy: 'script:x' } }, alice.user, true)).status).toBe(200)
+    expect(((await stored(stamped, plain))!.metaData as Record<string, unknown>).updatedBy).toBe(alice.user)
+  })
+
+  it('keeps the sent change fields in server code with the option keepTimestamps (2.8.0)', async () => {
+    const id = await insertAs(alice.user, maintained, { text: 'server-code' })
+    const before = (await stored(maintained, id))!.metaData as Record<string, unknown>
+    const keeping = server.core.collection(maintained, { user: 'system', keepTimestamps: true })
+    expect((await keeping.update(id, { text: 'kept', metaData: { updated: before.updated, updatedBy: 'job:nightly' } })).modifiedCount).toBe(1)
+    expect((await stored(maintained, id))!.metaData).toMatchObject({ updated: before.updated, updatedBy: 'job:nightly' })
+    // without the option the system user stamps as usual
+    await server.core.collection(maintained, { user: 'system' }).update(id, { text: 'stamped', metaData: { updatedBy: 'job:nightly' } })
+    expect(((await stored(maintained, id))!.metaData as Record<string, unknown>).updatedBy).toBe('system')
+  })
+
+  it('copies a declared collection without its own indexes to an undeclared target (2.8.0)', async () => {
+    await insertAs(alice.user, owned, { text: 'to copy' })
+    const ownIndexes = await withDatabase(async db => (await db.collection(owned).listIndexes().toArray()).map(index => String(index.name)).filter(name => name.startsWith('mongocamp_idx_')))
+    expect(ownIndexes.length).toBeGreaterThan(0)
+    const target = `${owned}_copy`
+    try {
+      const response = await call('admin', 'POST', `/mongodb/collections/${owned}/copy`, { target })
+      expect(response.status).toBe(200)
+      const answer = JSON.parse(await response.text()) as { indexes: number, skippedIndexes: number }
+      expect(answer.skippedIndexes).toBe(ownIndexes.length)
+      const copied = await withDatabase(async db => (await db.collection(target).listIndexes().toArray()).map(index => String(index.name)))
+      expect(copied.filter(name => name.startsWith('mongocamp_idx_'))).toEqual([])
+    }
+    finally {
+      await withDatabase(db => db.collection(target).drop().catch(() => false))
+    }
   })
 
   it('refuses a preserveOnInsert that is no boolean', () => {

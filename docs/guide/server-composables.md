@@ -2,9 +2,13 @@
 
 These are auto-imported in the server code of your application (`server/api`, `server/routes`, `server/plugins`, ...).
 
-## `useMongocampApi(event, token?)`
+## `useMongocampEventApi(event, token?)`
 
 The generated client for server code. It authenticates with the module's `apiKey`. Without a key, it uses `token` (e.g. the token of the current request).
+
+::: tip Since 2.8: `useMongocampEventApi`
+Before 2.8 this composable was called `useMongocampApi(event)` — the name of the browser composable `useMongocampApi()`. An editor or a type check over the whole project (the root `.nuxt/tsconfig.json` includes `server/**`, but only the browser declaration) then resolved the browser one. The old server name still works and is deprecated (removed in 3.0). Type-check server code with `.nuxt/tsconfig.server.json` (Nuxt 4's project references) to get the server declarations.
+:::
 
 ::: warning The api key wins
 With an `apiKey` in the module options every call runs with the rights of the **key's user**, also when you pass the token of the request; in development a warning says so once. For calls with the rights of the caller use [`useMongocampServerCollection(name, { user: event })`](#usemongocampservercollection-name-user), or a module without `apiKey`.
@@ -15,7 +19,7 @@ With an `apiKey` in the module options every call runs with the rights of the **
 import { defineHandler } from 'nitro'
 
 export default defineHandler((event) => {
-  const { adminApi } = useMongocampApi(event)
+  const { adminApi } = useMongocampEventApi(event)
   return adminApi.listUsers()
 })
 ```
@@ -58,6 +62,8 @@ export default defineHandler(async (event) => {
 | a user id (`'ops'`) | that user with its roles |
 | an `AuthorizedUser` | that user |
 | `'system'` | an administrator: every grant, no owner rule. For jobs, seeds and plugins. |
+
+`keepTimestamps: true` (2.8.0) makes updates and replaces keep the `updatedAt` / `updatedBy` they send, on collections with [`timestamps.preserveOnUpdate`](/server/declared-collections#timestamps) and for administrators (or `'system'`) — maintenance writes of jobs and scripts: `useMongocampServerCollection('notes', { user: 'system', keepTimestamps: true })`.
 
 | Method | |
 | --- | --- |

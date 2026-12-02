@@ -268,7 +268,9 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
     }
     const filter = bodyFilter(request.filter, filterOptions(queryParams(event), config, context.collections.refFields(context, collection)))
     const targetExists = await checkTarget(user, target, request.dropTarget)
-    const result = await copyCollection(database, source, target, filter, request.withIndexes, targetExists, systemPrefix())
+    // 2.8.0: the own indexes of a declaration go only to a declared target
+    const targetDeclared = context.collections.resolve(context, fullName(target)) !== undefined
+    const result = await copyCollection(database, source, target, filter, request.withIndexes, targetExists, systemPrefix(), targetDeclared)
     context.events.publish('collection:copy', { user: user.user, collectionName: fullName(source), newCollectionName: fullName(target) })
     return jsonResponse(copyResponse(target, result))
   })

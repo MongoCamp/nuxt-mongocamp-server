@@ -9,6 +9,7 @@ Name | Type
 `name` | string
 `version` | string
 `builtAt` | Date
+`core` | [CoreVersion](CoreVersion.md)
 
 ## Example
 
@@ -20,6 +21,7 @@ const example = {
   "name": null,
   "version": null,
   "builtAt": null,
+  "core": null,
 } satisfies Version
 
 console.log(example)

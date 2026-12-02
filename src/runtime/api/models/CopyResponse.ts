@@ -31,6 +31,10 @@ export interface CopyResponse {
      * 
      */
     indexes: number;
+    /**
+     * 2.8.0: own indexes of a declaration (mongocamp_idx_*) that were not copied, because the target is not declared (no index sync would manage them there)
+     */
+    skippedIndexes?: number;
 }
 
 /**
@@ -56,6 +60,7 @@ export function CopyResponseFromJSONTyped(json: any, ignoreDiscriminator: boolea
         'name': json['name'],
         'count': json['count'],
         'indexes': json['indexes'],
+        'skippedIndexes': json['skippedIndexes'] == null ? undefined : json['skippedIndexes'],
     };
 }
 
@@ -73,6 +78,7 @@ export function CopyResponseToJSONTyped(value?: CopyResponse | null, ignoreDiscr
         'name': value['name'],
         'count': value['count'],
         'indexes': value['indexes'],
+        'skippedIndexes': value['skippedIndexes'],
     };
 }
 

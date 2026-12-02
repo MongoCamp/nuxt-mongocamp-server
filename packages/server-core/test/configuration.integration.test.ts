@@ -83,7 +83,7 @@ describe('the collection mc_configuration', () => {
     expect(list).toHaveLength(60)
     expect(list.map(entry => entry.key)).toEqual([...list.map(entry => entry.key)].sort())
     expect(list.find(entry => entry.key === 'AUTH_SECRET')?.value).toBe(SecretMask)
-    expect(await first.persistence.get('SERVER_INTERFACE')).toEqual({ key: 'SERVER_INTERFACE', value: '0.0.0.0', configType: 'String', comment: '', needsRestartForActivation: true })
+    expect(await first.persistence.get('SERVER_INTERFACE')).toEqual({ key: 'SERVER_INTERFACE', value: '0.0.0.0', configType: 'String', comment: '', needsRestartForActivation: true, source: 'stored', defaultValue: '0.0.0.0', isDefault: true })
     expect(await first.persistence.get('CONNECTION_DATABASE')).toMatchObject({ value: databaseName, needsRestartForActivation: true })
     expect(await first.persistence.get('UNKNOWN')).toBeNull()
   })
@@ -181,6 +181,84 @@ describe('the collection mc_configuration', () => {
     expect(withEnv.config.boolean(ConfigKeys.DocsSwagger)).toBe(true)
     expect(await first.persistence.reset('AGGREGATION_STAGES_DENIED')).toBe(true)
     expect(await first.persistence.reset('DOCS_SWAGGER')).toBe(true)
+  })
+
+  it('tells where each value comes from and whether it is the current default (2.8.0)', async () => {
+    const collection = first.persistence.collection
+    // stored by the first start, equal to the default
+    expect(await first.persistence.get('IMPORT_MAX_BYTES')).toMatchObject({ value: 1_073_741_824, source: 'stored', defaultValue: 1_073_741_824, isDefault: true })
+    // a value an administrator set; equal to the default after a reset again
+    expect(await first.persistence.update('IMPORT_MAX_BYTES', 2000)).toBe(true)
+    expect(await first.persistence.get('IMPORT_MAX_BYTES')).toMatchObject({ value: 2000, source: 'patched', defaultValue: 1_073_741_824, isDefault: false })
+    expect(await first.persistence.reset('IMPORT_MAX_BYTES')).toBe(true)
+    expect(await first.persistence.get('IMPORT_MAX_BYTES')).toMatchObject({ source: 'stored', isDefault: true })
+    // stored without update and not the default (an old default or a value set before 2.6.0); numbers compare across BSON types
+    await collection.updateOne({ key: 'IMPORT_MAX_BYTES' }, { $set: { value: new Int32(5) } })
+    expect(await first.persistence.get('IMPORT_MAX_BYTES')).toMatchObject({ value: 5, source: 'stored', isDefault: false })
+    await collection.updateOne({ key: 'IMPORT_MAX_BYTES' }, { $set: { value: new Long(1_073_741_824) } })
+    expect(await first.persistence.get('IMPORT_MAX_BYTES')).toMatchObject({ source: 'stored', isDefault: true })
+    // lists only in the same order; durations in the stored text form
+    const own = [...(first.config.definition('CORS_HEADERS_EXPOSED')!.defaultValue as string[])].reverse()
+    await collection.updateOne({ key: 'CORS_HEADERS_EXPOSED' }, { $set: { value: own } })
+    expect(await first.persistence.get('CORS_HEADERS_EXPOSED')).toMatchObject({ source: 'stored', isDefault: false })
+    expect(await first.persistence.reset('CORS_HEADERS_EXPOSED')).toBe(true)
+    expect(await first.persistence.get('AUTH_EXPIRING_DURATION')).toMatchObject({ value: '6 hours', defaultValue: '6 hours', isDefault: true })
+    // the env, a not persistent key, a missing document
+    expect(await (await instance({ IMPORT_MAX_BYTES: '5' })).persistence.get('IMPORT_MAX_BYTES')).toMatchObject({ value: 5, source: 'env', isDefault: false })
+    expect(await first.persistence.get('CONNECTION_DATABASE')).toMatchObject({ source: 'env', isDefault: false })
+    expect(await first.persistence.get('CONNECTION_AUTHDB')).toMatchObject({ value: 'admin', source: 'default', defaultValue: 'admin', isDefault: true })
+    await collection.deleteOne({ key: 'BODY_MAX_BYTES' })
+    expect(await first.persistence.get('BODY_MAX_BYTES')).toMatchObject({ source: 'default', isDefault: true })
+    await first.persistence.reset('BODY_MAX_BYTES')
+    // a generated default: no defaultValue, the secret never shown
+    const secret = await first.persistence.get('AUTH_SECRET')
+    expect(secret).toMatchObject({ value: SecretMask, source: 'stored', isDefault: true })
+    expect(secret).not.toHaveProperty('defaultValue')
+    for (const entry of await first.persistence.list()) {
+      expect(['env', 'option', 'patched', 'stored', 'default'], entry.key).toContain(entry.source)
+    }
+  })
+
+  it('answers a value of an option of the server as source option (2.8.0)', async () => {
+    const config = new ConfigStore({ env: { CONNECTION_DATABASE: databaseName }, values: { IMPORT_MAX_BYTES: 7 } })
+    const database = new MongocampDatabase(config, { connectionUri: mongoUrl })
+    await database.connect()
+    connections.push(database)
+    const persistence = new ConfigPersistence(database, config)
+    await persistence.initialize(false)
+    expect(await persistence.get('IMPORT_MAX_BYTES')).toMatchObject({ value: 7, source: 'option', isDefault: false })
+  })
+
+  it('warns once at the start about stored values that nobody set and that are no default, keys only (2.8.0)', async () => {
+    const start = async (env: Record<string, string> = {}) => {
+      const warnings: string[] = []
+      const config = new ConfigStore({ env: { CONNECTION_DATABASE: databaseName, ...env } })
+      const database = new MongocampDatabase(config, { connectionUri: mongoUrl })
+      await database.connect()
+      connections.push(database)
+      const persistence = new ConfigPersistence(database, config, undefined, { info: () => {}, warn: message => warnings.push(message), error: () => {} })
+      await persistence.initialize(false)
+      return { warnings, persistence }
+    }
+    const collection = first.persistence.collection
+    expect((await start()).warnings).toEqual([])
+    // an unmarked value that is no default
+    await collection.updateOne({ key: 'IMPORT_MAX_BYTES' }, { $set: { value: 123_456 } })
+    await collection.updateOne({ key: 'BODY_MAX_BYTES' }, { $set: { value: 654_321 } })
+    const unmarked = await start()
+    expect(unmarked.warnings).toHaveLength(1)
+    expect(unmarked.warnings[0]).toContain('BODY_MAX_BYTES, IMPORT_MAX_BYTES')
+    expect(unmarked.warnings[0]).not.toContain('123456')
+    expect(await unmarked.persistence.unmarkedNonDefaults()).toEqual(['BODY_MAX_BYTES', 'IMPORT_MAX_BYTES'])
+    // a patched value and an env override are deliberate
+    expect(await first.persistence.update('IMPORT_MAX_BYTES', 123_456)).toBe(true)
+    const patched = await start({ BODY_MAX_BYTES: '1000' })
+    expect(patched.warnings).toEqual([])
+    // an old default listed in LegacyDefaults is upgraded before, so it is not reported
+    await collection.updateOne({ key: 'DOCS_SWAGGER' }, { $set: { value: true }, $unset: { changedAt: '' } })
+    expect((await start({ BODY_MAX_BYTES: '1000' })).warnings).toEqual([])
+    expect(await first.persistence.reset('IMPORT_MAX_BYTES')).toBe(true)
+    expect(await first.persistence.reset('BODY_MAX_BYTES')).toBe(true)
   })
 
   it('names every legacy default against a known key with a value of its type', () => {

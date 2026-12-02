@@ -38,6 +38,7 @@ docs/CollectionSummary.md
 docs/ConnectionStats.md
 docs/CopyRequest.md
 docs/CopyResponse.md
+docs/CoreVersion.md
 docs/CountRequest.md
 docs/CountResponse.md
 docs/CreateCollectionResponse.md
@@ -125,6 +126,7 @@ models/CollectionSummary.ts
 models/ConnectionStats.ts
 models/CopyRequest.ts
 models/CopyResponse.ts
+models/CoreVersion.ts
 models/CountRequest.ts
 models/CountResponse.ts
 models/CreateCollectionResponse.ts

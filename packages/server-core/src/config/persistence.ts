@@ -2,6 +2,7 @@ import type { Collection, Document } from 'mongodb'
 import { Double, Int32, Long } from 'mongodb'
 import type { MongocampDatabase } from '../database'
 import type { EventBus } from '../events/bus'
+import type { MongocampLogger } from '../logger'
 import { MongocampError } from '../http/errors'
 import type { ConfigDefinition, ConfigKey, ConfigType } from './definitions'
 import { ConfigKeys } from './definitions'
@@ -18,13 +19,29 @@ import { convertStringToValue } from './store'
  * replaced the document with comment "updated by env"), and an update is checked against the type of the configuration.
  */
 
+/**
+ * 2.8.0: where the active value of a configuration comes from — the env, an option of `createMongocampServer`, an administrator's
+ * update (`changedAt`), a value stored without update (written as the default by a first start, possibly by an older server), or the
+ * default (nothing stored, or not persistent).
+ */
+export type ConfigurationSource = 'env' | 'option' | 'patched' | 'stored' | 'default'
+
 export interface MongoCampConfiguration {
   key: string
   value: unknown
   configType: string
   comment: string
   needsRestartForActivation: boolean
+  /** 2.8.0 */
+  source: ConfigurationSource
+  /** 2.8.0: the current default in the form of `value`; left out for a generated default (`AUTH_SECRET`). */
+  defaultValue?: unknown
+  /** 2.8.0: `value` is the current default (always true for a generated default that nobody changed). */
+  isDefault: boolean
 }
+
+/** A document of the collection (`changedAt` since 2.6.0, set by an update). */
+export type StoredConfiguration = Omit<MongoCampConfiguration, 'source' | 'defaultValue' | 'isDefault'> & { changedAt?: Date }
 
 /** Comment of a configuration that is set by the env, like the Scala server wrote it. */
 export const EnvComment = 'updated by env'
@@ -139,7 +156,7 @@ export function valueForUpdate(definition: ConfigDefinition, value: unknown): un
 export class ConfigPersistence {
   private timer: ReturnType<typeof setInterval> | undefined
 
-  constructor(private readonly database: MongocampDatabase, private readonly config: ConfigStore, private readonly events?: EventBus) {}
+  constructor(private readonly database: MongocampDatabase, private readonly config: ConfigStore, private readonly events?: EventBus, private readonly logger?: MongocampLogger) {}
 
   get collection(): Collection {
     return this.database.db().collection(this.database.internalCollectionName('configuration'))
@@ -153,7 +170,7 @@ export class ConfigPersistence {
   async initialize(refreshMillis: number | false = RefreshIntervalMillis): Promise<void> {
     await this.collection.createIndex({ key: 1 }, { unique: true })
     for (const definition of this.persistentDefinitions()) {
-      const document: MongoCampConfiguration = {
+      const document: StoredConfiguration = {
         key: definition.key,
         // an override is no default: the default of the definition is stored (the secret is generated once and then kept)
         value: toStored(definition.type, this.config.overrideOf(definition.key) ? defaultOf(definition) : this.config.get(definition.key as ConfigKey)),
@@ -164,6 +181,7 @@ export class ConfigPersistence {
       await this.collection.updateOne({ key: definition.key }, { $setOnInsert: document }, { upsert: true })
     }
     await this.upgradeLegacyDefaults()
+    await this.warnUnmarkedNonDefaults()
     await this.refresh(true)
     if (refreshMillis !== false) {
       this.timer = setInterval(() => {
@@ -185,6 +203,25 @@ export class ConfigPersistence {
         { key, value: { $in: values }, changedAt: { $exists: false } },
         { $set: { value: toStored(definition.type, defaultOf(definition)) } },
       )
+    }
+  }
+
+  /**
+   * 2.8.0: the keys whose stored value nobody set (no `changedAt`) and that differ from the current default — written as the default by
+   * an older server at the first start, or set before 2.6.0. An env or option override hides the stored value, so it is not listed.
+   */
+  async unmarkedNonDefaults(): Promise<string[]> {
+    return (await this.list()).filter(entry => entry.source === 'stored' && !entry.isDefault).map(entry => entry.key)
+  }
+
+  /** 2.8.0: one warning at the start, keys only (values can be secret). */
+  private async warnUnmarkedNonDefaults(): Promise<void> {
+    if (!this.logger) {
+      return
+    }
+    const keys = await this.unmarkedNonDefaults()
+    if (keys.length > 0) {
+      this.logger.warn(`[mongocamp] stored configurations that nobody changed differ from the current default (an old default or a value set before 2.6.0): ${keys.join(', ')}. Check GET /system/configurations (isDefault: false), reset with DELETE /system/configurations/{key} or patch to keep.`)
     }
   }
 
@@ -214,8 +251,19 @@ export class ConfigPersistence {
       const converted = fromStored(definition.type, stored.value)
       value = converted === undefined ? stored.value ?? null : toStored(definition.type, converted)
     }
-    if (SecretKeys.has(definition.key) && value !== null && value !== '') {
-      value = SecretMask
+    const source: ConfigurationSource = override === 'env'
+      ? 'env'
+      : override === 'programmatic'
+        ? 'option'
+        : !definition.persistent || !stored
+            ? 'default'
+            : stored.changedAt !== undefined ? 'patched' : 'stored'
+    const generated = typeof definition.defaultValue === 'function'
+    let defaultValue = generated ? undefined : toStored(definition.type, definition.defaultValue)
+    const isDefault = generated ? source === 'stored' || source === 'default' : sameStoredValue(value, defaultValue)
+    if (SecretKeys.has(definition.key)) {
+      value = masked(value)
+      defaultValue = masked(defaultValue)
     }
     return {
       key: definition.key,
@@ -223,6 +271,9 @@ export class ConfigPersistence {
       configType: definition.type,
       comment: override === 'env' ? EnvComment : String(stored?.comment ?? ''),
       needsRestartForActivation: definition.needsRestartForActivation,
+      source,
+      ...(generated ? {} : { defaultValue }),
+      isDefault,
     }
   }
 
@@ -291,6 +342,23 @@ export class ConfigPersistence {
       this.timer = undefined
     }
   }
+}
+
+function masked(value: unknown): unknown {
+  return value !== null && value !== undefined && value !== '' ? SecretMask : value
+}
+
+/** Two values in the stored form (as answered): lists only in the same order, numbers by value. */
+export function sameStoredValue(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((entry, index) => sameStoredValue(entry, b[index]))
+  }
+  const numberA = plainNumber(a)
+  const numberB = plainNumber(b)
+  if (numberA !== undefined || numberB !== undefined) {
+    return numberA === numberB
+  }
+  return (a ?? null) === (b ?? null)
 }
 
 function defaultOf(definition: ConfigDefinition): unknown {

@@ -15,6 +15,24 @@ Persistent settings can be changed at runtime with `PATCH /system/configurations
 
 `GET /system/configurations` lists all settings with their effective value, type and whether a change needs a restart. `CONNECTION_PASSWORD` and `AUTH_SECRET` are answered as `********`.
 
+Since 2.8 every entry also says where its value comes from and whether it is the current default:
+
+| Field | Meaning |
+| --- | --- |
+| `source` | `env` (environment variable), `option` (programmatic value), `patched` (set with `PATCH`), `stored` (stored, but nobody set it — the default a first start wrote, possibly the default of an older server), `default` (nothing stored, or not persistent) |
+| `defaultValue` | The current default in the form of `value`. Left out for `AUTH_SECRET` (generated); masked like `value` for secrets |
+| `isDefault` | `value` equals the current default (lists in the same order, numbers by value) |
+
+### After an upgrade
+
+The server stores every persistent default at the first start of a database, and a stored value wins over a newer default. A few known old defaults are replaced at the start (`AUTH_GRANT_DENIED_STATUS`, `CORS_HEADERS_EXPOSED`, `AGGREGATION_STAGES_DENIED`, `DOCS_SWAGGER`). For everything else:
+
+- the start logs **one warning** with the keys whose stored value nobody set and that differ from the current default (keys only, no values);
+- `GET /system/configurations` shows the same entries as `source: "stored"` with `isDefault: false`;
+- `DELETE /system/configurations/{key}` takes the current default, `PATCH` keeps the value (it is then `patched` and no longer reported).
+
+An environment variable or a programmatic value hides the stored value, so it is not reported. 3.0 is planned to stop storing defaults at all.
+
 ### Value formats
 
 | Type | Environment format | Example |

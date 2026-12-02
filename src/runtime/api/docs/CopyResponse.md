@@ -9,6 +9,7 @@ Name | Type
 `name` | string
 `count` | number
 `indexes` | number
+`skippedIndexes` | number
 
 ## Example
 
@@ -20,6 +21,7 @@ const example = {
   "name": null,
   "count": null,
   "indexes": null,
+  "skippedIndexes": null,
 } satisfies CopyResponse
 
 console.log(example)

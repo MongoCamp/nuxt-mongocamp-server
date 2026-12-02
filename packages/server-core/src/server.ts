@@ -199,7 +199,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
   for (const [name, interceptor] of Object.entries(options.intercept ?? {})) {
     interceptors.on(name as InterceptorName, interceptor as WriteInterceptor<InterceptorName>)
   }
-  const configurations = new ConfigPersistence(database, config, events)
+  const configurations = new ConfigPersistence(database, config, events, logger)
   const auth = new AuthService(database, config, version)
   const jobOptions = typeof options.jobs === 'object' ? options.jobs : { enabled: options.jobs ?? true }
   const handlers = new Map<string, JobHandler>([

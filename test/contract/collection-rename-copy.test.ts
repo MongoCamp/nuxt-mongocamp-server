@@ -101,7 +101,7 @@ describe.runIf(isInProcess())('copy a collection', () => {
   it('copies a collection with its indexes, the source stays as it is', async () => {
     const response = await copy(source, { target: n('copyAll') })
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ name: n('copyAll'), count: 12, indexes: 3 })
+    expect(await response.json()).toEqual({ name: n('copyAll'), count: 12, indexes: 3, skippedIndexes: 0 })
     expect(await count(source)).toBe(12)
     expect(await indexNames(n('copyAll'))).toEqual(new Set(['_id_', 'compound', 'uniqueI', 'texts']))
     const unique = await withDatabase(async db => (await db.collection(n('copyAll')).listIndexes().toArray()).find(index => index.name === 'uniqueI'))

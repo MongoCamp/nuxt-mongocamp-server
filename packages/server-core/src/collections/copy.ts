@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Collection, Document } from 'mongodb'
 import { convertFields } from '../bson/request'
 import type { MongocampDatabase } from '../database'
+import { OwnIndexPrefix } from './indexes'
 import type { CollectionName } from './names'
 import { collectionNames, databaseOf, fullName } from './names'
 
@@ -13,12 +14,19 @@ import { collectionNames, databaseOf, fullName } from './names'
 
 export interface CopyResult {
   count: number
+  /** The indexes created on the target. */
   indexes: number
+  /** 2.8.0: the own indexes (`mongocamp_idx_*`) of a declaration that were not copied to an undeclared target. */
+  skippedIndexes: number
 }
 
-/** Recreates the indexes of `source` (without `_id_`) on `target` from their full specification. */
-async function copyIndexes(source: Collection, target: Collection): Promise<number> {
-  const indexes = (await source.listIndexes().toArray()).filter(index => index.name !== '_id_')
+/**
+ * Recreates the indexes of `source` (without `_id_`) on `target` from their full specification. The own indexes of a declaration
+ * (`mongocamp_idx_*`, 2.8.0) only go to a declared target: on any other collection no index sync would ever manage them.
+ */
+async function copyIndexes(source: Collection, target: Collection, withOwnIndexes: boolean): Promise<{ indexes: number, skippedIndexes: number }> {
+  const all = (await source.listIndexes().toArray()).filter(index => index.name !== '_id_')
+  const indexes = withOwnIndexes ? all : all.filter(index => !String(index.name).startsWith(OwnIndexPrefix))
   if (indexes.length > 0) {
     const specifications = indexes.map((index) => {
       const { v: _version, ns: _namespace, ...specification } = index as Document
@@ -26,7 +34,7 @@ async function copyIndexes(source: Collection, target: Collection): Promise<numb
     })
     await target.db.command({ createIndexes: target.collectionName, indexes: specifications })
   }
-  return indexes.length
+  return { indexes: indexes.length, skippedIndexes: all.length - indexes.length }
 }
 
 export async function copyCollection(
@@ -37,6 +45,7 @@ export async function copyCollection(
   withIndexes: boolean,
   replaceTarget: boolean,
   temporaryPrefix: string,
+  targetDeclared = false,
 ): Promise<CopyResult> {
   const db = databaseOf(database, source)
   const temporaryName = `${temporaryPrefix}copy_${randomUUID().replaceAll('-', '')}`
@@ -49,9 +58,9 @@ export async function copyCollection(
     if (!(await collectionNames(db)).includes(temporaryName)) {
       await db.createCollection(temporaryName)
     }
-    const indexes = withIndexes ? await copyIndexes(db.collection(source.name), db.collection(temporaryName)) : 0
+    const copied = withIndexes ? await copyIndexes(db.collection(source.name), db.collection(temporaryName), targetDeclared) : { indexes: 0, skippedIndexes: 0 }
     await db.collection(temporaryName).rename(target.name, { dropTarget: replaceTarget })
-    return { count: await db.collection(target.name).countDocuments(), indexes }
+    return { count: await db.collection(target.name).countDocuments(), ...copied }
   }
   finally {
     if ((await collectionNames(db)).includes(temporaryName)) {
@@ -61,5 +70,5 @@ export async function copyCollection(
 }
 
 export function copyResponse(target: CollectionName, result: CopyResult) {
-  return { name: fullName(target), count: result.count, indexes: result.indexes }
+  return { name: fullName(target), count: result.count, indexes: result.indexes, skippedIndexes: result.skippedIndexes }
 }

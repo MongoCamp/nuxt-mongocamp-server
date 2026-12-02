@@ -39,7 +39,33 @@ export interface MongoCampConfiguration {
      * 
      */
     needsRestartForActivation: boolean;
+    /**
+     * 2.8.0: where the active value comes from — env, an option of the server, an administrator's update (patched), a value stored without update (stored, e.g. the default an older server wrote at the first start), or the default
+     */
+    source?: MongoCampConfigurationSourceEnum;
+    /**
+     * 2.8.0: the current default in the form of value; left out for a generated default (AUTH_SECRET)
+     */
+    defaultValue?: any | null;
+    /**
+     * 2.8.0: value is the current default
+     */
+    isDefault?: boolean;
 }
+
+
+/**
+ * @export
+ */
+export const MongoCampConfigurationSourceEnum = {
+    Env: 'env',
+    Option: 'option',
+    Patched: 'patched',
+    Stored: 'stored',
+    Default: 'default',
+} as const;
+export type MongoCampConfigurationSourceEnum = typeof MongoCampConfigurationSourceEnum[keyof typeof MongoCampConfigurationSourceEnum];
+
 
 /**
  * Check if a given object implements the MongoCampConfiguration interface.
@@ -68,6 +94,9 @@ export function MongoCampConfigurationFromJSONTyped(json: any, ignoreDiscriminat
         'configType': json['configType'],
         'comment': json['comment'],
         'needsRestartForActivation': json['needsRestartForActivation'],
+        'source': json['source'] == null ? undefined : json['source'],
+        'defaultValue': json['defaultValue'] === undefined ? undefined : json['defaultValue'] === null ? null : json['defaultValue'],
+        'isDefault': json['isDefault'] == null ? undefined : json['isDefault'],
     };
 }
 
@@ -87,6 +116,9 @@ export function MongoCampConfigurationToJSONTyped(value?: MongoCampConfiguration
         'configType': value['configType'],
         'comment': value['comment'],
         'needsRestartForActivation': value['needsRestartForActivation'],
+        'source': value['source'],
+        'defaultValue': value['defaultValue'],
+        'isDefault': value['isDefault'],
     };
 }
 

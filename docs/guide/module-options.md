@@ -30,7 +30,7 @@ export default defineNuxtConfig({
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `url` | `string` | the `server.prefix` | Base URL of the MongoCamp API. Required without the embedded server. |
-| `apiKey` | `string` | — | API key of a technical user. Stored only in the private runtime config. `useMongocampApi(event)` in server code uses it automatically. |
+| `apiKey` | `string` | — | API key of a technical user. Stored only in the private runtime config. `useMongocampEventApi(event)` in server code uses it automatically. |
 | `paginationSize` | `number` | `500` | Default rows per page for the search and list composables. Values below 10 fall back to the default. |
 | `refreshToken` | `boolean` | `false` | Refreshes the session token on an interval after login. |
 | `tokenRefreshInterval` | `number` | `5000` | Refresh interval in milliseconds. Values below 5000 fall back to the default. |

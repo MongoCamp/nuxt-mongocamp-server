@@ -154,6 +154,22 @@ describe.runIf(isInProcess())('changed configurations (ApplicationSuite, SystemC
     expect((await request('/system/configurations/BODY_MAX_BYTES', { method: 'DELETE', headers: bearer(userTokenOfServer) }, server.baseUrl)).status).toBe(403)
   })
 
+  it('tells where a value comes from and whether it is the default (2.8.0)', async () => {
+    const raw = async (key: string) => JSON.parse(await (await request(`/system/configurations/${key}`, { headers: bearer(token) }, server.baseUrl)).text())
+    expect(await raw('BODY_MAX_BYTES')).toMatchObject({ source: 'stored', defaultValue: 67_108_864, isDefault: true })
+    // a value stored before 2.6.0 (no changedAt) that is no default of any version
+    await withDatabase(db => db.client.db(database).collection('mc_configuration').updateOne({ key: 'BODY_MAX_BYTES' }, { $set: { value: 4096 } }))
+    expect(await raw('BODY_MAX_BYTES')).toMatchObject({ value: 4096, source: 'stored', isDefault: false })
+    expect((await client().applicationApi.updateConfiguration({ configurationKey: 'BODY_MAX_BYTES', jsonValueAny: { value: 2000 } })).value).toBe(true)
+    expect(await raw('BODY_MAX_BYTES')).toMatchObject({ value: 2000, source: 'patched', isDefault: false })
+    expect((await client().applicationApi.resetConfiguration({ configurationKey: 'BODY_MAX_BYTES' })).value).toBe(true)
+    expect(await raw('BODY_MAX_BYTES')).toMatchObject({ value: 67_108_864, source: 'stored', isDefault: true })
+    const secret = await raw('AUTH_SECRET')
+    expect([secret.value, secret.source, 'defaultValue' in secret]).toEqual(['********', 'stored', false])
+    const list = await client().applicationApi.listConfigurations()
+    expect(list.filter(entry => entry.isDefault === false && entry.source === 'stored')).toEqual([])
+  })
+
   it('answers 403 for a missing grant on a database that stored the old default 401 (2.6.0)', async () => {
     const legacy = `${database}_legacy`
     await withDatabase(async (db) => {

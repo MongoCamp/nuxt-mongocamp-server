@@ -57,7 +57,7 @@ With a sample, counts and shares are estimates and rare fields can be missing.
 - **Rename** needs administrate on the source and write on the target.
 - **Copy** needs read on the source and write on the target.
 - An existing target is `409` (code `4091`). `dropTarget` replaces it, which also needs administrate on the target.
-- A copy runs inside the database (no documents pass through the server) into a temporary collection that is renamed at the end. A failure leaves an existing target untouched. `withIndexes` recreates all indexes, including text, unique, partial and TTL indexes and collations.
+- A copy runs inside the database (no documents pass through the server) into a temporary collection that is renamed at the end. A failure leaves an existing target untouched. `withIndexes` recreates all indexes, including text, unique, partial and TTL indexes and collations. Since 2.8 the own indexes of a [declaration](/server/declared-collections#indexes) (`mongocamp_idx_*`) are only copied to a declared target — on any other collection no index sync would manage them; the answer counts them as `skippedIndexes` (`{ name, count, indexes, skippedIndexes }`).
 
 ## Indexes
 

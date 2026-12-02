@@ -85,13 +85,19 @@ export class AuthorizedUser {
    * behaviours (owner, timestamps, versioned, audit), the read scopes and the events see this user.
    */
   readonly actingFor?: AuthorizedUser
+  /**
+   * The request asks to keep the change fields it sends (2.8.0, header `X-MONGOCAMP-KEEP-TIMESTAMPS`); only for administrators, and only
+   * on collections whose `timestamps` allow it (`preserveOnUpdate`).
+   */
+  readonly keepTimestamps: boolean
 
-  constructor(readonly user: UserInformation, readonly roles: Role[], actingFor?: AuthorizedUser) {
+  constructor(readonly user: UserInformation, readonly roles: Role[], actingFor?: AuthorizedUser, keepTimestamps = false) {
     this.grants = mergeGrants(roles)
     this.isAdmin = roles.some(role => role.isAdmin)
     if (actingFor !== undefined) {
       this.actingFor = actingFor
     }
+    this.keepTimestamps = keepTimestamps
   }
 
   get userId(): string {
@@ -105,7 +111,12 @@ export class AuthorizedUser {
 
   /** This user acting for another one (2.7.0). */
   actingAs(other: AuthorizedUser): AuthorizedUser {
-    return new AuthorizedUser(this.user, this.roles, other)
+    return new AuthorizedUser(this.user, this.roles, other, this.keepTimestamps)
+  }
+
+  /** This user asking to keep the sent change fields (2.8.0); has no effect for a user who is no administrator. */
+  keepingTimestamps(): AuthorizedUser {
+    return new AuthorizedUser(this.user, this.roles, this.actingFor, this.isAdmin)
   }
 
   /** Collection grants, and the bucket meta grants as grants for the `.files` collection of the bucket. */
@@ -167,8 +178,8 @@ export function actingUser(user: AuthorizedUser): { user: UserInformation, acted
 }
 
 /** `actingUser` with the administrator flag of the acting user, for the interceptor payloads (owner's `adminBypass`, ...). */
-export function actingIdentity(user: AuthorizedUser): { user: UserInformation, isAdmin: boolean, actedBy?: UserInformation } {
-  return { ...actingUser(user), isAdmin: user.acting.isAdmin }
+export function actingIdentity(user: AuthorizedUser): { user: UserInformation, isAdmin: boolean, actedBy?: UserInformation, keepTimestamps?: true } {
+  return { ...actingUser(user), isAdmin: user.acting.isAdmin, ...(user.keepTimestamps ? { keepTimestamps: true as const } : {}) }
 }
 
 export function toUserProfile(user: UserInformation, roles: Role[]): UserProfile {

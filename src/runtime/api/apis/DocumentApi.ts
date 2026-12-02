@@ -468,6 +468,10 @@ export interface UpdateRequest {
      * 
      */
     requestBody: { [key: string]: any | null; };
+    /**
+     * 2.8.0 in the spec (read since 2.6.0): the mode of the document current of a version conflict (409, code 4092): relaxed (default) or canonical Extended JSON, or plain.
+     */
+    extendedJson?: UpdateExtendedJsonEnum;
 }
 
 export interface UpdateDocumentPartialRequest {
@@ -483,6 +487,10 @@ export interface UpdateDocumentPartialRequest {
      * 
      */
     requestBody: { [key: string]: any | null; };
+    /**
+     * 2.8.0 in the spec (read since 2.6.0): the mode of the document current of a version conflict (409, code 4092): relaxed (default) or canonical Extended JSON, or plain.
+     */
+    extendedJson?: UpdateDocumentPartialExtendedJsonEnum;
 }
 
 export interface UpdateManyOperationRequest {
@@ -1834,6 +1842,10 @@ export class DocumentApi extends runtime.BaseAPI {
 
         const queryParameters: any = {};
 
+        if (requestParameters['extendedJson'] != null) {
+            queryParameters['extendedJson'] = requestParameters['extendedJson'];
+        }
+
         const headerParameters: runtime.HTTPHeaders = {};
 
         headerParameters['Content-Type'] = 'application/json';
@@ -1913,6 +1925,10 @@ export class DocumentApi extends runtime.BaseAPI {
         }
 
         const queryParameters: any = {};
+
+        if (requestParameters['extendedJson'] != null) {
+            queryParameters['extendedJson'] = requestParameters['extendedJson'];
+        }
 
         const headerParameters: runtime.HTTPHeaders = {};
 
@@ -2207,3 +2223,21 @@ export const SearchDocumentsExtendedJsonEnum = {
     Plain: 'plain',
 } as const;
 export type SearchDocumentsExtendedJsonEnum = typeof SearchDocumentsExtendedJsonEnum[keyof typeof SearchDocumentsExtendedJsonEnum];
+/**
+ * @export
+ */
+export const UpdateExtendedJsonEnum = {
+    Relaxed: 'relaxed',
+    Canonical: 'canonical',
+    Plain: 'plain',
+} as const;
+export type UpdateExtendedJsonEnum = typeof UpdateExtendedJsonEnum[keyof typeof UpdateExtendedJsonEnum];
+/**
+ * @export
+ */
+export const UpdateDocumentPartialExtendedJsonEnum = {
+    Relaxed: 'relaxed',
+    Canonical: 'canonical',
+    Plain: 'plain',
+} as const;
+export type UpdateDocumentPartialExtendedJsonEnum = typeof UpdateDocumentPartialExtendedJsonEnum[keyof typeof UpdateDocumentPartialExtendedJsonEnum];

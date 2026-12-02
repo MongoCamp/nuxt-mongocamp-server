@@ -43,14 +43,14 @@ export default defineNuxtRouteMiddleware((to) => {
 
 ## Server code with an API key
 
-In server routes, `useMongocampApi(event)` authenticates with the module's `apiKey` option. If no key is set, it uses the token you pass as the second argument:
+In server routes, `useMongocampEventApi(event)` (before 2.8 `useMongocampApi(event)`) authenticates with the module's `apiKey` option. If no key is set, it uses the token you pass as the second argument:
 
 ```ts
 // server/api/report.get.ts
 import { defineHandler } from 'nitro'
 
 export default defineHandler(async (event) => {
-  const { documentApi } = useMongocampApi(event)
+  const { documentApi } = useMongocampEventApi(event)
   return documentApi.listDocuments({ collectionName: 'orders', filter: 'status:open', rowsPerPage: 100 })
 })
 ```
@@ -66,6 +66,8 @@ Since 2.7.0 an administrator can send a request **for** another user with the he
 - the events and interceptor payloads carry the administrator as `actedBy`.
 
 A caller that is no administrator gets **403**, an unknown user **401**; an empty header is ignored. The header is not in the default `CORS_HEADERS_ALLOWED`: browsers are not meant to send it.
+
+Since 2.8.0 such a backend can also send `X-MONGOCAMP-KEEP-TIMESTAMPS: true` for maintenance writes: on collections with [`timestamps.preserveOnUpdate`](/server/declared-collections#timestamps) the `updatedAt` / `updatedBy` it sends are kept. Without the header every write is stamped as usual; for callers that are no administrators it has no effect.
 
 ```ts
 // server/utils/data.ts: as the user of the request, through the module's server client with the api key

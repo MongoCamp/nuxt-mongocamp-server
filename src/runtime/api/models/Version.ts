@@ -13,6 +13,14 @@
  */
 
 import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import type { CoreVersion } from './CoreVersion';
+import {
+    CoreVersionFromJSON,
+    CoreVersionFromJSONTyped,
+    CoreVersionToJSON,
+    CoreVersionToJSONTyped,
+} from './CoreVersion';
+
 /**
  * 
  * @export
@@ -31,6 +39,10 @@ export interface Version {
      * 
      */
     builtAt: Date;
+    /**
+     * 2.8.0: the package of the server core that runs (name and version of the application above may differ)
+     */
+    core?: CoreVersion;
 }
 
 /**
@@ -56,6 +68,7 @@ export function VersionFromJSONTyped(json: any, ignoreDiscriminator: boolean): V
         'name': json['name'],
         'version': json['version'],
         'builtAt': (json['builtAt'] == null ? json['builtAt'] : parseDateTime(json['builtAt'])),
+        'core': json['core'] == null ? undefined : CoreVersionFromJSON(json['core']),
     };
 }
 
@@ -73,6 +86,7 @@ export function VersionToJSONTyped(value?: Version | null, ignoreDiscriminator: 
         'name': value['name'],
         'version': value['version'],
         'builtAt': value['builtAt'] == null ? value['builtAt'] : serializeDateTime(value['builtAt']),
+        'core': CoreVersionToJSON(value['core']),
     };
 }
 
