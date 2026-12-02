@@ -1,6 +1,18 @@
 # Changelog
 
 
+## v2.9.0
+
+[compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.8.0...v2.9.0)
+
+### 🩹 Fixes
+
+- **server-core:** An empty apiKey is no key — stored "" becomes null at start, so the api-key index stays unique ([2d28922](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/2d28922))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v2.8.0
 
 [compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.7.2...v2.8.0)
