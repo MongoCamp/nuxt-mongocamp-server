@@ -1,6 +1,24 @@
 # Changelog
 
 
+## v2.8.0
+
+[compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.7.2...v2.8.0)
+
+### 🚀 Enhancements
+
+- **server:** Docker images for Bun and Deno ([c637d3b](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/c637d3b))
+- **server-core:** Consumer findings round 2 (2.8.0) ([ab51678](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/ab51678))
+
+### 🩹 Fixes
+
+- **dependencies:** Update @nuxt/kit, @nuxt/devtools, @nuxt/schema, evlog, and nuxt to latest versions ([abc8e48](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/abc8e48))
+- **server-core:** Answer a missing index on delete with 404 on MongoDB 9.0 ([1a959aa](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/1a959aa))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v2.7.2
 
 [compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.7.1...v2.7.2)
