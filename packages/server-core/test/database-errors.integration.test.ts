@@ -78,7 +78,8 @@ describe('database errors of a real database', () => {
   })
 
   it('a missing index is not found', async () => {
-    const result = await responseOf(() => db.collection(collectionName).dropIndex('missing_1'))
+    // dropIndex of a missing index succeeds on MongoDB 9.0; collMod still answers IndexNotFound on every version
+    const result = await responseOf(() => db.command({ collMod: collectionName, index: { name: 'missing_1', hidden: true } }))
     expect(result.status).toBe(404)
     expect(result.code).toBe('27')
   })

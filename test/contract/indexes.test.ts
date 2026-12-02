@@ -42,7 +42,8 @@ describe('indexes (IndexSuite)', () => {
     const missing = await call(adminToken, 'GET', indexPath(collection, '/missing'))
     expect([missing.status, missing.headers.get('x-error-code'), missing.body.msg]).toEqual([404, '27', 'index not found with name [missing]'])
     expect((await call(adminToken, 'DELETE', indexPath(collection, '/fieldName_-1'))).body).toEqual({ dropped: true })
-    expect((await call(adminToken, 'DELETE', indexPath(collection, '/fieldName_-1'))).status).toBe(404)
+    const dropMissing = await call(adminToken, 'DELETE', indexPath(collection, '/fieldName_-1'))
+    expect([dropMissing.status, dropMissing.headers.get('x-error-code'), dropMissing.body.msg]).toEqual([404, '27', 'index not found with name [fieldName_-1]'])
   })
 
   it.each<[string, string, unknown?]>([

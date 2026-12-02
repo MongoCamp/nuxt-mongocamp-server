@@ -44,15 +44,20 @@ export function registerIndexRoutes(app: H3, context: MongocampContext): void {
     return jsonResponse((await collection.listIndexes().toArray()).map(indexInfo))
   })
 
-  app.get(`${base}/:indexName`, async (event) => {
+  /** The index of the path, a 404 with the code of MongoDB IndexNotFound when the collection has none of this name. */
+  const existingIndex = async (event: H3Event) => {
     const collection = await administrated(event)
     const name = pathParam(event, 'indexName')
     const index = (await collection.listIndexes().toArray()).find(entry => entry.name === name)
     if (!index) {
-      // like dropping a missing index (MongoDB IndexNotFound); 1.x answered 200 null
       throw MongocampError.notFound(`index not found with name [${name}]`, 27)
     }
-    return jsonResponse(mongoIndex(index))
+    return { collection, name, index }
+  }
+
+  app.get(`${base}/:indexName`, async (event) => {
+    // 404 like dropping a missing index; 1.x answered 200 null
+    return jsonResponse(mongoIndex((await existingIndex(event)).index))
   })
 
   app.put(base, async (event) => {
@@ -92,8 +97,9 @@ export function registerIndexRoutes(app: H3, context: MongocampContext): void {
   })
 
   app.delete(`${base}/:indexName`, async (event) => {
-    const collection = await administrated(event)
-    await collection.dropIndex(pathParam(event, 'indexName'))
+    // MongoDB 9.0 drops a missing index without an error, so the 404 is checked here for every server version
+    const { collection, name } = await existingIndex(event)
+    await collection.dropIndex(name)
     return jsonResponse({ dropped: true } satisfies Schemas['IndexDropResponse'])
   })
 }
