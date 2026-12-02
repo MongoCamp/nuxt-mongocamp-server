@@ -68,4 +68,33 @@ describe('api-key index', () => {
     expect(await indexNames()).toContain(ApiKeyIndex.uniqueName)
     expect(await indexNames()).not.toContain(ApiKeyIndex.lookupName)
   })
+
+  it('an empty key is no key: stored "" becomes null, the index stays unique and "" finds nobody', async () => {
+    await holder.users.insertMany([
+      { userId: 'a', apiKey: '', roles: [] },
+      { userId: 'b', apiKey: '', roles: [] },
+      { userId: 'c', apiKey: 'key-c', roles: [] },
+    ])
+    const warnings: string[] = []
+    const logs: string[] = []
+    await holder.createApiKeyIndex(message => warnings.push(message), message => logs.push(message))
+    expect(warnings).toEqual([])
+    expect(logs).toEqual(['2 users had an empty apiKey, stored as no key (null)'])
+    expect(await indexNames()).toContain(ApiKeyIndex.uniqueName)
+    expect(await holder.users.countDocuments({ apiKey: null })).toBe(2)
+    expect(await holder.findUserByApiKeyOption('')).toBeUndefined()
+    expect((await holder.findUserByApiKeyOption('key-c'))?.userId).toBe('c')
+
+    // a second start has nothing left to clear
+    await holder.createApiKeyIndex(message => warnings.push(message), message => logs.push(message))
+    expect(logs).toHaveLength(1)
+  })
+
+  it('a database that already fell back to the non-unique index because of "" switches to the unique one', async () => {
+    await holder.users.insertMany([{ userId: 'a', apiKey: '' }, { userId: 'b', apiKey: '' }])
+    await holder.users.createIndex(ApiKeyIndex.key, { name: ApiKeyIndex.lookupName, partialFilterExpression: ApiKeyIndex.partialFilter })
+    await holder.createApiKeyIndex(() => undefined, () => undefined)
+    expect(await indexNames()).toContain(ApiKeyIndex.uniqueName)
+    expect(await indexNames()).not.toContain(ApiKeyIndex.lookupName)
+  })
 })

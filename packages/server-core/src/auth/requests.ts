@@ -19,7 +19,8 @@ export function readUserInformation(body: unknown): UserInformation {
   return {
     userId: requiredString(object, 'userId'),
     password: requiredString(object, 'password'),
-    apiKey: optionalString(object, 'apiKey') ?? null,
+    // 2.9.0: an empty key means no key (admin UIs send `""` for none); `""` would be one key shared by all such users
+    apiKey: optionalString(object, 'apiKey') || null,
     roles: object.roles === undefined || object.roles === null ? [] : stringList(object.roles, 'roles'),
   }
 }

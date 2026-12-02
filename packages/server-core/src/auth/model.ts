@@ -197,7 +197,8 @@ export function toUserInformation(document: Record<string, unknown>): UserInform
   return {
     userId: String(document.userId ?? ''),
     password: String(document.password ?? ''),
-    apiKey: typeof document.apiKey === 'string' ? document.apiKey : null,
+    // an empty key is no key (2.9.0)
+    apiKey: typeof document.apiKey === 'string' && document.apiKey !== '' ? document.apiKey : null,
     roles: Array.isArray(document.roles) ? document.roles.map(String) : [],
   }
 }

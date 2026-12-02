@@ -106,14 +106,20 @@ export class MongoAuthHolder implements AuthHolder {
     }
     await this.users.createIndex({ userId: 1 }, { unique: true })
     await this.rolesCollection.createIndex({ name: 1 }, { unique: true })
-    await this.createApiKeyIndex(warn)
+    await this.createApiKeyIndex(warn, log)
   }
 
   /**
    * Unique index for the api-key lookup, partial on string values (users without a key store `null`). A database in which two users share
    * a key (possible with the Scala server, which had no index) gets a non-unique index instead, so the start never fails on old data.
+   * 2.9.0: an empty key means no key — stored `""` (Scala server, admin UIs that sent `""` for "none") becomes `null` first, otherwise
+   * every such user shares the key `""` and the index can never be unique.
    */
-  async createApiKeyIndex(warn: (message: string) => void = console.warn): Promise<void> {
+  async createApiKeyIndex(warn: (message: string) => void = console.warn, log: (message: string) => void = console.info): Promise<void> {
+    const cleared = await this.users.updateMany({ apiKey: '' }, { $set: { apiKey: null } })
+    if (cleared.modifiedCount > 0) {
+      log(`${cleared.modifiedCount} users had an empty apiKey, stored as no key (null)`)
+    }
     try {
       await this.users.createIndex(ApiKeyIndex.key, { name: ApiKeyIndex.uniqueName, unique: true, partialFilterExpression: ApiKeyIndex.partialFilter })
     }

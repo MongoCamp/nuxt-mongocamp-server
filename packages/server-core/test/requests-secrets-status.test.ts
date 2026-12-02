@@ -28,6 +28,8 @@ describe('the bodies of the auth and admin routes', () => {
   it('reads a new user: api key and roles are optional', () => {
     expect(readUserInformation({ userId: 'u', password: 'p' })).toEqual({ userId: 'u', password: 'p', apiKey: null, roles: [] })
     expect(readUserInformation({ userId: 'u', password: 'p', apiKey: 'k', roles: ['a'] })).toEqual({ userId: 'u', password: 'p', apiKey: 'k', roles: ['a'] })
+    // 2.9.0: an empty key is no key (admin UIs send "" for none)
+    expect(readUserInformation({ userId: 'u', password: 'p', apiKey: '' }).apiKey).toBeNull()
     expect(refused(() => readUserInformation({ userId: 'u', password: 'p', roles: ['a', 1] }))).toEqual(decodeFailure('roles'))
   })
 
