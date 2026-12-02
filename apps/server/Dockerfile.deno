@@ -1,0 +1,30 @@
+# MongoCamp server (Nitro 3) on Deno — build from the root of the repository:
+#   docker build -f apps/server/Dockerfile.deno -t mongocamp-nitro-server:deno .
+# Same server, same env variables as apps/server/Dockerfile; only the runtime differs.
+
+FROM node:24-slim AS build
+WORKDIR /workspace
+RUN corepack enable
+COPY . .
+# the deno-server preset of Nitro: Deno.serve (srvx/deno) instead of node:http, Node built-ins imported as node:*
+ENV NITRO_PRESET=deno_server
+RUN pnpm install --frozen-lockfile --filter mongocamp-nitro-server... \
+  && pnpm --filter mongocamp-nitro-server build
+
+# .output holds the whole server (bundled dependencies, no node_modules)
+FROM denoland/deno:distroless-2.6.0
+WORKDIR /opt/mongocamp
+COPY --from=build /workspace/apps/server/.output ./
+# shims Node's BroadcastChannel#unref (used by the metrics library), then imports server/index.mjs
+COPY apps/server/deno-entry.mjs ./
+ENV NODE_ENV=production \
+  SERVER_INTERFACE=0.0.0.0 \
+  SERVER_PORT=8080
+# the nonroot user of distroless (the image itself runs as root)
+USER 65532:65532
+EXPOSE 8080
+# the entrypoint of the image is `tini -- deno`; the permissions are the ones the server needs:
+# net (listener, MongoDB), env (configuration), read (bundled files), sys (hostname/OS info of the MongoDB handshake).
+# --unstable-bare-node-builtins: the MongoDB driver imports `os` without the node: prefix; without the flag the import
+# fails silently, the handshake has no client metadata and MongoDB refuses the connection ("Missing required sub-document 'driver'").
+CMD ["run", "--allow-net", "--allow-env", "--allow-read", "--allow-sys", "--unstable-bare-node-builtins", "deno-entry.mjs"]

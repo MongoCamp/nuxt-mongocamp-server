@@ -19,7 +19,7 @@ pnpm dev # start the playground
 | `src/` | The Nuxt module: options, composables, server composables, embedded server handler |
 | `src/runtime/api/` | The generated OpenAPI client (`pnpm api-codegen`, do not edit) |
 | `packages/server-core/` | `@sfxcode/mongocamp-server-core`, the server |
-| `apps/server/` | The standalone server (Nitro 3) and its Dockerfile |
+| `apps/server/` | The standalone server (Nitro 3) and its Dockerfiles (Node, Bun, Deno) |
 | `openapi/docs.yaml` | The OpenAPI spec, the contract between server and client |
 | `playground/` | A Nuxt app using the module |
 | `test/` | Module tests and the contract suites (`test/contract`) |
