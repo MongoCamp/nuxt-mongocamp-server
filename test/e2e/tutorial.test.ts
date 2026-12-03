@@ -161,4 +161,29 @@ describe('steps 7 to 9: references, live updates, server code', () => {
     expect(html).toContain('<span id="user">bob</span>')
     expect(html).toContain('Grace &lt;grace@example.com&gt;')
   })
+
+  it('applies the migration of step 11 and checks the avatars by their content', async () => {
+    const client = new MongoClient(mongoUrl)
+    try {
+      expect(await client.db(database).collection('mc_migrations').findOne({ _id: '2026-12-01-lowercase-emails' as never })).toMatchObject({ description: 'store the emails of the customers in lower case' })
+    }
+    finally {
+      await client.close()
+    }
+    const upload = async (content: Uint8Array, fileName: string) => {
+      const form = new FormData()
+      form.append('file', new Blob([new Uint8Array(content)]), fileName)
+      form.append('metaData', JSON.stringify({ alt: 'Ann' }))
+      return fetch(`${api}/mongodb/buckets/avatars/files`, { method: 'PUT', body: form, headers: { authorization: `Bearer ${ann.token}` } })
+    }
+    // a renamed program
+    expect((await upload(new Uint8Array([0x4D, 0x5A, 0x90, 0x00]), 'ann.png')).status).toBe(415)
+    const png = new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0])
+    const stored = await upload(png, 'ann.png')
+    expect(stored.status).toBe(200)
+    const id = (await stored.json() as { insertedIds: string[] }).insertedIds[0]
+    expect((await call(bob, 'GET', `/mongodb/buckets/avatars/files/${id}`)).status).toBe(404)
+    const link = await call(ann, 'POST', `/mongodb/buckets/avatars/files/${id}/link`, { expiresIn: '1h' })
+    expect((await fetch(`${api}${(link.body as { url: string }).url}`)).status).toBe(200)
+  })
 })

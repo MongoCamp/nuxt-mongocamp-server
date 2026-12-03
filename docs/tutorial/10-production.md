@@ -24,7 +24,8 @@ Set these in `mongocamp.server.config` or as environment variables (the variable
 
 - A replica set, for live updates (step 8) and for transactions of imports.
 - Back up the audit collection (`mc_audit`) if you need the history longer than its retention (365 days by default, `audit: { retentionDays }`).
-- Rate limiting of logins belongs in front of the app (reverse proxy, platform).
+- Limit failed logins: `RATE_LIMIT_LOGIN=10/15m` (behind a proxy also `RATE_LIMIT_TRUSTED_PROXIES`).
+- Probe `/api/mongocamp-server/health/ready` from your platform, and schedule backups (`mongocamp.BackupJob`).
 
 The full list is the [production checklist](/server/production).
 

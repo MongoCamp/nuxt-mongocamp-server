@@ -14,7 +14,11 @@ export default defineNuxtConfig({
           { userId: 'bob', password: 'bob-secret', roles: ['shop'] },
         ]),
         AUTH_ROLES: JSON.stringify([
-          { name: 'shop', isAdmin: false, collectionGrants: [{ name: '*', read: true, write: true, administrate: false, grantType: 'COLLECTION' }] },
+          { name: 'shop', isAdmin: false, collectionGrants: [
+            { name: '*', read: true, write: true, administrate: false, grantType: 'COLLECTION' },
+            // step 11: the bucket of the avatars
+            { name: 'avatars', read: true, write: true, administrate: false, grantType: 'BUCKET' },
+          ] },
         ]),
       },
     },

@@ -145,6 +145,23 @@ Off by default. A restart is required after a change. How the features are switc
 | --- | --- | --- |
 | `JOBS_ENABLED` | `true` | Not persistent, restart. `false`: this instance does not run the [jobs](/extensions/jobs) on their schedule, but still lists them and runs them by request. Use it so that only one of several instances runs the jobs. |
 
+## Migrations, seeds, files and operations (2.11)
+
+| Setting | Default | Persistent | Description |
+| --- | --- | --- | --- |
+| `MIGRATIONS_ON_START` | `run` | no | `run` applies pending [migrations](/server/migrations) at the start, `check` refuses to start with pending ones, `off` only registers them |
+| `SEED_ON_START` | `false` (the module: `true` in development) | no | Upsert the seeds at the start |
+| `FILE_LINK_MAX_DURATION` | `7d` | yes | Longest lifetime of a [signed file link](/server/files#signed-links) |
+| `OTEL_ENABLED` | `false` | no | Command monitoring for the tracing; the standalone server switches `tracing()` on and exports over OTLP |
+| `OTEL_HASH_USER_ID` | `true` | yes, restart | The user id of a span as SHA-256 (16 hex digits) |
+| `RATE_LIMIT_LOGIN` | empty (off) | yes | Failed logins (`/auth/login`, Basic auth) per user and address, like `10/15m`; then 429 with `Retry-After` |
+| `RATE_LIMIT_REQUESTS` | empty (off) | yes | Requests per API key, token, Basic user or (without credentials) address, like `600/1m` |
+| `RATE_LIMIT_STORE` | `memory` | yes, restart | `memory` per instance, `mongo` shared by the instances (`mc_rate_limits`, TTL) |
+| `RATE_LIMIT_TRUSTED_PROXIES` | `[]` | yes | Addresses of proxies whose `X-Forwarded-For` is read for the client address |
+| `BACKUP_COLLECTIONS` | `[]` (declared and `mc_*`) | yes | Collections of a backup |
+| `BACKUP_DIRECTORY` | — (bucket `mc_backups`) | yes | Directory for the backups instead of the bucket |
+| `BACKUP_RETENTION` | `7` | yes | Backups that are kept (newest) |
+
 ## Migration
 
 | Setting | Default | Description |

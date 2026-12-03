@@ -167,6 +167,18 @@ Every write leaves a record in `<AUTH_PREFIX>audit` (`mc_audit`): the operation 
 
 `GET …/documents/{id}/history` answers the records of a document to the users who can read it (administrators also of deleted documents), `GET /mongodb/collections/{name}/history` the records of the collection to its administrators (`since`, `operation`). In the client: `history(id)`.
 
+Since 2.11 a document can be put back from its history: `POST …/documents/{id}/history/{auditId}/restore` (`?state=before` for the state before the write) replaces it through the hooks — validation, behaviours and access rules apply, a versioned document gets a new version — or inserts it again when it was deleted. The restore is audited as `restore` with `restoredFrom`. 400 for a collection without audit, 404 for a record of another document or a document outside the caller's scope. In the client and the server collection: `restoreVersion(id, auditId, { state })`.
+
+### drafts
+
+`drafts: true` (2.11) separates the published state of a document from its working copy:
+
+- New documents are drafts (`_status: 'draft'`): readers never see them, in any read path (list, get, count, expand, export, aggregation, live updates).
+- Edits of a published document go to the working copy (`_draft`) — readers keep getting the published fields, and never `_draft`.
+- `POST …/{id}/publish` validates the working copy and makes it the published state (`_status: 'published'`, `publishedAt`, `publishedBy`); `…/unpublish` makes the working copy the document again and hides it; `…/discard-draft` drops the working copy.
+- Editors read the working copies with `drafts=true` (`find({ drafts: true })`, `findById(id, { drafts: true })`): it needs the write grant and the `update` [access rule](/server/access), or `drafts: { readers }`.
+- `audit` records `publish`, `unpublish` and `discardDraft`; `softDelete` and `versioned` combine as usual. An update of many published documents at once is refused.
+
 ### protectedFields
 
 Fields that clients cannot write — inserts and updates drop them, a replace keeps the stored value. Server code can: before-hooks and Nitro plugins (they run after the guard), and writes with the driver (`useMongocampCore()`, scripts).
