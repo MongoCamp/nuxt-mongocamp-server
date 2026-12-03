@@ -29,6 +29,16 @@ import {
     FileInformationToJSON,
 } from '../models/FileInformation';
 import {
+    type FileLink,
+    FileLinkFromJSON,
+    FileLinkToJSON,
+} from '../models/FileLink';
+import {
+    type FileLinkRequest,
+    FileLinkRequestFromJSON,
+    FileLinkRequestToJSON,
+} from '../models/FileLinkRequest';
+import {
     type InsertResponse,
     InsertResponseFromJSON,
     InsertResponseToJSON,
@@ -53,6 +63,21 @@ import {
     UpdateResponseFromJSON,
     UpdateResponseToJSON,
 } from '../models/UpdateResponse';
+
+export interface CreateFileLinkRequest {
+    /**
+     * The name of the bucket
+     */
+    bucketName: string;
+    /**
+     * The id of the file
+     */
+    fileId: string;
+    /**
+     * 
+     */
+    fileLinkRequest?: FileLinkRequest;
+}
 
 export interface DeleteFileRequest {
     /**
@@ -101,6 +126,26 @@ export interface GetFileRequest {
      * FileId to read
      */
     fileId: string;
+    /**
+     * Image variant (2.11.0, declared buckets with variants): one of the declared widths
+     */
+    w?: number;
+    /**
+     * Image variant: one of the declared heights
+     */
+    h?: number;
+    /**
+     * Image variant: how the image fits w and h (default cover)
+     */
+    fit?: GetFileFitEnum;
+    /**
+     * Image variant: one of the declared formats
+     */
+    format?: GetFileFormatEnum;
+    /**
+     * Image variant: a declared preset (no other variant parameters)
+     */
+    preset?: string;
 }
 
 export interface GetFileInformationRequest {
@@ -112,6 +157,13 @@ export interface GetFileInformationRequest {
      * fileId to read
      */
     fileId: string;
+}
+
+export interface GetSignedFileRequest {
+    /**
+     * The token of the link
+     */
+    token: string;
 }
 
 export interface InsertFileRequest {
@@ -218,6 +270,79 @@ export interface UpdateFileInformationOperationRequest {
  * 
  */
 export class FileApi extends runtime.BaseAPI {
+
+    /**
+     * Creates request options for createFileLink without sending the request
+     */
+    async createFileLinkRequestOpts(requestParameters: CreateFileLinkRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['bucketName'] == null) {
+            throw new runtime.RequiredError(
+                'bucketName',
+                'Required parameter "bucketName" was null or undefined when calling createFileLink().'
+            );
+        }
+
+        if (requestParameters['fileId'] == null) {
+            throw new runtime.RequiredError(
+                'fileId',
+                'Required parameter "fileId" was null or undefined when calling createFileLink().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/mongodb/buckets/{bucketName}/files/{fileId}/link`;
+        urlPath = urlPath.replace('{bucketName}', encodeURIComponent(String(requestParameters['bucketName'])));
+        urlPath = urlPath.replace('{fileId}', encodeURIComponent(String(requestParameters['fileId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: FileLinkRequestToJSON(requestParameters['fileLinkRequest']),
+        };
+    }
+
+    /**
+     * A signed, expiring link that downloads the file (or an image variant of a declared bucket) without authentication (2.11.0): GET /files/signed/{token}. expiresIn in seconds or as duration (default 1h, at most FILE_LINK_MAX_DURATION). Needs the read grant of the bucket and its read rules.
+     * Signed Link of a File
+     */
+    async createFileLinkRaw(requestParameters: CreateFileLinkRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<FileLink>> {
+        const requestOptions = await this.createFileLinkRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => FileLinkFromJSON(jsonValue));
+    }
+
+    /**
+     * A signed, expiring link that downloads the file (or an image variant of a declared bucket) without authentication (2.11.0): GET /files/signed/{token}. expiresIn in seconds or as duration (default 1h, at most FILE_LINK_MAX_DURATION). Needs the read grant of the bucket and its read rules.
+     * Signed Link of a File
+     */
+    async createFileLink(requestParameters: CreateFileLinkRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<FileLink> {
+        const response = await this.createFileLinkRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
 
     /**
      * Creates request options for deleteFile without sending the request
@@ -397,6 +522,26 @@ export class FileApi extends runtime.BaseAPI {
 
         const queryParameters: any = {};
 
+        if (requestParameters['w'] != null) {
+            queryParameters['w'] = requestParameters['w'];
+        }
+
+        if (requestParameters['h'] != null) {
+            queryParameters['h'] = requestParameters['h'];
+        }
+
+        if (requestParameters['fit'] != null) {
+            queryParameters['fit'] = requestParameters['fit'];
+        }
+
+        if (requestParameters['format'] != null) {
+            queryParameters['format'] = requestParameters['format'];
+        }
+
+        if (requestParameters['preset'] != null) {
+            queryParameters['preset'] = requestParameters['preset'];
+        }
+
         const headerParameters: runtime.HTTPHeaders = {};
 
         if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
@@ -514,6 +659,53 @@ export class FileApi extends runtime.BaseAPI {
      */
     async getFileInformation(requestParameters: GetFileInformationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<FileInformation> {
         const response = await this.getFileInformationRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for getSignedFile without sending the request
+     */
+    async getSignedFileRequestOpts(requestParameters: GetSignedFileRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['token'] == null) {
+            throw new runtime.RequiredError(
+                'token',
+                'Required parameter "token" was null or undefined when calling getSignedFile().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/files/signed/{token}`;
+        urlPath = urlPath.replace('{token}', encodeURIComponent(String(requestParameters['token'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * The file (or the image variant) of a signed link, without authentication (2.11.0). 403 for a changed or revoked link, 410 for an expired one.
+     * Download by Signed Link
+     */
+    async getSignedFileRaw(requestParameters: GetSignedFileRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<runtime.HttpFile>> {
+        const requestOptions = await this.getSignedFileRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.BlobApiResponse(response);
+    }
+
+    /**
+     * The file (or the image variant) of a signed link, without authentication (2.11.0). 403 for a changed or revoked link, 410 for an expired one.
+     * Download by Signed Link
+     */
+    async getSignedFile(requestParameters: GetSignedFileRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.HttpFile> {
+        const response = await this.getSignedFileRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -894,6 +1086,27 @@ export const FindFilesCountEnum = {
     None: 'none',
 } as const;
 export type FindFilesCountEnum = typeof FindFilesCountEnum[keyof typeof FindFilesCountEnum];
+/**
+ * @export
+ */
+export const GetFileFitEnum = {
+    Cover: 'cover',
+    Contain: 'contain',
+    Fill: 'fill',
+    Inside: 'inside',
+    Outside: 'outside',
+} as const;
+export type GetFileFitEnum = typeof GetFileFitEnum[keyof typeof GetFileFitEnum];
+/**
+ * @export
+ */
+export const GetFileFormatEnum = {
+    Webp: 'webp',
+    Avif: 'avif',
+    Jpeg: 'jpeg',
+    Png: 'png',
+} as const;
+export type GetFileFormatEnum = typeof GetFileFormatEnum[keyof typeof GetFileFormatEnum];
 /**
  * @export
  */

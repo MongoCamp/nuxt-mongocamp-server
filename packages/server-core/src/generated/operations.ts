@@ -113,4 +113,7 @@ export const operations: Array<[string, string, string, string, string]> = [
   ['POST', '/mongodb/collections/:collectionName/documents/:documentId/publish', 'publishDocument', 'Document', 'Publish a Document'],
   ['POST', '/mongodb/collections/:collectionName/documents/:documentId/unpublish', 'unpublishDocument', 'Document', 'Unpublish a Document'],
   ['POST', '/mongodb/collections/:collectionName/documents/:documentId/discard-draft', 'discardDocumentDraft', 'Document', 'Discard the Draft of a Document'],
+  ['POST', '/mongodb/buckets/:bucketName/files/:fileId/link', 'createFileLink', 'File', 'Signed Link of a File'],
+  ['DELETE', '/mongodb/buckets/:bucketName/links', 'revokeFileLinks', 'Bucket', 'Revoke the Signed Links of a Bucket'],
+  ['GET', '/files/signed/:token', 'getSignedFile', 'File', 'Download by Signed Link'],
 ]

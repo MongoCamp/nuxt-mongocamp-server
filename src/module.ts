@@ -5,7 +5,7 @@ import { defu } from 'defu'
 import { name, version } from '../package.json'
 import type { ResolvedServerOptions, ServerOptions } from './server-options'
 import { resolveClientUrl, resolveServerOptions } from './server-options'
-import { CollectionFilePattern, collectionDirs, CollectionsVirtualModule, collectionsServerTemplate, collectionsTypeTemplate, collectionsVirtualModuleTypes, definitionsServerTemplate, definitionsVirtualModuleTypes, MigrationsSubdir, MigrationsVirtualModule, scanCollections, SeedsSubdir, SeedsVirtualModule, subDirs } from './collections-scan'
+import { CollectionFilePattern, collectionDirs, CollectionsVirtualModule, collectionsServerTemplate, collectionsTypeTemplate, collectionsVirtualModuleTypes, definitionsServerTemplate, definitionsVirtualModuleTypes, MigrationsSubdir, MigrationsVirtualModule, scanCollections, SeedsSubdir, SeedsVirtualModule, subDirs, BucketsSubdir, BucketsVirtualModule, bucketsTypeTemplate } from './collections-scan'
 
 export * from './runtime/api'
 export type { ServerOptions } from './server-options'
@@ -168,13 +168,18 @@ export default defineNuxtModule<ModuleOptions>({
         addServerTemplate({ filename: CollectionsVirtualModule, getContents: async () => collectionsServerTemplate(await scan(), nuxt.options.rootDir) })
         addTypeTemplate({ filename: 'types/mongocamp-collections-virtual.d.ts', getContents: () => collectionsVirtualModuleTypes }, { nitro: true })
         // 2.11.0: migrations and seeds in server/mongocamp/migrations/ and server/mongocamp/seeds/ (the file name is the id)
-        addServerImports(['defineMongocampMigration', 'defineMongocampSeed'].map(name => ({ name, from: '@sfxcode/mongocamp-server-core' })))
-        for (const [subdir, filename, exportName] of [[MigrationsSubdir, MigrationsVirtualModule, 'migrations'], [SeedsSubdir, SeedsVirtualModule, 'seeds']] as const) {
+        addServerImports(['defineMongocampMigration', 'defineMongocampSeed', 'defineMongocampBucket'].map(name => ({ name, from: '@sfxcode/mongocamp-server-core' })))
+        for (const [subdir, filename, exportName] of [[MigrationsSubdir, MigrationsVirtualModule, 'migrations'], [SeedsSubdir, SeedsVirtualModule, 'seeds'], [BucketsSubdir, BucketsVirtualModule, 'buckets']] as const) {
           const subdirs = subDirs(dirs, subdir)
           addServerTemplate({ filename, getContents: async () => definitionsServerTemplate(await scanCollections(subdirs, dir => resolveFiles(dir, CollectionFilePattern)), nuxt.options.rootDir, exportName) })
         }
         addTypeTemplate({ filename: 'types/mongocamp-definitions-virtual.d.ts', getContents: () => definitionsVirtualModuleTypes }, { nitro: true })
       }
+      // 2.11.0: the metadata types of the declared buckets for useMongocampBucket
+      addTypeTemplate({
+        filename: 'types/mongocamp-buckets.d.ts',
+        getContents: async () => bucketsTypeTemplate(await scanCollections(subDirs(dirs, BucketsSubdir), dir => resolveFiles(dir, CollectionFilePattern)), join(nuxt.options.buildDir, 'types')),
+      }, { nitro: true, nuxt: true })
       addTypeTemplate({
         filename: 'types/mongocamp-collections.d.ts',
         getContents: async () => collectionsTypeTemplate(await scan(), join(nuxt.options.buildDir, 'types')),
@@ -189,7 +194,7 @@ export default defineNuxtModule<ModuleOptions>({
           return rest !== '' && !rest.startsWith('..') && !isAbsolute(rest)
         })
         if ((event === 'add' || event === 'unlink') && candidates.some(inDir)) {
-          await updateTemplates({ filter: template => template.filename === 'types/mongocamp-collections.d.ts' })
+          await updateTemplates({ filter: template => template.filename === 'types/mongocamp-collections.d.ts' || template.filename === 'types/mongocamp-buckets.d.ts' })
         }
       })
     }

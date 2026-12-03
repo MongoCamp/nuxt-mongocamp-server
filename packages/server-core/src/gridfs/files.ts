@@ -1,4 +1,4 @@
-import { Readable } from 'node:stream'
+import { Readable, Transform } from 'node:stream'
 import { ErrorCodes } from '../http/error-codes'
 import { pipeline } from 'node:stream/promises'
 import busboy from 'busboy'
@@ -16,6 +16,7 @@ import { readOptions, readPage } from '../documents/query'
 import { MongocampError } from '../http/errors'
 import type { CountMode, PaginationInfo, Paging } from '../http/paging'
 import { contentDisposition } from '../http/content-disposition'
+import { SniffBytes } from './sniff'
 
 /**
  * GridFS buckets (`BucketRoutes.scala`, `BucketFileRoutes.scala`, `GridFsFileAdapter.scala`): a bucket `name` is the pair of collections
@@ -106,16 +107,18 @@ export interface FileFindRequest {
   projection: Record<string, unknown>
 }
 
-export async function findFiles(bucket: Bucket, request: FileFindRequest, paging: Paging, count: CountMode = 'exact'): Promise<{ items: Schemas['FileInformation'][], info: PaginationInfo }> {
+export async function findFiles(bucket: Bucket, request: FileFindRequest, paging: Paging, count: CountMode = 'exact', scope: Document = {}): Promise<{ items: Schemas['FileInformation'][], info: PaginationInfo }> {
   const collection = filesCollection(bucket)
-  const filter = convertFields(request.filter)
+  const converted = convertFields(request.filter)
+  // 2.11.0: the rules of a declared bucket, combined so that no filter of the client widens them
+  const filter = Object.keys(scope).length === 0 ? converted : Object.keys(converted).length === 0 ? scope : { $and: [converted, scope] }
   const { documents, info } = await readPage(collection, { ...request, filter }, paging, count)
   return { items: documents.map(fileInformation), info }
 }
 
-/** The document of a file; the id of a file is always an ObjectId. */
-export async function findFile(bucket: Bucket, id: ObjectId): Promise<Document> {
-  const document = await filesCollection(bucket).findOne({ _id: id }, readOptions)
+/** The document of a file; the id of a file is always an ObjectId. `scope` (2.11.0): the rules of a declared bucket. */
+export async function findFile(bucket: Bucket, id: ObjectId, scope: Document = {}): Promise<Document> {
+  const document = await filesCollection(bucket).findOne(Object.keys(scope).length > 0 ? { $and: [{ _id: id }, scope] } : { _id: id }, readOptions)
   if (!document) {
     throw MongocampError.notFound('could not find document')
   }
@@ -132,6 +135,20 @@ export function uploadMetadata(text: string | undefined): Record<string, unknown
  * before the metadata, so a metadata that comes after the file is written to the files document after the upload.
  */
 export async function uploadFile(bucket: Bucket, request: Request, fileNameOverride: string | undefined, maxBytes = 0): Promise<ObjectId> {
+  return (await uploadFileWithInfo(bucket, request, fileNameOverride, maxBytes)).id
+}
+
+/** An upload with what the declared buckets check (2.11.0): the name, the first bytes of the content and the metadata of the form. */
+export interface UploadResult {
+  id: ObjectId
+  fileName: string
+  /** The first `SniffBytes` of the content. */
+  head: Uint8Array
+  metadata: Record<string, unknown>
+}
+
+/** `uploadFile` with the name, the first bytes and the metadata of the upload; `limitName` names the limit in the 413 message. */
+export async function uploadFileWithInfo(bucket: Bucket, request: Request, fileNameOverride: string | undefined, maxBytes = 0, limitName = 'GRIDFS_UPLOAD_MAX_BYTES'): Promise<UploadResult> {
   const contentType = request.headers.get('content-type') ?? ''
   if (!contentType.toLowerCase().startsWith('multipart/form-data') || !request.body) {
     throw MongocampError.decodeFailure('body', 'a multipart/form-data body with the part file is expected')
@@ -144,6 +161,9 @@ export async function uploadFile(bucket: Bucket, request: Request, fileNameOverr
   let metadataText: string | undefined
   let uploaded: Promise<void> | undefined
   let metadataWithUpload = false
+  let fileName = 'file'
+  const head: Buffer[] = []
+  let headLength = 0
 
   parser.on('field', (name, value) => {
     if (name === 'metaData') {
@@ -155,13 +175,23 @@ export async function uploadFile(bucket: Bucket, request: Request, fileNameOverr
       stream.resume()
       return
     }
-    const fileName = fileNameOverride || info.filename || 'file'
+    fileName = fileNameOverride || info.filename || 'file'
     metadataWithUpload = metadataText !== undefined
     stream.on('limit', () => {
       truncated = true
     })
+    // 2.11.0: the first bytes for the type of the content (declared buckets)
+    const tap = new Transform({
+      transform(chunk: Buffer, _encoding, callback) {
+        if (headLength < SniffBytes) {
+          head.push(chunk.subarray(0, SniffBytes - headLength))
+          headLength += Math.min(chunk.length, SniffBytes - headLength)
+        }
+        callback(null, chunk)
+      },
+    })
     const target = gridFsBucket(bucket).openUploadStream(fileName, { id, metadata: uploadMetadata(metadataText) })
-    uploaded = pipeline(stream, target)
+    uploaded = pipeline(stream, tap, target)
     // a failed upload must not end as an unhandled rejection before the request is read completely
     uploaded.catch(() => undefined)
   })
@@ -178,12 +208,12 @@ export async function uploadFile(bucket: Bucket, request: Request, fileNameOverr
   await uploaded
   if (truncated) {
     await deleteFile(bucket, id)
-    throw new MongocampError('the file is greater than GRIDFS_UPLOAD_MAX_BYTES', 413, ErrorCodes.uploadTooLarge)
+    throw new MongocampError(`the file is greater than ${limitName}`, 413, ErrorCodes.uploadTooLarge)
   }
   if (!metadataWithUpload && metadataText !== undefined) {
     await filesCollection(bucket).updateOne({ _id: id }, { $set: { metadata: uploadMetadata(metadataText) } })
   }
-  return id
+  return { id, fileName, head: new Uint8Array(Buffer.concat(head)), metadata: uploadMetadata(metadataText) }
 }
 
 /** The download with the headers of `FileResult`: images inline, every other file as attachment. */

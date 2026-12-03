@@ -48,4 +48,17 @@ export const ErrorCodes = {
   jobCouldNotUpdated: 4122,
   jobCouldNotFound: 4041,
   jobClassNotFound: 4042,
+
+  /** 415 (2.11.0): the content of an upload is not one of the types of a declared bucket (`mimeTypes`). */
+  unsupportedMediaType: 4151,
+  /** 415 (2.11.0): an image variant of a file that is no image. */
+  noImage: 4152,
+  /** 403 (2.11.0): a signed file link whose signature does not match (changed, or revoked by a new salt). */
+  invalidFileLink: 4034,
+  /** 410 (2.11.0): a signed file link that expired. */
+  fileLinkExpired: 4101,
+  /** 501 (2.11.0): a feature needs an optional dependency that is not installed (`sharp`, `@opentelemetry/api`). */
+  dependencyMissing: 5013,
+  /** 429 (2.11.0): too many requests or failed logins (`RATE_LIMIT_*`); `Retry-After` says when to try again. */
+  rateLimited: 4291,
 } as const

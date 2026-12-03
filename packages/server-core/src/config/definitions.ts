@@ -77,6 +77,8 @@ export const ConfigKeys = {
   // new in 2.11.0: what the start does with pending migrations (run, check: refuse to start, off) and whether it upserts the seeds
   MigrationsOnStart: 'MIGRATIONS_ON_START',
   SeedOnStart: 'SEED_ON_START',
+  // new in 2.11.0: the longest lifetime of a signed file link
+  FileLinkMaxDuration: 'FILE_LINK_MAX_DURATION',
   AuthPrefix: 'AUTH_PREFIX',
   AuthBearer: 'AUTH_BEARER',
   AuthBasic: 'AUTH_BASIC',
@@ -165,6 +167,7 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.JobsEnabled, 'Boolean', true, nonPersistent),
   define(K.MigrationsOnStart, 'String', 'run', nonPersistent),
   define(K.SeedOnStart, 'Boolean', false, nonPersistent),
+  define(K.FileLinkMaxDuration, 'Duration', 7 * 86_400_000),
   define(K.AuthBearer, 'Boolean', true, restart),
   define(K.AuthBasic, 'Boolean', true, restart),
   define(K.AuthToken, 'Boolean', true, restart),

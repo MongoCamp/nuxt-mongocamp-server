@@ -14,6 +14,7 @@ import { EventBus } from './events/bus'
 import type { InterceptorName, WriteInterceptor } from './events/interceptors'
 import { WriteInterceptors } from './events/interceptors'
 import { CollectionRegistry } from './collections/declarations'
+import { BucketRegistry } from './gridfs/declarations'
 import { DocumentService } from './documents/service'
 import type { ServerCollection, ServerCollectionOptions } from './documents/server-collection'
 import { createServerCollection } from './documents/server-collection'
@@ -252,6 +253,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     events,
     interceptors,
     collections: new CollectionRegistry(),
+    buckets: new BucketRegistry(),
     // created on first use: the service needs the context
     get documents() {
       return documents ??= new DocumentService(context)

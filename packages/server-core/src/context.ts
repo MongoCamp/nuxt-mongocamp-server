@@ -1,6 +1,7 @@
 import type { MongocampLogger } from './logger'
 import type { AuthService } from './auth/service'
 import type { CollectionRegistry } from './collections/declarations'
+import type { BucketRegistry } from './gridfs/declarations'
 import type { ConfigPersistence } from './config/persistence'
 import type { ConfigStore } from './config/store'
 import type { DocumentService } from './documents/service'
@@ -34,6 +35,8 @@ export interface MongocampContext {
   documents: DocumentService
   /** The declared collections (`server.use(collections([...]))`), empty without. */
   collections: CollectionRegistry
+  /** The declared buckets (2.11.0, `server.use(buckets([...]))`), empty without. */
+  buckets: BucketRegistry
   jobs: JobScheduler
   /** The migrations (2.11.0, `server.use(migrations([...]))`); undefined without. */
   migrations?: MigrationRunner | undefined

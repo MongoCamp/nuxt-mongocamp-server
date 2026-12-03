@@ -13,6 +13,9 @@ declare global {
   /** The documents as they are written (the input of the schema: fields with a default are optional); falls back to the stored type. */
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface MongocampCollectionInputs {}
+  /** The metadata of the files of the declared buckets (2.11.0, `server/mongocamp/buckets/<name>.ts`): `{ avatars: { alt?: string } }`. */
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface MongocampBuckets {}
   /** The references of the declared collections (2.4.0): `{ orders: { customerId: 'customers' } }`. */
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface MongocampCollectionRefs {}

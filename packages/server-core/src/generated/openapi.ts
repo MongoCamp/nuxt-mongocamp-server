@@ -1776,10 +1776,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mongodb/buckets/{bucketName}/files/{fileId}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signed Link of a File
+         * @description A signed, expiring link that downloads the file (or an image variant of a declared bucket) without authentication (2.11.0): GET /files/signed/{token}. expiresIn in seconds or as duration (default 1h, at most FILE_LINK_MAX_DURATION). Needs the read grant of the bucket and its read rules.
+         */
+        post: operations["createFileLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mongodb/buckets/{bucketName}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke the Signed Links of a Bucket
+         * @description A new salt for the signed links of the bucket (2.11.0): every link issued before answers 403. Needs the write grant of the bucket.
+         */
+        delete: operations["revokeFileLinks"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/signed/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download by Signed Link
+         * @description The file (or the image variant) of a signed link, without authentication (2.11.0). 403 for a changed or revoked link, 410 for an expired one.
+         */
+        get: operations["getSignedFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** FileLinkRequest */
+        FileLinkRequest: {
+            /** @description Seconds, or a duration like 1h (default 1h). */
+            expiresIn?: unknown;
+            /** @description An image variant ({ w, h, fit, format } or { preset }) of a declared bucket with variants. */
+            variant?: {
+                [key: string]: unknown;
+            };
+        };
+        /** FileLink */
+        FileLink: {
+            token: string;
+            /** @description The path of the download relative to the API root (/files/signed/{token}). */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         /** MigrationStatus */
         MigrationStatus: {
             id: string;
@@ -1824,6 +1901,15 @@ export interface components {
             size: number;
             /** Format: double */
             avgObjectSize: number;
+            /** @description The bucket is declared (2.11.0, defineMongocampBucket). */
+            declared?: boolean;
+            /** @description The file references of the declared collections to this bucket (2.11.0); empty when none. */
+            referencedBy?: {
+                collection: string;
+                database: string;
+                field: string;
+                many: boolean;
+            }[];
         };
         /** Capabilities */
         Capabilities: {
@@ -4343,7 +4429,18 @@ export interface operations {
     };
     getFile: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Image variant (2.11.0, declared buckets with variants): one of the declared widths */
+                w?: number;
+                /** @description Image variant: one of the declared heights */
+                h?: number;
+                /** @description Image variant: how the image fits w and h (default cover) */
+                fit?: "cover" | "contain" | "fill" | "inside" | "outside";
+                /** @description Image variant: one of the declared formats */
+                format?: "webp" | "avif" | "jpeg" | "png";
+                /** @description Image variant: a declared preset (no other variant parameters) */
+                preset?: string;
+            };
             header?: never;
             path: {
                 /** @description The name of your MongoDb Collection */
@@ -9046,6 +9143,147 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpdateResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    createFileLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The name of the bucket */
+                bucketName: string;
+                /** @description The id of the file */
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FileLinkRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileLink"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    revokeFileLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The name of the bucket */
+                bucketName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonValue_Boolean"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    getSignedFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The token of the link */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
                 };
             };
             default: {

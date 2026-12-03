@@ -13,6 +13,14 @@
  */
 
 import { mapValues } from '../runtime';
+import type { BucketInformationReferencedByInner } from './BucketInformationReferencedByInner';
+import {
+    BucketInformationReferencedByInnerFromJSON,
+    BucketInformationReferencedByInnerFromJSONTyped,
+    BucketInformationReferencedByInnerToJSON,
+    BucketInformationReferencedByInnerToJSONTyped,
+} from './BucketInformationReferencedByInner';
+
 /**
  * 
  * @export
@@ -35,6 +43,14 @@ export interface BucketInformation {
      * 
      */
     avgObjectSize: number;
+    /**
+     * The bucket is declared (2.11.0, defineMongocampBucket).
+     */
+    declared?: boolean;
+    /**
+     * The file references of the declared collections to this bucket (2.11.0); empty when none.
+     */
+    referencedBy?: Array<BucketInformationReferencedByInner>;
 }
 
 /**
@@ -62,6 +78,8 @@ export function BucketInformationFromJSONTyped(json: any, ignoreDiscriminator: b
         'files': json['files'],
         'size': json['size'],
         'avgObjectSize': json['avgObjectSize'],
+        'declared': json['declared'] == null ? undefined : json['declared'],
+        'referencedBy': json['referencedBy'] == null ? undefined : ((json['referencedBy'] as Array<any>).map(BucketInformationReferencedByInnerFromJSON)),
     };
 }
 
@@ -80,6 +98,8 @@ export function BucketInformationToJSONTyped(value?: BucketInformation | null, i
         'files': value['files'],
         'size': value['size'],
         'avgObjectSize': value['avgObjectSize'],
+        'declared': value['declared'],
+        'referencedBy': value['referencedBy'] == null ? undefined : ((value['referencedBy'] as Array<any>).map(BucketInformationReferencedByInnerToJSON)),
     };
 }
 

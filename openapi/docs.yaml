@@ -1903,6 +1903,47 @@ paths:
       description: Get File from given Bucket
       operationId: getFile
       parameters:
+      - name: w
+        in: query
+        description: 'Image variant (2.11.0, declared buckets with variants): one of the declared widths'
+        required: false
+        schema:
+          type: integer
+      - name: h
+        in: query
+        description: 'Image variant: one of the declared heights'
+        required: false
+        schema:
+          type: integer
+      - name: fit
+        in: query
+        description: 'Image variant: how the image fits w and h (default cover)'
+        required: false
+        schema:
+          type: string
+          enum:
+          - cover
+          - contain
+          - fill
+          - inside
+          - outside
+      - name: format
+        in: query
+        description: 'Image variant: one of the declared formats'
+        required: false
+        schema:
+          type: string
+          enum:
+          - webp
+          - avif
+          - jpeg
+          - png
+      - name: preset
+        in: query
+        description: 'Image variant: a declared preset (no other variant parameters)'
+        required: false
+        schema:
+          type: string
       - name: bucketName
         in: path
         description: The name of your MongoDb Collection
@@ -7891,8 +7932,196 @@ paths:
       - httpAuth: []
       - httpAuth1: []
       - apiKeyAuth: []
+  /mongodb/buckets/{bucketName}/files/{fileId}/link:
+    post:
+      tags:
+      - File
+      summary: Signed Link of a File
+      description: 'A signed, expiring link that downloads the file (or an image variant of a declared bucket) without authentication (2.11.0): GET /files/signed/{token}. expiresIn in seconds or as duration (default 1h, at most FILE_LINK_MAX_DURATION). Needs the read grant of the bucket and its read rules.'
+      operationId: createFileLink
+      parameters:
+      - name: bucketName
+        in: path
+        description: 'The name of the bucket'
+        required: true
+        schema:
+          type: string
+      - name: fileId
+        in: path
+        description: 'The id of the file'
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FileLinkRequest'
+        required: false
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileLink'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
+  /mongodb/buckets/{bucketName}/links:
+    delete:
+      tags:
+      - Bucket
+      summary: Revoke the Signed Links of a Bucket
+      description: 'A new salt for the signed links of the bucket (2.11.0): every link issued before answers 403. Needs the write grant of the bucket.'
+      operationId: revokeFileLinks
+      parameters:
+      - name: bucketName
+        in: path
+        description: 'The name of the bucket'
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonValue_Boolean'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
+  /files/signed/{token}:
+    get:
+      tags:
+      - File
+      summary: Download by Signed Link
+      description: 'The file (or the image variant) of a signed link, without authentication (2.11.0). 403 for a changed or revoked link, 410 for an expired one.'
+      operationId: getSignedFile
+      parameters:
+      - name: token
+        in: path
+        description: 'The token of the link'
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
 components:
   schemas:
+    FileLinkRequest:
+      title: FileLinkRequest
+      type: object
+      properties:
+        expiresIn:
+          description: Seconds, or a duration like 1h (default 1h).
+        variant:
+          description: An image variant ({ w, h, fit, format } or { preset }) of a declared bucket with variants.
+          type: object
+          additionalProperties: true
+    FileLink:
+      title: FileLink
+      type: object
+      required:
+      - token
+      - url
+      - expiresAt
+      properties:
+        token:
+          type: string
+        url:
+          description: The path of the download relative to the API root (/files/signed/{token}).
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
     MigrationStatus:
       title: MigrationStatus
       type: object
@@ -7982,6 +8211,28 @@ components:
         avgObjectSize:
           type: number
           format: double
+        declared:
+          description: The bucket is declared (2.11.0, defineMongocampBucket).
+          type: boolean
+        referencedBy:
+          description: The file references of the declared collections to this bucket (2.11.0); empty when none.
+          type: array
+          items:
+            type: object
+            required:
+            - collection
+            - database
+            - field
+            - many
+            properties:
+              collection:
+                type: string
+              database:
+                type: string
+              field:
+                type: string
+              many:
+                type: boolean
     Capabilities:
       title: Capabilities
       type: object

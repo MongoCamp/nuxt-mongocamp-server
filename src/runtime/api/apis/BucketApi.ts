@@ -50,6 +50,13 @@ export interface GetBucketRequest {
     bucketName: string;
 }
 
+export interface RevokeFileLinksRequest {
+    /**
+     * The name of the bucket
+     */
+    bucketName: string;
+}
+
 /**
  * 
  */
@@ -292,6 +299,68 @@ export class BucketApi extends runtime.BaseAPI {
      */
     async listBuckets(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<string>> {
         const response = await this.listBucketsRaw(initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for revokeFileLinks without sending the request
+     */
+    async revokeFileLinksRequestOpts(requestParameters: RevokeFileLinksRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['bucketName'] == null) {
+            throw new runtime.RequiredError(
+                'bucketName',
+                'Required parameter "bucketName" was null or undefined when calling revokeFileLinks().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/mongodb/buckets/{bucketName}/links`;
+        urlPath = urlPath.replace('{bucketName}', encodeURIComponent(String(requestParameters['bucketName'])));
+
+        return {
+            path: urlPath,
+            method: 'DELETE',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * A new salt for the signed links of the bucket (2.11.0): every link issued before answers 403. Needs the write grant of the bucket.
+     * Revoke the Signed Links of a Bucket
+     */
+    async revokeFileLinksRaw(requestParameters: RevokeFileLinksRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
+        const requestOptions = await this.revokeFileLinksRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => JsonValueBooleanFromJSON(jsonValue));
+    }
+
+    /**
+     * A new salt for the signed links of the bucket (2.11.0): every link issued before answers 403. Needs the write grant of the bucket.
+     * Revoke the Signed Links of a Bucket
+     */
+    async revokeFileLinks(requestParameters: RevokeFileLinksRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
+        const response = await this.revokeFileLinksRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

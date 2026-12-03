@@ -10,6 +10,8 @@ Name | Type
 `files` | number
 `size` | number
 `avgObjectSize` | number
+`declared` | boolean
+`referencedBy` | [Array&lt;BucketInformationReferencedByInner&gt;](BucketInformationReferencedByInner.md)
 
 ## Example
 
@@ -22,6 +24,8 @@ const example = {
   "files": null,
   "size": null,
   "avgObjectSize": null,
+  "declared": null,
+  "referencedBy": null,
 } satisfies BucketInformation
 
 console.log(example)

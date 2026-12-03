@@ -18,3 +18,9 @@ declare module '#mongocamp/seeds' {
 
   export const seeds: Array<{ id: string, source: string, definition: SeedDefinition }>
 }
+
+declare module '#mongocamp/buckets' {
+  import type { MongocampBucketDefinition } from '@sfxcode/mongocamp-server-core'
+
+  export const buckets: Array<{ id: string, source: string, definition: MongocampBucketDefinition }>
+}

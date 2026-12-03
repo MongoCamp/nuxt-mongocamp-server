@@ -21,6 +21,7 @@ docs/BatchResponse.md
 docs/BatchResult.md
 docs/BucketApi.md
 docs/BucketInformation.md
+docs/BucketInformationReferencedByInner.md
 docs/Capabilities.md
 docs/CapabilityLimits.md
 docs/ClusterInformation.md
@@ -62,6 +63,8 @@ docs/FieldInfo.md
 docs/FieldTypeCount.md
 docs/FileApi.md
 docs/FileInformation.md
+docs/FileLink.md
+docs/FileLinkRequest.md
 docs/Grant.md
 docs/ImportResponse.md
 docs/IndexApi.md
@@ -125,6 +128,7 @@ models/BatchRequest.ts
 models/BatchResponse.ts
 models/BatchResult.ts
 models/BucketInformation.ts
+models/BucketInformationReferencedByInner.ts
 models/Capabilities.ts
 models/CapabilityLimits.ts
 models/ClusterInformation.ts
@@ -162,6 +166,8 @@ models/ExportRequest.ts
 models/FieldInfo.ts
 models/FieldTypeCount.ts
 models/FileInformation.ts
+models/FileLink.ts
+models/FileLinkRequest.ts
 models/Grant.ts
 models/ImportResponse.ts
 models/IndexCreateRequest.ts

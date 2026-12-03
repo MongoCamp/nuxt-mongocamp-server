@@ -18,7 +18,30 @@ import { CollectionSeparator, parseCollectionName } from './names'
  * The target collection (`name` or `database:name`), or an object with it. `many` (2.6.0) says that the field holds an array of ids when
  * the schema cannot tell (no schema of the field, a loose object); a schema that tells otherwise is an error.
  */
-export type RefDeclaration = string | { readonly collection: string, readonly many?: boolean }
+export type RefDeclaration = string | { readonly collection: string, readonly many?: boolean } | FileRefDeclaration
+
+/**
+ * A reference to a file of a GridFS bucket (2.11.0): `{ avatarId: { bucket: 'avatars', onDelete: 'delete-file' } }`. `expand` yields the
+ * file information (and a signed link when the bucket declares `expandLinkSeconds`); `onDelete: 'delete-file'` deletes the file with the
+ * document (a hard delete; a soft delete keeps it); `validateRefs` of the declaration checks on write that the file exists.
+ */
+export interface FileRefDeclaration {
+  readonly bucket: string
+  readonly onDelete?: 'keep' | 'delete-file'
+  readonly many?: boolean
+}
+
+/** An expanded file reference (2.11.0). */
+export interface ExpandedFile {
+  _id: string
+  filename: string
+  length: number
+  chunkSize: number
+  uploadDate: string
+  metadata: Record<string, unknown>
+  /** A signed link (`/files/signed/<token>`, relative to the API) when the bucket declares `expandLinkSeconds`. */
+  link?: string
+}
 
 export interface ResolvedRef {
   /** The field path of the reference. */
@@ -27,6 +50,10 @@ export interface ResolvedRef {
   collection: string
   /** An array of ids (from the schema); `undefined` when the schema does not tell, then the value decides. */
   many?: boolean
+  /** A file reference (2.11.0): the bucket as the API names it; `collection` is its files collection then. */
+  bucket?: string
+  /** What a hard delete of the document does with the file (2.11.0), default keep. */
+  onDelete?: 'keep' | 'delete-file'
 }
 
 /** At most this many references are expanded by one read. */
@@ -76,7 +103,10 @@ export function resolveRefs(refs: Readonly<Record<string, RefDeclaration>> | und
     if (by !== undefined) {
       throw new Error(`refs: ${field} is written by ${by}, it cannot be a reference`)
     }
-    const collection = typeof declaration === 'string' ? declaration : declaration?.collection
+    if (typeof declaration === 'object' && declaration !== null && 'bucket' in declaration) {
+      return resolveFileRef(field, declaration, jsonSchema)
+    }
+    const collection = typeof declaration === 'string' ? declaration : (declaration as { collection?: unknown } | null)?.collection as string | undefined
     const target = typeof collection === 'string' ? parseCollectionName(collection) : undefined
     if (target === undefined || target.name.trim() === '' || (target.database !== undefined && target.database.trim() === '') || target.name.includes(CollectionSeparator)) {
       throw new Error(`refs: the target of ${field} must be a collection name (name or database:name): ${JSON.stringify(declaration)}`)
@@ -85,7 +115,7 @@ export function resolveRefs(refs: Readonly<Record<string, RefDeclaration>> | und
     if (throughArray) {
       throw new Error(`refs: ${field} goes through an array, only the last part of a reference may be an array`)
     }
-    const declaredMany = typeof declaration === 'object' && declaration !== null ? declaration.many : undefined
+    const declaredMany = typeof declaration === 'object' && declaration !== null ? (declaration as { many?: boolean }).many : undefined
     if (declaredMany !== undefined && typeof declaredMany !== 'boolean') {
       throw new Error(`refs: many of ${field} must be a boolean`)
     }
@@ -96,6 +126,35 @@ export function resolveRefs(refs: Readonly<Record<string, RefDeclaration>> | und
     const many = schemaMany ?? declaredMany
     return { field, collection: collection!, ...(many !== undefined ? { many } : {}) }
   })
+}
+
+function resolveFileRef(field: string, declaration: FileRefDeclaration, jsonSchema?: Document): ResolvedRef {
+  const unknown = Object.keys(declaration).filter(key => !['bucket', 'onDelete', 'many'].includes(key))
+  if (unknown.length > 0) {
+    throw new Error(`refs: ${field} has unknown options ${unknown.join(', ')} (known: bucket, onDelete, many)`)
+  }
+  const target = typeof declaration.bucket === 'string' ? parseCollectionName(declaration.bucket) : undefined
+  if (target === undefined || target.name.trim() === '' || target.name.includes(CollectionSeparator)) {
+    throw new Error(`refs: the bucket of ${field} must be a bucket name (name or database:name): ${JSON.stringify(declaration)}`)
+  }
+  if (declaration.onDelete !== undefined && declaration.onDelete !== 'keep' && declaration.onDelete !== 'delete-file') {
+    throw new Error(`refs: onDelete of ${field} must be keep or delete-file`)
+  }
+  if (declaration.many !== undefined && typeof declaration.many !== 'boolean') {
+    throw new Error(`refs: many of ${field} must be a boolean`)
+  }
+  const { node, throughArray } = schemaAt(jsonSchema, field)
+  if (throughArray) {
+    throw new Error(`refs: ${field} goes through an array, only the last part of a reference may be an array`)
+  }
+  const many = (node !== undefined ? isArrayNode(node) : undefined) ?? declaration.many
+  return {
+    field,
+    collection: `${declaration.bucket}.files`,
+    bucket: declaration.bucket,
+    ...(declaration.onDelete !== undefined ? { onDelete: declaration.onDelete } : {}),
+    ...(many !== undefined ? { many } : {}),
+  }
 }
 
 // ----- types -----
@@ -110,7 +169,10 @@ export type ExpandPath<Refs> = (keyof Refs & string) | `${keyof Refs & string}.$
 export type ExpandHead<K extends string, Refs> = { [R in keyof Refs & string]: K extends R | `${R}.${string}` ? R : never }[keyof Refs & string]
 
 /** The target collection names of a refs declaration: `{ customerId: 'customers' }`. */
-export type RefTargets<R> = { -readonly [K in keyof R]: R[K] extends string ? R[K] : R[K] extends { collection: infer C extends string } ? C : never }
+export type RefTargets<R> = { -readonly [K in keyof R]: R[K] extends string ? R[K] : R[K] extends { collection: infer C extends string } ? C : R[K] extends { bucket: string } ? FileTarget : never }
+
+/** The target of a file reference in `RefTargets` (2.11.0): expanded to `ExpandedFile`. */
+export type FileTarget = '#file'
 
 /** The refs of a declaration as field → target collection name (`{}` without refs). */
 export type InferRefs<D> = D extends { refs: infer R } ? RefTargets<R> : Record<never, never>
@@ -130,7 +192,7 @@ type ExpandAt<T, P extends string, Target> = P extends `${infer Head}.${infer Re
     : Simplify<T & { [K in P]?: Target | Target[] | null }>
 
 type ExpandAll<T, Refs, Keys, Collections> = Keys extends readonly [infer First extends string, ...infer Rest]
-  ? ExpandAll<ExpandAt<T, First, First extends keyof Refs ? (Refs[First] extends keyof Collections ? Collections[Refs[First]] : Record<string, unknown>) : Record<string, unknown>>, Refs, Rest, Collections>
+  ? ExpandAll<ExpandAt<T, First, First extends keyof Refs ? (Refs[First] extends FileTarget ? ExpandedFile : Refs[First] extends keyof Collections ? Collections[Refs[First]] : Record<string, unknown>) : Record<string, unknown>>, Refs, Rest, Collections>
   : T
 
 type UnionToTuple<U, Last = LastOf<U>> = [U] extends [never] ? [] : [...UnionToTuple<Exclude<U, Last>>, Last]

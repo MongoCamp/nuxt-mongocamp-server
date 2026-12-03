@@ -4,15 +4,100 @@ All URIs are relative to *http://localhost*
 
 | Method | HTTP request | Description |
 |------------- | ------------- | -------------|
+| [**createFileLink**](FileApi.md#createfilelink) | **POST** /mongodb/buckets/{bucketName}/files/{fileId}/link | Signed Link of a File |
 | [**deleteFile**](FileApi.md#deletefile) | **DELETE** /mongodb/buckets/{bucketName}/files/{fileId} | Delete File from Bucket |
 | [**findFiles**](FileApi.md#findfiles) | **POST** /mongodb/buckets/{bucketName}/files | Files in Bucket |
 | [**getFile**](FileApi.md#getfile) | **GET** /mongodb/buckets/{bucketName}/files/{fileId}/file | File from Bucket |
 | [**getFileInformation**](FileApi.md#getfileinformation) | **GET** /mongodb/buckets/{bucketName}/files/{fileId} | FileInformation from Bucket |
+| [**getSignedFile**](FileApi.md#getsignedfile) | **GET** /files/signed/{token} | Download by Signed Link |
 | [**insertFile**](FileApi.md#insertfile) | **PUT** /mongodb/buckets/{bucketName}/files | Insert File |
 | [**listFiles**](FileApi.md#listfiles) | **GET** /mongodb/buckets/{bucketName}/files | Files in Bucket |
 | [**searchFiles**](FileApi.md#searchfiles) | **POST** /mongodb/buckets/{bucketName}/files/search | Search Files in Bucket |
 | [**updateFileInformation**](FileApi.md#updatefileinformationoperation) | **PATCH** /mongodb/buckets/{bucketName}/files/{fileId} | Update FileInformation in Bucket |
 
+
+
+## createFileLink
+
+> FileLink createFileLink(bucketName, fileId, fileLinkRequest)
+
+Signed Link of a File
+
+A signed, expiring link that downloads the file (or an image variant of a declared bucket) without authentication (2.11.0): GET /files/signed/{token}. expiresIn in seconds or as duration (default 1h, at most FILE_LINK_MAX_DURATION). Needs the read grant of the bucket and its read rules.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  FileApi,
+} from '';
+import type { CreateFileLinkRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new FileApi(config);
+
+  const body = {
+    // string | The name of the bucket
+    bucketName: bucketName_example,
+    // string | The id of the file
+    fileId: fileId_example,
+    // FileLinkRequest (optional)
+    fileLinkRequest: ...,
+  } satisfies CreateFileLinkRequest;
+
+  try {
+    const data = await api.createFileLink(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **bucketName** | `string` | The name of the bucket | [Defaults to `undefined`] |
+| **fileId** | `string` | The id of the file | [Defaults to `undefined`] |
+| **fileLinkRequest** | [FileLinkRequest](FileLinkRequest.md) |  | [Optional] |
+
+### Return type
+
+[**FileLink**](FileLink.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
 ## deleteFile
@@ -190,7 +275,7 @@ example().catch(console.error);
 
 ## getFile
 
-> Blob getFile(bucketName, fileId)
+> Blob getFile(bucketName, fileId, w, h, fit, format, preset)
 
 File from Bucket
 
@@ -223,6 +308,16 @@ async function example() {
     bucketName: bucketName_example,
     // string | FileId to read
     fileId: fileId_example,
+    // number | Image variant (2.11.0, declared buckets with variants): one of the declared widths (optional)
+    w: 56,
+    // number | Image variant: one of the declared heights (optional)
+    h: 56,
+    // 'cover' | 'contain' | 'fill' | 'inside' | 'outside' | Image variant: how the image fits w and h (default cover) (optional)
+    fit: fit_example,
+    // 'webp' | 'avif' | 'jpeg' | 'png' | Image variant: one of the declared formats (optional)
+    format: format_example,
+    // string | Image variant: a declared preset (no other variant parameters) (optional)
+    preset: preset_example,
   } satisfies GetFileRequest;
 
   try {
@@ -244,6 +339,11 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **bucketName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **fileId** | `string` | FileId to read | [Defaults to `undefined`] |
+| **w** | `number` | Image variant (2.11.0, declared buckets with variants): one of the declared widths | [Optional] [Defaults to `undefined`] |
+| **h** | `number` | Image variant: one of the declared heights | [Optional] [Defaults to `undefined`] |
+| **fit** | `cover`, `contain`, `fill`, `inside`, `outside` | Image variant: how the image fits w and h (default cover) | [Optional] [Defaults to `undefined`] [Enum: cover, contain, fill, inside, outside] |
+| **format** | `webp`, `avif`, `jpeg`, `png` | Image variant: one of the declared formats | [Optional] [Defaults to `undefined`] [Enum: webp, avif, jpeg, png] |
+| **preset** | `string` | Image variant: a declared preset (no other variant parameters) | [Optional] [Defaults to `undefined`] |
 
 ### Return type
 
@@ -337,6 +437,74 @@ example().catch(console.error);
 
 - **Content-Type**: Not defined
 - **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## getSignedFile
+
+> Blob getSignedFile(token)
+
+Download by Signed Link
+
+The file (or the image variant) of a signed link, without authentication (2.11.0). 403 for a changed or revoked link, 410 for an expired one.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  FileApi,
+} from '';
+import type { GetSignedFileRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new FileApi();
+
+  const body = {
+    // string | The token of the link
+    token: token_example,
+  } satisfies GetSignedFileRequest;
+
+  try {
+    const data = await api.getSignedFile(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **token** | `string` | The token of the link | [Defaults to `undefined`] |
+
+### Return type
+
+**Blob**
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/octet-stream`, `application/json`
 
 
 ### HTTP response details

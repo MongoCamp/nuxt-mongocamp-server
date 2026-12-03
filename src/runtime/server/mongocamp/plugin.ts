@@ -1,7 +1,8 @@
-import { collections, metrics, migrations as migrationsFeature, requestLogging, seeds as seedsFeature } from '@sfxcode/mongocamp-server-core'
+import { buckets as bucketsFeature, collections, metrics, migrations as migrationsFeature, requestLogging, seeds as seedsFeature } from '@sfxcode/mongocamp-server-core'
 import { declarations } from '#mongocamp/collections'
 import { migrations } from '#mongocamp/migrations'
 import { seeds } from '#mongocamp/seeds'
+import { buckets } from '#mongocamp/buckets'
 import { definePlugin } from 'nitro'
 import { useRuntimeConfig } from 'nitro/runtime-config'
 import type { EmbeddedServerConfig } from './core'
@@ -20,6 +21,10 @@ export default definePlugin((nitroApp) => {
     }
     if (settings.metrics) {
       await server.use(metrics())
+    }
+    // 2.11.0: the declared buckets of server/mongocamp/buckets, before the collections (their file references)
+    if (buckets.length > 0) {
+      await server.use(bucketsFeature(buckets.map(({ source, definition }) => ({ ...definition, source }))))
     }
     if (declarations.length > 0) {
       for (const { key, source, definition } of declarations) {

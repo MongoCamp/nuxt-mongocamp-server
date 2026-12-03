@@ -100,8 +100,10 @@ export const collectionsVirtualModuleTypes = [
  */
 export const MigrationsVirtualModule = '#mongocamp/migrations'
 export const SeedsVirtualModule = '#mongocamp/seeds'
+export const BucketsVirtualModule = '#mongocamp/buckets'
 export const MigrationsSubdir = 'migrations'
 export const SeedsSubdir = 'seeds'
+export const BucketsSubdir = 'buckets'
 
 /** The subdirectory of every directory of declarations. */
 export function subDirs(dirs: string[], subdir: string): string[] {
@@ -121,9 +123,30 @@ export const definitionsVirtualModuleTypes = [
   '  import type { MigrationDefinition } from \'@sfxcode/mongocamp-server-core\'',
   '  export const migrations: Array<{ id: string, source: string, definition: MigrationDefinition }>',
   '}',
+  `declare module '${BucketsVirtualModule}' {`,
+  '  import type { MongocampBucketDefinition } from \'@sfxcode/mongocamp-server-core\'',
+  '  export const buckets: Array<{ id: string, source: string, definition: MongocampBucketDefinition }>',
+  '}',
   `declare module '${SeedsVirtualModule}' {`,
   '  import type { SeedDefinition } from \'@sfxcode/mongocamp-server-core\'',
   '  export const seeds: Array<{ id: string, source: string, definition: SeedDefinition }>',
   '}',
   '',
 ].join('\n')
+
+/** The metadata types of the declared buckets (2.11.0, `server/mongocamp/buckets/<name>.ts`) for `useMongocampBucket(name)`. */
+export function bucketsTypeTemplate(files: CollectionFile[], typesDir: string): string {
+  return [
+    'import type { InferBucketMetadata } from \'@sfxcode/mongocamp-server-core\'',
+    '',
+    'declare global {',
+    '  /** The metadata of the files of the declared buckets, by file name. */',
+    '  interface MongocampBuckets {',
+    ...files.map(file => `    ${JSON.stringify(file.key)}: InferBucketMetadata<typeof import(${JSON.stringify(importPath(typesDir, file.path))}).default>`),
+    '  }',
+    '}',
+    '',
+    'export {}',
+    '',
+  ].join('\n')
+}

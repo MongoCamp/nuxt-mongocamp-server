@@ -27,6 +27,7 @@ import type { AccessRules, FieldRule, ResolvedAccess, ResolvedFieldRule } from '
 import { registerAccess, resolveAccess, resolveFieldRules } from './access'
 import { registerSoftDelete, syncPurgeIndex } from './soft-delete'
 import { registerDrafts } from './drafts'
+import { registerFileRefs } from './file-refs'
 import { registerTimestamps } from './timestamps'
 import { registerVersionCapture, registerVersioned } from './versioned'
 import { checkName, CollectionSeparator, databaseOf, parseCollectionName } from './names'
@@ -78,6 +79,8 @@ export interface MongocampCollectionDefinition<S extends StandardSchemaV1 = Stan
   fields?: Readonly<Record<string, FieldRule>>
   /** Views (2.10.0): named, read-only aggregations with typed parameters (`defineMongocampView`), `POST …/views/{name}`. */
   views?: Readonly<Record<string, AnyViewDefinition>>
+  /** File references (2.11.0): a write is refused (400) when a referenced file of a bucket does not exist. */
+  validateRefs?: boolean
   /** Where the declaration comes from (a file), for the messages; set by the Nuxt module. */
   source?: string
 }
@@ -488,6 +491,7 @@ export function collections(definitions: MongocampCollectionDefinition[]): Mongo
       // 2.10.0: after the guard (a create rule sees the document without the fields a client cannot write), next to owner
       const stopAccess = declared.some(entry => entry.access !== undefined || entry.fieldRules !== undefined) ? registerAccess(context, own) : () => {}
       // 2.11.0: the last of the stage system (it moves the result of the behaviours into the working copy of a published document)
+      const stopFileRefs = declared.some(entry => entry.refs.some(ref => ref.bucket !== undefined)) ? registerFileRefs(context, own) : () => {}
       const stopDrafts = declared.some(entry => entry.behaviours.drafts !== undefined) ? registerDrafts(context, own) : () => {}
       const audited = declared.some(entry => entry.behaviours.audit !== undefined)
       if (audited) {
@@ -497,6 +501,7 @@ export function collections(definitions: MongocampCollectionDefinition[]): Mongo
       return () => {
         stopAudit()
         stopDrafts()
+        stopFileRefs()
         stopVersioned()
         stopVersionCapture()
         stopAccess()

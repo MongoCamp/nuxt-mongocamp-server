@@ -23,6 +23,9 @@ import { limitPaging } from '../http/paging'
 import { checkDeniedFilterOperators } from './pipeline-guard'
 import { getPath, setPath } from '../collections/protect'
 import { evaluateRule } from '../collections/access'
+import { fileScope } from '../gridfs/declarations'
+import { bucketOf, fileInformation, filesCollection } from '../gridfs/files'
+import { createLink } from '../gridfs/links'
 import { DraftFields, DraftPaths, workingCopy } from '../collections/drafts'
 import type { FindRequest } from './query'
 import { paginatedAggregation, readOptions, readPage } from './query'
@@ -290,6 +293,9 @@ export class DocumentService {
       if (counted.count > MaxExpands) {
         throw MongocampError.badRequest(`expand takes at most ${MaxExpands} references over all levels`)
       }
+      if (nested.length > 0 && ref.bucket !== undefined) {
+        throw MongocampError.badRequest(`expand: ${ref.field} is a file reference, it has no references to expand`)
+      }
       return nested.length > 0 ? { ...ref, children: this.resolveExpand(ref.collection, nested, depth + 1, counted) } : ref
     })
   }
@@ -315,7 +321,15 @@ export class DocumentService {
         }
       }
       const found = new Map<string, Document>()
-      if (ids.size > 0 && user.canRead(ref.collection)) {
+      if (ref.bucket !== undefined) {
+        // 2.11.0: a file reference, read with the bucket grant and the rules of a declared bucket
+        if (ids.size > 0 && user.hasBucketRight(ref.bucket, 'read')) {
+          for (const file of await this.expandFiles(user, ref.bucket, [...ids.values()])) {
+            found.set(idKey(file.id), file.info)
+          }
+        }
+      }
+      else if (ids.size > 0 && user.canRead(ref.collection)) {
         const filter = await this.scope(user, ref.collection, { _id: { $in: [...ids.values()] } }, 'expand')
         const secrets = secretFieldsOf(this.context.database, ref.collection)
         // 2.10.0: the fields of the target the user may not read
@@ -339,6 +353,26 @@ export class DocumentService {
       })
     }
     return result
+  }
+
+  /** The files of a file reference the caller may read (2.11.0), as file information with a signed link when the bucket declares one. */
+  private async expandFiles(user: AuthorizedUser, bucketName: string, ids: unknown[]): Promise<Array<{ id: unknown, info: Document }>> {
+    const bucket = bucketOf(this.context.database, bucketName)
+    const declared = this.context.buckets.resolve(this.context, bucketName)
+    const scope = await fileScope(declared, user, bucketName, 'read').catch(() => undefined)
+    if (scope === undefined) {
+      return []
+    }
+    const filter = combineScopes({ _id: { $in: ids } }, [scope])
+    const files = await filesCollection(bucket).find(filter, { ...readOptions, ...(this.binding !== undefined ? { session: this.binding.session } : {}) }).toArray()
+    const seconds = declared?.definition.expandLinkSeconds
+    return Promise.all(files.map(async (file) => {
+      const info: Document = { ...fileInformation(file) }
+      if (seconds !== undefined) {
+        info.link = (await createLink(this.context, bucket, bucketName, file._id as ObjectId, seconds)).url
+      }
+      return { id: file._id, info }
+    }))
   }
 
   /** A page of documents (list, find, search), with the references of `options.expand` expanded. */

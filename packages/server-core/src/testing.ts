@@ -58,7 +58,7 @@ export interface TestServerOptions {
 export interface TestClient {
   readonly userId: string
   readonly token: string
-  /** A request to the server as this user (bearer token; JSON content type unless given). The path starts at the API root. */
+  /** A request to the server as this user (bearer token; JSON content type for a text body unless given). The path starts at the API root. */
   fetch: (path: string, init?: RequestInit) => Promise<Response>
   /** The documents of a collection in server code as this user. */
   collection: <T = Record<string, unknown>>(name: string) => ServerCollection<T>
@@ -128,7 +128,8 @@ export async function createMongocampTestServer(options: TestServerOptions = {})
       fetch: (path, init = {}) => {
         const headers = new Headers(init.headers)
         headers.set('authorization', `Bearer ${authToken}`)
-        if (init.body !== undefined && init.body !== null && !headers.has('content-type')) {
+        // JSON for text bodies; FormData and binary bodies bring their own type (2.11.0: uploads)
+        if (typeof init.body === 'string' && !headers.has('content-type')) {
           headers.set('content-type', 'application/json')
         }
         return core.fetch(new Request(`http://test${path.startsWith('/') ? path : `/${path}`}`, { ...init, headers }))
