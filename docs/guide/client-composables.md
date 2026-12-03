@@ -224,6 +224,16 @@ Collections in other databases are addressed as `database:collection` (e.g. `geo
 
 GridFS buckets and files: `listBuckets()`, `getBucket(name)`, `clearBucket(name)`, `deleteBucket(name)`, `list(bucket, filter?, sort?, projection?, rowsPerPage?, page?)`, `find(bucket, mongoFindRequest, rowsPerPage?, page?)`, (Lucene search: `fileApi.searchFiles({ bucketName, searchRequest: { filter } })`, 2.6), `info(bucket, id)`, `download(bucket, id)`, `upload(bucket, blob, metaData, fileName?)`, `update(bucket, id, request)`, `remove(bucket, id)`.
 
+### `useMongocampBucket(name)`
+
+The files of a bucket with the metadata type of its [declaration](/server/files#declared-buckets) (2.11): `list`, `info`, `upload(file, { fileName, metadata })`, `update`, `remove`, and `link(id, { expiresIn, variant })` — a [signed URL](/server/files#signed-links) for `<img src>`. `fileLink(bucket, id, options)` answers such a URL for any bucket.
+
+```ts
+const avatars = useMongocampBucket('avatars')
+const { insertedIds } = await avatars.upload(file, { metadata: { alt: 'Me' } })
+const src = await avatars.link(insertedIds![0]!, { expiresIn: '1h', variant: { w: 320, format: 'webp' } })
+```
+
 ## Jobs
 
 ### `useMongocampApiJobs()`

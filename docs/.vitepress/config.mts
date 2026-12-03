@@ -52,6 +52,7 @@ export default defineConfig({
       {
         text: `v${version}`,
         items: [
+          { text: 'Features by Version', link: '/guide/features-by-version' },
           { text: 'Migration to 2.0', link: '/migration/to-2.0' },
           { text: 'Migration from Scala', link: '/migration/from-scala' },
           { text: 'Changelog', link: `${repository}/blob/main/CHANGELOG.md` },
@@ -68,6 +69,7 @@ export default defineConfig({
             { text: 'Getting Started', link: '/guide/getting-started' },
             { text: 'Tutorial: a small shop', link: '/tutorial/' },
             { text: 'Coming from Mongoose', link: '/guide/coming-from-mongoose' },
+            { text: 'Features by Version', link: '/guide/features-by-version' },
           ],
         },
         {
