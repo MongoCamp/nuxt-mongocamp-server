@@ -15,6 +15,7 @@ import type { UserInformation, UserProfile } from './model'
 import { AuthorizedUser, toUserProfile } from './model'
 import { hashPassword, verifyNothing, verifyPassword } from './password'
 import { TokenCache } from './token-cache'
+import type { RateLimiter } from '../http/rate-limit'
 
 export interface Credentials {
   bearer?: string
@@ -73,6 +74,8 @@ export class AuthService {
   readonly tokens: TokenCache
   /** Key: SHA-256 of user and password; value: the stored hash that was verified, valid while the user still has it. */
   private readonly basicCache = new Map<string, { hash: string, expires: number }>()
+  /** The limit of failed logins (2.11.0), set by the server. */
+  limiter: RateLimiter | undefined
   /** The user of a request once it is authenticated, for the fields of its wide event (`userOf`). */
   private readonly requestUsers = new WeakMap<Request, string>()
 
@@ -101,7 +104,7 @@ export class AuthService {
    * The user of a request (`AuthHolder.findUserInformationByLoginRequest`). The enabled methods (`AUTH_BEARER`, `AUTH_BASIC`,
    * `AUTH_TOKEN`) are tried in this order: bearer token, basic auth, api key. Without valid credentials: 401 "user not authorized".
    */
-  async authenticateUser(credentials: Credentials): Promise<UserInformation> {
+  async authenticateUser(credentials: Credentials, address?: string): Promise<UserInformation> {
     const bearer = this.config.boolean(ConfigKeys.AuthBearer)
     const basic = this.config.boolean(ConfigKeys.AuthBasic)
     const token = this.config.boolean(ConfigKeys.AuthToken)
@@ -116,7 +119,7 @@ export class AuthService {
       return user
     }
     if (basic && credentials.basic) {
-      return this.verifyCredentials(credentials.basic.username, credentials.basic.password ?? 'not_set', true)
+      return this.verifyCredentials(credentials.basic.username, credentials.basic.password ?? 'not_set', true, address)
     }
     if (token && credentials.apiKey !== undefined) {
       if (credentials.apiKey.trim() === '') {
@@ -142,7 +145,8 @@ export class AuthService {
   }
 
   async authenticate(request: Request): Promise<AuthorizedUser> {
-    const user = await this.authenticateUser(readCredentials(request))
+    const credentials = readCredentials(request)
+    const user = await this.authenticateUser(credentials, credentials.basic !== undefined ? this.limiter?.address(request) : undefined)
     this.requestUsers.set(request, user.userId)
     const roles = await this.holder.findRoles(user.roles)
     const keep = request.headers.get(KeepTimestampsHeader)?.trim().toLowerCase() === 'true'
@@ -215,8 +219,9 @@ export class AuthService {
     return { authToken, userProfile: profile, expirationDate: instantString(expirationDate) }
   }
 
-  async login(userId: string, password: string): Promise<LoginResult> {
-    return this.generateLoginResult(await this.verifyCredentials(userId, password, false))
+  /** `address` (2.11.0): the client address for the limit of failed logins. */
+  async login(userId: string, password: string, address?: string): Promise<LoginResult> {
+    return this.generateLoginResult(await this.verifyCredentials(userId, password, false, address))
   }
 
   /**
@@ -224,7 +229,12 @@ export class AuthService {
    * (SHA-256 of the Scala server) is stored again with a salted hash (2.0.0). With `cache` (Basic auth) a verified password is remembered
    * for `BasicAuthCacheMillis` as long as the stored hash does not change (a new password or a deleted user count at once).
    */
-  async verifyCredentials(userId: string, password: string, cache: boolean): Promise<UserInformation> {
+  async verifyCredentials(userId: string, password: string, cache: boolean, address?: string): Promise<UserInformation> {
+    // 2.11.0: RATE_LIMIT_LOGIN counts the failures per user and address
+    return this.limiter !== undefined ? this.limiter.guardLogin(userId, address, () => this.checkPassword(userId, password, cache)) : this.checkPassword(userId, password, cache)
+  }
+
+  private async checkPassword(userId: string, password: string, cache: boolean): Promise<UserInformation> {
     const user = await this.holder.findUserOption(userId)
     if (!user) {
       await verifyNothing(password)

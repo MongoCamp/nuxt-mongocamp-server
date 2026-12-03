@@ -4,12 +4,134 @@ All URIs are relative to *http://localhost*
 
 | Method | HTTP request | Description |
 |------------- | ------------- | -------------|
+| [**healthLive**](SystemApi.md#healthlive) | **GET** /health/live | Liveness |
+| [**healthReady**](SystemApi.md#healthready) | **GET** /health/ready | Readiness |
 | [**systemCapabilities**](SystemApi.md#systemcapabilities) | **GET** /system/capabilities | System Capabilities |
 | [**systemInfo**](SystemApi.md#systeminfo) | **GET** /system/info | System Information |
 | [**systemStats**](SystemApi.md#systemstats) | **GET** /system/stats | System Statistics |
 | [**version**](SystemApi.md#version) | **GET** /version | Version Information |
 | [**viewCluster**](SystemApi.md#viewcluster) | **GET** /system/cluster | Registered Jobs |
 
+
+
+## healthLive
+
+> HealthAnswer healthLive()
+
+Liveness
+
+The process answers (2.11.0), without authentication: 200, 503 while the server shuts down.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  SystemApi,
+} from '';
+import type { HealthLiveRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new SystemApi();
+
+  try {
+    const data = await api.healthLive();
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**HealthAnswer**](HealthAnswer.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## healthReady
+
+> HealthAnswer healthReady()
+
+Readiness
+
+MongoDB answers a ping, the migrations are applied and the server is not shutting down (2.11.0): 200, else 503 with the names of the failing checks; administrators also get the messages. No authentication needed.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  SystemApi,
+} from '';
+import type { HealthReadyRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new SystemApi();
+
+  try {
+    const data = await api.healthReady();
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**HealthAnswer**](HealthAnswer.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
 ## systemCapabilities

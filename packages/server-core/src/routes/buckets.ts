@@ -241,6 +241,9 @@ export function registerBucketRoutes(app: H3, context: MongocampContext): void {
     // a signed link is a capability: no shared caches, no referrer leaking it further
     response.headers.set('cache-control', 'private, max-age=0')
     response.headers.set('referrer-policy', 'no-referrer')
+    // served without authentication: an uploaded SVG or HTML must not run scripts on the origin of the API
+    response.headers.set('content-security-policy', 'default-src \'none\'; style-src \'unsafe-inline\'; sandbox')
+    response.headers.set('x-content-type-options', 'nosniff')
     return response
   })
 

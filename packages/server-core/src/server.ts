@@ -1,7 +1,8 @@
 import type { TransactionOptions } from 'mongodb'
 import { H3 } from 'h3'
 import { dropScalaLeftovers } from './system/scala-leftovers'
-import { AuthService } from './auth/service'
+import { AuthService, readCredentials } from './auth/service'
+import { RateLimiter } from './http/rate-limit'
 import type { ConfigSources } from './config/store'
 import { ConfigKeys } from './config/definitions'
 import { ConfigPersistence } from './config/persistence'
@@ -29,6 +30,8 @@ import { addRequestFields } from './http/request-fields'
 import { RequestEvents } from './http/request-events'
 import type { JobHandler } from './jobs/scheduler'
 import { CleanUpTokenJobClass, JobScheduler } from './jobs/scheduler'
+import { BackupJobClass, runBackup } from './jobs/backup'
+import { registerBackupRoutes } from './routes/backups'
 import type { MongocampLogger, RequestLog } from './logger'
 import { consoleLogger } from './logger'
 import { registerAdminRoutes } from './routes/admin'
@@ -48,6 +51,7 @@ import { registerMonitoringRoutes } from './routes/monitoring'
 import type { MongocampFeature } from './features'
 import { metrics, requestLogging } from './features'
 import { registerInformationRoutes } from './routes/information'
+import { registerHealthRoutes } from './routes/health'
 import { closeWatches, registerWatchRoutes } from './routes/watch'
 import { registerConfigurationRoutes, registerSystemRoutes } from './routes/system'
 import { buildInfoCache } from './system/info'
@@ -141,12 +145,14 @@ const defaultVersion: VersionInfo = {
 
 const routeGroups: Array<(app: H3, context: MongocampContext) => void> = [
   registerInformationRoutes,
+  registerHealthRoutes,
   registerAuthRoutes,
   registerAdminRoutes,
   registerConfigurationRoutes,
   registerSystemRoutes,
   registerJobRoutes,
   registerMigrationRoutes,
+  registerBackupRoutes,
   registerMonitoringRoutes,
   registerDocsRoutes,
   registerDatabaseRoutes,
@@ -216,10 +222,17 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
   }
   const configurations = new ConfigPersistence(database, config, events, logger)
   const auth = new AuthService(database, config, version)
+  // 2.11.0: the rate limits (RATE_LIMIT_*), off until configured
+  const limiter = new RateLimiter(config, database)
+  auth.limiter = limiter
   const jobOptions = typeof options.jobs === 'object' ? options.jobs : { enabled: options.jobs ?? true }
   const handlers = new Map<string, JobHandler>([
     [CleanUpTokenJobClass, async () => {
       await auth.tokens.cleanUp()
+    }],
+    // 2.11.0: backups by a job of the application (className mongocamp.BackupJob, a cron of its choice)
+    [BackupJobClass, async () => {
+      await runBackup(context)
     }],
     ...Object.entries(jobOptions.handlers ?? {}),
   ])
@@ -261,6 +274,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     jobs,
     systemInfo: buildInfoCache(database.db()),
     shutdown: options.shutdown,
+    lifecycle: { shuttingDown: false },
   }
   const cleanups: Array<() => void | Promise<void>> = []
   const used = new Set<string>()
@@ -296,18 +310,27 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
       return preflightResponse(request, config)
     }
     const requestId = fetchOptions.requestId || newRequestId()
-    const start = await requestEvents.started(request, requestId)
-    let response: Response
-    try {
-      response = await app.fetch(request)
+    const handle = async (traceId?: string): Promise<Response> => {
+      const start = await requestEvents.started(request, requestId, traceId)
+      let response: Response
+      try {
+        await limiter.checkRequest(request, readCredentials(request))
+        response = await app.fetch(request)
+      }
+      catch (error) {
+        response = toErrorResponse(error, errorLogger(logger), errorOptions(config, new URL(request.url)))
+      }
+      requestEvents.completed(start, response)
+      if (fetchOptions.log) {
+        addRequestFields(fetchOptions.log, request, response, start.fields, auth.userOf(request))
+        if (traceId !== undefined) {
+          fetchOptions.log.set({ traceId })
+        }
+      }
+      return response
     }
-    catch (error) {
-      response = toErrorResponse(error, errorLogger(logger), errorOptions(config, new URL(request.url)))
-    }
-    requestEvents.completed(start, response)
-    if (fetchOptions.log) {
-      addRequestFields(fetchOptions.log, request, response, start.fields, auth.userOf(request))
-    }
+    // 2.11.0: in a span of the tracing, when it is on
+    const response = context.telemetry !== undefined ? await context.telemetry.request(request, handle) : await handle()
     return withCommonHeaders(response, request, config, context.version, requestId)
   }
 
@@ -324,6 +347,8 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     transaction: (body, transactionOptions) => runTransaction(context, body, transactionOptions),
     routes: () => app['~routes'].filter(route => route.route && route.method).map(route => `${route.method} ${route.route}`),
     close: async () => {
+      // 2.11.0: the readiness answers 503 from now on
+      context.lifecycle.shuttingDown = true
       // the live updates end first (2.5.0), then the features finish their writes before the database client is closed
       await closeWatches(context)
       await Promise.allSettled(cleanups.map(cleanup => cleanup()))

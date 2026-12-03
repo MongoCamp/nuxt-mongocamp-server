@@ -12,6 +12,8 @@ Name | Type
 `exportMaxDocuments` | number
 `gridfsUploadMaxBytes` | number
 `grantDeniedStatus` | number
+`rateLimitLogin` | string
+`rateLimitRequests` | string
 
 ## Example
 
@@ -26,6 +28,8 @@ const example = {
   "exportMaxDocuments": null,
   "gridfsUploadMaxBytes": null,
   "grantDeniedStatus": null,
+  "rateLimitLogin": null,
+  "rateLimitRequests": null,
 } satisfies CapabilityLimits
 
 console.log(example)

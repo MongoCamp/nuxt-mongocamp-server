@@ -133,6 +133,8 @@ describe.runIf(await reachable())('declared buckets', () => {
     expect(download.status).toBe(200)
     expect(download.headers.get('content-type')).toBe('image/png')
     expect(Buffer.from(await download.arrayBuffer()).equals(png)).toBe(true)
+    expect(download.headers.get('content-security-policy')).toContain('sandbox')
+    expect(download.headers.get('cache-control')).toBe('private, max-age=0')
     // a changed payload (another file id) keeps the old signature
     const [payload, signature] = link.token.split('.')
     const changed = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(payload!, 'base64url').toString()), id: new ObjectId().toHexString() })).toString('base64url')

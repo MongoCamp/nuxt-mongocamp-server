@@ -31,7 +31,8 @@ export class MongocampDatabase {
   constructor(private readonly config: ConfigStore, options: DatabaseOptions = {}) {
     this.ownsClient = !options.client
     // the command metrics need the monitoring of the connections from the start
-    const monitorCommands = config.boolean(ConfigKeys.MetricsEnabled) && config.boolean(ConfigKeys.MetricsMongoDbCommand)
+    // 2.11.0: and the spans of the commands of the tracing
+    const monitorCommands = (config.boolean(ConfigKeys.MetricsEnabled) && config.boolean(ConfigKeys.MetricsMongoDbCommand)) || config.boolean(ConfigKeys.OtelEnabled)
     this.client = options.client ?? new MongoClient(options.connectionUri ?? connectionUriFromConfig(config), { monitorCommands })
   }
 

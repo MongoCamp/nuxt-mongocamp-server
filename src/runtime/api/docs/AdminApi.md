@@ -11,9 +11,11 @@ All URIs are relative to *http://localhost*
 | [**generateNewApiKeyForUser**](AdminApi.md#generatenewapikeyforuser) | **PATCH** /admin/users/{userId}/apikey | Update ApiKey |
 | [**getRole**](AdminApi.md#getrole) | **GET** /admin/roles/{roleName} | Get Role |
 | [**getUser**](AdminApi.md#getuser) | **GET** /admin/users/{userId} | UserProfile for userId |
+| [**listBackups**](AdminApi.md#listbackups) | **GET** /system/backups | List Backups |
 | [**listMigrations**](AdminApi.md#listmigrations) | **GET** /system/migrations | List Migrations |
 | [**listRoles**](AdminApi.md#listroles) | **GET** /admin/roles | List Roles |
 | [**listUsers**](AdminApi.md#listusers) | **GET** /admin/users | List Users |
+| [**runBackup**](AdminApi.md#runbackup) | **POST** /system/backups | Write a Backup |
 | [**runMigrations**](AdminApi.md#runmigrations) | **POST** /system/migrations/run | Run Migrations |
 | [**updatePasswordForUser**](AdminApi.md#updatepasswordforuser) | **PATCH** /admin/users/{userId}/password | Update Password |
 | [**updateRole**](AdminApi.md#updateroleoperation) | **PATCH** /admin/roles/{roleName} | Update Role |
@@ -562,6 +564,75 @@ example().catch(console.error);
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
+## listBackups
+
+> Array&lt;BackupManifest&gt; listBackups()
+
+List Backups
+
+The manifests of the stored backups, newest first (2.11.0). For administrators.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  AdminApi,
+} from '';
+import type { ListBackupsRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new AdminApi(config);
+
+  try {
+    const data = await api.listBackups();
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**Array&lt;BackupManifest&gt;**](BackupManifest.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
 ## listMigrations
 
 > Array&lt;MigrationStatus&gt; listMigrations()
@@ -794,6 +865,75 @@ example().catch(console.error);
 |-------------|-------------|------------------|
 | **200** |  |  * x-pagination-count-rows - count all elements <br>  * x-pagination-rows-per-page - Count elements per page <br>  * x-pagination-current-page - Current page <br>  * x-pagination-count-pages - Count pages <br>  |
 | **400** | Invalid value for: query parameter rowsPerPage, Invalid value for: query parameter page |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## runBackup
+
+> BackupManifest runBackup()
+
+Write a Backup
+
+Writes a backup now (2.11.0): BACKUP_COLLECTIONS (default the declared and the internal collections) as gzipped canonical Extended JSON into the bucket &lt;AUTH_PREFIX&gt;backups or BACKUP_DIRECTORY; keeps BACKUP_RETENTION backups. 409 while another instance writes one. For administrators.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  AdminApi,
+} from '';
+import type { RunBackupRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new AdminApi(config);
+
+  try {
+    const data = await api.runBackup();
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**BackupManifest**](BackupManifest.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
 | **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)

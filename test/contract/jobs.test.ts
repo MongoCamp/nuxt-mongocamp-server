@@ -33,7 +33,8 @@ describe.runIf(isInProcess())('jobs (JobSuite)', () => {
   }, 10_000)
 
   it('lists the classes and the jobs for admins', async () => {
-    expect(await jobs().possibleJobsList()).toEqual(['dev.mongocamp.server.jobs.CleanUpTokenJob', 'dev.mongocamp.server.test.CountingTestJob'])
+    // 2.11.0: the backup job is a class of the server too
+    expect(await jobs().possibleJobsList()).toEqual(['dev.mongocamp.server.jobs.CleanUpTokenJob', 'dev.mongocamp.server.test.CountingTestJob', 'mongocamp.BackupJob'])
     const list = await jobs().jobsList()
     const counting = list.find(job => job.name === 'CountingTestJob')!
     expect(counting).toMatchObject({ jobClassName: CountingTestJob.className, group: 'Default', cronExpression: '*/5 * * * * *' })

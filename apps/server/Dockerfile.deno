@@ -15,6 +15,8 @@ RUN pnpm install --frozen-lockfile --filter mongocamp-nitro-server... \
 FROM denoland/deno:distroless-2.6.0
 WORKDIR /opt/mongocamp
 COPY --from=build /workspace/apps/server/.output ./
+# 2.11.0: the readiness check of the image (no curl in distroless)
+COPY apps/server/healthcheck.mjs ./
 # shims Node's BroadcastChannel#unref (used by the metrics library), then imports server/index.mjs
 COPY apps/server/deno-entry.mjs ./
 ENV NODE_ENV=production \
@@ -23,6 +25,7 @@ ENV NODE_ENV=production \
 # the nonroot user of distroless (the image itself runs as root)
 USER 65532:65532
 EXPOSE 8080
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 CMD ["/bin/deno", "run", "--allow-net", "--allow-env", "healthcheck.mjs"]
 # the entrypoint of the image is `tini -- deno`; the permissions are the ones the server needs:
 # net (listener, MongoDB), env (configuration), read (bundled files), sys (hostname/OS info of the MongoDB handshake).
 # --unstable-bare-node-builtins: the MongoDB driver imports `os` without the node: prefix; without the flag the import

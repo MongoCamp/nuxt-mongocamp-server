@@ -116,4 +116,8 @@ export const operations: Array<[string, string, string, string, string]> = [
   ['POST', '/mongodb/buckets/:bucketName/files/:fileId/link', 'createFileLink', 'File', 'Signed Link of a File'],
   ['DELETE', '/mongodb/buckets/:bucketName/links', 'revokeFileLinks', 'Bucket', 'Revoke the Signed Links of a Bucket'],
   ['GET', '/files/signed/:token', 'getSignedFile', 'File', 'Download by Signed Link'],
+  ['GET', '/health/live', 'healthLive', 'System', 'Liveness'],
+  ['GET', '/health/ready', 'healthReady', 'System', 'Readiness'],
+  ['GET', '/system/backups', 'listBackups', 'Admin', 'List Backups'],
+  ['POST', '/system/backups', 'runBackup', 'Admin', 'Write a Backup'],
 ]

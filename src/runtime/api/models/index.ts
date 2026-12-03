@@ -2,6 +2,8 @@
 /* eslint-disable */
 export * from './AccessRuleSummary';
 export * from './AuditEntry';
+export * from './BackupManifest';
+export * from './BackupManifestCollectionsInner';
 export * from './BatchOperation';
 export * from './BatchRequest';
 export * from './BatchResponse';
@@ -48,6 +50,8 @@ export * from './FileInformation';
 export * from './FileLink';
 export * from './FileLinkRequest';
 export * from './Grant';
+export * from './HealthAnswer';
+export * from './HealthAnswerChecksInner';
 export * from './ImportResponse';
 export * from './IndexCreateRequest';
 export * from './IndexCreateResponse';

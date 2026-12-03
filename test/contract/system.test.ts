@@ -67,7 +67,7 @@ describe('capabilities (SystemCapabilitiesSuite)', () => {
       expect(result.serverVersion).toBe((await admin().systemApi.version()).version)
       expect(result.mongoDbMajor).toBeGreaterThanOrEqual(6)
       expect(result.features).toEqual(expect.arrayContaining(['export', 'import', 'collectionCopy', 'collectionRename', 'systemInfo', 'capabilities']))
-      expect(result.limits).toEqual({ importMaxBytes: 1_073_741_824, bodyMaxBytes: 67_108_864, pagingMaxRows: 0, exportMaxDocuments: 0, gridfsUploadMaxBytes: 0, grantDeniedStatus: 403 })
+      expect(result.limits).toEqual({ importMaxBytes: 1_073_741_824, bodyMaxBytes: 67_108_864, pagingMaxRows: 0, exportMaxDocuments: 0, gridfsUploadMaxBytes: 0, grantDeniedStatus: 403, rateLimitLogin: '', rateLimitRequests: '' })
       expect(result.aggregationStagesDenied).toEqual(expect.arrayContaining(['$function', '$out']))
     }
   })

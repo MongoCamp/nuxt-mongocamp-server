@@ -170,4 +170,22 @@ export default migration\n`)
       await rm(dir, { recursive: true, force: true })
     }
   })
+
+  it('writes, lists and restores a backup (2.11.0)', async () => {
+    const written = await run('backup', '--collections', 'orders')
+    const id = /^backup (\S+): orders 2$/.exec(written)?.[1]
+    expect(id).toBeDefined()
+    expect(await run('backup', 'list')).toContain(`${id}  orders 2`)
+    const into = `${database}_restored`
+    expect(await run('restore', id!, '--into', into)).toBe(`restored into ${into}: orders 2`)
+    await expect(run('restore', id!, '--into', into)).rejects.toThrow(/has documents/)
+    const client = new MongoClient(mongoUrl)
+    try {
+      expect(await client.db(into).collection('orders').countDocuments()).toBe(2)
+      await client.db(into).dropDatabase()
+    }
+    finally {
+      await client.close()
+    }
+  })
 })

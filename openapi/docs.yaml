@@ -8094,8 +8094,249 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorDescription'
+  /health/live:
+    get:
+      tags:
+      - System
+      summary: Liveness
+      description: 'The process answers (2.11.0), without authentication: 200, 503 while the server shuts down.'
+      operationId: healthLive
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthAnswer'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+  /health/ready:
+    get:
+      tags:
+      - System
+      summary: Readiness
+      description: 'MongoDB answers a ping, the migrations are applied and the server is not shutting down (2.11.0): 200, else 503 with the names of the failing checks; administrators also get the messages. No authentication needed.'
+      operationId: healthReady
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthAnswer'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+  /system/backups:
+    get:
+      tags:
+      - Admin
+      summary: List Backups
+      description: 'The manifests of the stored backups, newest first (2.11.0). For administrators.'
+      operationId: listBackups
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BackupManifest'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
+    post:
+      tags:
+      - Admin
+      summary: Write a Backup
+      description: 'Writes a backup now (2.11.0): BACKUP_COLLECTIONS (default the declared and the internal collections) as gzipped canonical Extended JSON into the bucket <AUTH_PREFIX>backups or BACKUP_DIRECTORY; keeps BACKUP_RETENTION backups. 409 while another instance writes one. For administrators.'
+      operationId: runBackup
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupManifest'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
 components:
   schemas:
+    HealthAnswer:
+      title: HealthAnswer
+      type: object
+      required:
+      - status
+      - checks
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - fail
+        checks:
+          type: array
+          items:
+            type: object
+            required:
+            - name
+            - ok
+            properties:
+              name:
+                type: string
+              ok:
+                type: boolean
+              message:
+                description: For administrators only.
+                type: string
+    BackupManifest:
+      title: BackupManifest
+      type: object
+      required:
+      - id
+      - createdAt
+      - database
+      - collections
+      - coreVersion
+      properties:
+        id:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        database:
+          type: string
+        coreVersion:
+          type: string
+        collections:
+          type: array
+          items:
+            type: object
+            required:
+            - name
+            - count
+            - indexes
+            properties:
+              name:
+                type: string
+              count:
+                type: integer
+                format: int64
+              indexes:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+              validator:
+                type: object
+                additionalProperties: true
+              validationLevel:
+                type: string
+              validationAction:
+                type: string
     FileLinkRequest:
       title: FileLinkRequest
       type: object
@@ -8288,6 +8529,12 @@ components:
         grantDeniedStatus:
           type: integer
           format: int32
+        rateLimitLogin:
+          description: 'RATE_LIMIT_LOGIN (2.11.0): failed logins per user and address, like 10/15m; empty when off.'
+          type: string
+        rateLimitRequests:
+          description: 'RATE_LIMIT_REQUESTS (2.11.0): requests per API key, token, user or address; empty when off.'
+          type: string
     ClusterInformation:
       title: ClusterInformation
       type: object

@@ -40,7 +40,7 @@ export class RequestEvents {
   }
 
   /** Publishes the start; the answer is the input of `completed`. */
-  async started(request: Request, requestId: string): Promise<{ fields: HttpRequestFields, startedAt: number }> {
+  async started(request: Request, requestId: string, traceId?: string): Promise<{ fields: HttpRequestFields, startedAt: number }> {
     const startedAt = performance.now()
     const url = new URL(request.url)
     const operation = findOperation(request.method, url.pathname)
@@ -49,12 +49,14 @@ export class RequestEvents {
       requestId,
       httpMethod: request.method,
       methodName,
-      uri: request.url,
+      // 2.11.0: a signed file link is a capability, it is not logged
+      uri: request.url.replace(/\/files\/signed\/[^/?#]+/, '/files/signed/<token>'),
       remoteAddress: remoteAddressOf(request),
       userId: this.needsUser ? await userIdOf(request, this.auth) : '',
       controller: operation ? controllerName(operation.tag) : 'NOT_SET',
       controllerMethod: methodName,
       comment: operation?.summary ?? 'NOT_SET',
+      ...(traceId !== undefined ? { traceId } : {}),
     }
     this.events.publish('http:requestStart', fields)
     return { fields, startedAt }

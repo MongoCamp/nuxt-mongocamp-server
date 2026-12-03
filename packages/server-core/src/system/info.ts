@@ -167,6 +167,9 @@ export function capabilityLimits(config: ConfigStore): Schemas['CapabilityLimits
     exportMaxDocuments: config.number(ConfigKeys.ExportMaxDocuments),
     gridfsUploadMaxBytes: config.number(ConfigKeys.GridfsUploadMaxBytes),
     grantDeniedStatus: config.number(ConfigKeys.AuthGrantDeniedStatus) === 401 ? 401 : 403,
+    // 2.11.0: the rate limits (`10/15m`), empty when off
+    rateLimitLogin: config.string(ConfigKeys.RateLimitLogin),
+    rateLimitRequests: config.string(ConfigKeys.RateLimitRequests),
   }
 }
 

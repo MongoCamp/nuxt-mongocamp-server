@@ -14,6 +14,11 @@
 
 import * as runtime from '../runtime';
 import {
+    type BackupManifest,
+    BackupManifestFromJSON,
+    BackupManifestToJSON,
+} from '../models/BackupManifest';
+import {
     type ErrorDescription,
     ErrorDescriptionFromJSON,
     ErrorDescriptionToJSON,
@@ -632,6 +637,60 @@ export class AdminApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for listBackups without sending the request
+     */
+    async listBackupsRequestOpts(): Promise<runtime.RequestOpts> {
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/system/backups`;
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * The manifests of the stored backups, newest first (2.11.0). For administrators.
+     * List Backups
+     */
+    async listBackupsRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<BackupManifest>>> {
+        const requestOptions = await this.listBackupsRequestOpts();
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(BackupManifestFromJSON));
+    }
+
+    /**
+     * The manifests of the stored backups, newest first (2.11.0). For administrators.
+     * List Backups
+     */
+    async listBackups(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<BackupManifest>> {
+        const response = await this.listBackupsRaw(initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for listMigrations without sending the request
      */
     async listMigrationsRequestOpts(): Promise<runtime.RequestOpts> {
@@ -814,6 +873,60 @@ export class AdminApi extends runtime.BaseAPI {
      */
     async listUsers(requestParameters: ListUsersRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<UserProfile>> {
         const response = await this.listUsersRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for runBackup without sending the request
+     */
+    async runBackupRequestOpts(): Promise<runtime.RequestOpts> {
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/system/backups`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Writes a backup now (2.11.0): BACKUP_COLLECTIONS (default the declared and the internal collections) as gzipped canonical Extended JSON into the bucket <AUTH_PREFIX>backups or BACKUP_DIRECTORY; keeps BACKUP_RETENTION backups. 409 while another instance writes one. For administrators.
+     * Write a Backup
+     */
+    async runBackupRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<BackupManifest>> {
+        const requestOptions = await this.runBackupRequestOpts();
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => BackupManifestFromJSON(jsonValue));
+    }
+
+    /**
+     * Writes a backup now (2.11.0): BACKUP_COLLECTIONS (default the declared and the internal collections) as gzipped canonical Extended JSON into the bucket <AUTH_PREFIX>backups or BACKUP_DIRECTORY; keeps BACKUP_RETENTION backups. 409 while another instance writes one. For administrators.
+     * Write a Backup
+     */
+    async runBackup(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<BackupManifest> {
+        const response = await this.runBackupRaw(initOverrides);
         return await response.value();
     }
 

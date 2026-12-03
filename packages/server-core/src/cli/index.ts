@@ -15,6 +15,7 @@ import type { MigrationDefinition } from '../migrations/definition'
 import { MigrationRunner } from '../migrations/runner'
 import type { SeedDefinition } from '../migrations/seeds'
 import { runSeeds } from '../migrations/seeds'
+import { listBackups, restoreBackup, runBackup } from '../jobs/backup'
 import { declarationSource } from './zod-source'
 
 /**
@@ -28,6 +29,8 @@ import { declarationSource } from './zod-source'
  *   mongocamp status                                 # the declared collections are not known here: the database, version, counts
  *   mongocamp migrate status|up|down <id>            # 2.11.0: the migrations of server/mongocamp/migrations (--dir)
  *   mongocamp seed                                   # 2.11.0: the seeds of server/mongocamp/seeds (--dir)
+ *   mongocamp backup [list]                          # 2.11.0: write a backup now, or list them
+ *   mongocamp restore <id> [--into db] [--replace]   # 2.11.0: into a new database by default
  *
  * Migrations and seeds are loaded from their files (`.mjs`, `.js`, or `.ts` with the type stripping of Node); the declarations of
  * `--collections` (default `server/mongocamp`, when it exists) are registered first, so behaviours and validation apply.
@@ -254,6 +257,61 @@ const seed = defineCommand({
   }),
 })
 
+const backupList = defineCommand({
+  meta: { name: 'list', description: 'The stored backups, newest first' },
+  args: { json: { type: 'boolean', description: 'As JSON' } },
+  run: ({ args }) => withCore(async (core) => {
+    const backups = await listBackups(core.context)
+    if (args.json) {
+      console.info(JSON.stringify(backups, null, 2))
+      return
+    }
+    if (backups.length === 0) {
+      console.info('no backups')
+    }
+    for (const backup of backups) {
+      console.info(`${backup.id}  ${backup.collections.map(entry => `${entry.name} ${entry.count}`).join(', ')}`)
+    }
+  }),
+})
+
+const backup = defineCommand({
+  meta: { name: 'backup', description: 'Write a backup now (BACKUP_COLLECTIONS, BACKUP_DIRECTORY, BACKUP_RETENTION)' },
+  args: { collections: { type: 'string', description: 'Comma separated collections (default: declared and internal ones)' } },
+  subCommands: { list: backupList },
+  // citty runs this after a subcommand too: nothing to do after `backup list`
+  run: async ({ args, rawArgs }) => {
+    if (rawArgs[0] === 'list') {
+      return
+    }
+    await withCore(async (core) => {
+      const manifest = await runBackup(core.context, args.collections !== undefined ? { collections: args.collections.split(',').map(name => name.trim()).filter(name => name !== '') } : {})
+      if (manifest === undefined) {
+        throw new Error('a backup is running in another instance')
+      }
+      console.info(`backup ${manifest.id}: ${manifest.collections.map(entry => `${entry.name} ${entry.count}`).join(', ')}`)
+    })
+  },
+})
+
+const restore = defineCommand({
+  meta: { name: 'restore', description: 'Restore a backup, into a new database unless --into names another (existing collections need --replace)' },
+  args: {
+    id: { type: 'positional', required: true, description: 'The id of the backup' },
+    collections: { type: 'string', description: 'Comma separated collections (default: all of the backup)' },
+    into: { type: 'string', description: 'The target database (default <database>_restore_<id>)' },
+    replace: { type: 'boolean', description: 'Replace collections that have documents' },
+  },
+  run: ({ args }) => withCore(async (core) => {
+    const result = await restoreBackup(core.context, args.id, {
+      ...(args.collections !== undefined ? { collections: args.collections.split(',').map(name => name.trim()).filter(name => name !== '') } : {}),
+      ...(args.into !== undefined ? { into: args.into } : {}),
+      replace: args.replace === true,
+    })
+    console.info(`restored into ${result.database}: ${result.collections.map(entry => `${entry.name} ${entry.count}`).join(', ')}`)
+  }),
+})
+
 export const main = defineCommand({
   meta: { name: 'mongocamp', version: CoreVersion.version, description: 'Maintenance of a MongoCamp database (configuration from the env)' },
   subCommands: {
@@ -263,6 +321,8 @@ export const main = defineCommand({
     status,
     migrate: defineCommand({ meta: { name: 'migrate', description: 'Migrations of server/mongocamp/migrations' }, subCommands: { status: migrateStatus, up: migrateUp, down: migrateDown } }),
     seed,
+    backup,
+    restore,
   },
 })
 

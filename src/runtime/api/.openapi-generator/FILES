@@ -15,6 +15,8 @@ docs/AdminApi.md
 docs/ApplicationApi.md
 docs/AuditEntry.md
 docs/AuthApi.md
+docs/BackupManifest.md
+docs/BackupManifestCollectionsInner.md
 docs/BatchOperation.md
 docs/BatchRequest.md
 docs/BatchResponse.md
@@ -66,6 +68,8 @@ docs/FileInformation.md
 docs/FileLink.md
 docs/FileLinkRequest.md
 docs/Grant.md
+docs/HealthAnswer.md
+docs/HealthAnswerChecksInner.md
 docs/ImportResponse.md
 docs/IndexApi.md
 docs/IndexCreateRequest.md
@@ -123,6 +127,8 @@ docs/ViewRequest.md
 index.ts
 models/AccessRuleSummary.ts
 models/AuditEntry.ts
+models/BackupManifest.ts
+models/BackupManifestCollectionsInner.ts
 models/BatchOperation.ts
 models/BatchRequest.ts
 models/BatchResponse.ts
@@ -169,6 +175,8 @@ models/FileInformation.ts
 models/FileLink.ts
 models/FileLinkRequest.ts
 models/Grant.ts
+models/HealthAnswer.ts
+models/HealthAnswerChecksInner.ts
 models/ImportResponse.ts
 models/IndexCreateRequest.ts
 models/IndexCreateResponse.ts

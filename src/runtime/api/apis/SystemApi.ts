@@ -29,6 +29,11 @@ import {
     ErrorDescriptionToJSON,
 } from '../models/ErrorDescription';
 import {
+    type HealthAnswer,
+    HealthAnswerFromJSON,
+    HealthAnswerToJSON,
+} from '../models/HealthAnswer';
+import {
     type SystemInfo,
     SystemInfoFromJSON,
     SystemInfoToJSON,
@@ -48,6 +53,84 @@ import {
  * 
  */
 export class SystemApi extends runtime.BaseAPI {
+
+    /**
+     * Creates request options for healthLive without sending the request
+     */
+    async healthLiveRequestOpts(): Promise<runtime.RequestOpts> {
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/health/live`;
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * The process answers (2.11.0), without authentication: 200, 503 while the server shuts down.
+     * Liveness
+     */
+    async healthLiveRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<HealthAnswer>> {
+        const requestOptions = await this.healthLiveRequestOpts();
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => HealthAnswerFromJSON(jsonValue));
+    }
+
+    /**
+     * The process answers (2.11.0), without authentication: 200, 503 while the server shuts down.
+     * Liveness
+     */
+    async healthLive(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<HealthAnswer> {
+        const response = await this.healthLiveRaw(initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for healthReady without sending the request
+     */
+    async healthReadyRequestOpts(): Promise<runtime.RequestOpts> {
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/health/ready`;
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * MongoDB answers a ping, the migrations are applied and the server is not shutting down (2.11.0): 200, else 503 with the names of the failing checks; administrators also get the messages. No authentication needed.
+     * Readiness
+     */
+    async healthReadyRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<HealthAnswer>> {
+        const requestOptions = await this.healthReadyRequestOpts();
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => HealthAnswerFromJSON(jsonValue));
+    }
+
+    /**
+     * MongoDB answers a ping, the migrations are applied and the server is not shutting down (2.11.0): 200, else 503 with the names of the failing checks; administrators also get the messages. No authentication needed.
+     * Readiness
+     */
+    async healthReady(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<HealthAnswer> {
+        const response = await this.healthReadyRaw(initOverrides);
+        return await response.value();
+    }
 
     /**
      * Creates request options for systemCapabilities without sending the request

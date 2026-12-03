@@ -14,7 +14,7 @@
 // the server
 export { createMongocampServer } from './server'
 export type { FetchOptions, MongocampServer, MongocampServerOptions } from './server'
-export type { MongocampContext, VersionInfo } from './context'
+export type { MongocampContext, Telemetry, VersionInfo } from './context'
 export type { AuthService } from './auth/service'
 export { ActAsHeader, KeepTimestampsHeader } from './auth/service'
 export { CoreVersion } from './generated/core-version'
@@ -71,6 +71,12 @@ export type { HookSystem, MongocampHooks } from './events/hooks'
 
 // optional features and jobs
 export { metrics, migrations, requestLogging, seeds } from './features'
+export { tracing } from './features/tracing'
+export { BackupJobClass, listBackups, restoreBackup, runBackup } from './jobs/backup'
+export type { BackupCollection, BackupManifest, RestoreOptions as BackupRestoreOptions } from './jobs/backup'
+export { clientAddress, MemoryRateLimitStore, MongoRateLimitStore, parseRateLimit, RateLimiter } from './http/rate-limit'
+export type { RateLimit, RateLimitState, RateLimitStore } from './http/rate-limit'
+export type { TracingOptions } from './features/tracing'
 
 // migrations and seeds (2.11.0)
 export { defineMongocampMigration } from './migrations/definition'

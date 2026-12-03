@@ -13,6 +13,15 @@ import type { MigrationRunner } from './migrations/runner'
 import type { MongocampMetrics } from './features/metrics'
 import type { InfoCache, SystemInfo } from './system/info'
 
+/**
+ * The tracing of the server (2.11.0, feature `tracing()`): runs a request in a span (its trace id for the logs) and work of the server
+ * (migrations) in spans.
+ */
+export interface Telemetry {
+  request: (request: Request, run: (traceId: string) => Promise<Response>) => Promise<Response>
+  span: <T>(name: string, attributes: Record<string, string | number | boolean>, run: () => Promise<T>) => Promise<T>
+}
+
 export interface VersionInfo {
   name: string
   version: string
@@ -44,6 +53,10 @@ export interface MongocampContext {
   metrics?: MongocampMetrics | undefined
   /** The answer of `buildInfo`, kept for an hour. */
   systemInfo: InfoCache<SystemInfo>
+  /** The tracing (2.11.0, `server.use(tracing())`); undefined without. */
+  telemetry?: Telemetry | undefined
+  /** The state of the server for the health endpoints (2.11.0): `shuttingDown` once `close()` started. */
+  lifecycle: { shuttingDown: boolean }
   /** Stops the process (`DELETE /system`); not set when the server is embedded in an application. */
   shutdown?: ((force: boolean) => void | Promise<void>) | undefined
 }

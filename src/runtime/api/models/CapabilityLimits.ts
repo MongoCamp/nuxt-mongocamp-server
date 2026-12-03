@@ -43,6 +43,14 @@ export interface CapabilityLimits {
      * 
      */
     grantDeniedStatus: number;
+    /**
+     * RATE_LIMIT_LOGIN (2.11.0): failed logins per user and address, like 10/15m; empty when off.
+     */
+    rateLimitLogin?: string;
+    /**
+     * RATE_LIMIT_REQUESTS (2.11.0): requests per API key, token, user or address; empty when off.
+     */
+    rateLimitRequests?: string;
 }
 
 /**
@@ -74,6 +82,8 @@ export function CapabilityLimitsFromJSONTyped(json: any, ignoreDiscriminator: bo
         'exportMaxDocuments': json['exportMaxDocuments'],
         'gridfsUploadMaxBytes': json['gridfsUploadMaxBytes'],
         'grantDeniedStatus': json['grantDeniedStatus'],
+        'rateLimitLogin': json['rateLimitLogin'] == null ? undefined : json['rateLimitLogin'],
+        'rateLimitRequests': json['rateLimitRequests'] == null ? undefined : json['rateLimitRequests'],
     };
 }
 
@@ -94,6 +104,8 @@ export function CapabilityLimitsToJSONTyped(value?: CapabilityLimits | null, ign
         'exportMaxDocuments': value['exportMaxDocuments'],
         'gridfsUploadMaxBytes': value['gridfsUploadMaxBytes'],
         'grantDeniedStatus': value['grantDeniedStatus'],
+        'rateLimitLogin': value['rateLimitLogin'],
+        'rateLimitRequests': value['rateLimitRequests'],
     };
 }
 

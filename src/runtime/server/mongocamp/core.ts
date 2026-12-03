@@ -60,5 +60,11 @@ export function toCoreRequest(request: Request, prefix: string): Request {
   const headers = new Headers(request.headers)
   // the path the API is served at, for the server entry of the served spec (/docs/docs.yaml)
   headers.set('x-forwarded-prefix', prefix)
-  return new Request(url, { method: request.method, headers, body: request.body, duplex: 'half', signal: request.signal } as RequestInit)
+  const coreRequest = new Request(url, { method: request.method, headers, body: request.body, duplex: 'half', signal: request.signal } as RequestInit)
+  // 2.11.0: the address of the connection (srvx) for the rate limits; a new Request has none
+  const ip = (request as Request & { ip?: string }).ip
+  if (ip !== undefined) {
+    Object.defineProperty(coreRequest, 'ip', { value: ip, enumerable: false })
+  }
+  return coreRequest
 }

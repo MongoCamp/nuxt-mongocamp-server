@@ -34,6 +34,8 @@ export interface HttpRequestFields {
   controller: string
   controllerMethod: string
   comment: string
+  /** The trace of the request (2.11.0, with tracing). */
+  traceId?: string
 }
 
 export interface MongocampEvents {

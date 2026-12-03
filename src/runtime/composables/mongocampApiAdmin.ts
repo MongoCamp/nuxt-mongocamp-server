@@ -61,5 +61,14 @@ export function useMongocampApiAdmin() {
     return adminApi.runMigrations({ migrationRunRequest: to !== undefined ? { to } : {} })
   }
 
-  return { listMigrations, runMigrations, listUsers, getUser, addUser, deleteUser, updatePasswordForUser, updateRolesForUser, generateNewApiKeyForUser, listRoles, getRole, addRole, updateRole, deleteRole }
+  // 2.11.0: the backups of the server (administrators; restores with the command line)
+  function listBackups() {
+    return adminApi.listBackups()
+  }
+
+  function runBackup() {
+    return adminApi.runBackup()
+  }
+
+  return { listMigrations, runMigrations, listBackups, runBackup, listUsers, getUser, addUser, deleteUser, updatePasswordForUser, updateRolesForUser, generateNewApiKeyForUser, listRoles, getRole, addRole, updateRole, deleteRole }
 }

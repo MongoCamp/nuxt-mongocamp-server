@@ -17,7 +17,7 @@ export function registerAuthRoutes(app: H3, context: MongocampContext): void {
   if (auth.bearerEnabled) {
     app.post('/auth/login', async (event) => {
       const login = readLogin(await readJson(event))
-      const result = await auth.login(login.userId, login.password)
+      const result = await auth.login(login.userId, login.password, auth.limiter?.address(event.req))
       if (events.has('user:login')) {
         const user = await auth.holder.findUserOption(login.userId)
         if (user) {

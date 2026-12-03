@@ -143,12 +143,16 @@ export class MigrationRunner {
 
   private async execute(migration: ResolvedMigration, direction: 'up' | 'down'): Promise<void> {
     const step = direction === 'up' ? migration.up : migration.down!
-    if (migration.transaction === true) {
-      await inTransaction(this.context, (service, session) => Promise.resolve(step(this.migrationContext(service, session))))
+    const run = async () => {
+      if (migration.transaction === true) {
+        await inTransaction(this.context, (service, session) => Promise.resolve(step(this.migrationContext(service, session))))
+      }
+      else {
+        await step(this.migrationContext(this.context.documents))
+      }
     }
-    else {
-      await step(this.migrationContext(this.context.documents))
-    }
+    // 2.11.0: a span of the tracing, when it is on
+    await (this.context.telemetry !== undefined ? this.context.telemetry.span(`migration ${direction} ${migration.id}`, { 'mongocamp.migration': migration.id }, run) : run())
   }
 
   /** Applies the pending migrations (up to `to`, inclusive); answers the ids that ran. A failure is recorded and thrown. */

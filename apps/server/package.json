@@ -9,6 +9,9 @@
     "preview": "node .output/server/index.mjs"
   },
   "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.302.0",
+    "@opentelemetry/sdk-trace-node": "^2.12.0",
     "@sfxcode/mongocamp-server-core": "workspace:*",
     "evlog": "2.37.1",
     "h3": "2.0.8",

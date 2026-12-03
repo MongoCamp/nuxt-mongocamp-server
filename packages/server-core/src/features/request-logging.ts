@@ -44,6 +44,7 @@ export function requestLogEntry(fields: HttpRequestFields, date: Date, applicati
     controller: fields.controller,
     controllerMethod: fields.controllerMethod,
     comment: fields.comment,
+    ...(fields.traceId !== undefined ? { traceId: fields.traceId } : {}),
   }
 }
 

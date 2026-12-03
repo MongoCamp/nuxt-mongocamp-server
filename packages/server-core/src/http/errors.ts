@@ -31,6 +31,8 @@ export class MongocampError extends Error {
    * JSON mode of the request (`currentIn`); `current` is relaxed.
    */
   storedDocument?: Record<string, unknown>
+  /** More headers of the answer (2.11.0: `Retry-After` of a 429). */
+  headers?: Record<string, string>
 
   constructor(
     message: string,
@@ -97,10 +99,11 @@ function headerSafe(value: string): string {
   return value.replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7E\xA0-\xFF]/g, '?')
 }
 
-export function errorResponse(status: number, description: ErrorDescription): Response {
+export function errorResponse(status: number, description: ErrorDescription, extraHeaders: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(description), {
     status,
     headers: {
+      ...extraHeaders,
       'content-type': 'application/json',
       [ErrorHeaders.code]: String(description.code),
       [ErrorHeaders.message]: headerSafe(description.msg),
@@ -143,7 +146,7 @@ export function toErrorResponse(error: unknown, log: ErrorLogger = defaultLogger
     if (cause.storedDocument !== undefined && options.currentIn !== undefined) {
       description.current = options.currentIn(cause.storedDocument)
     }
-    return errorResponse(cause.status, description)
+    return errorResponse(cause.status, description, cause.headers)
   }
   const databaseError = findDatabaseError(cause)
   if (databaseError) {
