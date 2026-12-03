@@ -46,6 +46,8 @@ export interface CollectionFindOptions {
   expand?: readonly string[]
   /** Full-text search (2.10.0, collections declared with `search`): the best matches first unless `sort` is given. */
   q?: string
+  /** The working copies (2.11.0, collections declared with `drafts`), also of documents that were never published; for editors. */
+  drafts?: boolean
 }
 
 /** The options of a find that expands the references `K`. */
@@ -114,8 +116,8 @@ export interface TypedCollection<T, I = T, Refs = Record<string, string>, Views 
   }
   /** The document, `null` when there is none with the id. */
   findById: {
-    <K extends ExpandPath<Refs>>(id: DocumentIdentity, options: { expand: readonly K[] }): Promise<Expanded<T, Refs, K> | null>
-    (id: DocumentIdentity, options?: { expand?: readonly ExpandPath<Refs>[] }): Promise<T | null>
+    <K extends ExpandPath<Refs>>(id: DocumentIdentity, options: { expand: readonly K[], drafts?: boolean }): Promise<Expanded<T, Refs, K> | null>
+    (id: DocumentIdentity, options?: { expand?: readonly ExpandPath<Refs>[], drafts?: boolean }): Promise<T | null>
   }
   /** Inserts a document; fields the server writes (timestamps, owner, version) and protected fields are left out. */
   insert: (document: I) => Promise<InsertResponse>
@@ -132,6 +134,14 @@ export interface TypedCollection<T, I = T, Refs = Record<string, string>, Views 
   remove: (id: DocumentIdentity) => Promise<DeleteResponse>
   /** Brings a soft-deleted document back (collections declared with `softDelete`). */
   restore: (id: DocumentIdentity) => Promise<UpdateResponse>
+  /** Puts the document back to its state after (or before) an audit record of `history` (2.11.0, collections declared with `audit`). */
+  restoreVersion: (id: DocumentIdentity, auditId: string, options?: { state?: 'after' | 'before' }) => Promise<UpdateResponse>
+  /** Makes the working copy the published state (2.11.0, collections declared with `drafts`). */
+  publish: (id: DocumentIdentity) => Promise<UpdateResponse>
+  /** Makes the document a draft again, hidden from readers (2.11.0). */
+  unpublish: (id: DocumentIdentity) => Promise<UpdateResponse>
+  /** Drops the pending changes of a published document (2.11.0). */
+  discardDraft: (id: DocumentIdentity) => Promise<UpdateResponse>
   /**
    * Whether the session user owns the document (collections declared with `owner`), for edit buttons. Reactive: false until the declaration
    * is loaded (once per collection), then the answer.
@@ -346,6 +356,7 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
     rowsPerPage: options.rowsPerPage ?? defaultRows(),
     filterCaseInsensitive: options.filterCaseInsensitive,
     ...(options.withDeleted ? { withDeleted: true } : {}),
+    ...(options.drafts ? { drafts: true } : {}),
     ...(options.expand !== undefined && options.expand.length > 0 ? { expand: [...options.expand] } : {}),
     ...(options.q !== undefined && options.q.trim() !== '' ? { q: options.q } : {}),
   })
@@ -368,17 +379,17 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
   type Implementation = Omit<Untyped, 'find' | 'findPage' | 'findById' | 'paginated'> & {
     find: (options?: CollectionFindOptions) => Promise<Record<string, unknown>[]>
     findPage: (options?: CollectionFindOptions) => Promise<CollectionPage<Record<string, unknown>>>
-    findById: (id: DocumentIdentity, options?: { expand?: readonly string[] }) => Promise<Record<string, unknown> | null>
+    findById: (id: DocumentIdentity, options?: { expand?: readonly string[], drafts?: boolean }) => Promise<Record<string, unknown> | null>
     paginated: (options?: Omit<CollectionFindOptions, 'page'>) => PaginatedCollection<Record<string, unknown>>
   }
   const collection: Implementation = {
     name,
     find: (options?: CollectionFindOptions) => call(async () => decode(await documentApi.listDocuments(listParameters(options ?? {})), options?.expand)),
     findPage,
-    findById: async (id: DocumentIdentity, options: { expand?: readonly string[] } = {}) => {
+    findById: async (id: DocumentIdentity, options: { expand?: readonly string[], drafts?: boolean } = {}) => {
       const expand = options.expand !== undefined && options.expand.length > 0 ? { expand: [...options.expand] } : {}
       try {
-        return markExpanded(fromExtendedJson<Record<string, unknown>>(await documentApi.getDocument({ collectionName: name, documentId: idOf(id), ...expand })), options.expand)
+        return markExpanded(fromExtendedJson<Record<string, unknown>>(await documentApi.getDocument({ collectionName: name, documentId: idOf(id), ...expand, ...(options.drafts ? { drafts: true } : {}) })), options.expand)
       }
       catch (error) {
         if (error instanceof ResponseError && error.response.status === 404) {
@@ -401,6 +412,10 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
     }))),
     remove: id => call(() => documentApi._delete({ collectionName: name, documentId: idOf(id) })),
     restore: id => call(() => documentApi.restoreDocument({ collectionName: name, documentId: idOf(id) })),
+    restoreVersion: (id, auditId, options = {}) => call(() => documentApi.restoreDocumentVersion({ collectionName: name, documentId: idOf(id), auditId, ...(options.state !== undefined ? { state: options.state } : {}) })),
+    publish: id => call(() => documentApi.publishDocument({ collectionName: name, documentId: idOf(id) })),
+    unpublish: id => call(() => documentApi.unpublishDocument({ collectionName: name, documentId: idOf(id) })),
+    discardDraft: id => call(() => documentApi.discardDocumentDraft({ collectionName: name, documentId: idOf(id) })),
     isMine: (document) => {
       if (declaration.value === undefined) {
         void loadDeclaration()

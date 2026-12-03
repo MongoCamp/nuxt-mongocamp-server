@@ -55,7 +55,7 @@ export interface WriteInterceptorPayloads {
    * A document that replaces the one matched by `filter` (`PATCH …/documents/{id}`). `onNoMatch` (2.3.0): called by the route when the
    * write matched nothing, before it answers 404 — a hook that narrowed the filter (e.g. by a version) can explain why by throwing (409).
    */
-  'document:beforeReplace': InterceptorBase & { filter: Document, document: Document, onNoMatch?: () => void | Promise<void> }
+  'document:beforeReplace': InterceptorBase & { filter: Document, document: Document, onNoMatch?: () => void | Promise<void>, draft?: DraftAction }
   /** An operator update (`$set`, ...) for the documents matched by `filter`; `many` for `updateMany`. `onNoMatch` as for a replace (single). */
   'document:beforeUpdate': InterceptorBase & { filter: Document, update: Document, many: boolean, onNoMatch?: () => void | Promise<void> }
   /**
@@ -67,15 +67,22 @@ export interface WriteInterceptorPayloads {
    * Every read of documents (2.3.0) and the target of every update, replace and delete: a hook narrows what the request may see by pushing
    * conditions to `scopes` (`event.scopes.push({ tenant: 'a' })`); they are combined with the filter of the client by `$and`, so no client
    * filter widens them. `filter` is the filter of the client (to look at, changing it has no effect). `withDeleted`: an administrator asked
-   * for soft-deleted documents too (`withDeleted=true`).
+   * for soft-deleted documents too (`withDeleted=true`). `drafts` (2.11.0): an editor reads the working copies (`drafts=true`), also of
+   * documents that were never published.
    */
-  'document:beforeRead': InterceptorBase & { filter: Document, operation: ReadOperation, scopes: Document[], withDeleted: boolean }
+  'document:beforeRead': InterceptorBase & { filter: Document, operation: ReadOperation, scopes: Document[], withDeleted: boolean, drafts?: boolean }
 }
 
 /**
  * The kind of request a `document:beforeRead` scopes; `write` for the target of an update, replace or delete; `expand` (2.4.0) for the
  * documents a reference of another collection is expanded to.
  */
+/**
+ * A change of the drafts of a document (2.11.0, collections declared with `drafts`), set on the replace that the routes `publish`,
+ * `unpublish` and `discard-draft` do: the `drafts` behaviour writes the published state instead of a working copy.
+ */
+export type DraftAction = 'publish' | 'unpublish' | 'discard'
+
 export type ReadOperation = 'list' | 'search' | 'count' | 'get' | 'export' | 'distinct' | 'aggregate' | 'schema' | 'write' | 'restore' | 'watch' | 'expand'
 
 export type InterceptorName = keyof WriteInterceptorPayloads

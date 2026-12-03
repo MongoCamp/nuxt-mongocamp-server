@@ -1,5 +1,7 @@
-import { collections, metrics, requestLogging } from '@sfxcode/mongocamp-server-core'
+import { collections, metrics, migrations as migrationsFeature, requestLogging, seeds as seedsFeature } from '@sfxcode/mongocamp-server-core'
 import { declarations } from '#mongocamp/collections'
+import { migrations } from '#mongocamp/migrations'
+import { seeds } from '#mongocamp/seeds'
 import { definePlugin } from 'nitro'
 import { useRuntimeConfig } from 'nitro/runtime-config'
 import type { EmbeddedServerConfig } from './core'
@@ -7,7 +9,7 @@ import { closeMongocampCore } from './core'
 
 /**
  * The Nitro plugin of the embedded server: switches on the features of the module options (`server.requestLogging`, `server.metrics`) and
- * the declared collections of `server/mongocamp/` when the server is ready, and closes it with Nitro. An application adds its own features and listeners the same way, in its own Nitro
+ * the declared collections, migrations and seeds of `server/mongocamp/` when the server is ready, and closes it with Nitro. An application adds its own features and listeners the same way, in its own Nitro
  * plugin on the hooks `mongocamp:ready` and `mongocamp:<event>`.
  */
 export default definePlugin((nitroApp) => {
@@ -27,6 +29,13 @@ export default definePlugin((nitroApp) => {
         }
       }
       await server.use(collections(declarations.map(({ source, definition }) => ({ ...definition, source }))))
+    }
+    // 2.11.0: after the declarations (validators and indexes synced), before the first request; a failed migration stops the start
+    if (migrations.length > 0) {
+      await server.use(migrationsFeature(migrations.map(({ id, source, definition }) => ({ ...definition, id: definition.id ?? id, source }))))
+    }
+    if (seeds.length > 0) {
+      await server.use(seedsFeature(seeds.map(({ source, definition }) => ({ ...definition, source }))))
     }
   })
   nitroApp.hooks?.hook('close', async () => {

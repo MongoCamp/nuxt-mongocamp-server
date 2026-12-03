@@ -16,6 +16,7 @@ Name | Type
 `after` | { [key: string]: any; }
 `summary` | { [key: string]: any; }
 `expiresAt` | { [key: string]: any; }
+`restoredFrom` | any
 
 ## Example
 
@@ -34,6 +35,7 @@ const example = {
   "after": null,
   "summary": null,
   "expiresAt": null,
+  "restoredFrom": null,
 } satisfies AuditEntry
 
 console.log(example)

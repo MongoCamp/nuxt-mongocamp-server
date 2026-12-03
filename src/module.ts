@@ -5,7 +5,7 @@ import { defu } from 'defu'
 import { name, version } from '../package.json'
 import type { ResolvedServerOptions, ServerOptions } from './server-options'
 import { resolveClientUrl, resolveServerOptions } from './server-options'
-import { CollectionFilePattern, collectionDirs, CollectionsVirtualModule, collectionsServerTemplate, collectionsTypeTemplate, collectionsVirtualModuleTypes, scanCollections } from './collections-scan'
+import { CollectionFilePattern, collectionDirs, CollectionsVirtualModule, collectionsServerTemplate, collectionsTypeTemplate, collectionsVirtualModuleTypes, definitionsServerTemplate, definitionsVirtualModuleTypes, MigrationsSubdir, MigrationsVirtualModule, scanCollections, SeedsSubdir, SeedsVirtualModule, subDirs } from './collections-scan'
 
 export * from './runtime/api'
 export type { ServerOptions } from './server-options'
@@ -125,7 +125,9 @@ export default defineNuxtModule<ModuleOptions>({
     if (server.enabled) {
       // private: the connection and the configuration of the embedded server, overridable by NUXT_MONGOCAMP_SERVER_* env variables;
       // 2.5.0: only with the embedded server (an external server needs neither the connection nor the configuration in the app)
-      nuxt.options.runtimeConfig.mongocampServer = defu(nuxt.options.runtimeConfig.mongocampServer, { ...server, version: { name: 'mongocamp-nitro-server', version } })
+      // 2.11.0: the seeds of server/mongocamp/seeds/ are upserted at the start in development (SEED_ON_START, env and config win)
+      const config = { SEED_ON_START: nuxt.options.dev, ...server.config }
+      nuxt.options.runtimeConfig.mongocampServer = defu(nuxt.options.runtimeConfig.mongocampServer, { ...server, config, version: { name: 'mongocamp-nitro-server', version } })
       addServerHandler({ route: `${server.prefix}/**`, handler: resolve(runtimeDir, 'server/mongocamp/handler') })
       // 2.10.0: the MongoCamp tab of the Nuxt DevTools, development only
       if (nuxt.options.dev) {
@@ -165,6 +167,13 @@ export default defineNuxtModule<ModuleOptions>({
         addServerImports([{ name: 'defineMongocampCollection', from: '@sfxcode/mongocamp-server-core' }])
         addServerTemplate({ filename: CollectionsVirtualModule, getContents: async () => collectionsServerTemplate(await scan(), nuxt.options.rootDir) })
         addTypeTemplate({ filename: 'types/mongocamp-collections-virtual.d.ts', getContents: () => collectionsVirtualModuleTypes }, { nitro: true })
+        // 2.11.0: migrations and seeds in server/mongocamp/migrations/ and server/mongocamp/seeds/ (the file name is the id)
+        addServerImports(['defineMongocampMigration', 'defineMongocampSeed'].map(name => ({ name, from: '@sfxcode/mongocamp-server-core' })))
+        for (const [subdir, filename, exportName] of [[MigrationsSubdir, MigrationsVirtualModule, 'migrations'], [SeedsSubdir, SeedsVirtualModule, 'seeds']] as const) {
+          const subdirs = subDirs(dirs, subdir)
+          addServerTemplate({ filename, getContents: async () => definitionsServerTemplate(await scanCollections(subdirs, dir => resolveFiles(dir, CollectionFilePattern)), nuxt.options.rootDir, exportName) })
+        }
+        addTypeTemplate({ filename: 'types/mongocamp-definitions-virtual.d.ts', getContents: () => definitionsVirtualModuleTypes }, { nitro: true })
       }
       addTypeTemplate({
         filename: 'types/mongocamp-collections.d.ts',

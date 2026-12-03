@@ -4137,6 +4137,13 @@ paths:
         schema:
           default: false
           type: boolean
+      - name: drafts
+        in: query
+        description: 'The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise.'
+        required: false
+        schema:
+          default: false
+          type: boolean
       - name: collectionName
         in: path
         description: The name of your MongoDb Collection
@@ -4405,6 +4412,13 @@ paths:
         schema:
           default: false
           type: boolean
+      - name: drafts
+        in: query
+        description: 'The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise.'
+        required: false
+        schema:
+          default: false
+          type: boolean
       - name: collectionName
         in: path
         description: The name of your MongoDb Collection
@@ -4577,6 +4591,13 @@ paths:
         schema:
           default: false
           type: boolean
+      - name: drafts
+        in: query
+        description: 'The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise.'
+        required: false
+        schema:
+          default: false
+          type: boolean
       - name: collectionName
         in: path
         description: The name of your MongoDb Collection
@@ -4653,6 +4674,13 @@ paths:
       - name: withDeleted
         in: query
         description: 'Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.'
+        required: false
+        schema:
+          default: false
+          type: boolean
+      - name: drafts
+        in: query
+        description: 'The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise.'
         required: false
         schema:
           default: false
@@ -4747,6 +4775,13 @@ paths:
       - name: withDeleted
         in: query
         description: 'Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.'
+        required: false
+        schema:
+          default: false
+          type: boolean
+      - name: drafts
+        in: query
+        description: 'The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise.'
         required: false
         schema:
           default: false
@@ -5552,6 +5587,13 @@ paths:
         schema:
           default: false
           type: boolean
+      - name: drafts
+        in: query
+        description: 'The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise.'
+        required: false
+        schema:
+          default: false
+          type: boolean
       - name: collectionName
         in: path
         description: The name of your MongoDb Collection
@@ -6185,6 +6227,9 @@ paths:
           - delete
           - softDelete
           - restore
+          - publish
+          - unpublish
+          - discardDraft
       - name: rowsPerPage
         in: query
         required: false
@@ -7507,8 +7552,416 @@ paths:
       - httpAuth: []
       - httpAuth1: []
       - apiKeyAuth: []
+  /system/migrations:
+    get:
+      tags:
+      - Admin
+      summary: List Migrations
+      description: 'Every defined and recorded migration with its state: applied, pending, failed or changed (applied, but its source changed since) (2.11.0). Empty without migrations. For administrators.'
+      operationId: listMigrations
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MigrationStatus'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
+  /system/migrations/run:
+    post:
+      tags:
+      - Admin
+      summary: Run Migrations
+      description: 'Applies the pending migrations in the order of their ids, up to to (2.11.0); waits for another instance that runs them (lock). A failed migration is recorded and answered as error. For administrators.'
+      operationId: runMigrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MigrationRunRequest'
+        required: false
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MigrationRunResult'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
+  /mongodb/collections/{collectionName}/documents/{documentId}/history/{auditId}/restore:
+    post:
+      tags:
+      - Document
+      summary: Restore a Version of a Document
+      description: 'Puts a document back to its state after (state=before: before) an audit record of a collection declared with audit (2.11.0): a replace through validation, behaviours and access rules (a versioned document gets a new version), or an insert when the document was deleted. Audited as restore. 400 for a collection without audit or a record without that state, 404 for a record of another document or a document outside the scope of the caller. Needs write and read.'
+      operationId: restoreDocumentVersion
+      parameters:
+      - name: collectionName
+        in: path
+        description: 'The name of your MongoDb Collection'
+        required: true
+        schema:
+          type: string
+      - name: documentId
+        in: path
+        description: 'DocumentId to restore'
+        required: true
+        schema:
+          type: string
+      - name: auditId
+        in: path
+        description: 'The _id of the audit record (hex)'
+        required: true
+        schema:
+          type: string
+      - name: state
+        in: query
+        description: 'after (default) or before the audited write'
+        required: false
+        schema:
+          type: string
+          enum:
+          - after
+          - before
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateResponse'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
+  /mongodb/collections/{collectionName}/documents/{documentId}/publish:
+    post:
+      tags:
+      - Document
+      summary: Publish a Document
+      description: 'Makes the working copy of a document of a collection declared with drafts its published state (2.11.0), validated like a write; sets _status published, publishedAt and publishedBy. Audited as publish. 400 for a collection without drafts.'
+      operationId: publishDocument
+      parameters:
+      - name: collectionName
+        in: path
+        description: 'The name of your MongoDb Collection'
+        required: true
+        schema:
+          type: string
+      - name: documentId
+        in: path
+        description: 'DocumentId to publish'
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateResponse'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
+  /mongodb/collections/{collectionName}/documents/{documentId}/unpublish:
+    post:
+      tags:
+      - Document
+      summary: Unpublish a Document
+      description: 'Makes a document of a collection declared with drafts a draft again (2.11.0): its working copy becomes the document, readers no longer see it. Audited as unpublish.'
+      operationId: unpublishDocument
+      parameters:
+      - name: collectionName
+        in: path
+        description: 'The name of your MongoDb Collection'
+        required: true
+        schema:
+          type: string
+      - name: documentId
+        in: path
+        description: 'DocumentId to unpublish'
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateResponse'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
+  /mongodb/collections/{collectionName}/documents/{documentId}/discard-draft:
+    post:
+      tags:
+      - Document
+      summary: Discard the Draft of a Document
+      description: 'Drops the pending changes of a published document of a collection declared with drafts (2.11.0). 400 when there are none. Audited as discardDraft.'
+      operationId: discardDocumentDraft
+      parameters:
+      - name: collectionName
+        in: path
+        description: 'The name of your MongoDb Collection'
+        required: true
+        schema:
+          type: string
+      - name: documentId
+        in: path
+        description: 'DocumentId of the draft'
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateResponse'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
 components:
   schemas:
+    MigrationStatus:
+      title: MigrationStatus
+      type: object
+      required:
+      - id
+      - state
+      - defined
+      - reversible
+      properties:
+        id:
+          type: string
+        description:
+          type: string
+        state:
+          type: string
+          enum:
+          - applied
+          - pending
+          - failed
+          - changed
+        defined:
+          description: Known to the server (false for a record of a migration that is no longer defined).
+          type: boolean
+        reversible:
+          description: Has a down().
+          type: boolean
+        record:
+          $ref: '#/components/schemas/MigrationRecord'
+    MigrationRecord:
+      title: MigrationRecord
+      type: object
+      required:
+      - checksum
+      - startedAt
+      properties:
+        description:
+          type: string
+        checksum:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+        durationMs:
+          type: integer
+          format: int64
+        error:
+          description: The message of the last failed run.
+          type: string
+    MigrationRunRequest:
+      title: MigrationRunRequest
+      type: object
+      properties:
+        to:
+          description: The last migration to apply (default all).
+          type: string
+    MigrationRunResult:
+      title: MigrationRunResult
+      type: object
+      required:
+      - applied
+      properties:
+        applied:
+          description: The ids of the migrations that ran.
+          type: array
+          items:
+            type: string
     BucketInformation:
       title: BucketInformation
       type: object
@@ -8601,6 +9054,9 @@ components:
           - delete
           - softDelete
           - restore
+          - publish
+          - unpublish
+          - discardDraft
         user:
           type: string
         at:
@@ -8620,6 +9076,8 @@ components:
         expiresAt:
           type: object
           additionalProperties: true
+        restoredFrom:
+          description: The audit record the document was put back from (2.11.0, restore of a version).
     CollectionDeclaration:
       title: CollectionDeclaration
       type: object
@@ -8834,6 +9292,14 @@ components:
           required:
           - field
           - adminBypass
+        drafts:
+          description: 'The drafts behaviour (2.11.0): who reads the working copies (drafts=true) besides the write grant.'
+          type: object
+          properties:
+            readers:
+              $ref: '#/components/schemas/AccessRuleSummary'
+          required:
+          - readers
         access:
           description: 'The access rules of the declaration (2.10.0), per operation: all, none, roles or custom (a function on the server). A missing rule is all.'
           type: object

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { Int32, Long } from 'mongodb'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { ConfigKeys } from '../src/config/definitions'
+import { ConfigKeys, configDefinitions } from '../src/config/definitions'
 import { ConfigPersistence, fromStored, LegacyAggregationStagesDenied, LegacyCorsHeadersExposed, LegacyDefaults, SecretMask, toStored, valueForUpdate } from '../src/config/persistence'
 import { ConfigStore } from '../src/config/store'
 import { MongocampDatabase } from '../src/database'
@@ -80,7 +80,9 @@ describe('the collection mc_configuration', () => {
 
   it('lists all configurations sorted, hides the secrets and answers an unknown key with null', async () => {
     const list = await first.persistence.list()
-    expect(list).toHaveLength(60)
+    // every definition (60 in 2.10, more keys since 2.11)
+    expect(list).toHaveLength(configDefinitions.length)
+    expect(list.length).toBeGreaterThanOrEqual(62)
     expect(list.map(entry => entry.key)).toEqual([...list.map(entry => entry.key)].sort())
     expect(list.find(entry => entry.key === 'AUTH_SECRET')?.value).toBe(SecretMask)
     expect(await first.persistence.get('SERVER_INTERFACE')).toEqual({ key: 'SERVER_INTERFACE', value: '0.0.0.0', configType: 'String', comment: '', needsRestartForActivation: true, source: 'stored', defaultValue: '0.0.0.0', isDefault: true })

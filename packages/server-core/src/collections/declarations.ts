@@ -26,6 +26,7 @@ import { resolveViews } from './views'
 import type { AccessRules, FieldRule, ResolvedAccess, ResolvedFieldRule } from './access'
 import { registerAccess, resolveAccess, resolveFieldRules } from './access'
 import { registerSoftDelete, syncPurgeIndex } from './soft-delete'
+import { registerDrafts } from './drafts'
 import { registerTimestamps } from './timestamps'
 import { registerVersionCapture, registerVersioned } from './versioned'
 import { checkName, CollectionSeparator, databaseOf, parseCollectionName } from './names'
@@ -486,6 +487,8 @@ export function collections(definitions: MongocampCollectionDefinition[]): Mongo
       const stopTenant = declared.some(entry => entry.behaviours.tenant !== undefined) ? registerTenant(context, own) : () => {}
       // 2.10.0: after the guard (a create rule sees the document without the fields a client cannot write), next to owner
       const stopAccess = declared.some(entry => entry.access !== undefined || entry.fieldRules !== undefined) ? registerAccess(context, own) : () => {}
+      // 2.11.0: the last of the stage system (it moves the result of the behaviours into the working copy of a published document)
+      const stopDrafts = declared.some(entry => entry.behaviours.drafts !== undefined) ? registerDrafts(context, own) : () => {}
       const audited = declared.some(entry => entry.behaviours.audit !== undefined)
       if (audited) {
         await ensureAuditIndexes(context)
@@ -493,6 +496,7 @@ export function collections(definitions: MongocampCollectionDefinition[]): Mongo
       const stopAudit = audited ? registerAudit(context, own) : () => {}
       return () => {
         stopAudit()
+        stopDrafts()
         stopVersioned()
         stopVersionCapture()
         stopAccess()

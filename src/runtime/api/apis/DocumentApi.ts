@@ -116,6 +116,10 @@ export interface CountDocumentsRequest {
      */
     withDeleted?: boolean;
     /**
+     * The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise.
+     */
+    drafts?: boolean;
+    /**
      * Filter Query like on the list of documents, by default all documents are counted
      */
     filter?: string;
@@ -143,6 +147,10 @@ export interface CountDocumentsByBodyRequest {
      */
     withDeleted?: boolean;
     /**
+     * The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise.
+     */
+    drafts?: boolean;
+    /**
      * true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
      */
     filterCaseInsensitive?: boolean;
@@ -169,6 +177,17 @@ export interface DeleteManyRequest {
      * true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
      */
     filterCaseInsensitive?: boolean;
+}
+
+export interface DiscardDocumentDraftRequest {
+    /**
+     * The name of your MongoDb Collection
+     */
+    collectionName: string;
+    /**
+     * DocumentId of the draft
+     */
+    documentId: string;
 }
 
 export interface ExportDocumentsRequest {
@@ -275,6 +294,10 @@ export interface FindRequest {
      */
     withDeleted?: boolean;
     /**
+     * The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise.
+     */
+    drafts?: boolean;
+    /**
      * Count elements per page
      */
     rowsPerPage?: number;
@@ -313,6 +336,10 @@ export interface GetDocumentRequest {
      * Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.
      */
     withDeleted?: boolean;
+    /**
+     * The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise.
+     */
+    drafts?: boolean;
     /**
      * relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types).
      */
@@ -397,6 +424,10 @@ export interface ListDocumentsRequest {
      */
     withDeleted?: boolean;
     /**
+     * The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise.
+     */
+    drafts?: boolean;
+    /**
      * MongoDB filter query, all documents by default
      */
     filter?: string;
@@ -434,6 +465,17 @@ export interface ListDocumentsRequest {
     filterCaseInsensitive?: boolean;
 }
 
+export interface PublishDocumentRequest {
+    /**
+     * The name of your MongoDb Collection
+     */
+    collectionName: string;
+    /**
+     * DocumentId to publish
+     */
+    documentId: string;
+}
+
 export interface RestoreDocumentRequest {
     /**
      * The name of your MongoDb Collection
@@ -443,6 +485,25 @@ export interface RestoreDocumentRequest {
      * DocumentId to restore
      */
     documentId: string;
+}
+
+export interface RestoreDocumentVersionRequest {
+    /**
+     * The name of your MongoDb Collection
+     */
+    collectionName: string;
+    /**
+     * DocumentId to restore
+     */
+    documentId: string;
+    /**
+     * The _id of the audit record (hex)
+     */
+    auditId: string;
+    /**
+     * after (default) or before the audited write
+     */
+    state?: RestoreDocumentVersionStateEnum;
 }
 
 export interface SearchDocumentsRequest {
@@ -467,6 +528,10 @@ export interface SearchDocumentsRequest {
      */
     withDeleted?: boolean;
     /**
+     * The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise.
+     */
+    drafts?: boolean;
+    /**
      * Count elements per page
      */
     rowsPerPage?: number;
@@ -490,6 +555,17 @@ export interface SearchDocumentsRequest {
      * true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
      */
     filterCaseInsensitive?: boolean;
+}
+
+export interface UnpublishDocumentRequest {
+    /**
+     * The name of your MongoDb Collection
+     */
+    collectionName: string;
+    /**
+     * DocumentId to unpublish
+     */
+    documentId: string;
 }
 
 export interface UpdateRequest {
@@ -740,6 +816,10 @@ export class DocumentApi extends runtime.BaseAPI {
             queryParameters['withDeleted'] = requestParameters['withDeleted'];
         }
 
+        if (requestParameters['drafts'] != null) {
+            queryParameters['drafts'] = requestParameters['drafts'];
+        }
+
         if (requestParameters['filter'] != null) {
             queryParameters['filter'] = requestParameters['filter'];
         }
@@ -823,6 +903,10 @@ export class DocumentApi extends runtime.BaseAPI {
 
         if (requestParameters['withDeleted'] != null) {
             queryParameters['withDeleted'] = requestParameters['withDeleted'];
+        }
+
+        if (requestParameters['drafts'] != null) {
+            queryParameters['drafts'] = requestParameters['drafts'];
         }
 
         if (requestParameters['filterCaseInsensitive'] != null) {
@@ -962,6 +1046,76 @@ export class DocumentApi extends runtime.BaseAPI {
      */
     async deleteMany(requestParameters: DeleteManyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<DeleteResponse> {
         const response = await this.deleteManyRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for discardDocumentDraft without sending the request
+     */
+    async discardDocumentDraftRequestOpts(requestParameters: DiscardDocumentDraftRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['collectionName'] == null) {
+            throw new runtime.RequiredError(
+                'collectionName',
+                'Required parameter "collectionName" was null or undefined when calling discardDocumentDraft().'
+            );
+        }
+
+        if (requestParameters['documentId'] == null) {
+            throw new runtime.RequiredError(
+                'documentId',
+                'Required parameter "documentId" was null or undefined when calling discardDocumentDraft().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/mongodb/collections/{collectionName}/documents/{documentId}/discard-draft`;
+        urlPath = urlPath.replace('{collectionName}', encodeURIComponent(String(requestParameters['collectionName'])));
+        urlPath = urlPath.replace('{documentId}', encodeURIComponent(String(requestParameters['documentId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Drops the pending changes of a published document of a collection declared with drafts (2.11.0). 400 when there are none. Audited as discardDraft.
+     * Discard the Draft of a Document
+     */
+    async discardDocumentDraftRaw(requestParameters: DiscardDocumentDraftRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<UpdateResponse>> {
+        const requestOptions = await this.discardDocumentDraftRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => UpdateResponseFromJSON(jsonValue));
+    }
+
+    /**
+     * Drops the pending changes of a published document of a collection declared with drafts (2.11.0). 400 when there are none. Audited as discardDraft.
+     * Discard the Draft of a Document
+     */
+    async discardDocumentDraft(requestParameters: DiscardDocumentDraftRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<UpdateResponse> {
+        const response = await this.discardDocumentDraftRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -1203,6 +1357,10 @@ export class DocumentApi extends runtime.BaseAPI {
             queryParameters['withDeleted'] = requestParameters['withDeleted'];
         }
 
+        if (requestParameters['drafts'] != null) {
+            queryParameters['drafts'] = requestParameters['drafts'];
+        }
+
         if (requestParameters['rowsPerPage'] != null) {
             queryParameters['rowsPerPage'] = requestParameters['rowsPerPage'];
         }
@@ -1301,6 +1459,10 @@ export class DocumentApi extends runtime.BaseAPI {
 
         if (requestParameters['withDeleted'] != null) {
             queryParameters['withDeleted'] = requestParameters['withDeleted'];
+        }
+
+        if (requestParameters['drafts'] != null) {
+            queryParameters['drafts'] = requestParameters['drafts'];
         }
 
         if (requestParameters['extendedJson'] != null) {
@@ -1677,6 +1839,10 @@ export class DocumentApi extends runtime.BaseAPI {
             queryParameters['withDeleted'] = requestParameters['withDeleted'];
         }
 
+        if (requestParameters['drafts'] != null) {
+            queryParameters['drafts'] = requestParameters['drafts'];
+        }
+
         if (requestParameters['filter'] != null) {
             queryParameters['filter'] = requestParameters['filter'];
         }
@@ -1763,6 +1929,76 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for publishDocument without sending the request
+     */
+    async publishDocumentRequestOpts(requestParameters: PublishDocumentRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['collectionName'] == null) {
+            throw new runtime.RequiredError(
+                'collectionName',
+                'Required parameter "collectionName" was null or undefined when calling publishDocument().'
+            );
+        }
+
+        if (requestParameters['documentId'] == null) {
+            throw new runtime.RequiredError(
+                'documentId',
+                'Required parameter "documentId" was null or undefined when calling publishDocument().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/mongodb/collections/{collectionName}/documents/{documentId}/publish`;
+        urlPath = urlPath.replace('{collectionName}', encodeURIComponent(String(requestParameters['collectionName'])));
+        urlPath = urlPath.replace('{documentId}', encodeURIComponent(String(requestParameters['documentId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Makes the working copy of a document of a collection declared with drafts its published state (2.11.0), validated like a write; sets _status published, publishedAt and publishedBy. Audited as publish. 400 for a collection without drafts.
+     * Publish a Document
+     */
+    async publishDocumentRaw(requestParameters: PublishDocumentRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<UpdateResponse>> {
+        const requestOptions = await this.publishDocumentRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => UpdateResponseFromJSON(jsonValue));
+    }
+
+    /**
+     * Makes the working copy of a document of a collection declared with drafts its published state (2.11.0), validated like a write; sets _status published, publishedAt and publishedBy. Audited as publish. 400 for a collection without drafts.
+     * Publish a Document
+     */
+    async publishDocument(requestParameters: PublishDocumentRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<UpdateResponse> {
+        const response = await this.publishDocumentRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for restoreDocument without sending the request
      */
     async restoreDocumentRequestOpts(requestParameters: RestoreDocumentRequest): Promise<runtime.RequestOpts> {
@@ -1833,6 +2069,88 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for restoreDocumentVersion without sending the request
+     */
+    async restoreDocumentVersionRequestOpts(requestParameters: RestoreDocumentVersionRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['collectionName'] == null) {
+            throw new runtime.RequiredError(
+                'collectionName',
+                'Required parameter "collectionName" was null or undefined when calling restoreDocumentVersion().'
+            );
+        }
+
+        if (requestParameters['documentId'] == null) {
+            throw new runtime.RequiredError(
+                'documentId',
+                'Required parameter "documentId" was null or undefined when calling restoreDocumentVersion().'
+            );
+        }
+
+        if (requestParameters['auditId'] == null) {
+            throw new runtime.RequiredError(
+                'auditId',
+                'Required parameter "auditId" was null or undefined when calling restoreDocumentVersion().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        if (requestParameters['state'] != null) {
+            queryParameters['state'] = requestParameters['state'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/mongodb/collections/{collectionName}/documents/{documentId}/history/{auditId}/restore`;
+        urlPath = urlPath.replace('{collectionName}', encodeURIComponent(String(requestParameters['collectionName'])));
+        urlPath = urlPath.replace('{documentId}', encodeURIComponent(String(requestParameters['documentId'])));
+        urlPath = urlPath.replace('{auditId}', encodeURIComponent(String(requestParameters['auditId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Puts a document back to its state after (state=before: before) an audit record of a collection declared with audit (2.11.0): a replace through validation, behaviours and access rules (a versioned document gets a new version), or an insert when the document was deleted. Audited as restore. 400 for a collection without audit or a record without that state, 404 for a record of another document or a document outside the scope of the caller. Needs write and read.
+     * Restore a Version of a Document
+     */
+    async restoreDocumentVersionRaw(requestParameters: RestoreDocumentVersionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<UpdateResponse>> {
+        const requestOptions = await this.restoreDocumentVersionRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => UpdateResponseFromJSON(jsonValue));
+    }
+
+    /**
+     * Puts a document back to its state after (state=before: before) an audit record of a collection declared with audit (2.11.0): a replace through validation, behaviours and access rules (a versioned document gets a new version), or an insert when the document was deleted. Audited as restore. 400 for a collection without audit or a record without that state, 404 for a record of another document or a document outside the scope of the caller. Needs write and read.
+     * Restore a Version of a Document
+     */
+    async restoreDocumentVersion(requestParameters: RestoreDocumentVersionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<UpdateResponse> {
+        const response = await this.restoreDocumentVersionRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for searchDocuments without sending the request
      */
     async searchDocumentsRequestOpts(requestParameters: SearchDocumentsRequest): Promise<runtime.RequestOpts> {
@@ -1862,6 +2180,10 @@ export class DocumentApi extends runtime.BaseAPI {
 
         if (requestParameters['withDeleted'] != null) {
             queryParameters['withDeleted'] = requestParameters['withDeleted'];
+        }
+
+        if (requestParameters['drafts'] != null) {
+            queryParameters['drafts'] = requestParameters['drafts'];
         }
 
         if (requestParameters['rowsPerPage'] != null) {
@@ -1937,6 +2259,76 @@ export class DocumentApi extends runtime.BaseAPI {
      */
     async searchDocuments(requestParameters: SearchDocumentsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<{ [key: string]: any | null; }>> {
         const response = await this.searchDocumentsRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for unpublishDocument without sending the request
+     */
+    async unpublishDocumentRequestOpts(requestParameters: UnpublishDocumentRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['collectionName'] == null) {
+            throw new runtime.RequiredError(
+                'collectionName',
+                'Required parameter "collectionName" was null or undefined when calling unpublishDocument().'
+            );
+        }
+
+        if (requestParameters['documentId'] == null) {
+            throw new runtime.RequiredError(
+                'documentId',
+                'Required parameter "documentId" was null or undefined when calling unpublishDocument().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/mongodb/collections/{collectionName}/documents/{documentId}/unpublish`;
+        urlPath = urlPath.replace('{collectionName}', encodeURIComponent(String(requestParameters['collectionName'])));
+        urlPath = urlPath.replace('{documentId}', encodeURIComponent(String(requestParameters['documentId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Makes a document of a collection declared with drafts a draft again (2.11.0): its working copy becomes the document, readers no longer see it. Audited as unpublish.
+     * Unpublish a Document
+     */
+    async unpublishDocumentRaw(requestParameters: UnpublishDocumentRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<UpdateResponse>> {
+        const requestOptions = await this.unpublishDocumentRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => UpdateResponseFromJSON(jsonValue));
+    }
+
+    /**
+     * Makes a document of a collection declared with drafts a draft again (2.11.0): its working copy becomes the document, readers no longer see it. Audited as unpublish.
+     * Unpublish a Document
+     */
+    async unpublishDocument(requestParameters: UnpublishDocumentRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<UpdateResponse> {
+        const response = await this.unpublishDocumentRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -2335,6 +2727,14 @@ export const ListDocumentsExtendedJsonEnum = {
     Plain: 'plain',
 } as const;
 export type ListDocumentsExtendedJsonEnum = typeof ListDocumentsExtendedJsonEnum[keyof typeof ListDocumentsExtendedJsonEnum];
+/**
+ * @export
+ */
+export const RestoreDocumentVersionStateEnum = {
+    After: 'after',
+    Before: 'before',
+} as const;
+export type RestoreDocumentVersionStateEnum = typeof RestoreDocumentVersionStateEnum[keyof typeof RestoreDocumentVersionStateEnum];
 /**
  * @export
  */

@@ -11,7 +11,7 @@ import type { ResolvedRef } from '../collections/refs'
 import { MaxExpandDepth, MaxExpands } from '../collections/refs'
 import { restoreUpdate } from '../collections/soft-delete'
 import type { MongocampContext } from '../context'
-import type { InterceptorBase, InterceptorName, ReadOperation, WriteInterceptorPayloads } from '../events/interceptors'
+import type { DraftAction, InterceptorBase, InterceptorName, ReadOperation, WriteInterceptorPayloads } from '../events/interceptors'
 import { removeInternalNames } from '../http/database-errors'
 import { ErrorCodes } from '../http/error-codes'
 import { MongocampError } from '../http/errors'
@@ -21,6 +21,9 @@ import { importStream } from './import'
 import type { CountMode, Paging, PaginationInfo } from '../http/paging'
 import { limitPaging } from '../http/paging'
 import { checkDeniedFilterOperators } from './pipeline-guard'
+import { getPath, setPath } from '../collections/protect'
+import { evaluateRule } from '../collections/access'
+import { DraftFields, DraftPaths, workingCopy } from '../collections/drafts'
 import type { FindRequest } from './query'
 import { paginatedAggregation, readOptions, readPage } from './query'
 import type { ScopeOptions } from './scope'
@@ -119,6 +122,18 @@ export interface ExpandRef extends ResolvedRef {
   children?: ExpandRef[]
 }
 
+/** What a write of the service itself carries to the hooks and events (2.11.0): a restore from the audit, a change of drafts. */
+export interface InternalWrite {
+  /** The `_id` of the audit record the document is put back from. */
+  restoredFrom?: unknown
+  draft?: DraftAction
+}
+
+/** The hidden paths without the working copy, for the reads of editors (`drafts=true`). */
+function withoutDraftPaths(hidden: string[], drafts: { scope?: Document } | undefined): string[] {
+  return drafts === undefined ? hidden : hidden.filter(path => !DraftPaths.includes(path))
+}
+
 export interface PageResult {
   documents: Document[]
   info: PaginationInfo
@@ -201,6 +216,32 @@ export class DocumentService {
       throw MongocampError.badRequest(`the collection ${collection} has no full-text search (declare it with search: [...fields])`)
     }
     return { $text: { $search: q.trim() } }
+  }
+
+  /**
+   * The working copies of a read (2.11.0, `drafts=true`): only for a collection with `drafts` and a caller with the write grant who
+   * passes `drafts.readers` (default the `update` access rule; a filter of it narrows the read). Undefined without `drafts`.
+   */
+  private async draftsRead(user: AuthorizedUser, collection: string, options: ReadOptions): Promise<{ scope?: Document } | undefined> {
+    if (options.drafts !== true) {
+      return undefined
+    }
+    const declared = this.context.collections.resolve(this.context, collection)
+    if (declared?.behaviours.drafts === undefined) {
+      throw MongocampError.badRequest(`the collection ${collection} has no drafts (declare it with drafts: true)`)
+    }
+    if (!user.canWrite(collection)) {
+      throw MongocampError.forbidden('drafts=true needs the write grant of the collection', ErrorCodes.accessDenied)
+    }
+    const identity = actingIdentity(user)
+    if (identity.isAdmin && (declared.access?.adminBypass ?? true)) {
+      return {}
+    }
+    const decision = await evaluateRule(declared.behaviours.drafts.readers ?? declared.access?.rules.update, { user: identity.user, isAdmin: identity.isAdmin, collectionName: collection, operation: 'update' })
+    if (!decision.allowed) {
+      throw MongocampError.forbidden(`the rules of the collection ${collection} do not allow reading drafts for this user`, ErrorCodes.accessDenied)
+    }
+    return decision.scope !== undefined ? { scope: decision.scope } : {}
   }
 
   scope(user: AuthorizedUser, collection: string, filter: Document, operation: ReadOperation, options: ScopeOptions = {}): Promise<Document> {
@@ -305,13 +346,16 @@ export class DocumentService {
     this.require(user, collection, 'read', options)
     this.checkOperators(request.filter, request.projection)
     const refs = this.refs(collection, options.expand)
-    const hidden = await this.hidden(user, collection, request.filter, request.sort, request.projection)
+    const drafts = await this.draftsRead(user, collection, options)
+    const hidden = withoutDraftPaths(await this.hidden(user, collection, request.filter, request.sort, request.projection), drafts)
     const text = this.textSearch(collection, options.q)
-    const filter = await this.scope(user, collection, text === undefined ? request.filter : combineScopes(request.filter, [text]), options.operation ?? 'list', options)
+    const conditions = [...(text !== undefined ? [text] : []), ...(drafts?.scope !== undefined ? [drafts.scope] : [])]
+    const filter = await this.scope(user, collection, conditions.length === 0 ? request.filter : combineScopes(request.filter, conditions), options.operation ?? 'list', options)
     // 2.10.0: the best matches first, unless the client sorts (cursor paging needs a sort of fields)
     const sort = text !== undefined && Object.keys(request.sort).length === 0 && paging.after === undefined ? { score: { $meta: 'textScore' } } : request.sort
     const read = await readPage(this.collection(collection), { ...request, filter, sort }, this.limited(paging), count)
-    const page = hidden.length > 0 ? { ...read, documents: read.documents.map(document => withoutHidden(document, hidden)) } : read
+    const merged = drafts !== undefined ? { ...read, documents: read.documents.map(document => this.workingCopy(collection, document)) } : read
+    const page = hidden.length > 0 ? { ...merged, documents: merged.documents.map(document => withoutHidden(document, hidden)) } : merged
     return refs.length > 0 ? { ...page, documents: await this.expand(user, page.documents, refs) } : page
   }
 
@@ -320,17 +364,21 @@ export class DocumentService {
     this.require(user, collection, 'read', options)
     this.checkOperators(filter)
     await this.hidden(user, collection, filter)
+    const drafts = await this.draftsRead(user, collection, options)
     const text = this.textSearch(collection, options.q)
-    return this.collection(collection).countDocuments(await this.scope(user, collection, text === undefined ? filter : combineScopes(filter, [text]), 'count', options))
+    const conditions = [...(text !== undefined ? [text] : []), ...(drafts?.scope !== undefined ? [drafts.scope] : [])]
+    return this.collection(collection).countDocuments(await this.scope(user, collection, conditions.length === 0 ? filter : combineScopes(filter, conditions), 'count', options))
   }
 
   /** One document by the id of the path (any type of id), `null` when it is missing or not in the scope of the caller. */
   async get(user: AuthorizedUser, collection: string, id: string, options: ReadOptions = {}): Promise<Document | null> {
     this.require(user, collection, 'read', options)
     const refs = this.refs(collection, options.expand)
-    const hidden = await this.hidden(user, collection)
-    const stored = await this.collection(collection).findOne(await this.scope(user, collection, pathIdFilter(id), 'get', options), readOptions)
-    const document = stored === null ? null : withoutHidden(stored, hidden)
+    const drafts = await this.draftsRead(user, collection, options)
+    const hidden = withoutDraftPaths(await this.hidden(user, collection), drafts)
+    const target = drafts?.scope !== undefined ? combineScopes(pathIdFilter(id), [drafts.scope]) : pathIdFilter(id)
+    const stored = await this.collection(collection).findOne(await this.scope(user, collection, target, 'get', options), readOptions)
+    const document = stored === null ? null : withoutHidden(drafts !== undefined ? this.workingCopy(collection, stored) : stored, hidden)
     return document !== null && refs.length > 0 ? (await this.expand(user, [document], refs))[0]! : document
   }
 
@@ -418,13 +466,21 @@ export class DocumentService {
     return { acknowledged: result.acknowledged, count: result.deletedCount }
   }
 
-  private inserted(user: AuthorizedUser, collection: string, response: Schemas['InsertResponse'], documents?: Document[]): Schemas['InsertResponse'] {
-    this.publish('document:create', { ...actingUser(user), collectionName: collection, insertResponse: response, ...(documents !== undefined ? { documents } : {}) })
+  private inserted(user: AuthorizedUser, collection: string, response: Schemas['InsertResponse'], documents?: Document[], internal: InternalWrite = {}): Schemas['InsertResponse'] {
+    this.publish('document:create', { ...actingUser(user), collectionName: collection, insertResponse: response, ...(documents !== undefined ? { documents } : {}), ...(internal.restoredFrom !== undefined ? { restoredFrom: internal.restoredFrom } : {}) })
     return response
   }
 
-  private updated(user: AuthorizedUser, collection: string, response: Schemas['UpdateResponse'], old: Record<string, unknown>[], source: 'replace' | 'update' | 'updateMany'): Schemas['UpdateResponse'] {
-    this.publish('document:update', { ...actingUser(user), collectionName: collection, updateResponse: response, oldValues: old, source })
+  private updated(user: AuthorizedUser, collection: string, response: Schemas['UpdateResponse'], old: Record<string, unknown>[], source: 'replace' | 'update' | 'updateMany', internal: InternalWrite = {}): Schemas['UpdateResponse'] {
+    this.publish('document:update', {
+      ...actingUser(user),
+      collectionName: collection,
+      updateResponse: response,
+      oldValues: old,
+      source,
+      ...(internal.restoredFrom !== undefined ? { restoredFrom: internal.restoredFrom } : {}),
+      ...(internal.draft !== undefined ? { draft: internal.draft } : {}),
+    })
     return response
   }
 
@@ -434,11 +490,11 @@ export class DocumentService {
   }
 
   /** Inserts one document (decoded). */
-  async insert(user: AuthorizedUser, collection: string, document: Document): Promise<Schemas['InsertResponse']> {
+  async insert(user: AuthorizedUser, collection: string, document: Document, internal: InternalWrite = {}): Promise<Schemas['InsertResponse']> {
     this.require(user, collection, 'write')
     const { documents } = await this.interceptInsert(user, collection, [document], 'insert')
     const result = await this.collection(collection).insertOne(documents[0]!)
-    return this.inserted(user, collection, { wasAcknowledged: result.acknowledged, insertedIds: [idToString(result.insertedId)] }, documents)
+    return this.inserted(user, collection, { wasAcknowledged: result.acknowledged, insertedIds: [idToString(result.insertedId)] }, documents, internal)
   }
 
   /** Inserts documents; `ordered: false` stores the ones that can be stored and reports the others in `errors`. */
@@ -487,11 +543,11 @@ export class DocumentService {
   }
 
   /** Replaces the document of the path id (decoded body); 404 when it is missing or not in the scope, 409 of a version check. */
-  async replace(user: AuthorizedUser, collection: string, id: string, body: Document): Promise<Schemas['UpdateResponse']> {
+  async replace(user: AuthorizedUser, collection: string, id: string, body: Document, internal: InternalWrite = {}): Promise<Schemas['UpdateResponse']> {
     this.require(user, collection, 'write')
     // the hooks change the body in place: its id is taken before
     const bodyId = body._id
-    const { filter, document, onNoMatch } = await this.intercept('document:beforeReplace', user, collection, { filter: await this.scope(user, collection, pathIdFilter(id), 'write'), document: body })
+    const { filter, document, onNoMatch } = await this.intercept('document:beforeReplace', user, collection, { filter: await this.scope(user, collection, pathIdFilter(id), 'write'), document: body, ...(internal.draft !== undefined ? { draft: internal.draft } : {}) })
     // the id of the path decides which document is replaced, an interceptor must not change the id of the stored document
     if (!sameId(bodyId, document._id)) {
       throw MongocampError.badRequest('an interceptor must not change the _id of a replaced document')
@@ -502,7 +558,7 @@ export class DocumentService {
       await onNoMatch?.()
     }
     requireMatched(result.matchedCount)
-    return this.updated(user, collection, updateResponse(result, id), old.slice(0, 1), 'replace')
+    return this.updated(user, collection, updateResponse(result, id), old.slice(0, 1), 'replace', internal)
   }
 
   /** Changes the document of the path id with an operator update (`$set`, ...). */
@@ -565,6 +621,82 @@ export class DocumentService {
     const response = updateResponse(result, id)
     this.publish('document:restore', { ...actingUser(user), collectionName: collection, updateResponse: response, oldValues: old })
     return response
+  }
+
+  /**
+   * Puts a document back to its state after (or before) an audit record (2.11.0): a replace through the hooks (validation, behaviours,
+   * access rules; a versioned document gets a new version), or an insert when the document was deleted. Audited as `restore`. 400 for a
+   * collection without audit and a record without that state, 404 for a record of another document or a document outside the scope.
+   */
+  async restoreVersion(user: AuthorizedUser, collection: string, id: string, auditId: string, state: 'after' | 'before' = 'after'): Promise<Schemas['UpdateResponse']> {
+    this.require(user, collection, 'write')
+    this.require(user, collection, 'read')
+    const declared = this.context.collections.resolve(this.context, collection)
+    if (declared?.behaviours.audit === undefined) {
+      throw MongocampError.badRequest(`the collection ${collection} has no audit (declare it with audit: true)`)
+    }
+    if (!/^[0-9a-f]{24}$/i.test(auditId)) {
+      throw MongocampError.notFound('could not find the audit record')
+    }
+    const documentId = pathIdFilter(id)._id
+    const record = await auditCollectionOf<Document>(this.context).findOne({ _id: new ObjectId(auditId), collection: declared.definition.name, database: declared.databaseName }, { ...readOptions, ...(this.binding !== undefined ? { session: this.binding.session } : {}) })
+    if (record === null || idKey(record.documentId) !== idKey(documentId)) {
+      throw MongocampError.notFound('could not find the audit record of this document')
+    }
+    const snapshot = record[state] as Document | undefined
+    if (snapshot === undefined || snapshot === null || typeof snapshot !== 'object' || Object.keys(snapshot).length <= 1) {
+      throw MongocampError.badRequest(`the audit record has no document ${state} the ${String(record.operation)}`)
+    }
+    const { _id: _ignored, ...fields } = snapshot
+    const current = await this.collection(collection).findOne(await this.scope(user, collection, pathIdFilter(id), 'write'), readOptions)
+    if (current !== null) {
+      const body: Document = { ...fields }
+      const versioned = declared.behaviours.versioned
+      if (versioned !== undefined && versioned.mode === 'counter') {
+        // the version of the stored document: the restore is a new version on top of it
+        setPath(body, versioned.field, valueAt(current, versioned.field))
+      }
+      return this.replace(user, collection, id, body, { restoredFrom: record._id })
+    }
+    if ((await this.collection(collection).countDocuments(pathIdFilter(id), { limit: 1 })) > 0) {
+      // stored, but not for this caller
+      throw MongocampError.notFound('could not find document')
+    }
+    const inserted = await this.insert(user, collection, { _id: record.documentId, ...fields }, { restoredFrom: record._id })
+    return { wasAcknowledged: inserted.wasAcknowledged, upsertedIds: inserted.insertedIds ?? [], modifiedCount: 0, matchedCount: 0 }
+  }
+
+  /** A stored document with its pending changes (drafts), for the editors. */
+  private workingCopy(collection: string, document: Document): Document {
+    const declared = this.context.collections.resolve(this.context, collection)
+    return declared?.behaviours.drafts !== undefined ? workingCopy(declared, document) : document
+  }
+
+  /**
+   * Publishes, unpublishes or discards the working copy of a document (2.11.0, collections with `drafts`): a replace through the hooks
+   * (validation, behaviours, access rules, audit as `publish` / `unpublish` / `discardDraft`, a live event). Publish makes the working
+   * copy the published state; unpublish makes it the document again and hides it from readers; discard drops it. 404 for a document
+   * outside the caller's write scope, 400 for a collection without drafts and a discard without changes.
+   */
+  async changeDraft(user: AuthorizedUser, collection: string, id: string, action: DraftAction): Promise<Schemas['UpdateResponse']> {
+    this.require(user, collection, 'write')
+    const declared = this.context.collections.resolve(this.context, collection)
+    if (declared?.behaviours.drafts === undefined) {
+      throw MongocampError.badRequest(`the collection ${collection} has no drafts (declare it with drafts: true)`)
+    }
+    const stored = await this.collection(collection).findOne(await this.scope(user, collection, pathIdFilter(id), 'write'), readOptions)
+    if (stored === null) {
+      throw MongocampError.notFound('could not find document')
+    }
+    if (action === 'discard' && stored[DraftFields.draft] === undefined) {
+      throw MongocampError.badRequest('the document has no changes to discard')
+    }
+    const { _id: _ignored, ...content } = action === 'discard' ? { ...stored } : workingCopy(declared, stored)
+    const versioned = declared.behaviours.versioned
+    if (versioned !== undefined && versioned.mode === 'counter') {
+      setPath(content, versioned.field, getPath(stored, versioned.field))
+    }
+    return this.replace(user, collection, id, content, { draft: action })
   }
 
   /** The audit records of a filter (a document or the collection), newest first. */

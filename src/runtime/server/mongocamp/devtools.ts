@@ -1,11 +1,11 @@
-import { declarationInfo } from '@sfxcode/mongocamp-server-core'
+import { declarationInfo, migrationStatusJson } from '@sfxcode/mongocamp-server-core'
 import { defineHandler } from 'nitro'
 import { devtoolsPage } from './devtools-page'
 import { useMongocampCore } from './core'
 
 /**
  * The MongoCamp tab of the Nuxt DevTools (2.10.0, development only): `/__mongocamp_devtools` answers the page, `…/snapshot` the declared
- * collections (behaviours, rules, views, sync results), the configuration (secrets masked, with its source) and the jobs, `…/events` the
+ * collections (behaviours, rules, views, sync results), the configuration (secrets masked, with its source), the jobs and the migrations, `…/events` the
  * events of the server as Server-Sent Events. Registered by the module only in `nuxt dev`, and answered only to requests to localhost.
  */
 
@@ -21,7 +21,7 @@ function isLocal(request: Request): boolean {
 
 async function snapshot() {
   const core = await useMongocampCore()
-  const { collections, configurations, jobs } = core.context
+  const { collections, configurations, jobs, migrations } = core.context
   return {
     collections: collections.all().map(entry => ({
       ...declarationInfo(entry, collections.referencesTo(core.context, entry)),
@@ -32,6 +32,8 @@ async function snapshot() {
     })),
     configuration: (await configurations.list()).map(({ key, value, source, isDefault, needsRestartForActivation }) => ({ key, value, source, isDefault, needsRestartForActivation })),
     jobs: jobs.list(),
+    // 2.11.0: the migrations of server/mongocamp/migrations with their state
+    migrations: migrations === undefined ? [] : (await migrations.status()).map(migrationStatusJson),
   }
 }
 

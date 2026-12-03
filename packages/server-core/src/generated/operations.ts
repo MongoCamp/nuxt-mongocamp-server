@@ -107,4 +107,10 @@ export const operations: Array<[string, string, string, string, string]> = [
   ['GET', '/system/info', 'systemInfo', 'System', 'System Information'],
   ['GET', '/system/stats', 'systemStats', 'System', 'System Statistics'],
   ['GET', '/system/capabilities', 'systemCapabilities', 'System', 'System Capabilities'],
+  ['GET', '/system/migrations', 'listMigrations', 'Admin', 'List Migrations'],
+  ['POST', '/system/migrations/run', 'runMigrations', 'Admin', 'Run Migrations'],
+  ['POST', '/mongodb/collections/:collectionName/documents/:documentId/history/:auditId/restore', 'restoreDocumentVersion', 'Document', 'Restore a Version of a Document'],
+  ['POST', '/mongodb/collections/:collectionName/documents/:documentId/publish', 'publishDocument', 'Document', 'Publish a Document'],
+  ['POST', '/mongodb/collections/:collectionName/documents/:documentId/unpublish', 'unpublishDocument', 'Document', 'Unpublish a Document'],
+  ['POST', '/mongodb/collections/:collectionName/documents/:documentId/discard-draft', 'discardDocumentDraft', 'Document', 'Discard the Draft of a Document'],
 ]

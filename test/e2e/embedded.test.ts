@@ -79,6 +79,23 @@ describe('a Nuxt app with the embedded server', () => {
     expect(readFileSync(types, 'utf8')).toContain('interface MongocampCollectionViews')
   })
 
+  it('applies the migrations of server/mongocamp/migrations at the start, once and in order; no seeds in production (2.11.0)', async () => {
+    // the server starts with the first request
+    await $fetch(`${prefix}/version`)
+    const client = new MongoClient(mongoUrl)
+    try {
+      const db = client.db(database)
+      expect(await db.collection('settings').find({}, { projection: { _id: 0 } }).toArray()).toEqual([{ key: 'welcome', text: 'hello', flagged: true }])
+      const records = await db.collection('mc_migrations').find({}).sort({ _id: 1 }).toArray()
+      expect(records.map(record => [record._id, record.error ?? null])).toEqual([['2026-12-01-welcome', null], ['2026-12-02-flag', null]])
+      expect(records[0]).toMatchObject({ description: 'a welcome setting' })
+      expect(await db.collection('tags').countDocuments()).toBe(0)
+    }
+    finally {
+      await client.close()
+    }
+  })
+
   it('has no DevTools route in a production build (2.10.0)', async () => {
     const response = await fetch('/__mongocamp_devtools/snapshot')
     expect(response.headers.get('content-type') ?? '').not.toContain('application/json')

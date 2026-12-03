@@ -5,3 +5,16 @@ declare module '#mongocamp/collections' {
 
   export const declarations: Array<{ key: string, source: string, definition: MongocampCollectionDefinition }>
 }
+
+// 2.11.0: the migrations and seeds of server/mongocamp/migrations/ and server/mongocamp/seeds/
+declare module '#mongocamp/migrations' {
+  import type { MigrationDefinition } from '@sfxcode/mongocamp-server-core'
+
+  export const migrations: Array<{ id: string, source: string, definition: MigrationDefinition }>
+}
+
+declare module '#mongocamp/seeds' {
+  import type { SeedDefinition } from '@sfxcode/mongocamp-server-core'
+
+  export const seeds: Array<{ id: string, source: string, definition: SeedDefinition }>
+}

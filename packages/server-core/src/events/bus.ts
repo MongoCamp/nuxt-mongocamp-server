@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { createHooks } from 'hookable'
 import type { Schemas } from '../api-types'
 import type { UserInformation } from '../auth/model'
+import type { DraftAction } from './interceptors'
 
 /**
  * The events of the server (`event/*.scala`, `EventSystem.scala`) on a `hookable` bus, the hook system of Nitro and Nuxt. An event is only a
@@ -61,10 +62,15 @@ export interface MongocampEvents {
   'collection:copy': ByUser<{ collectionName: string, newCollectionName: string }>
 
   /** `documents` (2.3.0): the inserted documents of an insert or insertMany (not of an import), read only by listeners that need them. */
-  'document:create': ByUser<{ collectionName: string, insertResponse: Schemas['InsertResponse'], documents?: Document[] }>
+  /** `restoredFrom` (2.11.0): the document was put back from this audit record (`restoreVersion`). */
+  'document:create': ByUser<{ collectionName: string, insertResponse: Schemas['InsertResponse'], documents?: Document[], restoredFrom?: unknown }>
   /** `oldValues` are read only when a listener is registered for the hook. */
   /** `source` (2.3.0): a replace, a partial update or an update of many documents. */
-  'document:update': ByUser<{ collectionName: string, updateResponse: Schemas['UpdateResponse'], oldValues: Document[], source?: 'replace' | 'update' | 'updateMany' }>
+  /**
+   * `restoredFrom` (2.11.0): the document was put back to the state of this audit record; `draft` (2.11.0): a publish, unpublish or
+   * discard of the drafts of the document.
+   */
+  'document:update': ByUser<{ collectionName: string, updateResponse: Schemas['UpdateResponse'], oldValues: Document[], source?: 'replace' | 'update' | 'updateMany', restoredFrom?: unknown, draft?: DraftAction }>
   /** `softDeleted` (2.3.0): a before-hook turned the delete into an update (`instead`), the documents are still stored. */
   'document:delete': ByUser<{ collectionName: string, deleteResponse: Schemas['DeleteResponse'], oldValues: Document[], softDeleted?: boolean }>
   /** A soft-deleted document was restored (2.3.0); `oldValues` as for updates. */

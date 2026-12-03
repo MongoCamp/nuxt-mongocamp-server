@@ -14,7 +14,7 @@ import type { MongocampContext } from '../context'
 import { ColumnSample, exportCursor, exportFileName, exportStream, parseExportFormat } from '../documents/export'
 import type { Page } from '../documents/query'
 import { projectionFromList, sortFromList } from '../documents/query'
-import { withDeletedOf } from '../documents/scope'
+import { draftsOf, withDeletedOf } from '../documents/scope'
 import { referencesSecret, secretFieldsOf, withoutSecrets } from '../documents/secrets'
 import { overlaps } from '../documents/field-access'
 import { ErrorCodes } from '../http/error-codes'
@@ -108,7 +108,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       sort: sortFromList(params.getAll('sort')),
       projection: projectionFromList(params.getAll('projection')),
     }
-    const result = await service.page(user, collection, request, readPaging(params), readCountMode(params), { operation: 'list', expand: expandOf(params), q: params.get('q') ?? undefined, ...withDeletedOf(params, user, collection) })
+    const result = await service.page(user, collection, request, readPaging(params), readCountMode(params), { operation: 'list', expand: expandOf(params), q: params.get('q') ?? undefined, ...withDeletedOf(params, user, collection), ...draftsOf(params) })
     return pageOf(collection, result, extendedJsonMode(params))
   })
 
@@ -117,7 +117,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
     const filter = convertFields(filterParameter(params.get('filter'), filterOptions(params, config, refFields(collection))))
-    return jsonResponse({ count: await service.count(user, collection, filter, { q: params.get('q') ?? undefined, ...withDeletedOf(params, user, collection) }) } satisfies Schemas['CountResponse'])
+    return jsonResponse({ count: await service.count(user, collection, filter, { q: params.get('q') ?? undefined, ...withDeletedOf(params, user, collection), ...draftsOf(params) }) } satisfies Schemas['CountResponse'])
   })
 
   app.post(`${base}/count`, async (event) => {
@@ -126,7 +126,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const params = queryParams(event)
     const body = asObject(await readJson(event))
     const filter = convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params, config, refFields(collection))))
-    return jsonResponse({ count: await service.count(user, collection, filter, { q: params.get('q') ?? undefined, ...withDeletedOf(params, user, collection) }) } satisfies Schemas['CountResponse'])
+    return jsonResponse({ count: await service.count(user, collection, filter, { q: params.get('q') ?? undefined, ...withDeletedOf(params, user, collection), ...draftsOf(params) }) } satisfies Schemas['CountResponse'])
   })
 
   app.post(`${base}/search`, async (event) => {
@@ -140,7 +140,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       sort: sortFromList(stringListField(body, 'sort')),
       projection: projectionFromList(stringListField(body, 'projection')),
     }
-    return pageOf(collection, await service.page(user, collection, request, readPaging(params), readCountMode(params), { operation: 'search', expand: expandOf(params, body), q: params.get('q') ?? undefined, ...withDeletedOf(params, user, collection) }), mode)
+    return pageOf(collection, await service.page(user, collection, request, readPaging(params), readCountMode(params), { operation: 'search', expand: expandOf(params, body), q: params.get('q') ?? undefined, ...withDeletedOf(params, user, collection), ...draftsOf(params) }), mode)
   })
 
   app.post(base, async (event) => {
@@ -157,7 +157,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     if (referencesSecret(request.projection, secretFieldsOf(database, collection))) {
       throw MongocampError.badRequest('the projection must not read the password of the users collection')
     }
-    const options = withDeletedOf(params, user, collection)
+    const options = { ...withDeletedOf(params, user, collection), ...draftsOf(params) }
     return pageOf(collection, await service.page(user, collection, request, readPaging(params), readCountMode(params), { operation: 'search', expand: expandOf(params, body), q: params.get('q') ?? undefined, ...options }), mode)
   })
 
@@ -173,7 +173,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const params = queryParams(event)
     const mode = extendedJsonMode(params)
     // not by the ObjectId only: a document can have any value as id
-    const document = await service.get(user, collection, pathParam(event, 'documentId'), { expand: expandOf(params), ...withDeletedOf(params, user, collection) })
+    const document = await service.get(user, collection, pathParam(event, 'documentId'), { expand: expandOf(params), ...withDeletedOf(params, user, collection), ...draftsOf(params) })
     if (!document) {
       throw MongocampError.notFound('could not find document')
     }
@@ -321,6 +321,26 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'write')
     return jsonResponse(await service.restore(user, collection, pathParam(event, 'documentId')))
+  })
+
+  // 2.11.0: drafts — publish the working copy, make the document a draft again, or drop the working copy
+  for (const [path, action] of [['publish', 'publish'], ['unpublish', 'unpublish'], ['discard-draft', 'discard']] as const) {
+    app.post(`${base}/:documentId/${path}`, async (event) => {
+      const collection = collectionParam(event)
+      const user = await auth.requireCollection(event.req, collection, 'write')
+      return jsonResponse(await service.changeDraft(user, collection, pathParam(event, 'documentId'), action))
+    })
+  }
+
+  // 2.11.0: a document back to its state after (state=before: before) an audit record; needs write and read
+  app.post(`${base}/:documentId/history/:auditId/restore`, async (event) => {
+    const collection = collectionParam(event)
+    const user = await auth.requireCollection(event.req, collection, 'write')
+    const state = queryParams(event).get('state') ?? 'after'
+    if (state !== 'after' && state !== 'before') {
+      throw MongocampError.decodeFailure('query parameter state', 'after or before')
+    }
+    return jsonResponse(await service.restoreVersion(user, collection, pathParam(event, 'documentId'), pathParam(event, 'auditId'), state))
   })
 
   // 2.3.0: what the clients need to know of a declared collection (the typed composable sends versions and leaves out system fields)

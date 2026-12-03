@@ -74,6 +74,9 @@ export const ConfigKeys = {
   MigrationDropScalaLeftovers: 'MIGRATION_DROP_SCALA_LEFTOVERS',
   // new in 2.1.0: whether this instance runs the jobs on their schedule (not persistent: a stored value would switch every instance)
   JobsEnabled: 'JOBS_ENABLED',
+  // new in 2.11.0: what the start does with pending migrations (run, check: refuse to start, off) and whether it upserts the seeds
+  MigrationsOnStart: 'MIGRATIONS_ON_START',
+  SeedOnStart: 'SEED_ON_START',
   AuthPrefix: 'AUTH_PREFIX',
   AuthBearer: 'AUTH_BEARER',
   AuthBasic: 'AUTH_BASIC',
@@ -160,6 +163,8 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.FilterTimeZone, 'String', 'UTC'),
   define(K.MigrationDropScalaLeftovers, 'Boolean', false, nonPersistent),
   define(K.JobsEnabled, 'Boolean', true, nonPersistent),
+  define(K.MigrationsOnStart, 'String', 'run', nonPersistent),
+  define(K.SeedOnStart, 'Boolean', false, nonPersistent),
   define(K.AuthBearer, 'Boolean', true, restart),
   define(K.AuthBasic, 'Boolean', true, restart),
   define(K.AuthToken, 'Boolean', true, restart),

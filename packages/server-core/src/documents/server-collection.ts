@@ -2,7 +2,7 @@ import type { Document } from 'mongodb'
 import { BSON, ObjectId } from 'mongodb'
 import type { Schemas } from '../api-types'
 import { AuthorizedUser } from '../auth/model'
-import { convertToOperationMap, isPlainObject } from '../bson/request'
+import { convertToOperationMap, isPlainObject, pathIdFilter } from '../bson/request'
 import { idToString } from '../bson/response'
 import { setPath } from '../collections/protect'
 import type { MongocampContext } from '../context'
@@ -54,6 +54,8 @@ export interface ServerFindOptions {
   expand?: readonly string[]
   /** Full-text search (2.10.0, collections declared with `search`): the best matches first unless `sort` is given. */
   q?: string
+  /** The working copies (2.11.0, collections declared with `drafts`), also of documents that were never published; for editors. */
+  drafts?: boolean
 }
 
 export interface ServerPage<T> {
@@ -87,10 +89,10 @@ export interface ServerCollection<T, I = T, Refs = Record<string, string>, Colle
   }
   /** The document, `null` when it is missing or not in the scope of the user. */
   findById: {
-    <K extends ExpandPath<Refs>>(id: ServerDocumentIdentity, options: { withDeleted?: boolean, expand: readonly K[] }): Promise<ServerExpanded<T, Refs, K, Collections> | null>
-    (id: ServerDocumentIdentity, options?: { withDeleted?: boolean, expand?: readonly string[] }): Promise<T | null>
+    <K extends ExpandPath<Refs>>(id: ServerDocumentIdentity, options: { withDeleted?: boolean, drafts?: boolean, expand: readonly K[] }): Promise<ServerExpanded<T, Refs, K, Collections> | null>
+    (id: ServerDocumentIdentity, options?: { withDeleted?: boolean, drafts?: boolean, expand?: readonly string[] }): Promise<T | null>
   }
-  count: (filter?: Document | string, options?: { withDeleted?: boolean }) => Promise<number>
+  count: (filter?: Document | string, options?: { withDeleted?: boolean, drafts?: boolean }) => Promise<number>
   insert: (document: I) => Promise<Schemas['InsertResponse']>
   insertMany: (documents: I[], options?: { ordered?: boolean }) => Promise<Schemas['InsertResponse']>
   /** Replaces the document; given the document that was read, its version is checked (409 when someone changed it in between). */
@@ -103,6 +105,14 @@ export interface ServerCollection<T, I = T, Refs = Record<string, string>, Colle
   restore: (target: ServerDocumentIdentity) => Promise<Schemas['UpdateResponse']>
   /** The audit records of the document, newest first (collections declared with `audit`). */
   history: (target: ServerDocumentIdentity) => Promise<Document[]>
+  /** Puts the document back to its state after (or before) an audit record (2.11.0); audited as `restore`. */
+  restoreVersion: (target: ServerDocumentIdentity, auditId: string | ObjectId, options?: { state?: 'after' | 'before' }) => Promise<Schemas['UpdateResponse']>
+  /** Makes the working copy the published state (2.11.0, collections with `drafts`); validated like a write. */
+  publish: (target: ServerDocumentIdentity) => Promise<Schemas['UpdateResponse']>
+  /** Makes the document a draft again (hidden from readers), with its pending changes. */
+  unpublish: (target: ServerDocumentIdentity) => Promise<Schemas['UpdateResponse']>
+  /** Drops the pending changes of a published document. */
+  discardDraft: (target: ServerDocumentIdentity) => Promise<Schemas['UpdateResponse']>
 }
 
 /** The administrator of server code: every grant, no owner rule (`adminBypass`). */
@@ -185,7 +195,7 @@ export function createServerCollection<T = Document, I = T, Refs = Record<string
     }
     const rowsPerPage = find.rowsPerPage ?? DefaultRowsPerPage
     const pageNumber = find.page ?? 1
-    const result = await service.page(await user(), name, request, { rowsPerPage, page: pageNumber }, find.count ?? 'exact', { operation: 'list', withDeleted: find.withDeleted, expand: find.expand, q: find.q })
+    const result = await service.page(await user(), name, request, { rowsPerPage, page: pageNumber }, find.count ?? 'exact', { operation: 'list', withDeleted: find.withDeleted, drafts: find.drafts, expand: find.expand, q: find.q })
     return {
       documents: result.documents.map(plain),
       page: pageNumber,
@@ -200,7 +210,7 @@ export function createServerCollection<T = Document, I = T, Refs = Record<string
     // the overloads only type the result of expand: one implementation each
     find: (async (find: ServerFindOptions = {}) => (await page(find)).documents) as ServerCollection<T, I, Refs, Collections>['find'],
     findPage: page as ServerCollection<T, I, Refs, Collections>['findPage'],
-    findById: (async (id: ServerDocumentIdentity, read: { withDeleted?: boolean, expand?: readonly string[] } = {}) => {
+    findById: (async (id: ServerDocumentIdentity, read: { withDeleted?: boolean, drafts?: boolean, expand?: readonly string[] } = {}) => {
       const document = await service.get(await user(), name, idOf(id), read)
       return document === null ? null : plain(document)
     }) as ServerCollection<T, I, Refs, Collections>['findById'],
@@ -213,6 +223,10 @@ export function createServerCollection<T = Document, I = T, Refs = Record<string
     remove: async target => service.remove(await user(), name, idOf(target)),
     removeMany: async filter => service.removeMany(await user(), name, filterOf(filter)),
     restore: async target => service.restore(await user(), name, idOf(target)),
+    publish: async target => service.changeDraft(await user(), name, idOf(target), 'publish'),
+    unpublish: async target => service.changeDraft(await user(), name, idOf(target), 'unpublish'),
+    discardDraft: async target => service.changeDraft(await user(), name, idOf(target), 'discard'),
+    restoreVersion: async (target, auditId, restore = {}) => service.restoreVersion(await user(), name, idOf(target), auditId instanceof ObjectId ? auditId.toHexString() : auditId, restore.state ?? 'after'),
     history: async (target) => {
       const document = await service.get(await user(), name, idOf(target))
       const declared = context.collections.resolve(context, name)
@@ -222,7 +236,7 @@ export function createServerCollection<T = Document, I = T, Refs = Record<string
       if (document === null && !(await user()).canAdministrate(name)) {
         throw MongocampError.notFound('could not find document')
       }
-      const result = await service.auditRecords({ collection: declared.definition.name, database: declared.databaseName, documentId: document?._id ?? idOf(target) }, { rowsPerPage: 1000, page: 1 }, 'none')
+      const result = await service.auditRecords({ collection: declared.definition.name, database: declared.databaseName, documentId: document?._id ?? pathIdFilter(idOf(target))._id }, { rowsPerPage: 1000, page: 1 }, 'none')
       return result.documents.map(record => plainNumbers(record) as Document)
     },
   }

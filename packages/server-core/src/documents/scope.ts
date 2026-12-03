@@ -26,6 +26,8 @@ export async function readScope(context: Pick<MongocampContext, 'interceptors' |
 export interface ScopeOptions {
   /** Soft-deleted documents too (an administrator's `withDeleted=true`, checked by the route). */
   withDeleted?: boolean | undefined
+  /** The working copies of a collection with `drafts` (2.11.0, `drafts=true`, checked by the service). */
+  drafts?: boolean | undefined
 }
 
 /** The filter of a request with the scopes (`filter`) and the scopes alone (`scope`, e.g. for the column sample of a csv export). */
@@ -34,7 +36,7 @@ export async function readScopeParts(context: Pick<MongocampContext, 'intercepto
     return { filter, scope: {} }
   }
   const databaseName = databaseOf(context.database, parseCollectionName(collection)).databaseName
-  const payload = await context.interceptors.run('document:beforeRead', { ...actingIdentity(user), collectionName: collection, databaseName, filter, operation, scopes: [], withDeleted: options.withDeleted === true })
+  const payload = await context.interceptors.run('document:beforeRead', { ...actingIdentity(user), collectionName: collection, databaseName, filter, operation, scopes: [], withDeleted: options.withDeleted === true, ...(options.drafts === true ? { drafts: true } : {}) })
   return { filter: combineScopes(filter, payload.scopes), scope: combineScopes({}, payload.scopes) }
 }
 
@@ -51,4 +53,16 @@ export function withDeletedOf(params: URLSearchParams, user: AuthorizedUser, col
     throw MongocampError.forbidden('withDeleted needs the administrate grant of the collection')
   }
   return { withDeleted: true }
+}
+
+/** `drafts=true` of a read route (2.11.0): the working copies of a collection with drafts (checked by the service). */
+export function draftsOf(params: URLSearchParams): ScopeOptions {
+  const value = params.get('drafts')
+  if (value === null || value === '' || value === 'false') {
+    return {}
+  }
+  if (value !== 'true') {
+    throw MongocampError.decodeFailure('query parameter drafts', 'true or false')
+  }
+  return { drafts: true }
 }

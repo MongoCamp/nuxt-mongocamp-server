@@ -9,6 +9,7 @@ All URIs are relative to *http://localhost*
 | [**countDocuments**](DocumentApi.md#countdocuments) | **GET** /mongodb/collections/{collectionName}/documents/count | Count Documents in Collection |
 | [**countDocumentsByBody**](DocumentApi.md#countdocumentsbybody) | **POST** /mongodb/collections/{collectionName}/documents/count | Count Documents in Collection (filter in the body) |
 | [**deleteMany**](DocumentApi.md#deletemany) | **DELETE** /mongodb/collections/{collectionName}/documents/many/delete | Delete Many in Collection |
+| [**discardDocumentDraft**](DocumentApi.md#discarddocumentdraft) | **POST** /mongodb/collections/{collectionName}/documents/{documentId}/discard-draft | Discard the Draft of a Document |
 | [**exportDocuments**](DocumentApi.md#exportdocuments) | **GET** /mongodb/collections/{collectionName}/documents/export | Export Documents of a Collection |
 | [**exportDocumentsByBody**](DocumentApi.md#exportdocumentsbybody) | **POST** /mongodb/collections/{collectionName}/documents/export | Export Documents of a Collection (filter in the body) |
 | [**find**](DocumentApi.md#find) | **POST** /mongodb/collections/{collectionName}/documents | Documents in Collection |
@@ -18,8 +19,11 @@ All URIs are relative to *http://localhost*
 | [**insert**](DocumentApi.md#insert) | **PUT** /mongodb/collections/{collectionName}/documents | Insert Document |
 | [**insertMany**](DocumentApi.md#insertmany) | **PUT** /mongodb/collections/{collectionName}/documents/many/insert | Insert many Documents |
 | [**listDocuments**](DocumentApi.md#listdocuments) | **GET** /mongodb/collections/{collectionName}/documents | Documents in Collection |
+| [**publishDocument**](DocumentApi.md#publishdocument) | **POST** /mongodb/collections/{collectionName}/documents/{documentId}/publish | Publish a Document |
 | [**restoreDocument**](DocumentApi.md#restoredocument) | **POST** /mongodb/collections/{collectionName}/documents/{documentId}/restore | Restore a soft-deleted Document |
+| [**restoreDocumentVersion**](DocumentApi.md#restoredocumentversion) | **POST** /mongodb/collections/{collectionName}/documents/{documentId}/history/{auditId}/restore | Restore a Version of a Document |
 | [**searchDocuments**](DocumentApi.md#searchdocuments) | **POST** /mongodb/collections/{collectionName}/documents/search | Search Documents in Collection |
+| [**unpublishDocument**](DocumentApi.md#unpublishdocument) | **POST** /mongodb/collections/{collectionName}/documents/{documentId}/unpublish | Unpublish a Document |
 | [**update**](DocumentApi.md#update) | **PATCH** /mongodb/collections/{collectionName}/documents/{documentId} | Update Document in Collection |
 | [**updateDocumentPartial**](DocumentApi.md#updatedocumentpartial) | **PATCH** /mongodb/collections/{collectionName}/documents/{documentId}/partial | Update Document Parts in Collection |
 | [**updateMany**](DocumentApi.md#updatemanyoperation) | **PATCH** /mongodb/collections/{collectionName}/documents/many/update | Update many in Collection |
@@ -187,7 +191,7 @@ example().catch(console.error);
 
 ## countDocuments
 
-> CountResponse countDocuments(collectionName, q, withDeleted, filter, filterCaseInsensitive)
+> CountResponse countDocuments(collectionName, q, withDeleted, drafts, filter, filterCaseInsensitive)
 
 Count Documents in Collection
 
@@ -222,6 +226,8 @@ async function example() {
     q: q_example,
     // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
+    // boolean | The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise. (optional)
+    drafts: true,
     // string | Filter Query like on the list of documents, by default all documents are counted (optional)
     filter: filter_example,
     // boolean | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* (optional)
@@ -248,6 +254,7 @@ example().catch(console.error);
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **q** | `string` | Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search. | [Optional] [Defaults to `undefined`] |
 | **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
+| **drafts** | `boolean` | The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise. | [Optional] [Defaults to `false`] |
 | **filter** | `string` | Filter Query like on the list of documents, by default all documents are counted | [Optional] [Defaults to `undefined`] |
 | **filterCaseInsensitive** | `boolean` | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* | [Optional] [Defaults to `false`] |
 
@@ -276,7 +283,7 @@ example().catch(console.error);
 
 ## countDocumentsByBody
 
-> CountResponse countDocumentsByBody(collectionName, countRequest, q, withDeleted, filterCaseInsensitive)
+> CountResponse countDocumentsByBody(collectionName, countRequest, q, withDeleted, drafts, filterCaseInsensitive)
 
 Count Documents in Collection (filter in the body)
 
@@ -313,6 +320,8 @@ async function example() {
     q: q_example,
     // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
+    // boolean | The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise. (optional)
+    drafts: true,
     // boolean | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* (optional)
     filterCaseInsensitive: false,
   } satisfies CountDocumentsByBodyRequest;
@@ -338,6 +347,7 @@ example().catch(console.error);
 | **countRequest** | [CountRequest](CountRequest.md) |  | |
 | **q** | `string` | Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search. | [Optional] [Defaults to `undefined`] |
 | **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
+| **drafts** | `boolean` | The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise. | [Optional] [Defaults to `false`] |
 | **filterCaseInsensitive** | `boolean` | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* | [Optional] [Defaults to `false`] |
 
 ### Return type
@@ -448,6 +458,86 @@ example().catch(console.error);
 |-------------|-------------|------------------|
 | **200** |  |  -  |
 | **400** | Invalid value for: body, Invalid value for: query parameter matchAll |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## discardDocumentDraft
+
+> UpdateResponse discardDocumentDraft(collectionName, documentId)
+
+Discard the Draft of a Document
+
+Drops the pending changes of a published document of a collection declared with drafts (2.11.0). 400 when there are none. Audited as discardDraft.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  DocumentApi,
+} from '';
+import type { DiscardDocumentDraftRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new DocumentApi(config);
+
+  const body = {
+    // string | The name of your MongoDb Collection
+    collectionName: collectionName_example,
+    // string | DocumentId of the draft
+    documentId: documentId_example,
+  } satisfies DiscardDocumentDraftRequest;
+
+  try {
+    const data = await api.discardDocumentDraft(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
+| **documentId** | `string` | DocumentId of the draft | [Defaults to `undefined`] |
+
+### Return type
+
+[**UpdateResponse**](UpdateResponse.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
 | **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
@@ -662,7 +752,7 @@ example().catch(console.error);
 
 ## find
 
-> Array&lt;{ [key: string]: any | null; }&gt; find(collectionName, mongoFindRequest, q, expand, withDeleted, rowsPerPage, page, count, after, extendedJson)
+> Array&lt;{ [key: string]: any | null; }&gt; find(collectionName, mongoFindRequest, q, expand, withDeleted, drafts, rowsPerPage, page, count, after, extendedJson)
 
 Documents in Collection
 
@@ -701,6 +791,8 @@ async function example() {
     expand: ...,
     // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
+    // boolean | The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise. (optional)
+    drafts: true,
     // number | Count elements per page (optional)
     rowsPerPage: 100,
     // number | Requested page of the ResultSets (optional)
@@ -735,6 +827,7 @@ example().catch(console.error);
 | **q** | `string` | Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search. | [Optional] [Defaults to `undefined`] |
 | **expand** | `Array<string>` | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. | [Optional] |
 | **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
+| **drafts** | `boolean` | The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise. | [Optional] [Defaults to `false`] |
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
 | **page** | `number` | Requested page of the ResultSets | [Optional] [Defaults to `undefined`] |
 | **count** | `exact`, `none` | How the result is counted: exact (default) or none (no count headers, no count query) | [Optional] [Defaults to `&#39;exact&#39;`] [Enum: exact, none] |
@@ -767,7 +860,7 @@ example().catch(console.error);
 
 ## getDocument
 
-> { [key: string]: any | null; } getDocument(collectionName, documentId, expand, withDeleted, extendedJson)
+> { [key: string]: any | null; } getDocument(collectionName, documentId, expand, withDeleted, drafts, extendedJson)
 
 Document from Collection
 
@@ -804,6 +897,8 @@ async function example() {
     expand: ...,
     // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
+    // boolean | The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise. (optional)
+    drafts: true,
     // 'relaxed' | 'canonical' | 'plain' | relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({\"$oid\": ...}, {\"$date\": ...}, {\"$numberDecimal\": ...}; canonical also {\"$numberInt\": ...}, {\"$numberLong\": ...} and {\"$numberDouble\": ...}); a text that looks like a date is {\"$string\": ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types). (optional)
     extendedJson: extendedJson_example,
   } satisfies GetDocumentRequest;
@@ -829,6 +924,7 @@ example().catch(console.error);
 | **documentId** | `string` | DocumentId to read | [Defaults to `undefined`] |
 | **expand** | `Array<string>` | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. | [Optional] |
 | **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
+| **drafts** | `boolean` | The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise. | [Optional] [Defaults to `false`] |
 | **extendedJson** | `relaxed`, `canonical`, `plain` | relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({\&quot;$oid\&quot;: ...}, {\&quot;$date\&quot;: ...}, {\&quot;$numberDecimal\&quot;: ...}; canonical also {\&quot;$numberInt\&quot;: ...}, {\&quot;$numberLong\&quot;: ...} and {\&quot;$numberDouble\&quot;: ...}); a text that looks like a date is {\&quot;$string\&quot;: ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types). | [Optional] [Defaults to `&#39;relaxed&#39;`] [Enum: relaxed, canonical, plain] |
 
 ### Return type
@@ -1192,7 +1288,7 @@ example().catch(console.error);
 
 ## listDocuments
 
-> Array&lt;{ [key: string]: any | null; }&gt; listDocuments(collectionName, q, expand, withDeleted, filter, sort, projection, rowsPerPage, page, count, after, extendedJson, filterCaseInsensitive)
+> Array&lt;{ [key: string]: any | null; }&gt; listDocuments(collectionName, q, expand, withDeleted, drafts, filter, sort, projection, rowsPerPage, page, count, after, extendedJson, filterCaseInsensitive)
 
 Documents in Collection
 
@@ -1229,6 +1325,8 @@ async function example() {
     expand: ...,
     // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
+    // boolean | The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise. (optional)
+    drafts: true,
     // string | MongoDB filter query, all documents by default (optional)
     filter: filter_example,
     // Array<string> | MongoDB sorting (optional)
@@ -1270,6 +1368,7 @@ example().catch(console.error);
 | **q** | `string` | Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search. | [Optional] [Defaults to `undefined`] |
 | **expand** | `Array<string>` | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. | [Optional] |
 | **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
+| **drafts** | `boolean` | The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise. | [Optional] [Defaults to `false`] |
 | **filter** | `string` | MongoDB filter query, all documents by default | [Optional] [Defaults to `undefined`] |
 | **sort** | `Array<string>` | MongoDB sorting | [Optional] |
 | **projection** | `Array<string>` | MongoDB projection | [Optional] |
@@ -1299,6 +1398,86 @@ example().catch(console.error);
 |-------------|-------------|------------------|
 | **200** |  |  * x-pagination-count-rows - count all elements <br>  * x-pagination-rows-per-page - Count elements per page <br>  * x-pagination-current-page - Current page <br>  * x-pagination-count-pages - Count pages <br>  * x-pagination-next - Cursor of the next page (only with the parameter after, missing on the last page) <br>  |
 | **400** | Invalid value for: query parameter rowsPerPage, Invalid value for: query parameter page |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## publishDocument
+
+> UpdateResponse publishDocument(collectionName, documentId)
+
+Publish a Document
+
+Makes the working copy of a document of a collection declared with drafts its published state (2.11.0), validated like a write; sets _status published, publishedAt and publishedBy. Audited as publish. 400 for a collection without drafts.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  DocumentApi,
+} from '';
+import type { PublishDocumentRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new DocumentApi(config);
+
+  const body = {
+    // string | The name of your MongoDb Collection
+    collectionName: collectionName_example,
+    // string | DocumentId to publish
+    documentId: documentId_example,
+  } satisfies PublishDocumentRequest;
+
+  try {
+    const data = await api.publishDocument(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
+| **documentId** | `string` | DocumentId to publish | [Defaults to `undefined`] |
+
+### Return type
+
+[**UpdateResponse**](UpdateResponse.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
 | **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
@@ -1385,9 +1564,95 @@ example().catch(console.error);
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
+## restoreDocumentVersion
+
+> UpdateResponse restoreDocumentVersion(collectionName, documentId, auditId, state)
+
+Restore a Version of a Document
+
+Puts a document back to its state after (state&#x3D;before: before) an audit record of a collection declared with audit (2.11.0): a replace through validation, behaviours and access rules (a versioned document gets a new version), or an insert when the document was deleted. Audited as restore. 400 for a collection without audit or a record without that state, 404 for a record of another document or a document outside the scope of the caller. Needs write and read.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  DocumentApi,
+} from '';
+import type { RestoreDocumentVersionRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new DocumentApi(config);
+
+  const body = {
+    // string | The name of your MongoDb Collection
+    collectionName: collectionName_example,
+    // string | DocumentId to restore
+    documentId: documentId_example,
+    // string | The _id of the audit record (hex)
+    auditId: auditId_example,
+    // 'after' | 'before' | after (default) or before the audited write (optional)
+    state: state_example,
+  } satisfies RestoreDocumentVersionRequest;
+
+  try {
+    const data = await api.restoreDocumentVersion(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
+| **documentId** | `string` | DocumentId to restore | [Defaults to `undefined`] |
+| **auditId** | `string` | The _id of the audit record (hex) | [Defaults to `undefined`] |
+| **state** | `after`, `before` | after (default) or before the audited write | [Optional] [Defaults to `undefined`] [Enum: after, before] |
+
+### Return type
+
+[**UpdateResponse**](UpdateResponse.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
 ## searchDocuments
 
-> Array&lt;{ [key: string]: any | null; }&gt; searchDocuments(collectionName, searchRequest, q, expand, withDeleted, rowsPerPage, page, count, after, extendedJson, filterCaseInsensitive)
+> Array&lt;{ [key: string]: any | null; }&gt; searchDocuments(collectionName, searchRequest, q, expand, withDeleted, drafts, rowsPerPage, page, count, after, extendedJson, filterCaseInsensitive)
 
 Search Documents in Collection
 
@@ -1426,6 +1691,8 @@ async function example() {
     expand: ...,
     // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
+    // boolean | The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise. (optional)
+    drafts: true,
     // number | Count elements per page (optional)
     rowsPerPage: 100,
     // number | Requested page of the ResultSets (optional)
@@ -1462,6 +1729,7 @@ example().catch(console.error);
 | **q** | `string` | Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search. | [Optional] [Defaults to `undefined`] |
 | **expand** | `Array<string>` | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. | [Optional] |
 | **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
+| **drafts** | `boolean` | The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise. | [Optional] [Defaults to `false`] |
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
 | **page** | `number` | Requested page of the ResultSets | [Optional] [Defaults to `undefined`] |
 | **count** | `exact`, `none` | How the result is counted: exact (default) or none (no count headers, no count query) | [Optional] [Defaults to `&#39;exact&#39;`] [Enum: exact, none] |
@@ -1488,6 +1756,86 @@ example().catch(console.error);
 |-------------|-------------|------------------|
 | **200** |  |  * x-pagination-count-rows - count all elements <br>  * x-pagination-rows-per-page - Count elements per page <br>  * x-pagination-current-page - Current page <br>  * x-pagination-count-pages - Count pages <br>  * x-pagination-next - Cursor of the next page (only with the parameter after, missing on the last page) <br>  |
 | **400** | Invalid value for: body, Invalid value for: query parameter rowsPerPage, Invalid value for: query parameter page |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## unpublishDocument
+
+> UpdateResponse unpublishDocument(collectionName, documentId)
+
+Unpublish a Document
+
+Makes a document of a collection declared with drafts a draft again (2.11.0): its working copy becomes the document, readers no longer see it. Audited as unpublish.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  DocumentApi,
+} from '';
+import type { UnpublishDocumentRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new DocumentApi(config);
+
+  const body = {
+    // string | The name of your MongoDb Collection
+    collectionName: collectionName_example,
+    // string | DocumentId to unpublish
+    documentId: documentId_example,
+  } satisfies UnpublishDocumentRequest;
+
+  try {
+    const data = await api.unpublishDocument(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
+| **documentId** | `string` | DocumentId to unpublish | [Defaults to `undefined`] |
+
+### Return type
+
+[**UpdateResponse**](UpdateResponse.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
 | **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)

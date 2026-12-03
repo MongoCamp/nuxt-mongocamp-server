@@ -30,6 +30,7 @@ docs/CollectionCollation.md
 docs/CollectionDeclaration.md
 docs/CollectionDeclarationAccess.md
 docs/CollectionDeclarationAudit.md
+docs/CollectionDeclarationDrafts.md
 docs/CollectionDeclarationIndexesInner.md
 docs/CollectionDeclarationOwner.md
 docs/CollectionDeclarationReferencedByInner.md
@@ -83,6 +84,10 @@ docs/JsonValueBoolean.md
 docs/JsonValueString.md
 docs/Login.md
 docs/LoginResult.md
+docs/MigrationRecord.md
+docs/MigrationRunRequest.md
+docs/MigrationRunResult.md
+docs/MigrationStatus.md
 docs/MongoAggregateRequest.md
 docs/MongoCampConfiguration.md
 docs/MongoFindRequest.md
@@ -128,6 +133,7 @@ models/CollectionCollation.ts
 models/CollectionDeclaration.ts
 models/CollectionDeclarationAccess.ts
 models/CollectionDeclarationAudit.ts
+models/CollectionDeclarationDrafts.ts
 models/CollectionDeclarationIndexesInner.ts
 models/CollectionDeclarationOwner.ts
 models/CollectionDeclarationReferencedByInner.ts
@@ -176,6 +182,10 @@ models/JsonValueBoolean.ts
 models/JsonValueString.ts
 models/Login.ts
 models/LoginResult.ts
+models/MigrationRecord.ts
+models/MigrationRunRequest.ts
+models/MigrationRunResult.ts
+models/MigrationStatus.ts
 models/MongoAggregateRequest.ts
 models/MongoCampConfiguration.ts
 models/MongoFindRequest.ts

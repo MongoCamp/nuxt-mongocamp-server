@@ -59,6 +59,10 @@ export interface AuditEntry {
      * 
      */
     expiresAt?: { [key: string]: any; };
+    /**
+     * The audit record the document was put back from (2.11.0, restore of a version).
+     */
+    restoredFrom?: any | null;
 }
 
 
@@ -72,6 +76,9 @@ export const AuditEntryOperationEnum = {
     Delete: 'delete',
     SoftDelete: 'softDelete',
     Restore: 'restore',
+    Publish: 'publish',
+    Unpublish: 'unpublish',
+    DiscardDraft: 'discardDraft',
 } as const;
 export type AuditEntryOperationEnum = typeof AuditEntryOperationEnum[keyof typeof AuditEntryOperationEnum];
 
@@ -108,6 +115,7 @@ export function AuditEntryFromJSONTyped(json: any, ignoreDiscriminator: boolean)
         'after': json['after'] == null ? undefined : json['after'],
         'summary': json['summary'] == null ? undefined : json['summary'],
         'expiresAt': json['expiresAt'] == null ? undefined : json['expiresAt'],
+        'restoredFrom': json['restoredFrom'] === undefined ? undefined : json['restoredFrom'] === null ? null : json['restoredFrom'],
     };
 }
 
@@ -132,6 +140,7 @@ export function AuditEntryToJSONTyped(value?: AuditEntry | null, ignoreDiscrimin
         'after': value['after'],
         'summary': value['summary'],
         'expiresAt': value['expiresAt'],
+        'restoredFrom': value['restoredFrom'],
     };
 }
 

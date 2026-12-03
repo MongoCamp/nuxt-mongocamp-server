@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { readFile, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runCommand } from 'citty'
@@ -127,5 +127,47 @@ describe.runIf(await reachable())('mongocamp command line', () => {
     expect(diff).toContainEqual(expect.objectContaining({ key: 'FILTER_TIME_ZONE', value: 'Europe/Berlin', source: 'env' }))
     const status = JSON.parse(await run('status', '--json'))
     expect(status).toMatchObject({ database, collections: expect.arrayContaining([{ name: 'orders', documents: 2 }]) })
+  })
+  it('shows, applies and undoes the migrations of a directory, and upserts seeds (2.11.0)', async () => {
+    const dir = join(tmpdir(), `mongocamp-cli-${randomBytes(4).toString('hex')}`)
+    await mkdir(join(dir, 'migrations'), { recursive: true })
+    await mkdir(join(dir, 'seeds'), { recursive: true })
+    try {
+      await writeFile(join(dir, 'migrations', '2026-12-01-flag.mjs'), `export default {
+  up: async ({ db }) => { await db.collection('orders').updateMany({}, { $set: { flagged: true } }) },
+  down: async ({ db }) => { await db.collection('orders').updateMany({}, { $unset: { flagged: '' } }) },
+}\n`)
+      await writeFile(join(dir, 'migrations', '2026-12-02-note.ts'), `const migration: { up: (context: { db: any }) => Promise<void> } = {
+  up: async ({ db }) => { await db.collection('orders').updateMany({ note: { $exists: false } }, { $set: { note: '' } }) },
+}
+export default migration\n`)
+      await writeFile(join(dir, 'seeds', 'customers.mjs'), `export default { collection: 'customers', key: ['name'], documents: [{ name: 'Ada', city: 'London' }] }\n`)
+      const migrations = ['--dir', join(dir, 'migrations'), '--collections', join(dir, 'none')]
+      await mkdir(join(dir, 'none'))
+      expect(await run('migrate', 'status', ...migrations)).toBe('pending  2026-12-01-flag\npending  2026-12-02-note')
+      expect(await run('migrate', 'up', ...migrations, '--to', '2026-12-01-flag')).toBe('applied 2026-12-01-flag')
+      expect(await run('migrate', 'up', ...migrations)).toBe('applied 2026-12-02-note')
+      expect(await run('migrate', 'up', ...migrations)).toBe('nothing to apply')
+      const client = new MongoClient(mongoUrl)
+      try {
+        expect(await client.db(database).collection('orders').countDocuments({ flagged: true })).toBe(2)
+        expect(await run('migrate', 'down', ...migrations, '2026-12-01-flag')).toBe('undid 2026-12-01-flag')
+        expect(await client.db(database).collection('orders').countDocuments({ flagged: true })).toBe(0)
+        await expect(run('migrate', 'down', ...migrations, '2026-12-02-note')).rejects.toThrow(/has no down/)
+        const statuses = JSON.parse(await run('migrate', 'status', ...migrations, '--json')) as Array<{ id: string, state: string }>
+        expect(statuses.map(entry => entry.state)).toEqual(['pending', 'applied'])
+
+        const seeds = ['--dir', join(dir, 'seeds'), '--collections', join(dir, 'none')]
+        expect(await run('seed', ...seeds)).toBe('customers: 1 inserted, 0 updated, 0 unchanged')
+        expect(await run('seed', ...seeds)).toBe('customers: 0 inserted, 0 updated, 1 unchanged')
+        expect(await client.db(database).collection('customers').countDocuments({ name: 'Ada', city: 'London' })).toBe(1)
+      }
+      finally {
+        await client.close()
+      }
+    }
+    finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })

@@ -8,6 +8,7 @@ import type { MongocampDatabase } from './database'
 import type { EventBus } from './events/bus'
 import type { WriteInterceptors } from './events/interceptors'
 import type { JobScheduler } from './jobs/scheduler'
+import type { MigrationRunner } from './migrations/runner'
 import type { MongocampMetrics } from './features/metrics'
 import type { InfoCache, SystemInfo } from './system/info'
 
@@ -34,6 +35,8 @@ export interface MongocampContext {
   /** The declared collections (`server.use(collections([...]))`), empty without. */
   collections: CollectionRegistry
   jobs: JobScheduler
+  /** The migrations (2.11.0, `server.use(migrations([...]))`); undefined without. */
+  migrations?: MigrationRunner | undefined
   /** The metrics, with `METRICS_ENABLED` only. */
   metrics?: MongocampMetrics | undefined
   /** The answer of `buildInfo`, kept for an hour. */

@@ -1951,6 +1951,9 @@ export const GetCollectionHistoryOperationEnum = {
     Delete: 'delete',
     SoftDelete: 'softDelete',
     Restore: 'restore',
+    Publish: 'publish',
+    Unpublish: 'unpublish',
+    DiscardDraft: 'discardDraft',
 } as const;
 export type GetCollectionHistoryOperationEnum = typeof GetCollectionHistoryOperationEnum[keyof typeof GetCollectionHistoryOperationEnum];
 /**

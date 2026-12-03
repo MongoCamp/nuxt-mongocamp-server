@@ -1656,10 +1656,165 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/migrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Migrations
+         * @description Every defined and recorded migration with its state: applied, pending, failed or changed (applied, but its source changed since) (2.11.0). Empty without migrations. For administrators.
+         */
+        get: operations["listMigrations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/migrations/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Migrations
+         * @description Applies the pending migrations in the order of their ids, up to to (2.11.0); waits for another instance that runs them (lock). A failed migration is recorded and answered as error. For administrators.
+         */
+        post: operations["runMigrations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mongodb/collections/{collectionName}/documents/{documentId}/history/{auditId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a Version of a Document
+         * @description Puts a document back to its state after (state=before: before) an audit record of a collection declared with audit (2.11.0): a replace through validation, behaviours and access rules (a versioned document gets a new version), or an insert when the document was deleted. Audited as restore. 400 for a collection without audit or a record without that state, 404 for a record of another document or a document outside the scope of the caller. Needs write and read.
+         */
+        post: operations["restoreDocumentVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mongodb/collections/{collectionName}/documents/{documentId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a Document
+         * @description Makes the working copy of a document of a collection declared with drafts its published state (2.11.0), validated like a write; sets _status published, publishedAt and publishedBy. Audited as publish. 400 for a collection without drafts.
+         */
+        post: operations["publishDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mongodb/collections/{collectionName}/documents/{documentId}/unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unpublish a Document
+         * @description Makes a document of a collection declared with drafts a draft again (2.11.0): its working copy becomes the document, readers no longer see it. Audited as unpublish.
+         */
+        post: operations["unpublishDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mongodb/collections/{collectionName}/documents/{documentId}/discard-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard the Draft of a Document
+         * @description Drops the pending changes of a published document of a collection declared with drafts (2.11.0). 400 when there are none. Audited as discardDraft.
+         */
+        post: operations["discardDocumentDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** MigrationStatus */
+        MigrationStatus: {
+            id: string;
+            description?: string;
+            /** @enum {string} */
+            state: "applied" | "pending" | "failed" | "changed";
+            /** @description Known to the server (false for a record of a migration that is no longer defined). */
+            defined: boolean;
+            /** @description Has a down(). */
+            reversible: boolean;
+            record?: components["schemas"]["MigrationRecord"];
+        };
+        /** MigrationRecord */
+        MigrationRecord: {
+            description?: string;
+            checksum: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** Format: int64 */
+            durationMs?: number;
+            /** @description The message of the last failed run. */
+            error?: string;
+        };
+        /** MigrationRunRequest */
+        MigrationRunRequest: {
+            /** @description The last migration to apply (default all). */
+            to?: string;
+        };
+        /** MigrationRunResult */
+        MigrationRunResult: {
+            /** @description The ids of the migrations that ran. */
+            applied: string[];
+        };
         /** BucketInformation */
         BucketInformation: {
             name: string;
@@ -2208,7 +2363,7 @@ export interface components {
             /** @description The _id of the document; absent on a summary record. */
             documentId?: unknown;
             /** @enum {string} */
-            operation: "insert" | "replace" | "update" | "delete" | "softDelete" | "restore";
+            operation: "insert" | "replace" | "update" | "delete" | "softDelete" | "restore" | "publish" | "unpublish" | "discardDraft";
             user: string;
             /** @description The time (Extended JSON date). */
             at: {
@@ -2227,6 +2382,8 @@ export interface components {
             expiresAt?: {
                 [key: string]: unknown;
             };
+            /** @description The audit record the document was put back from (2.11.0, restore of a version). */
+            restoredFrom?: unknown;
         };
         /** CollectionDeclaration */
         CollectionDeclaration: {
@@ -2325,6 +2482,10 @@ export interface components {
             tenant?: {
                 field: string;
                 adminBypass: boolean;
+            };
+            /** @description The drafts behaviour (2.11.0): who reads the working copies (drafts=true) besides the write grant. */
+            drafts?: {
+                readers: components["schemas"]["AccessRuleSummary"];
             };
             /** @description The access rules of the declaration (2.10.0), per operation: all, none, roles or custom (a function on the server). A missing rule is all. */
             access?: {
@@ -6032,6 +6193,8 @@ export interface operations {
                 expand?: string[];
                 /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
+                /** @description The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise. */
+                drafts?: boolean;
                 /** @description MongoDB filter query, all documents by default */
                 filter?: string;
                 /**
@@ -6222,6 +6385,8 @@ export interface operations {
                 expand?: string[];
                 /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
+                /** @description The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise. */
+                drafts?: boolean;
                 /**
                  * @description Count elements per page
                  * @example 100
@@ -6344,6 +6509,8 @@ export interface operations {
                 q?: string;
                 /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
+                /** @description The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise. */
+                drafts?: boolean;
                 /** @description Filter Query like on the list of documents, by default all documents are counted */
                 filter?: string;
                 /**
@@ -6401,6 +6568,8 @@ export interface operations {
                 q?: string;
                 /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
+                /** @description The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise. */
+                drafts?: boolean;
                 /**
                  * @description true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc*
                  * @example false
@@ -6467,6 +6636,8 @@ export interface operations {
                 expand?: string[];
                 /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
+                /** @description The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise. */
+                drafts?: boolean;
                 /**
                  * @description Count elements per page
                  * @example 100
@@ -7018,6 +7189,8 @@ export interface operations {
                 expand?: string[];
                 /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
+                /** @description The working copies (2.11.0, collections declared with drafts), also of documents that were never published; needs the write grant (and drafts.readers or the update rule), 403 otherwise. */
+                drafts?: boolean;
                 /** @description relaxed (default since 2.0.0) or canonical: the documents as MongoDB Extended JSON with the types of their values ({"$oid": ...}, {"$date": ...}, {"$numberDecimal": ...}; canonical also {"$numberInt": ...}, {"$numberLong": ...} and {"$numberDouble": ...}); a text that looks like a date is {"$string": ...}. plain: the format of 1.x (ids and dates as strings, every number as JSON number, no types). */
                 extendedJson?: "relaxed" | "canonical" | "plain";
             };
@@ -7471,7 +7644,7 @@ export interface operations {
                 /** @description Only records from this time on (ISO date or time). */
                 since?: string;
                 /** @description Only records of this operation. */
-                operation?: "insert" | "replace" | "update" | "delete" | "softDelete" | "restore";
+                operation?: "insert" | "replace" | "update" | "delete" | "softDelete" | "restore" | "publish" | "unpublish" | "discardDraft";
                 rowsPerPage?: number;
                 page?: number;
                 /** @description relaxed (default), canonical or plain, as for the documents. */
@@ -8592,6 +8765,287 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Capabilities"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    listMigrations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrationStatus"][];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    runMigrations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MigrationRunRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrationRunResult"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    restoreDocumentVersion: {
+        parameters: {
+            query?: {
+                /** @description after (default) or before the audited write */
+                state?: "after" | "before";
+            };
+            header?: never;
+            path: {
+                /** @description The name of your MongoDb Collection */
+                collectionName: string;
+                /** @description DocumentId to restore */
+                documentId: string;
+                /** @description The _id of the audit record (hex) */
+                auditId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    publishDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The name of your MongoDb Collection */
+                collectionName: string;
+                /** @description DocumentId to publish */
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    unpublishDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The name of your MongoDb Collection */
+                collectionName: string;
+                /** @description DocumentId to unpublish */
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    discardDocumentDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The name of your MongoDb Collection */
+                collectionName: string;
+                /** @description DocumentId of the draft */
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateResponse"];
                 };
             };
             default: {

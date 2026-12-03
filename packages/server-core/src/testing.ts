@@ -3,6 +3,8 @@ import type { Document } from 'mongodb'
 import type { Role } from './auth/model'
 import type { MongocampCollectionDefinition } from './collections/declarations'
 import { collections } from './collections/declarations'
+import type { SeedDefinition } from './migrations/seeds'
+import { runSeeds } from './migrations/seeds'
 import type { ConfigKey } from './config/definitions'
 import type { ServerCollection } from './documents/server-collection'
 import type { MongocampServer } from './server'
@@ -45,6 +47,8 @@ export interface TestServerOptions {
   roles?: Role[]
   /** Documents per collection, inserted with the driver after the declarations are registered (no hooks, no behaviours). */
   seed?: Record<string, Document[]>
+  /** Seeds (2.11.0, `defineMongocampSeed`): upserted through the API rules as `system` after `seed` (behaviours and validation apply). */
+  seeds?: SeedDefinition[]
   /** More configuration of the server. */
   config?: Partial<Record<ConfigKey, unknown>>
   /** Keep the database on `close()` (default: dropped when the name was generated). */
@@ -102,6 +106,9 @@ export async function createMongocampTestServer(options: TestServerOptions = {})
       if (documents.length > 0) {
         await core.context.database.db().collection(name).insertMany(documents.map(document => ({ ...document })))
       }
+    }
+    if (options.seeds !== undefined && options.seeds.length > 0) {
+      await runSeeds(core.context, options.seeds)
     }
   }
   catch (error) {

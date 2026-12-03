@@ -42,6 +42,7 @@ import { registerBatchRoutes } from './routes/batch'
 import { registerViewRoutes } from './routes/views'
 import { registerIndexRoutes } from './routes/indexes'
 import { registerJobRoutes } from './routes/jobs'
+import { registerMigrationRoutes } from './routes/migrations'
 import { registerMonitoringRoutes } from './routes/monitoring'
 import type { MongocampFeature } from './features'
 import { metrics, requestLogging } from './features'
@@ -144,6 +145,7 @@ const routeGroups: Array<(app: H3, context: MongocampContext) => void> = [
   registerConfigurationRoutes,
   registerSystemRoutes,
   registerJobRoutes,
+  registerMigrationRoutes,
   registerMonitoringRoutes,
   registerDocsRoutes,
   registerDatabaseRoutes,

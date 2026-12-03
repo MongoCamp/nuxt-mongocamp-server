@@ -739,7 +739,7 @@ async function example() {
     collectionName: collectionName_example,
     // string | Only records from this time on (ISO date or time). (optional)
     since: since_example,
-    // 'insert' | 'replace' | 'update' | 'delete' | 'softDelete' | 'restore' | Only records of this operation. (optional)
+    // 'insert' | 'replace' | 'update' | 'delete' | 'softDelete' | 'restore' | 'publish' | 'unpublish' | 'discardDraft' | Only records of this operation. (optional)
     operation: operation_example,
     // number (optional)
     rowsPerPage: 789,
@@ -768,7 +768,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **since** | `string` | Only records from this time on (ISO date or time). | [Optional] [Defaults to `undefined`] |
-| **operation** | `insert`, `replace`, `update`, `delete`, `softDelete`, `restore` | Only records of this operation. | [Optional] [Defaults to `undefined`] [Enum: insert, replace, update, delete, softDelete, restore] |
+| **operation** | `insert`, `replace`, `update`, `delete`, `softDelete`, `restore`, `publish`, `unpublish`, `discardDraft` | Only records of this operation. | [Optional] [Defaults to `undefined`] [Enum: insert, replace, update, delete, softDelete, restore, publish, unpublish, discardDraft] |
 | **rowsPerPage** | `number` |  | [Optional] [Defaults to `undefined`] |
 | **page** | `number` |  | [Optional] [Defaults to `undefined`] |
 | **extendedJson** | `relaxed`, `canonical`, `plain` | relaxed (default), canonical or plain, as for the documents. | [Optional] [Defaults to `undefined`] [Enum: relaxed, canonical, plain] |

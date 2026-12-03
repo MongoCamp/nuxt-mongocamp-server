@@ -93,3 +93,37 @@ export const collectionsVirtualModuleTypes = [
   '}',
   '',
 ].join('\n')
+
+/**
+ * Migrations and seeds (2.11.0): `server/<collectionsDir>/migrations/*.ts` and `server/<collectionsDir>/seeds/*.ts` (application and
+ * layers). The scan of the declarations is not recursive (`*.ts`), so these subdirectories are outside it.
+ */
+export const MigrationsVirtualModule = '#mongocamp/migrations'
+export const SeedsVirtualModule = '#mongocamp/seeds'
+export const MigrationsSubdir = 'migrations'
+export const SeedsSubdir = 'seeds'
+
+/** The subdirectory of every directory of declarations. */
+export function subDirs(dirs: string[], subdir: string): string[] {
+  return dirs.map(dir => join(dir, subdir))
+}
+
+/** A virtual module with the default exports of the files as `export const <name> = [{ id, source, definition }]` (id: the file name). */
+export function definitionsServerTemplate(files: CollectionFile[], rootDir: string, exportName: string): string {
+  const imports = files.map((file, index) => `import definition${index} from ${JSON.stringify(file.path)}`)
+  const entries = files.map((file, index) => `  { id: ${JSON.stringify(file.key)}, source: ${JSON.stringify(relative(rootDir, file.path).split('\\').join('/'))}, definition: definition${index} },`)
+  return [...imports, '', `export const ${exportName} = [`, ...entries, ']', ''].join('\n')
+}
+
+/** The types of the virtual modules of migrations and seeds. */
+export const definitionsVirtualModuleTypes = [
+  `declare module '${MigrationsVirtualModule}' {`,
+  '  import type { MigrationDefinition } from \'@sfxcode/mongocamp-server-core\'',
+  '  export const migrations: Array<{ id: string, source: string, definition: MigrationDefinition }>',
+  '}',
+  `declare module '${SeedsVirtualModule}' {`,
+  '  import type { SeedDefinition } from \'@sfxcode/mongocamp-server-core\'',
+  '  export const seeds: Array<{ id: string, source: string, definition: SeedDefinition }>',
+  '}',
+  '',
+].join('\n')

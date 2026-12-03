@@ -13,20 +13,6 @@
  */
 
 import { mapValues } from '../runtime';
-import type { CollectionDeclarationAudit } from './CollectionDeclarationAudit';
-import {
-    CollectionDeclarationAuditFromJSON,
-    CollectionDeclarationAuditFromJSONTyped,
-    CollectionDeclarationAuditToJSON,
-    CollectionDeclarationAuditToJSONTyped,
-} from './CollectionDeclarationAudit';
-import type { CollectionDeclarationTimestamps } from './CollectionDeclarationTimestamps';
-import {
-    CollectionDeclarationTimestampsFromJSON,
-    CollectionDeclarationTimestampsFromJSONTyped,
-    CollectionDeclarationTimestampsToJSON,
-    CollectionDeclarationTimestampsToJSONTyped,
-} from './CollectionDeclarationTimestamps';
 import type { CollectionDeclarationVersioned } from './CollectionDeclarationVersioned';
 import {
     CollectionDeclarationVersionedFromJSON,
@@ -55,20 +41,13 @@ import {
     CollectionDeclarationTenantToJSON,
     CollectionDeclarationTenantToJSONTyped,
 } from './CollectionDeclarationTenant';
-import type { CollectionDeclarationAccess } from './CollectionDeclarationAccess';
+import type { CollectionDeclarationDrafts } from './CollectionDeclarationDrafts';
 import {
-    CollectionDeclarationAccessFromJSON,
-    CollectionDeclarationAccessFromJSONTyped,
-    CollectionDeclarationAccessToJSON,
-    CollectionDeclarationAccessToJSONTyped,
-} from './CollectionDeclarationAccess';
-import type { CollectionDeclarationIndexesInner } from './CollectionDeclarationIndexesInner';
-import {
-    CollectionDeclarationIndexesInnerFromJSON,
-    CollectionDeclarationIndexesInnerFromJSONTyped,
-    CollectionDeclarationIndexesInnerToJSON,
-    CollectionDeclarationIndexesInnerToJSONTyped,
-} from './CollectionDeclarationIndexesInner';
+    CollectionDeclarationDraftsFromJSON,
+    CollectionDeclarationDraftsFromJSONTyped,
+    CollectionDeclarationDraftsToJSON,
+    CollectionDeclarationDraftsToJSONTyped,
+} from './CollectionDeclarationDrafts';
 import type { CollectionDeclarationReferencedByInner } from './CollectionDeclarationReferencedByInner';
 import {
     CollectionDeclarationReferencedByInnerFromJSON,
@@ -76,13 +55,6 @@ import {
     CollectionDeclarationReferencedByInnerToJSON,
     CollectionDeclarationReferencedByInnerToJSONTyped,
 } from './CollectionDeclarationReferencedByInner';
-import type { CollectionDeclarationSoftDelete } from './CollectionDeclarationSoftDelete';
-import {
-    CollectionDeclarationSoftDeleteFromJSON,
-    CollectionDeclarationSoftDeleteFromJSONTyped,
-    CollectionDeclarationSoftDeleteToJSON,
-    CollectionDeclarationSoftDeleteToJSONTyped,
-} from './CollectionDeclarationSoftDelete';
 import type { CollectionDeclarationViewsInner } from './CollectionDeclarationViewsInner';
 import {
     CollectionDeclarationViewsInnerFromJSON,
@@ -97,6 +69,41 @@ import {
     CollectionDeclarationSearchToJSON,
     CollectionDeclarationSearchToJSONTyped,
 } from './CollectionDeclarationSearch';
+import type { CollectionDeclarationAudit } from './CollectionDeclarationAudit';
+import {
+    CollectionDeclarationAuditFromJSON,
+    CollectionDeclarationAuditFromJSONTyped,
+    CollectionDeclarationAuditToJSON,
+    CollectionDeclarationAuditToJSONTyped,
+} from './CollectionDeclarationAudit';
+import type { CollectionDeclarationTimestamps } from './CollectionDeclarationTimestamps';
+import {
+    CollectionDeclarationTimestampsFromJSON,
+    CollectionDeclarationTimestampsFromJSONTyped,
+    CollectionDeclarationTimestampsToJSON,
+    CollectionDeclarationTimestampsToJSONTyped,
+} from './CollectionDeclarationTimestamps';
+import type { CollectionDeclarationAccess } from './CollectionDeclarationAccess';
+import {
+    CollectionDeclarationAccessFromJSON,
+    CollectionDeclarationAccessFromJSONTyped,
+    CollectionDeclarationAccessToJSON,
+    CollectionDeclarationAccessToJSONTyped,
+} from './CollectionDeclarationAccess';
+import type { CollectionDeclarationIndexesInner } from './CollectionDeclarationIndexesInner';
+import {
+    CollectionDeclarationIndexesInnerFromJSON,
+    CollectionDeclarationIndexesInnerFromJSONTyped,
+    CollectionDeclarationIndexesInnerToJSON,
+    CollectionDeclarationIndexesInnerToJSONTyped,
+} from './CollectionDeclarationIndexesInner';
+import type { CollectionDeclarationSoftDelete } from './CollectionDeclarationSoftDelete';
+import {
+    CollectionDeclarationSoftDeleteFromJSON,
+    CollectionDeclarationSoftDeleteFromJSONTyped,
+    CollectionDeclarationSoftDeleteToJSON,
+    CollectionDeclarationSoftDeleteToJSONTyped,
+} from './CollectionDeclarationSoftDelete';
 
 /**
  * 
@@ -171,6 +178,10 @@ export interface CollectionDeclaration {
     /**
      * 
      */
+    drafts?: CollectionDeclarationDrafts;
+    /**
+     * 
+     */
     access?: CollectionDeclarationAccess;
 }
 
@@ -227,6 +238,7 @@ export function CollectionDeclarationFromJSONTyped(json: any, ignoreDiscriminato
         'views': json['views'] == null ? undefined : ((json['views'] as Array<any>).map(CollectionDeclarationViewsInnerFromJSON)),
         'search': json['search'] == null ? undefined : CollectionDeclarationSearchFromJSON(json['search']),
         'tenant': json['tenant'] == null ? undefined : CollectionDeclarationTenantFromJSON(json['tenant']),
+        'drafts': json['drafts'] == null ? undefined : CollectionDeclarationDraftsFromJSON(json['drafts']),
         'access': json['access'] == null ? undefined : CollectionDeclarationAccessFromJSON(json['access']),
     };
 }
@@ -258,6 +270,7 @@ export function CollectionDeclarationToJSONTyped(value?: CollectionDeclaration |
         'views': value['views'] == null ? undefined : ((value['views'] as Array<any>).map(CollectionDeclarationViewsInnerToJSON)),
         'search': CollectionDeclarationSearchToJSON(value['search']),
         'tenant': CollectionDeclarationTenantToJSON(value['tenant']),
+        'drafts': CollectionDeclarationDraftsToJSON(value['drafts']),
         'access': CollectionDeclarationAccessToJSON(value['access']),
     };
 }

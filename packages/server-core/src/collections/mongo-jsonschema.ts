@@ -91,6 +91,15 @@ function systemFieldType(by: string): string | string[] {
   if (by === 'timestamps.createdBy' || by === 'timestamps.updatedBy' || by === 'owner.field') {
     return 'string'
   }
+  if (by === 'drafts.status' || by === 'drafts.publishedBy') {
+    return 'string'
+  }
+  if (by === 'drafts.draft') {
+    return 'object'
+  }
+  if (by === 'drafts.replace') {
+    return 'bool'
+  }
   return by === 'versioned.field' ? ['int', 'long'] : 'date'
 }
 

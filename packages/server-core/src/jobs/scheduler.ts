@@ -77,6 +77,8 @@ function sameConfig(a: JobConfig, b: JobConfig): boolean {
 export class JobScheduler {
   private readonly entries = new Map<string, Entry>()
   private timer: ReturnType<typeof setInterval> | undefined
+  /** Scheduled runs are skipped while this is above 0 (2.11.0: migrations at the start run before the jobs). */
+  private suspended = 0
 
   constructor(
     private readonly database: MongocampDatabase,
@@ -140,9 +142,24 @@ export class JobScheduler {
     return entry
   }
 
+  /**
+   * Skips the scheduled runs until the returned function is called (2.11.0): the migrations of the start run before any job. Runs by
+   * request (`POST /system/jobs/...`) are not held back.
+   */
+  suspend(): () => void {
+    this.suspended += 1
+    let resumed = false
+    return () => {
+      if (!resumed) {
+        resumed = true
+        this.suspended -= 1
+      }
+    }
+  }
+
   private async run(entry: Entry, manual: boolean): Promise<void> {
     const handler = this.handlers.get(entry.config.className)
-    if (!handler) {
+    if (!handler || (!manual && this.suspended > 0)) {
       return
     }
     const startedAt = new Date()

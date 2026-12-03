@@ -43,6 +43,11 @@ const scopedWrites = new Set([
   'PATCH /mongodb/collections/:collectionName/documents/many/update',
   'DELETE /mongodb/collections/:collectionName/documents/many/delete',
   'POST /mongodb/collections/:collectionName/documents/:documentId/restore',
+  // 2.11.0: restore of a version and the drafts routes act on the target of the write scope
+  'POST /mongodb/collections/:collectionName/documents/:documentId/history/:auditId/restore',
+  'POST /mongodb/collections/:collectionName/documents/:documentId/publish',
+  'POST /mongodb/collections/:collectionName/documents/:documentId/unpublish',
+  'POST /mongodb/collections/:collectionName/documents/:documentId/discard-draft',
 ])
 /** Routes that do not read documents (inserts, indexes, options) or act on the whole collection with the administrate grant. */
 const notScoped = new Set([

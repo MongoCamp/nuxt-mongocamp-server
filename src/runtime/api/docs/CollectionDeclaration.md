@@ -22,6 +22,7 @@ Name | Type
 `views` | [Array&lt;CollectionDeclarationViewsInner&gt;](CollectionDeclarationViewsInner.md)
 `search` | [CollectionDeclarationSearch](CollectionDeclarationSearch.md)
 `tenant` | [CollectionDeclarationTenant](CollectionDeclarationTenant.md)
+`drafts` | [CollectionDeclarationDrafts](CollectionDeclarationDrafts.md)
 `access` | [CollectionDeclarationAccess](CollectionDeclarationAccess.md)
 
 ## Example
@@ -47,6 +48,7 @@ const example = {
   "views": null,
   "search": null,
   "tenant": null,
+  "drafts": null,
   "access": null,
 } satisfies CollectionDeclaration
 

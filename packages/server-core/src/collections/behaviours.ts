@@ -1,5 +1,7 @@
 import type { Document } from 'mongodb'
 import type { UserInformation } from '../auth/model'
+import type { DraftsOptions, ResolvedDrafts } from './drafts'
+import { DraftFields, resolveDrafts } from './drafts'
 
 /**
  * Behaviours of declared collections (2.3.0): one flag each in `defineMongocampCollection`, with working defaults; an options object
@@ -111,6 +113,11 @@ export interface BehaviourFlags {
   tenant?: TenantOptions
   /** Full-text search (2.10.0): a managed text index and `q` on reads; a list of fields or `{ fields, language }`. */
   search?: SearchOptions | readonly string[]
+  /**
+   * Drafts (2.11.0): readers get the published state, edits of a published document go to a working copy until `publish`; new documents
+   * are drafts. `true` or `{ readers }` (who reads the working copies with `drafts=true`, default the `update` access rule).
+   */
+  drafts?: boolean | DraftsOptions
   /** Fields clients cannot write (server code and before-hooks can); a replace keeps their stored values. */
   protectedFields?: readonly string[]
 }
@@ -123,6 +130,7 @@ export interface ResolvedBehaviours {
   audit?: { retentionDays: number }
   tenant?: { field: string, of: TenantOf, adminBypass: boolean }
   search?: { fields: Record<string, number>, language?: string }
+  drafts?: ResolvedDrafts
   protectedFields: string[]
 }
 
@@ -145,6 +153,7 @@ const optionKeys: Record<Exclude<keyof BehaviourFlags, 'protectedFields' | 'sear
   versioned: ['mode', 'field', 'required'],
   audit: ['retentionDays'],
   tenant: ['field', 'of', 'adminBypass'],
+  drafts: ['readers'],
 }
 
 /** Checks a field path: segments without `$` or empty parts, never `_id`. */
@@ -290,6 +299,10 @@ export function resolveBehaviours(flags: BehaviourFlags): ResolvedBehaviours {
   if (flags.search !== undefined) {
     resolved.search = resolveSearch(flags.search)
   }
+  const drafts = resolveDrafts(flags.drafts)
+  if (drafts !== undefined) {
+    resolved.drafts = drafts
+  }
   if (flags.protectedFields !== undefined) {
     if (!Array.isArray(flags.protectedFields)) {
       throw new TypeError('protectedFields must be a list of field names')
@@ -384,6 +397,11 @@ export function systemFields(behaviours: ResolvedBehaviours): Array<{ path: stri
   }
   if (tenant !== undefined) {
     fields.push({ path: tenant.field, by: 'tenant.field' })
+  }
+  if (behaviours.drafts !== undefined) {
+    for (const [key, path] of Object.entries(DraftFields)) {
+      fields.push({ path, by: `drafts.${key}` })
+    }
   }
   return fields
 }
@@ -488,13 +506,15 @@ type TenantField<F> = F extends object ? AtPath<NameOf<F, 'field', 'tenant'>, st
 
 type SoftDeleteField<F> = [Enabled<F>] extends [never] ? unknown : AtOptionalPath<NameOf<Enabled<F>, 'field', 'deletedAt'>, Date>
 
+type DraftsFields<F> = [Enabled<F>] extends [never] ? unknown : { _status: 'draft' | 'published', publishedAt?: Date, publishedBy?: string }
+
 type VersionField<F> = [Enabled<F>] extends [never]
   ? unknown
   : Enabled<F> extends { mode: 'timestamp' } ? unknown : AtPath<NameOf<Enabled<F>, 'field', '_v'>, number>
 
 /** The fields the behaviours of a declaration add to its documents (`unknown` without behaviours). */
 export type SystemFields<D> = D extends BehaviourFlags
-  ? TimestampFields<D['timestamps']> & OwnerField<D['owner'], D['timestamps']> & SoftDeleteField<D['softDelete']> & VersionField<D['versioned']> & TenantField<D['tenant']>
+  ? TimestampFields<D['timestamps']> & OwnerField<D['owner'], D['timestamps']> & SoftDeleteField<D['softDelete']> & VersionField<D['versioned']> & TenantField<D['tenant']> & DraftsFields<D['drafts']>
   : unknown
 
 /** Objects merged and shown as one type (also nested), other values as they are. */

@@ -29,6 +29,21 @@ import {
     JsonValueStringToJSON,
 } from '../models/JsonValueString';
 import {
+    type MigrationRunRequest,
+    MigrationRunRequestFromJSON,
+    MigrationRunRequestToJSON,
+} from '../models/MigrationRunRequest';
+import {
+    type MigrationRunResult,
+    MigrationRunResultFromJSON,
+    MigrationRunResultToJSON,
+} from '../models/MigrationRunResult';
+import {
+    type MigrationStatus,
+    MigrationStatusFromJSON,
+    MigrationStatusToJSON,
+} from '../models/MigrationStatus';
+import {
     type PasswordUpdateRequest,
     PasswordUpdateRequestFromJSON,
     PasswordUpdateRequestToJSON,
@@ -131,6 +146,13 @@ export interface ListUsersRequest {
      * Requested page of the ResultSets
      */
     page?: number;
+}
+
+export interface RunMigrationsRequest {
+    /**
+     * 
+     */
+    migrationRunRequest?: MigrationRunRequest;
 }
 
 export interface UpdatePasswordForUserRequest {
@@ -610,6 +632,60 @@ export class AdminApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for listMigrations without sending the request
+     */
+    async listMigrationsRequestOpts(): Promise<runtime.RequestOpts> {
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/system/migrations`;
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Every defined and recorded migration with its state: applied, pending, failed or changed (applied, but its source changed since) (2.11.0). Empty without migrations. For administrators.
+     * List Migrations
+     */
+    async listMigrationsRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<MigrationStatus>>> {
+        const requestOptions = await this.listMigrationsRequestOpts();
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(MigrationStatusFromJSON));
+    }
+
+    /**
+     * Every defined and recorded migration with its state: applied, pending, failed or changed (applied, but its source changed since) (2.11.0). Empty without migrations. For administrators.
+     * List Migrations
+     */
+    async listMigrations(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<MigrationStatus>> {
+        const response = await this.listMigrationsRaw(initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for listRoles without sending the request
      */
     async listRolesRequestOpts(requestParameters: ListRolesRequest): Promise<runtime.RequestOpts> {
@@ -738,6 +814,63 @@ export class AdminApi extends runtime.BaseAPI {
      */
     async listUsers(requestParameters: ListUsersRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<UserProfile>> {
         const response = await this.listUsersRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for runMigrations without sending the request
+     */
+    async runMigrationsRequestOpts(requestParameters: RunMigrationsRequest): Promise<runtime.RequestOpts> {
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/system/migrations/run`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: MigrationRunRequestToJSON(requestParameters['migrationRunRequest']),
+        };
+    }
+
+    /**
+     * Applies the pending migrations in the order of their ids, up to to (2.11.0); waits for another instance that runs them (lock). A failed migration is recorded and answered as error. For administrators.
+     * Run Migrations
+     */
+    async runMigrationsRaw(requestParameters: RunMigrationsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<MigrationRunResult>> {
+        const requestOptions = await this.runMigrationsRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => MigrationRunResultFromJSON(jsonValue));
+    }
+
+    /**
+     * Applies the pending migrations in the order of their ids, up to to (2.11.0); waits for another instance that runs them (lock). A failed migration is recorded and answered as error. For administrators.
+     * Run Migrations
+     */
+    async runMigrations(requestParameters: RunMigrationsRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<MigrationRunResult> {
+        const response = await this.runMigrationsRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

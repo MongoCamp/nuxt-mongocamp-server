@@ -1,6 +1,6 @@
 import type { Schemas } from '../api-types'
 import { documentToJson } from '../bson/response'
-import { describeAccess } from './access'
+import { describeAccess, summarizeRule } from './access'
 import { systemFields } from './behaviours'
 import type { DeclaredCollection, ReferenceTo } from './declarations'
 
@@ -37,6 +37,8 @@ export function declarationInfo(declared: DeclaredCollection, referencedBy: Refe
     ...(behaviours.audit !== undefined ? { audit: { ...behaviours.audit } } : {}),
     ...(behaviours.search !== undefined ? { search: { fields: { ...behaviours.search.fields }, language: behaviours.search.language ?? 'english' } } : {}),
     ...(behaviours.tenant !== undefined ? { tenant: { field: behaviours.tenant.field, adminBypass: behaviours.tenant.adminBypass } } : {}),
+    // 2.11.0: who reads the working copies (the update rule when not given)
+    ...(behaviours.drafts !== undefined ? { drafts: { readers: summarizeRule(behaviours.drafts.readers ?? declared.access?.rules.update) } } : {}),
     // 2.10.0: the rules as kinds (all, none, roles, custom); functions stay on the server
     ...(declared.access !== undefined ? { access: describeAccess(declared.access) } : {}),
     // 2.10.0: the names of the views (their pipelines stay on the server)

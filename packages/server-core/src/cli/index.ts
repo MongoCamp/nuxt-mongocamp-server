@@ -1,4 +1,7 @@
-import { writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { readdir, writeFile } from 'node:fs/promises'
+import { basename, extname, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { defineCommand, runMain } from 'citty'
 import { collectionOf } from '../collections/names'
 import { analyzeSchema, mongoJsonSchemaOf } from '../collections/schema'
@@ -6,6 +9,12 @@ import { MongoAuthHolder } from '../auth/holder'
 import type { MongocampServer } from '../server'
 import { createMongocampServer } from '../server'
 import { CoreVersion } from '../generated/core-version'
+import type { MongocampCollectionDefinition } from '../collections/declarations'
+import { collections } from '../collections/declarations'
+import type { MigrationDefinition } from '../migrations/definition'
+import { MigrationRunner } from '../migrations/runner'
+import type { SeedDefinition } from '../migrations/seeds'
+import { runSeeds } from '../migrations/seeds'
 import { declarationSource } from './zod-source'
 
 /**
@@ -17,6 +26,11 @@ import { declarationSource } from './zod-source'
  *   mongocamp introspect orders --out server/mongocamp/orders.ts
  *   mongocamp config diff                            # the values that are not the default, and where they come from
  *   mongocamp status                                 # the declared collections are not known here: the database, version, counts
+ *   mongocamp migrate status|up|down <id>            # 2.11.0: the migrations of server/mongocamp/migrations (--dir)
+ *   mongocamp seed                                   # 2.11.0: the seeds of server/mongocamp/seeds (--dir)
+ *
+ * Migrations and seeds are loaded from their files (`.mjs`, `.js`, or `.ts` with the type stripping of Node); the declarations of
+ * `--collections` (default `server/mongocamp`, when it exists) are registered first, so behaviours and validation apply.
  */
 
 export async function withCore<T>(body: (core: MongocampServer) => Promise<T>, env: Record<string, string | undefined> = process.env): Promise<T> {
@@ -150,6 +164,96 @@ const status = defineCommand({
   }),
 })
 
+const DefinitionFile = /\.(?:mjs|js|mts|ts)$/
+
+/** The default exports of the files of a directory, sorted by name, with the file name as id. */
+export async function loadDefinitions<T>(dir: string): Promise<Array<{ id: string, source: string, definition: T }>> {
+  const absolute = resolve(dir)
+  if (!existsSync(absolute)) {
+    throw new Error(`the directory ${dir} does not exist`)
+  }
+  const files = (await readdir(absolute)).filter(file => DefinitionFile.test(file) && !file.endsWith('.d.ts')).sort()
+  return Promise.all(files.map(async (file) => {
+    const module = await import(pathToFileURL(join(absolute, file)).href) as { default?: T }
+    if (module.default === undefined) {
+      throw new Error(`${join(dir, file)} has no default export`)
+    }
+    return { id: basename(file, extname(file)), source: join(dir, file), definition: module.default }
+  }))
+}
+
+const definitionArgs = {
+  dir: { type: 'string', description: 'The directory of the files' },
+  collections: { type: 'string', description: 'The directory of the declared collections (default server/mongocamp, when it exists)' },
+} as const
+
+/** Registers the declarations of the collections directory (given, or the default one when it exists). */
+async function useDeclarations(core: MongocampServer, dir: string | undefined): Promise<void> {
+  const collectionsDir = dir ?? 'server/mongocamp'
+  if (dir === undefined && !existsSync(resolve(collectionsDir))) {
+    return
+  }
+  const declarations = await loadDefinitions<MongocampCollectionDefinition>(collectionsDir)
+  if (declarations.length > 0) {
+    await core.use(collections(declarations.map(({ source, definition }) => ({ ...definition, source }))))
+  }
+}
+
+async function migrationRunner(core: MongocampServer, args: { dir?: string | undefined, collections?: string | undefined }): Promise<MigrationRunner> {
+  await useDeclarations(core, args.collections)
+  const loaded = await loadDefinitions<MigrationDefinition>(args.dir ?? 'server/mongocamp/migrations')
+  return new MigrationRunner(core.context, loaded.map(({ id, source, definition }) => ({ ...definition, id: definition.id ?? id, source })))
+}
+
+const migrateStatus = defineCommand({
+  meta: { name: 'status', description: 'Every migration with its state (applied, pending, failed, changed)' },
+  args: { ...definitionArgs, json: { type: 'boolean', description: 'As JSON' } },
+  run: ({ args }) => withCore(async (core) => {
+    const statuses = await (await migrationRunner(core, args)).status()
+    if (args.json) {
+      console.info(JSON.stringify(statuses, null, 2))
+      return
+    }
+    if (statuses.length === 0) {
+      console.info('no migrations')
+    }
+    for (const status of statuses) {
+      const when = status.record?.finishedAt !== undefined ? ` ${status.record.finishedAt.toISOString()}` : ''
+      console.info(`${status.state.padEnd(8)} ${status.id}${when}${status.record?.error !== undefined ? ` — ${status.record.error}` : ''}${status.defined ? '' : ' (no longer defined)'}`)
+    }
+  }),
+})
+
+const migrateUp = defineCommand({
+  meta: { name: 'up', description: 'Apply the pending migrations (waits for an instance that runs them)' },
+  args: { ...definitionArgs, to: { type: 'string', description: 'The last migration to apply' } },
+  run: ({ args }) => withCore(async (core) => {
+    const applied = await (await migrationRunner(core, args)).up(args.to !== undefined ? { to: args.to } : {})
+    console.info(applied.length === 0 ? 'nothing to apply' : `applied ${applied.join(', ')}`)
+  }),
+})
+
+const migrateDown = defineCommand({
+  meta: { name: 'down', description: 'Undo an applied migration with its down()' },
+  args: { ...definitionArgs, id: { type: 'positional', required: true, description: 'The id of the migration' } },
+  run: ({ args }) => withCore(async (core) => {
+    await (await migrationRunner(core, args)).down(args.id)
+    console.info(`undid ${args.id}`)
+  }),
+})
+
+const seed = defineCommand({
+  meta: { name: 'seed', description: 'Upsert the seed documents by their keys (server/mongocamp/seeds)' },
+  args: definitionArgs,
+  run: ({ args }) => withCore(async (core) => {
+    await useDeclarations(core, args.collections)
+    const loaded = await loadDefinitions<SeedDefinition>(args.dir ?? 'server/mongocamp/seeds')
+    for (const result of await runSeeds(core.context, loaded.map(({ source, definition }) => ({ ...definition, source })))) {
+      console.info(`${result.collection}: ${result.inserted} inserted, ${result.updated} updated, ${result.unchanged} unchanged`)
+    }
+  }),
+})
+
 export const main = defineCommand({
   meta: { name: 'mongocamp', version: CoreVersion.version, description: 'Maintenance of a MongoCamp database (configuration from the env)' },
   subCommands: {
@@ -157,6 +261,8 @@ export const main = defineCommand({
     introspect,
     config: defineCommand({ meta: { name: 'config', description: 'The configuration of the server' }, subCommands: { diff: configDiff } }),
     status,
+    migrate: defineCommand({ meta: { name: 'migrate', description: 'Migrations of server/mongocamp/migrations' }, subCommands: { status: migrateStatus, up: migrateUp, down: migrateDown } }),
+    seed,
   },
 })
 

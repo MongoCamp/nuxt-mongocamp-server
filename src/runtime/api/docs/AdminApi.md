@@ -11,8 +11,10 @@ All URIs are relative to *http://localhost*
 | [**generateNewApiKeyForUser**](AdminApi.md#generatenewapikeyforuser) | **PATCH** /admin/users/{userId}/apikey | Update ApiKey |
 | [**getRole**](AdminApi.md#getrole) | **GET** /admin/roles/{roleName} | Get Role |
 | [**getUser**](AdminApi.md#getuser) | **GET** /admin/users/{userId} | UserProfile for userId |
+| [**listMigrations**](AdminApi.md#listmigrations) | **GET** /system/migrations | List Migrations |
 | [**listRoles**](AdminApi.md#listroles) | **GET** /admin/roles | List Roles |
 | [**listUsers**](AdminApi.md#listusers) | **GET** /admin/users | List Users |
+| [**runMigrations**](AdminApi.md#runmigrations) | **POST** /system/migrations/run | Run Migrations |
 | [**updatePasswordForUser**](AdminApi.md#updatepasswordforuser) | **PATCH** /admin/users/{userId}/password | Update Password |
 | [**updateRole**](AdminApi.md#updateroleoperation) | **PATCH** /admin/roles/{roleName} | Update Role |
 | [**updateRolesForUser**](AdminApi.md#updaterolesforuser) | **PATCH** /admin/users/{userId}/roles | Update User Roles |
@@ -560,6 +562,75 @@ example().catch(console.error);
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
+## listMigrations
+
+> Array&lt;MigrationStatus&gt; listMigrations()
+
+List Migrations
+
+Every defined and recorded migration with its state: applied, pending, failed or changed (applied, but its source changed since) (2.11.0). Empty without migrations. For administrators.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  AdminApi,
+} from '';
+import type { ListMigrationsRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new AdminApi(config);
+
+  try {
+    const data = await api.listMigrations();
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**Array&lt;MigrationStatus&gt;**](MigrationStatus.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
 ## listRoles
 
 > Array&lt;Role&gt; listRoles(filter, rowsPerPage, page)
@@ -723,6 +794,83 @@ example().catch(console.error);
 |-------------|-------------|------------------|
 | **200** |  |  * x-pagination-count-rows - count all elements <br>  * x-pagination-rows-per-page - Count elements per page <br>  * x-pagination-current-page - Current page <br>  * x-pagination-count-pages - Count pages <br>  |
 | **400** | Invalid value for: query parameter rowsPerPage, Invalid value for: query parameter page |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## runMigrations
+
+> MigrationRunResult runMigrations(migrationRunRequest)
+
+Run Migrations
+
+Applies the pending migrations in the order of their ids, up to to (2.11.0); waits for another instance that runs them (lock). A failed migration is recorded and answered as error. For administrators.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  AdminApi,
+} from '';
+import type { RunMigrationsRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new AdminApi(config);
+
+  const body = {
+    // MigrationRunRequest (optional)
+    migrationRunRequest: ...,
+  } satisfies RunMigrationsRequest;
+
+  try {
+    const data = await api.runMigrations(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **migrationRunRequest** | [MigrationRunRequest](MigrationRunRequest.md) |  | [Optional] |
+
+### Return type
+
+[**MigrationRunResult**](MigrationRunResult.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
 | **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)

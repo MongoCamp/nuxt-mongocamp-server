@@ -2,6 +2,7 @@ import type { Document } from 'mongodb'
 import type { AuthorizedUser } from '../auth/model'
 import { actingIdentity } from '../auth/model'
 import { deniedFieldPaths } from '../collections/access'
+import { DraftPaths } from '../collections/drafts'
 import { stripDocument } from '../collections/protect'
 import type { MongocampContext } from '../context'
 import { ErrorCodes } from '../http/error-codes'
@@ -18,11 +19,13 @@ import { MongocampError } from '../http/errors'
 export function hiddenPaths(context: Pick<MongocampContext, 'collections' | 'database'>, user: AuthorizedUser, collection: string): Promise<string[]> {
   // nothing declared (also contexts of tests and tools without a registry): nothing hidden
   const declared = (context.collections as typeof context.collections | undefined)?.resolve(context, collection)
+  // 2.11.0: the working copy of drafts is hidden from every answer (editors read it merged, `drafts=true`)
+  const drafts = declared?.behaviours.drafts !== undefined ? DraftPaths : []
   if (declared?.fieldRules === undefined) {
-    return Promise.resolve([])
+    return Promise.resolve([...drafts])
   }
   const { user: acting, isAdmin } = actingIdentity(user)
-  return deniedFieldPaths(declared, { user: acting, isAdmin }, collection, 'read')
+  return deniedFieldPaths(declared, { user: acting, isAdmin }, collection, 'read').then(denied => [...denied, ...drafts])
 }
 
 /** A path and a hidden path overlap: the same field, a field inside it, or an object that contains it. */

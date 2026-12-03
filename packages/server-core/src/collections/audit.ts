@@ -12,7 +12,8 @@ import { collectionOf } from './names'
  * ids of the documents only.
  */
 
-export type AuditOperation = 'insert' | 'replace' | 'update' | 'delete' | 'softDelete' | 'restore'
+/** `restore`: a soft-deleted document came back, or (with `restoredFrom`, 2.11.0) a document was put back from an audit record. */
+export type AuditOperation = 'insert' | 'replace' | 'update' | 'delete' | 'softDelete' | 'restore' | 'publish' | 'unpublish' | 'discardDraft'
 
 export interface AuditRecord {
   collection: string
@@ -26,6 +27,8 @@ export interface AuditRecord {
   after?: Document
   /** A summary of a write of many documents: the number of documents and how many of them have a record. */
   summary?: { count: number, recorded: number }
+  /** The audit record the document was put back from (2.11.0, `restoreVersion`). */
+  restoredFrom?: unknown
   /** When MongoDB deletes the record (TTL). */
   expiresAt: Date
 }
@@ -45,10 +48,11 @@ export function auditRecords(input: {
   at: Date
   documents: Array<{ before?: Document | undefined, after?: Document | undefined }>
   count?: number
+  restoredFrom?: unknown
 }): AuditRecord[] {
   const { declared, operation, user, at } = input
   const expiresAt = new Date(at.getTime() + declared.behaviours.audit!.retentionDays * 86_400_000)
-  const base = { collection: declared.definition.name, database: declared.databaseName, operation, user, at, expiresAt }
+  const base = { collection: declared.definition.name, database: declared.databaseName, operation, user, at, expiresAt, ...(input.restoredFrom !== undefined ? { restoredFrom: input.restoredFrom } : {}) }
   const records: AuditRecord[] = input.documents.map(({ before, after }) => ({
     ...base,
     documentId: (after ?? before)?._id,
@@ -104,15 +108,18 @@ export function registerAudit(context: MongocampContext, own: Set<MongocampColle
         ? event.documents.filter(document => ids.has(idText(document._id))).map(after => ({ after }))
         // an import: only the ids
         : [...ids].map(id => ({ after: { _id: id } }))
-      await write(auditRecords({ declared, operation: 'insert', user: event.user.userId, at: clock(), documents }))
+      const restoredFrom = event.restoredFrom
+      await write(auditRecords({ declared, operation: restoredFrom !== undefined ? 'restore' : 'insert', user: event.user.userId, at: clock(), documents, restoredFrom }))
     }), { collections: accepts }),
 
     context.events.on('document:update', event => logged(async () => {
       const declared = declaredFor(event.collectionName)!
       const after = await afterOf(event.collectionName, event.oldValues)
       const documents = event.oldValues.map(before => ({ before, after: after.get(idText(before._id)) }))
-      const operation: AuditOperation = event.source === 'replace' ? 'replace' : 'update'
-      await write(auditRecords({ declared, operation, user: event.user.userId, at: clock(), documents, count: event.updateResponse.modifiedCount }))
+      const operation: AuditOperation = event.restoredFrom !== undefined
+        ? 'restore'
+        : event.draft === 'discard' ? 'discardDraft' : event.draft ?? (event.source === 'replace' ? 'replace' : 'update')
+      await write(auditRecords({ declared, operation, user: event.user.userId, at: clock(), documents, count: event.updateResponse.modifiedCount, restoredFrom: event.restoredFrom }))
     }), { collections: accepts }),
 
     context.events.on('document:delete', event => logged(async () => {

@@ -33,6 +33,7 @@ export function devtoolsPage(base: string): string {
   <button role="tab" data-tab="collections" aria-selected="true">Collections</button>
   <button role="tab" data-tab="configuration">Configuration</button>
   <button role="tab" data-tab="jobs">Jobs</button>
+  <button role="tab" data-tab="migrations">Migrations</button>
   <button role="tab" data-tab="events">Events</button>
   <span class="muted" style="margin-left:auto" id="state"></span>
 </header>
@@ -40,6 +41,7 @@ export function devtoolsPage(base: string): string {
   <section id="collections"></section>
   <section id="configuration" hidden></section>
   <section id="jobs" hidden></section>
+  <section id="migrations" hidden></section>
   <section id="events" hidden><table><thead><tr><th>Time</th><th>Event</th><th>Collection</th><th>User</th></tr></thead><tbody id="event-rows"></tbody></table></section>
 </main>
 <script>
@@ -56,7 +58,7 @@ for (const tab of document.querySelectorAll('[role=tab]')) {
 }
 
 function behaviours(c) {
-  return ['timestamps', 'owner', 'tenant', 'softDelete', 'versioned', 'audit', 'search'].filter(name => c[name] !== undefined)
+  return ['timestamps', 'owner', 'tenant', 'softDelete', 'versioned', 'audit', 'search', 'drafts'].filter(name => c[name] !== undefined)
 }
 
 function access(c) {
@@ -93,6 +95,10 @@ async function load() {
   document.getElementById('jobs').innerHTML = table(['Job', 'Schedule', 'Last run', 'Next run'], snapshot.jobs.map(j =>
     '<tr><td><strong>' + text(j.name) + '</strong> <span class="muted">' + text(j.group) + '</span><div class="muted"><code>' + text(j.jobClassName) + '</code></div></td>'
     + '<td><code>' + text(j.cronExpression) + '</code></td><td>' + text(j.lastScheduledFireTime ?? '—') + '</td><td>' + text(j.nextScheduledFireTime ?? '—') + '</td></tr>'))
+  document.getElementById('migrations').innerHTML = table(['Migration', 'State', 'Finished', 'Duration'], snapshot.migrations.map(m =>
+    '<tr><td><strong>' + text(m.id) + '</strong>' + (m.description ? '<div class="muted">' + text(m.description) + '</div>' : '') + '</td>'
+    + '<td class="' + (m.state === 'failed' ? 'bad' : m.state === 'applied' ? '' : 'warn') + '">' + text(m.state) + (m.record && m.record.error ? '<div>' + text(m.record.error) + '</div>' : '') + '</td>'
+    + '<td>' + text(m.record?.finishedAt ?? '—') + '</td><td>' + text(m.record?.durationMs !== undefined ? m.record.durationMs + ' ms' : '—') + '</td></tr>'))
   document.getElementById('state').textContent = snapshot.collections.length + ' declared collections'
 }
 

@@ -52,5 +52,14 @@ export function useMongocampApiAdmin() {
     return adminApi.deleteRole({ roleName })
   }
 
-  return { listUsers, getUser, addUser, deleteUser, updatePasswordForUser, updateRolesForUser, generateNewApiKeyForUser, listRoles, getRole, addRole, updateRole, deleteRole }
+  // 2.11.0: the migrations of the server (administrators)
+  function listMigrations() {
+    return adminApi.listMigrations()
+  }
+
+  function runMigrations(to?: string) {
+    return adminApi.runMigrations({ migrationRunRequest: to !== undefined ? { to } : {} })
+  }
+
+  return { listMigrations, runMigrations, listUsers, getUser, addUser, deleteUser, updatePasswordForUser, updateRolesForUser, generateNewApiKeyForUser, listRoles, getRole, addRole, updateRole, deleteRole }
 }
