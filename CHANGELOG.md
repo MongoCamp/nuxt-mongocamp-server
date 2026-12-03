@@ -1,6 +1,18 @@
 # Changelog
 
 
+## v2.10.0
+
+[compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.9.0...v2.10.0)
+
+### 🚀 Enhancements
+
+- Access rules, data API depth, developer tooling (2.10.0) ([005c97d](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/005c97d))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v2.9.0
 
 [compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.8.0...v2.9.0)
