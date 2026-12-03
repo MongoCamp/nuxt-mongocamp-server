@@ -1,6 +1,6 @@
 {
   "name": "@sfxcode/mongocamp-client",
-  "version": "2.10.0",
+  "version": "2.11.0",
   "description": "A framework-free client for MongoCamp servers: the generated API, typed collections, batches, views and live updates.",
   "license": "MIT",
   "type": "module",

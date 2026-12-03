@@ -1,6 +1,24 @@
 # Changelog
 
 
+## v2.11.0
+
+[compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.10.0...v2.11.0)
+
+### 🚀 Enhancements
+
+- **server-core:** Migrations, seeds, restore from audit, drafts (plan 11 D, phases 1-6) ([bf4e75e](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/bf4e75e))
+- **server-core:** Declared buckets, signed links, image variants, file refs (plan 11 F, phases 7-10) ([cdd9c4f](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/cdd9c4f))
+- **server-core:** Health endpoints, OpenTelemetry, rate limiting, backups (plan 11 I, phases 11-14) ([b568d28](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/b568d28))
+
+### 📖 Documentation
+
+- Migrations & seeds, files, drafts and restore, operations for 2.11 (plan 11 phase 15) ([8806bc7](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/8806bc7))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v2.10.0
 
 [compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.9.0...v2.10.0)
