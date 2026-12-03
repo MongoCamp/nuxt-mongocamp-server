@@ -38,7 +38,7 @@ export async function startStaticServer(name: string, config: Record<string, unk
     },
     call: (token, method, path, body) => request(path, {
       method,
-      headers: { 'authorization': `Bearer ${token}`, ...(typeof body === 'string' || (body !== undefined && !(body instanceof FormData)) ? { 'content-type': 'application/json' } : {}) },
+      headers: { authorization: `Bearer ${token}`, ...(typeof body === 'string' || (body !== undefined && !(body instanceof FormData)) ? { 'content-type': 'application/json' } : {}) },
       ...(body !== undefined ? { body: body instanceof FormData || typeof body === 'string' ? body : JSON.stringify(body) } : {}),
     }, server.baseUrl),
     close: async () => {
