@@ -48,6 +48,20 @@ import {
     CollectionDeclarationRefsInnerToJSON,
     CollectionDeclarationRefsInnerToJSONTyped,
 } from './CollectionDeclarationRefsInner';
+import type { CollectionDeclarationTenant } from './CollectionDeclarationTenant';
+import {
+    CollectionDeclarationTenantFromJSON,
+    CollectionDeclarationTenantFromJSONTyped,
+    CollectionDeclarationTenantToJSON,
+    CollectionDeclarationTenantToJSONTyped,
+} from './CollectionDeclarationTenant';
+import type { CollectionDeclarationAccess } from './CollectionDeclarationAccess';
+import {
+    CollectionDeclarationAccessFromJSON,
+    CollectionDeclarationAccessFromJSONTyped,
+    CollectionDeclarationAccessToJSON,
+    CollectionDeclarationAccessToJSONTyped,
+} from './CollectionDeclarationAccess';
 import type { CollectionDeclarationIndexesInner } from './CollectionDeclarationIndexesInner';
 import {
     CollectionDeclarationIndexesInnerFromJSON,
@@ -69,6 +83,20 @@ import {
     CollectionDeclarationSoftDeleteToJSON,
     CollectionDeclarationSoftDeleteToJSONTyped,
 } from './CollectionDeclarationSoftDelete';
+import type { CollectionDeclarationViewsInner } from './CollectionDeclarationViewsInner';
+import {
+    CollectionDeclarationViewsInnerFromJSON,
+    CollectionDeclarationViewsInnerFromJSONTyped,
+    CollectionDeclarationViewsInnerToJSON,
+    CollectionDeclarationViewsInnerToJSONTyped,
+} from './CollectionDeclarationViewsInner';
+import type { CollectionDeclarationSearch } from './CollectionDeclarationSearch';
+import {
+    CollectionDeclarationSearchFromJSON,
+    CollectionDeclarationSearchFromJSONTyped,
+    CollectionDeclarationSearchToJSON,
+    CollectionDeclarationSearchToJSONTyped,
+} from './CollectionDeclarationSearch';
 
 /**
  * 
@@ -128,6 +156,22 @@ export interface CollectionDeclaration {
      * 
      */
     audit?: CollectionDeclarationAudit;
+    /**
+     * The views of the declaration (2.10.0); POST …/views/{name} runs one.
+     */
+    views?: Array<CollectionDeclarationViewsInner>;
+    /**
+     * 
+     */
+    search?: CollectionDeclarationSearch;
+    /**
+     * 
+     */
+    tenant?: CollectionDeclarationTenant;
+    /**
+     * 
+     */
+    access?: CollectionDeclarationAccess;
 }
 
 
@@ -180,6 +224,10 @@ export function CollectionDeclarationFromJSONTyped(json: any, ignoreDiscriminato
         'softDelete': json['softDelete'] == null ? undefined : CollectionDeclarationSoftDeleteFromJSON(json['softDelete']),
         'versioned': json['versioned'] == null ? undefined : CollectionDeclarationVersionedFromJSON(json['versioned']),
         'audit': json['audit'] == null ? undefined : CollectionDeclarationAuditFromJSON(json['audit']),
+        'views': json['views'] == null ? undefined : ((json['views'] as Array<any>).map(CollectionDeclarationViewsInnerFromJSON)),
+        'search': json['search'] == null ? undefined : CollectionDeclarationSearchFromJSON(json['search']),
+        'tenant': json['tenant'] == null ? undefined : CollectionDeclarationTenantFromJSON(json['tenant']),
+        'access': json['access'] == null ? undefined : CollectionDeclarationAccessFromJSON(json['access']),
     };
 }
 
@@ -207,6 +255,10 @@ export function CollectionDeclarationToJSONTyped(value?: CollectionDeclaration |
         'softDelete': CollectionDeclarationSoftDeleteToJSON(value['softDelete']),
         'versioned': CollectionDeclarationVersionedToJSON(value['versioned']),
         'audit': CollectionDeclarationAuditToJSON(value['audit']),
+        'views': value['views'] == null ? undefined : ((value['views'] as Array<any>).map(CollectionDeclarationViewsInnerToJSON)),
+        'search': CollectionDeclarationSearchToJSON(value['search']),
+        'tenant': CollectionDeclarationTenantToJSON(value['tenant']),
+        'access': CollectionDeclarationAccessToJSON(value['access']),
     };
 }
 

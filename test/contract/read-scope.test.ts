@@ -33,6 +33,8 @@ const scopedReads = new Set([
   'GET /mongodb/collections/:collectionName/schema/validator',
   'GET /mongodb/collections/:collectionName/documents/:documentId/history',
   'GET /mongodb/collections/:collectionName/documents/watch',
+  // 2.10.0: declared views run through the aggregation of the service (scoped like aggregate)
+  'POST /mongodb/collections/:collectionName/views/:viewName',
 ])
 const scopedWrites = new Set([
   'DELETE /mongodb/collections/:collectionName/documents/:documentId',

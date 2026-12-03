@@ -54,6 +54,21 @@ export class MongocampDatabase {
     return this.config.boolean(ConfigKeys.UsersReadHideApiKey)
   }
 
+  private transactionProbe: Promise<boolean> | undefined
+
+  /**
+   * Whether the server has transactions (2.10.0): a replica set or a sharded cluster. A positive answer is kept; a negative one is asked
+   * again at the next call (a replica set started later is found without a restart).
+   */
+  async supportsTransactions(): Promise<boolean> {
+    this.transactionProbe ??= this.db().admin().command({ hello: 1 }).then(hello => typeof hello.setName === 'string' || hello.msg === 'isdbgrid', () => false)
+    const supported = await this.transactionProbe
+    if (!supported) {
+      this.transactionProbe = undefined
+    }
+    return supported
+  }
+
   async close(): Promise<void> {
     if (this.ownsClient) {
       await this.client.close()

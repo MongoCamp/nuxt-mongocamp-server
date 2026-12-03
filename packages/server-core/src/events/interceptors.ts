@@ -1,3 +1,4 @@
+import type { ClientSession } from 'mongodb'
 import { createHooks } from 'hookable'
 import type { UserInformation } from '../auth/model'
 
@@ -35,6 +36,11 @@ export interface InterceptorBase {
    * `keepTimestamps` of a server collection); honoured where `timestamps.preserveOnUpdate` is set.
    */
   keepTimestamps?: true
+  /**
+   * The session of a transaction (2.10.0, `server.transaction()` / `POST /batch`): a hook that reads or writes with the driver passes it
+   * (`{ session: event.session }`) to take part in the transaction. Absent outside transactions.
+   */
+  session?: ClientSession
 }
 
 export interface WriteInterceptorPayloads {

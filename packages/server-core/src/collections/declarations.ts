@@ -20,6 +20,11 @@ import { validatorOf } from './mongo-jsonschema'
 import { guardedPaths, registerGuard } from './protect'
 import { ensureAuditIndexes, registerAudit } from './audit'
 import { registerOwner } from './owner'
+import { registerTenant } from './tenant'
+import type { AnyViewDefinition, ResolvedView } from './views'
+import { resolveViews } from './views'
+import type { AccessRules, FieldRule, ResolvedAccess, ResolvedFieldRule } from './access'
+import { registerAccess, resolveAccess, resolveFieldRules } from './access'
 import { registerSoftDelete, syncPurgeIndex } from './soft-delete'
 import { registerTimestamps } from './timestamps'
 import { registerVersionCapture, registerVersioned } from './versioned'
@@ -66,6 +71,12 @@ export interface MongocampCollectionDefinition<S extends StandardSchemaV1 = Stan
   indexes?: readonly IndexDeclaration[]
   /** References (2.4.0): field → target collection (`'customers'`, `'db:customers'`), for `expand` on reads. */
   refs?: Readonly<Record<string, RefDeclaration>>
+  /** Access rules (2.10.0): who reads, creates, updates and deletes which documents, on top of the grants (see `AccessRules`). */
+  access?: AccessRules
+  /** Field rules (2.10.0): `{ salary: { read: ['hr'], write: ['hr'] } }` hides a field from, or refuses writes of it by, other callers. */
+  fields?: Readonly<Record<string, FieldRule>>
+  /** Views (2.10.0): named, read-only aggregations with typed parameters (`defineMongocampView`), `POST …/views/{name}`. */
+  views?: Readonly<Record<string, AnyViewDefinition>>
   /** Where the declaration comes from (a file), for the messages; set by the Nuxt module. */
   source?: string
 }
@@ -105,7 +116,43 @@ export function defineMongocampCollection<const D extends MongocampCollectionDef
   const behaviours = behavioursOf(definition)
   indexesOf(definition, behaviours)
   refsOf(definition, behaviours)
+  accessOf(definition)
+  fieldRulesOf(definition)
+  viewsOf(definition)
   return definition
+}
+
+/** The resolved views of a declaration (2.10.0), empty without; errors name the collection and the source. */
+export function viewsOf(definition: MongocampCollectionDefinition): ResolvedView[] {
+  try {
+    return resolveViews(definition.views)
+  }
+  catch (error) {
+    const where = definition.source !== undefined ? ` (${definition.source})` : ''
+    throw new Error(`the declared collection ${definition.name}: ${error instanceof Error ? error.message : String(error)}${where}`, { cause: error })
+  }
+}
+
+/** The resolved field rules of a declaration (2.10.0), empty without; errors name the collection and the source. */
+export function fieldRulesOf(definition: MongocampCollectionDefinition): ResolvedFieldRule[] {
+  try {
+    return resolveFieldRules(definition.fields)
+  }
+  catch (error) {
+    const where = definition.source !== undefined ? ` (${definition.source})` : ''
+    throw new Error(`the declared collection ${definition.name}: ${error instanceof Error ? error.message : String(error)}${where}`, { cause: error })
+  }
+}
+
+/** The resolved access rules of a declaration (2.10.0), undefined without; errors name the collection and the source. */
+export function accessOf(definition: MongocampCollectionDefinition): ResolvedAccess | undefined {
+  try {
+    return resolveAccess(definition.access)
+  }
+  catch (error) {
+    const where = definition.source !== undefined ? ` (${definition.source})` : ''
+    throw new Error(`the declared collection ${definition.name}: ${error instanceof Error ? error.message : String(error)}${where}`, { cause: error })
+  }
 }
 
 /** The resolved behaviours of a declaration; a wrong flag or a schema field that a behaviour writes is an error naming the collection. */
@@ -162,6 +209,12 @@ export interface DeclaredCollection {
   indexes: ResolvedIndex[]
   /** The references of the declaration (2.4.0); empty when there are none. */
   refs: ResolvedRef[]
+  /** The access rules (2.10.0); undefined when the declaration has none. */
+  access?: ResolvedAccess
+  /** The field rules (2.10.0); undefined when the declaration has none. */
+  fieldRules?: ResolvedFieldRule[]
+  /** The views (2.10.0); undefined when the declaration has none. */
+  views?: ResolvedView[]
   /** What the start did with the indexes (2.4.0). */
   indexSync?: IndexSyncResult
   /** What the start did with the validator of MongoDB (`collections()` feature). */
@@ -261,6 +314,9 @@ export function declare(context: Pick<MongocampContext, 'database' | 'config'>, 
       throw new Error(`${error instanceof Error ? error.message : String(error)}${definition.source !== undefined ? ` (${definition.source})` : ''}`, { cause: error })
     }
     const behaviours = behavioursOf(definition)
+    const access = accessOf(definition)
+    const fieldRules = fieldRulesOf(definition)
+    const views = viewsOf(definition)
     return {
       definition,
       databaseName: databaseOf(context.database, { database: definition.database, name: definition.name }).databaseName,
@@ -268,6 +324,9 @@ export function declare(context: Pick<MongocampContext, 'database' | 'config'>, 
       behaviours,
       indexes: indexesOf(definition, behaviours),
       refs: refsOf(definition, behaviours),
+      ...(access !== undefined ? { access } : {}),
+      ...(fieldRules.length > 0 ? { fieldRules } : {}),
+      ...(views.length > 0 ? { views } : {}),
     }
   })
 }
@@ -424,6 +483,9 @@ export function collections(definitions: MongocampCollectionDefinition[]): Mongo
       const stopVersioned = versioned ? registerVersioned(context, own) : () => {}
       const stopSoftDelete = declared.some(entry => entry.behaviours.softDelete !== undefined) ? registerSoftDelete(context, own) : () => {}
       const stopOwner = declared.some(entry => entry.behaviours.owner !== undefined) ? registerOwner(context, own) : () => {}
+      const stopTenant = declared.some(entry => entry.behaviours.tenant !== undefined) ? registerTenant(context, own) : () => {}
+      // 2.10.0: after the guard (a create rule sees the document without the fields a client cannot write), next to owner
+      const stopAccess = declared.some(entry => entry.access !== undefined || entry.fieldRules !== undefined) ? registerAccess(context, own) : () => {}
       const audited = declared.some(entry => entry.behaviours.audit !== undefined)
       if (audited) {
         await ensureAuditIndexes(context)
@@ -433,6 +495,8 @@ export function collections(definitions: MongocampCollectionDefinition[]): Mongo
         stopAudit()
         stopVersioned()
         stopVersionCapture()
+        stopAccess()
+        stopTenant()
         stopOwner()
         stopSoftDelete()
         stopTimestamps()

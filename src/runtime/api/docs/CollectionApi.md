@@ -24,6 +24,7 @@ All URIs are relative to *http://localhost*
 | [**listCollectionsByDatabase**](CollectionApi.md#listcollectionsbydatabase) | **GET** /mongodb/databases/{databaseName}/collections | List of Collections |
 | [**modifyCollectionOptions**](CollectionApi.md#modifycollectionoptions) | **PATCH** /mongodb/collections/{collectionName}/options | Change the Validation of a Collection |
 | [**renameCollection**](CollectionApi.md#renamecollection) | **POST** /mongodb/collections/{collectionName}/rename | Rename Collection |
+| [**runView**](CollectionApi.md#runview) | **POST** /mongodb/collections/{collectionName}/views/{viewName} | Run a declared View |
 
 
 
@@ -1675,6 +1676,102 @@ example().catch(console.error);
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
 | **200** |  |  -  |
+| **400** | Invalid value for: body |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## runView
+
+> Array&lt;{ [key: string]: any | null; }&gt; runView(collectionName, viewName, rowsPerPage, page, count, extendedJson, viewRequest)
+
+Run a declared View
+
+Runs a view of a declared collection (2.10.0): the parameters of the body are validated by the schema of the view (400 with issues), the pipeline of the server runs after the read scope of the caller, without the fields the caller may not read; collections of $lookup / $unionWith need the read grant. 404 for an unknown view.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  CollectionApi,
+} from '';
+import type { RunViewRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new CollectionApi(config);
+
+  const body = {
+    // string | The name of your MongoDb Collection
+    collectionName: collectionName_example,
+    // string | The name of the view
+    viewName: viewName_example,
+    // number | Count elements per page (optional)
+    rowsPerPage: 56,
+    // number | Requested page of the ResultSets (optional)
+    page: 56,
+    // string | How the result is counted: exact (default), estimated or none (2.0.0). (optional)
+    count: count_example,
+    // string | The Extended JSON mode of the answer: relaxed (default), canonical or plain. (optional)
+    extendedJson: extendedJson_example,
+    // ViewRequest (optional)
+    viewRequest: ...,
+  } satisfies RunViewRequest;
+
+  try {
+    const data = await api.runView(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
+| **viewName** | `string` | The name of the view | [Defaults to `undefined`] |
+| **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
+| **page** | `number` | Requested page of the ResultSets | [Optional] [Defaults to `undefined`] |
+| **count** | `string` | How the result is counted: exact (default), estimated or none (2.0.0). | [Optional] [Defaults to `undefined`] |
+| **extendedJson** | `string` | The Extended JSON mode of the answer: relaxed (default), canonical or plain. | [Optional] [Defaults to `undefined`] |
+| **viewRequest** | [ViewRequest](ViewRequest.md) |  | [Optional] |
+
+### Return type
+
+**Array<{ [key: string]: any | null; }>**
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`, `text/plain`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | The documents of the view. |  * x-pagination-count-rows -  <br>  * x-pagination-rows-per-page -  <br>  * x-pagination-current-page -  <br>  * x-pagination-count-pages -  <br>  |
 | **400** | Invalid value for: body |  -  |
 | **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
 

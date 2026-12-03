@@ -1,4 +1,4 @@
-import type { Collection, Document, UpdateResult } from 'mongodb'
+import type { ClientSession, Collection, Document, UpdateResult } from 'mongodb'
 import { BSON, MongoBulkWriteError, ObjectId } from 'mongodb'
 import type { Schemas } from '../api-types'
 import type { AuthorizedUser } from '../auth/model'
@@ -8,11 +8,12 @@ import { idToString } from '../bson/response'
 import { auditCollectionOf } from '../collections/audit'
 import { collectionOf, databaseOf, parseCollectionName } from '../collections/names'
 import type { ResolvedRef } from '../collections/refs'
-import { MaxExpands } from '../collections/refs'
+import { MaxExpandDepth, MaxExpands } from '../collections/refs'
 import { restoreUpdate } from '../collections/soft-delete'
 import type { MongocampContext } from '../context'
 import type { InterceptorBase, InterceptorName, ReadOperation, WriteInterceptorPayloads } from '../events/interceptors'
 import { removeInternalNames } from '../http/database-errors'
+import { ErrorCodes } from '../http/error-codes'
 import { MongocampError } from '../http/errors'
 import { ConfigKeys } from '../config/definitions'
 import type { ImportState } from './import'
@@ -23,8 +24,11 @@ import { checkDeniedFilterOperators } from './pipeline-guard'
 import type { FindRequest } from './query'
 import { paginatedAggregation, readOptions, readPage } from './query'
 import type { ScopeOptions } from './scope'
-import { readScope, readScopeParts } from './scope'
+import { combineScopes, readScope, readScopeParts } from './scope'
 import { secretFieldsOf, withoutSecrets } from './secrets'
+import { hiddenPaths, overlaps, refuseHiddenReferences, withoutHidden } from './field-access'
+import { withSession } from './session'
+import type { EventName, MongocampEvents } from '../events/bus'
 
 /**
  * The documents of the collections for one caller (2.4.0): what the document routes do, without HTTP — grants, the read scope
@@ -83,6 +87,8 @@ export interface ReadOptions extends ScopeOptions {
   operation?: ReadOperation | undefined
   /** References to expand (2.4.0): declared ref fields of the collection, at most `MaxExpands`. */
   expand?: readonly string[] | undefined
+  /** Full-text search (2.10.0, collections declared with `search`): the words; sorted by relevance unless a sort is given. */
+  q?: string | undefined
 }
 
 /** The value at a dot path. */
@@ -108,17 +114,52 @@ function idKey(id: unknown): string {
   return BSON.EJSON.stringify({ id }, { relaxed: false })
 }
 
+/** A reference to expand (2.10.0): with the references of its target to expand too (`customerId.companyId`). */
+export interface ExpandRef extends ResolvedRef {
+  children?: ExpandRef[]
+}
+
 export interface PageResult {
   documents: Document[]
   info: PaginationInfo
 }
 
-export class DocumentService {
-  constructor(private readonly context: MongocampContext) {}
+/**
+ * A document service bound to a session (2.10.0, transactions): every driver call runs in `session`, and the events of the writes are
+ * handed to `defer` instead of being published (the transaction publishes them after the commit, an aborted one never).
+ */
+export interface SessionBinding {
+  session: ClientSession
+  defer: (publish: () => void) => void
+}
 
-  /** The collection of a name as the routes take it (`orders`, `otherdb:orders`). */
+export class DocumentService {
+  constructor(private readonly context: MongocampContext, private readonly binding?: SessionBinding) {}
+
+  /** The same service with every read and write in a session (2.10.0); the service itself is unchanged. */
+  withSession(binding: SessionBinding): DocumentService {
+    return new DocumentService(this.context, binding)
+  }
+
+  /** The session of a bound service (2.10.0), undefined otherwise. */
+  get session(): ClientSession | undefined {
+    return this.binding?.session
+  }
+
+  /** The collection of a name as the routes take it (`orders`, `otherdb:orders`); in the session of a bound service. */
   collection(name: string): Collection {
-    return collectionOf(this.context.database, name)
+    const collection = collectionOf(this.context.database, name)
+    return this.binding === undefined ? collection : withSession(collection, this.binding.session)
+  }
+
+  /** Publishes an event, or hands it to the transaction of a bound service (published after the commit). */
+  private publish<N extends EventName>(name: N, payload: MongocampEvents[N]): void {
+    if (this.binding === undefined) {
+      this.context.events.publish(name, payload)
+    }
+    else {
+      this.binding.defer(() => this.context.events.publish(name, payload))
+    }
   }
 
   /** The grant of the caller; `withDeleted` only for the administrators of the collection. */
@@ -140,15 +181,38 @@ export class DocumentService {
     checkDeniedFilterOperators(values, this.context.config.list(ConfigKeys.FilterOperatorsDenied))
   }
 
+  /**
+   * The paths of the collection the caller may not read (2.10.0, field rules); 403 when one of `references` (filter, sort, projection of
+   * the caller) uses one of them. Empty without field rules.
+   */
+  async hidden(user: AuthorizedUser, collection: string, ...references: unknown[]): Promise<string[]> {
+    const hidden = await hiddenPaths(this.context, user, collection)
+    refuseHiddenReferences(hidden, ...references)
+    return hidden
+  }
+
+  /** The `$text` condition of `q` (2.10.0); 400 for a collection without `search`. Undefined without `q`. */
+  private textSearch(collection: string, q: string | undefined): Document | undefined {
+    if (q === undefined || q.trim() === '') {
+      return undefined
+    }
+    const search = this.context.collections.resolve(this.context, collection)?.behaviours.search
+    if (search === undefined) {
+      throw MongocampError.badRequest(`the collection ${collection} has no full-text search (declare it with search: [...fields])`)
+    }
+    return { $text: { $search: q.trim() } }
+  }
+
   scope(user: AuthorizedUser, collection: string, filter: Document, operation: ReadOperation, options: ScopeOptions = {}): Promise<Document> {
     return readScope(this.context, user, collection, filter, operation, options)
   }
 
   /**
    * The declared references of `fields` (2.4.0); 400 for a name that is no reference of the collection and for more than `MaxExpands`.
-   * Checked before anything is read.
+   * Checked before anything is read. 2.10.0: a path through references (`customerId.companyId`, at most `MaxExpandDepth` levels) expands
+   * the reference of the target too; `MaxExpands` counts the references of all levels.
    */
-  refs(collection: string, fields: readonly string[] | undefined): ResolvedRef[] {
+  refs(collection: string, fields: readonly string[] | undefined): ExpandRef[] {
     const names = [...new Set((fields ?? []).map(field => field.trim()).filter(field => field !== ''))]
     if (names.length === 0) {
       return []
@@ -156,14 +220,36 @@ export class DocumentService {
     if (names.length > MaxExpands) {
       throw MongocampError.badRequest(`expand takes at most ${MaxExpands} references, got ${names.length}`)
     }
+    const counted = { count: 0 }
+    return this.resolveExpand(collection, names, 1, counted)
+  }
+
+  private resolveExpand(collection: string, names: readonly string[], depth: number, counted: { count: number }): ExpandRef[] {
+    if (depth > MaxExpandDepth) {
+      throw MongocampError.badRequest(`expand goes at most ${MaxExpandDepth} references deep`)
+    }
     const declared = this.context.collections.resolve(this.context, collection)?.refs ?? []
-    return names.map((name) => {
+    const heads = new Map<string, { ref: ResolvedRef, nested: string[] }>()
+    for (const name of names) {
+      // the reference itself, else the longest reference the path goes through
       const ref = declared.find(entry => entry.field === name)
+        ?? declared.filter(entry => name.startsWith(`${entry.field}.`)).sort((a, b) => b.field.length - a.field.length)[0]
       if (ref === undefined) {
         const known = declared.length > 0 ? `the references are ${declared.map(entry => entry.field).join(', ')}` : 'it declares no references (refs)'
         throw MongocampError.badRequest(`expand: ${name} is no reference of the collection ${collection}, ${known}`)
       }
-      return ref
+      const head = heads.get(ref.field) ?? { ref, nested: [] }
+      heads.set(ref.field, head)
+      if (name !== ref.field) {
+        head.nested.push(name.slice(ref.field.length + 1))
+      }
+    }
+    return [...heads.values()].map(({ ref, nested }) => {
+      counted.count += 1
+      if (counted.count > MaxExpands) {
+        throw MongocampError.badRequest(`expand takes at most ${MaxExpands} references over all levels`)
+      }
+      return nested.length > 0 ? { ...ref, children: this.resolveExpand(ref.collection, nested, depth + 1, counted) } : ref
     })
   }
 
@@ -172,7 +258,7 @@ export class DocumentService {
    * ids) with the grant and the read scope of the **target** for the same user, without its secret fields: a reference the user cannot
    * read directly becomes `null` (an array leaves it out), so an expansion never shows more than a direct read.
    */
-  async expand(user: AuthorizedUser, documents: Document[], refs: readonly ResolvedRef[]): Promise<Document[]> {
+  async expand(user: AuthorizedUser, documents: Document[], refs: readonly ExpandRef[]): Promise<Document[]> {
     let result = documents
     for (const ref of refs) {
       if (result.length === 0) {
@@ -191,8 +277,13 @@ export class DocumentService {
       if (ids.size > 0 && user.canRead(ref.collection)) {
         const filter = await this.scope(user, ref.collection, { _id: { $in: [...ids.values()] } }, 'expand')
         const secrets = secretFieldsOf(this.context.database, ref.collection)
-        for (const target of await this.collection(ref.collection).find(filter, readOptions).toArray()) {
-          found.set(idKey(target._id), withoutSecrets(target, secrets))
+        // 2.10.0: the fields of the target the user may not read
+        const hidden = await hiddenPaths(this.context, user, ref.collection)
+        const targets = (await this.collection(ref.collection).find(filter, readOptions).toArray()).map(target => withoutHidden(withoutSecrets(target, secrets), hidden))
+        // 2.10.0: the references of the targets (customerId.companyId), with the grants and scope of their collections
+        const expanded = ref.children !== undefined && ref.children.length > 0 ? await this.expand(user, targets, ref.children) : targets
+        for (const target of expanded) {
+          found.set(idKey(target._id), target)
         }
       }
       result = result.map((document) => {
@@ -214,8 +305,13 @@ export class DocumentService {
     this.require(user, collection, 'read', options)
     this.checkOperators(request.filter, request.projection)
     const refs = this.refs(collection, options.expand)
-    const filter = await this.scope(user, collection, request.filter, options.operation ?? 'list', options)
-    const page = await readPage(this.collection(collection), { ...request, filter }, this.limited(paging), count)
+    const hidden = await this.hidden(user, collection, request.filter, request.sort, request.projection)
+    const text = this.textSearch(collection, options.q)
+    const filter = await this.scope(user, collection, text === undefined ? request.filter : combineScopes(request.filter, [text]), options.operation ?? 'list', options)
+    // 2.10.0: the best matches first, unless the client sorts (cursor paging needs a sort of fields)
+    const sort = text !== undefined && Object.keys(request.sort).length === 0 && paging.after === undefined ? { score: { $meta: 'textScore' } } : request.sort
+    const read = await readPage(this.collection(collection), { ...request, filter, sort }, this.limited(paging), count)
+    const page = hidden.length > 0 ? { ...read, documents: read.documents.map(document => withoutHidden(document, hidden)) } : read
     return refs.length > 0 ? { ...page, documents: await this.expand(user, page.documents, refs) } : page
   }
 
@@ -223,27 +319,36 @@ export class DocumentService {
   async count(user: AuthorizedUser, collection: string, filter: Document, options: ReadOptions = {}): Promise<number> {
     this.require(user, collection, 'read', options)
     this.checkOperators(filter)
-    return this.collection(collection).countDocuments(await this.scope(user, collection, filter, 'count', options))
+    await this.hidden(user, collection, filter)
+    const text = this.textSearch(collection, options.q)
+    return this.collection(collection).countDocuments(await this.scope(user, collection, text === undefined ? filter : combineScopes(filter, [text]), 'count', options))
   }
 
   /** One document by the id of the path (any type of id), `null` when it is missing or not in the scope of the caller. */
   async get(user: AuthorizedUser, collection: string, id: string, options: ReadOptions = {}): Promise<Document | null> {
     this.require(user, collection, 'read', options)
     const refs = this.refs(collection, options.expand)
-    const document = await this.collection(collection).findOne(await this.scope(user, collection, pathIdFilter(id), 'get', options), readOptions)
+    const hidden = await this.hidden(user, collection)
+    const stored = await this.collection(collection).findOne(await this.scope(user, collection, pathIdFilter(id), 'get', options), readOptions)
+    const document = stored === null ? null : withoutHidden(stored, hidden)
     return document !== null && refs.length > 0 ? (await this.expand(user, [document], refs))[0]! : document
   }
 
   /** The filter of an export with the scope, and the scope alone (for the column sample of a csv export). */
-  async exportFilter(user: AuthorizedUser, collection: string, filter: Document, options: ReadOptions = {}): Promise<{ filter: Document, scope: Document }> {
+  async exportFilter(user: AuthorizedUser, collection: string, filter: Document, options: ReadOptions = {}, query: { sort?: unknown, projection?: unknown } = {}): Promise<{ filter: Document, scope: Document, hidden: string[] }> {
     this.require(user, collection, 'read', options)
     this.checkOperators(filter)
-    return readScopeParts(this.context, user, collection, filter, 'export', options)
+    const hidden = await this.hidden(user, collection, filter, query.sort, query.projection)
+    return { ...await readScopeParts(this.context, user, collection, filter, 'export', options), hidden }
   }
 
   /** The distinct values of a field, as aggregation results `{ _id, field }`. */
   async distinct(user: AuthorizedUser, collection: string, field: string, paging: Paging, count: CountMode = 'exact', options: ReadOptions = {}): Promise<PageResult> {
     this.require(user, collection, 'read', options)
+    const hidden = await this.hidden(user, collection)
+    if (hidden.some(path => overlaps(field, path))) {
+      throw MongocampError.forbidden(`the field ${field} is not readable for this user`, ErrorCodes.accessDenied)
+    }
     const scoped = await this.scope(user, collection, {}, 'distinct', options)
     const path = `$${field}`
     const pipeline: Document[] = [...(Object.keys(scoped).length > 0 ? [{ $match: scoped }] : []), { $group: { _id: path, field: { $first: path } } }]
@@ -256,8 +361,10 @@ export class DocumentService {
    */
   async aggregate(user: AuthorizedUser, collection: string, prefix: Document[], stages: Document[], allowDiskUse: boolean, paging: Paging, count: CountMode = 'exact', options: ReadOptions = {}): Promise<PageResult> {
     this.require(user, collection, 'read', options)
+    const hidden = await this.hidden(user, collection)
     const scoped = await this.scope(user, collection, {}, 'aggregate', options)
-    const pipeline = [...(Object.keys(scoped).length > 0 ? [{ $match: scoped }] : []), ...prefix, ...stages]
+    // 2.10.0: the fields the user may not read are gone before the first stage of the client (also its filter cannot see them)
+    const pipeline = [...(Object.keys(scoped).length > 0 ? [{ $match: scoped }] : []), ...(hidden.length > 0 ? [{ $unset: hidden }] : []), ...prefix, ...stages]
     return paginatedAggregation(this.collection(collection), pipeline, allowDiskUse, this.limited(paging), count)
   }
 
@@ -273,7 +380,8 @@ export class DocumentService {
       return Promise.resolve({ ...actingIdentity(user), collectionName: collection, databaseName: '', ...fields } as WriteInterceptorPayloads[N])
     }
     const databaseName = databaseOf(database, parseCollectionName(collection)).databaseName
-    return interceptors.run(name, { ...actingIdentity(user), collectionName: collection, databaseName, ...fields } as WriteInterceptorPayloads[N])
+    const session = this.binding !== undefined ? { session: this.binding.session } : {}
+    return interceptors.run(name, { ...actingIdentity(user), collectionName: collection, databaseName, ...session, ...fields } as WriteInterceptorPayloads[N])
   }
 
   /**
@@ -311,17 +419,17 @@ export class DocumentService {
   }
 
   private inserted(user: AuthorizedUser, collection: string, response: Schemas['InsertResponse'], documents?: Document[]): Schemas['InsertResponse'] {
-    this.context.events.publish('document:create', { ...actingUser(user), collectionName: collection, insertResponse: response, ...(documents !== undefined ? { documents } : {}) })
+    this.publish('document:create', { ...actingUser(user), collectionName: collection, insertResponse: response, ...(documents !== undefined ? { documents } : {}) })
     return response
   }
 
   private updated(user: AuthorizedUser, collection: string, response: Schemas['UpdateResponse'], old: Record<string, unknown>[], source: 'replace' | 'update' | 'updateMany'): Schemas['UpdateResponse'] {
-    this.context.events.publish('document:update', { ...actingUser(user), collectionName: collection, updateResponse: response, oldValues: old, source })
+    this.publish('document:update', { ...actingUser(user), collectionName: collection, updateResponse: response, oldValues: old, source })
     return response
   }
 
   private deleted(user: AuthorizedUser, collection: string, response: Schemas['DeleteResponse'], old: Record<string, unknown>[], softDeleted: boolean): Schemas['DeleteResponse'] {
-    this.context.events.publish('document:delete', { ...actingUser(user), collectionName: collection, deleteResponse: response, oldValues: old, ...(softDeleted ? { softDeleted } : {}) })
+    this.publish('document:delete', { ...actingUser(user), collectionName: collection, deleteResponse: response, oldValues: old, ...(softDeleted ? { softDeleted } : {}) })
     return response
   }
 
@@ -373,7 +481,7 @@ export class DocumentService {
     // published after the import is complete, an aborted import has no event
     if (state.storedIds.length > 0) {
       const insertedIds = state.storedIdTexts
-      this.context.events.publish('document:create', { ...actingUser(user), collectionName: collection, insertResponse: { wasAcknowledged: true, insertedIds, insertedCount: insertedIds.length, errors: [] } })
+      this.publish('document:create', { ...actingUser(user), collectionName: collection, insertResponse: { wasAcknowledged: true, insertedIds, insertedCount: insertedIds.length, errors: [] } })
     }
     return state
   }
@@ -455,7 +563,7 @@ export class DocumentService {
       throw MongocampError.notFound('could not find a deleted document with this id')
     }
     const response = updateResponse(result, id)
-    this.context.events.publish('document:restore', { ...actingUser(user), collectionName: collection, updateResponse: response, oldValues: old })
+    this.publish('document:restore', { ...actingUser(user), collectionName: collection, updateResponse: response, oldValues: old })
     return response
   }
 

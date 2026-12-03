@@ -78,6 +78,7 @@ export default defineConfig({
             { text: 'Client Composables', link: '/guide/client-composables' },
             { text: 'Server Composables', link: '/guide/server-composables' },
             { text: 'Extended JSON', link: '/guide/extended-json' },
+            { text: 'Testing, CLI & DevTools', link: '/guide/tooling' },
           ],
         },
         {
@@ -120,6 +121,9 @@ export default defineConfig({
           items: [
             { text: 'Documents & Types', link: '/server/documents' },
             { text: 'Declared Collections', link: '/server/declared-collections' },
+            { text: 'Access Rules', link: '/server/access' },
+            { text: 'Views', link: '/server/views' },
+            { text: 'Transactions & Batches', link: '/server/transactions' },
             { text: 'Lucene Filters', link: '/server/filters' },
             { text: 'Paging & Counting', link: '/server/paging' },
             { text: 'Aggregation', link: '/server/aggregation' },

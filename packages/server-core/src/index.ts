@@ -37,16 +37,22 @@ export { ErrorCodes } from './http/error-codes'
 
 // declared collections
 export { collections, CollectionRegistry, DefaultValidationMode, defineMongocampCollection } from './collections/declarations'
+export { declarationInfo } from './collections/declaration-info'
 export type { DeclaredCollection, InferDocument, InferDocumentInput, MongocampCollectionDefinition, ValidationMode } from './collections/declarations'
-export type { AuditOptions, BehaviourFlags, OwnerOptions, ReadScope, ResolvedBehaviours, SoftDeleteOptions, SystemFields, TimestampsOptions, VersionedOptions } from './collections/behaviours'
+export type { AccessContext, AccessFunction, AccessOperation, AccessRule, AccessRules, AccessRuleSummary, FieldRule, ResolvedAccess, ResolvedFieldRule } from './collections/access'
+export type { AuditOptions, BehaviourFlags, OwnerOptions, TenantOf, TenantOptions, ReadScope, ResolvedBehaviours, SoftDeleteOptions, SystemFields, TimestampsOptions, VersionedOptions } from './collections/behaviours'
 export type { IndexDeclaration, IndexDirection, IndexOptions, ResolvedIndex } from './collections/indexes'
-export type { ExpandedDocument, InferRefs, RefDeclaration, RefTargets, ResolvedRef } from './collections/refs'
+export type { ExpandedDocument, ExpandHead, ExpandPath, InferRefs, RefDeclaration, RefTargets, ResolvedRef } from './collections/refs'
 export type { AuditOperation, AuditRecord } from './collections/audit'
 export type { StandardSchemaV1 } from '@standard-schema/spec'
 
 // the server collection and its users
 export { createServerCollection, SystemUser } from './documents/server-collection'
-export type { ServerCollection, ServerCollectionOptions, ServerCollectionUser, ServerDocumentIdentity, ServerFindOptions, ServerPage } from './documents/server-collection'
+export { runTransaction } from './documents/transaction'
+export { defineMongocampView } from './collections/views'
+export type { AnyViewDefinition, InferViews, MongocampViewDefinition, ResolvedView, ViewContext } from './collections/views'
+export type { MongocampTransaction } from './documents/transaction'
+export type { ServerCollection, ServerCollectionOptions, ServerExpanded, ServerCollectionUser, ServerDocumentIdentity, ServerFindOptions, ServerPage } from './documents/server-collection'
 export { AuthorizedUser } from './auth/model'
 export type { Grant, Role, UserInformation } from './auth/model'
 
@@ -56,7 +62,7 @@ export type { PaginationInfo, Paging } from './http/paging'
 
 // events, before-hooks and Nitro hooks
 export { EventBus } from './events/bus'
-export type { EventListener, EventName, EventTarget, MongocampEvent, MongocampEvents } from './events/bus'
+export type { EventListener, EventName, EventTarget, HttpRequestFields, MongocampEvent, MongocampEvents } from './events/bus'
 export { WriteInterceptors } from './events/interceptors'
 export type { InterceptorBase, InterceptorName, InterceptorStage, InterceptorTarget, ReadOperation, WriteInterceptor, WriteInterceptorPayloads } from './events/interceptors'
 export { connectHooks, forwardEventsToHooks, forwardInterceptorsToHooks, HookPrefix } from './events/hooks'

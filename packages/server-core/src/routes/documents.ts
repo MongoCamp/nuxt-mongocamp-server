@@ -16,6 +16,7 @@ import type { Page } from '../documents/query'
 import { projectionFromList, sortFromList } from '../documents/query'
 import { withDeletedOf } from '../documents/scope'
 import { referencesSecret, secretFieldsOf, withoutSecrets } from '../documents/secrets'
+import { overlaps } from '../documents/field-access'
 import { ErrorCodes } from '../http/error-codes'
 import { MongocampError } from '../http/errors'
 import { paginationHeaders, readCountMode, readPaging } from '../http/paging'
@@ -107,7 +108,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       sort: sortFromList(params.getAll('sort')),
       projection: projectionFromList(params.getAll('projection')),
     }
-    const result = await service.page(user, collection, request, readPaging(params), readCountMode(params), { operation: 'list', expand: expandOf(params), ...withDeletedOf(params, user, collection) })
+    const result = await service.page(user, collection, request, readPaging(params), readCountMode(params), { operation: 'list', expand: expandOf(params), q: params.get('q') ?? undefined, ...withDeletedOf(params, user, collection) })
     return pageOf(collection, result, extendedJsonMode(params))
   })
 
@@ -116,7 +117,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const user = await auth.requireCollection(event.req, collection, 'read')
     const params = queryParams(event)
     const filter = convertFields(filterParameter(params.get('filter'), filterOptions(params, config, refFields(collection))))
-    return jsonResponse({ count: await service.count(user, collection, filter, withDeletedOf(params, user, collection)) } satisfies Schemas['CountResponse'])
+    return jsonResponse({ count: await service.count(user, collection, filter, { q: params.get('q') ?? undefined, ...withDeletedOf(params, user, collection) }) } satisfies Schemas['CountResponse'])
   })
 
   app.post(`${base}/count`, async (event) => {
@@ -125,7 +126,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const params = queryParams(event)
     const body = asObject(await readJson(event))
     const filter = convertFields(bodyFilter(optionalString(body, 'filter'), filterOptions(params, config, refFields(collection))))
-    return jsonResponse({ count: await service.count(user, collection, filter, withDeletedOf(params, user, collection)) } satisfies Schemas['CountResponse'])
+    return jsonResponse({ count: await service.count(user, collection, filter, { q: params.get('q') ?? undefined, ...withDeletedOf(params, user, collection) }) } satisfies Schemas['CountResponse'])
   })
 
   app.post(`${base}/search`, async (event) => {
@@ -139,7 +140,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       sort: sortFromList(stringListField(body, 'sort')),
       projection: projectionFromList(stringListField(body, 'projection')),
     }
-    return pageOf(collection, await service.page(user, collection, request, readPaging(params), readCountMode(params), { operation: 'search', expand: expandOf(params, body), ...withDeletedOf(params, user, collection) }), mode)
+    return pageOf(collection, await service.page(user, collection, request, readPaging(params), readCountMode(params), { operation: 'search', expand: expandOf(params, body), q: params.get('q') ?? undefined, ...withDeletedOf(params, user, collection) }), mode)
   })
 
   app.post(base, async (event) => {
@@ -157,7 +158,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       throw MongocampError.badRequest('the projection must not read the password of the users collection')
     }
     const options = withDeletedOf(params, user, collection)
-    return pageOf(collection, await service.page(user, collection, request, readPaging(params), readCountMode(params), { operation: 'search', expand: expandOf(params, body), ...options }), mode)
+    return pageOf(collection, await service.page(user, collection, request, readPaging(params), readCountMode(params), { operation: 'search', expand: expandOf(params, body), q: params.get('q') ?? undefined, ...options }), mode)
   })
 
   app.put(base, async (event) => {
@@ -213,7 +214,7 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     if (request.limit !== undefined && request.limit <= 0) {
       throw MongocampError.badRequest('limit has to be greater than 0')
     }
-    const scoped = await service.exportFilter(user, collection, convertFields(request.filter), withDeletedOf(params, user, collection))
+    const scoped = await service.exportFilter(user, collection, convertFields(request.filter), withDeletedOf(params, user, collection), { sort: sortFromList(request.sort), projection: projectionFromList(request.projection) })
     // 2.5.0: EXPORT_MAX_DOCUMENTS caps the export (0: no limit), also one without limit
     const maxDocuments = config.number(ConfigKeys.ExportMaxDocuments)
     const cap = maxDocuments > 0 && (request.limit === undefined || request.limit > maxDocuments) ? maxDocuments : undefined
@@ -232,11 +233,11 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       if (request.projection.length === 0 && columns.includes('_id')) {
         columns = ['_id', ...columns.filter(column => column !== '_id')]
       }
-      columns = columns.filter(column => !secrets.includes(column))
+      columns = columns.filter(column => !secrets.includes(column) && !scoped.hidden.some(path => overlaps(column, path)))
     }
     const trailer = booleanQuery(params, 'trailer', false)
     const expand = refs.length > 0 ? (documents: Document[]) => service.expand(user, documents, refs) : undefined
-    return new Response(exportStream(exportCursor(target, query), format, columns, { mode, secrets, trailer, expand, escapeFormulas: config.boolean(ConfigKeys.ExportCsvEscapeFormulas), cap }), {
+    return new Response(exportStream(exportCursor(target, query), format, columns, { mode, secrets, hidden: scoped.hidden, trailer, expand, escapeFormulas: config.boolean(ConfigKeys.ExportCsvEscapeFormulas), cap }), {
       headers: {
         'content-type': 'text/plain; charset=UTF-8',
         'content-disposition': `attachment; filename="${exportFileName(collection, format)}"`,

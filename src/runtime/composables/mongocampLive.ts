@@ -1,6 +1,6 @@
 import type { Ref } from 'vue'
 import { getCurrentInstance, getCurrentScope, onMounted, onScopeDispose, ref } from 'vue'
-import type { MongocampCollectionName, MongocampDocument, MongocampExpandedDocument, MongocampRefName } from '../types/collections'
+import type { MongocampCollectionName, MongocampDocument, MongocampExpandedDocument, MongocampExpandPath } from '../types/collections'
 import { documentId, fromExtendedJson } from '../utils/extendedJson'
 import { createSseParser } from '../utils/sse'
 import type { CollectionFindOptions, MongocampRequestError } from './mongocampCollection'
@@ -30,6 +30,11 @@ export interface LiveOptions extends CollectionFindOptions {
   pollInterval?: number
   /** Start in `onMounted` (component) or at once (default true); `false`: call `start()`. */
   immediate?: boolean
+  /**
+   * With `expand` (2.10.0): a change of a referenced document (the customer of an order) updates the documents that refer to it; many of
+   * them reload the list. Needs a replica set; off by default.
+   */
+  followRefs?: boolean
 }
 
 export interface LiveState<T> {
@@ -45,7 +50,7 @@ const MaxBackoff = 30_000
 const RefetchDebounce = 200
 let pollingExplained = false
 
-export function useMongocampLive<N extends MongocampCollectionName, K extends MongocampRefName<N>>(name: N, options: Omit<LiveOptions, 'expand'> & { expand: readonly K[] }): LiveState<MongocampExpandedDocument<N, K>>
+export function useMongocampLive<N extends MongocampCollectionName, K extends MongocampExpandPath<N>>(name: N, options: Omit<LiveOptions, 'expand'> & { expand: readonly K[] }): LiveState<MongocampExpandedDocument<N, K>>
 export function useMongocampLive<N extends MongocampCollectionName>(name: N, options?: LiveOptions): LiveState<MongocampDocument<N>>
 export function useMongocampLive<T extends object = Record<string, unknown>>(name: string, options?: LiveOptions): LiveState<T>
 export function useMongocampLive(name: string, options: LiveOptions = {}): LiveState<Record<string, unknown>> {
@@ -83,7 +88,8 @@ export function useMongocampLive(name: string, options: LiveOptions = {}): LiveS
   }
 
   const apply = (event: string, data: Record<string, unknown>): void => {
-    if (event === 'reset') {
+    // 2.10.0: `refresh` — too many documents refer to a changed document (followRefs)
+    if (event === 'reset' || event === 'refresh') {
       void reload()
       return
     }
@@ -134,6 +140,9 @@ export function useMongocampLive(name: string, options: LiveOptions = {}): LiveS
     }
     if (options.filterCaseInsensitive) {
       query.set('filterCaseInsensitive', 'true')
+    }
+    if (options.followRefs === true && (options.expand ?? []).length > 0) {
+      query.set('followRefs', 'true')
     }
     const headers: Record<string, string> = { accept: 'text/event-stream' }
     if (session.value.token) {

@@ -32,6 +32,9 @@ export interface ResolvedRef {
 /** At most this many references are expanded by one read. */
 export const MaxExpands = 5
 
+/** At most this many levels of references are expanded (2.10.0, `customerId.companyId.countryId`). */
+export const MaxExpandDepth = 3
+
 /** The JSON schema node of a field path, and whether the path goes through an array before its last part. */
 function schemaAt(jsonSchema: Document | undefined, path: string): { node?: Document | undefined, throughArray: boolean } {
   let node: Document | undefined = jsonSchema
@@ -96,6 +99,15 @@ export function resolveRefs(refs: Readonly<Record<string, RefDeclaration>> | und
 }
 
 // ----- types -----
+
+/**
+ * What a read can expand (2.10.0): a reference, or a path through a reference into the references of its target
+ * (`customerId.companyId`). The levels below the first are not typed here (their documents are `Record<string, unknown>`).
+ */
+export type ExpandPath<Refs> = (keyof Refs & string) | `${keyof Refs & string}.${string}`
+
+/** The references of the first level of expand paths: `'customerId.companyId'` → `'customerId'`. */
+export type ExpandHead<K extends string, Refs> = { [R in keyof Refs & string]: K extends R | `${R}.${string}` ? R : never }[keyof Refs & string]
 
 /** The target collection names of a refs declaration: `{ customerId: 'customers' }`. */
 export type RefTargets<R> = { -readonly [K in keyof R]: R[K] extends string ? R[K] : R[K] extends { collection: infer C extends string } ? C : never }

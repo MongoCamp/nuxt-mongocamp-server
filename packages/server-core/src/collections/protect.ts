@@ -156,7 +156,7 @@ export function registerGuard(context: MongocampContext, own: Set<MongocampColle
       if (guard === undefined) {
         return
       }
-      const stored = await collectionOf(context.database, event.collectionName).findOne(event.filter, { projection: Object.fromEntries(guard.all.map(path => [path, 1])) })
+      const stored = await collectionOf(context.database, event.collectionName).findOne(event.filter, { projection: Object.fromEntries(guard.all.map(path => [path, 1])), ...(event.session !== undefined ? { session: event.session } : {}) })
       // timestamps with preserveOnUpdate (2.8.0): the change fields an administrator sends with keepTimestamps stay
       const { timestamps } = guard.declared.behaviours
       const kept = timestamps !== undefined && preservesOnUpdate(timestamps, event) ? changePaths(timestamps).filter(path => getPath(event.document, path) !== undefined) : []

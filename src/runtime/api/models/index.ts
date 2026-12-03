@@ -1,6 +1,11 @@
 /* tslint:disable */
 /* eslint-disable */
+export * from './AccessRuleSummary';
 export * from './AuditEntry';
+export * from './BatchOperation';
+export * from './BatchRequest';
+export * from './BatchResponse';
+export * from './BatchResult';
 export * from './BucketInformation';
 export * from './Capabilities';
 export * from './CapabilityLimits';
@@ -8,14 +13,18 @@ export * from './ClusterInformation';
 export * from './ClusterMemberInformation';
 export * from './CollectionCollation';
 export * from './CollectionDeclaration';
+export * from './CollectionDeclarationAccess';
 export * from './CollectionDeclarationAudit';
 export * from './CollectionDeclarationIndexesInner';
 export * from './CollectionDeclarationOwner';
 export * from './CollectionDeclarationReferencedByInner';
 export * from './CollectionDeclarationRefsInner';
+export * from './CollectionDeclarationSearch';
 export * from './CollectionDeclarationSoftDelete';
+export * from './CollectionDeclarationTenant';
 export * from './CollectionDeclarationTimestamps';
 export * from './CollectionDeclarationVersioned';
+export * from './CollectionDeclarationViewsInner';
 export * from './CollectionOptions';
 export * from './CollectionPermission';
 export * from './CollectionStatus';
@@ -81,3 +90,4 @@ export * from './UserInformation';
 export * from './UserProfile';
 export * from './ValidationIssue';
 export * from './Version';
+export * from './ViewRequest';

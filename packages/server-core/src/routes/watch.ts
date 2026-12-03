@@ -7,8 +7,10 @@ import { documentToJson } from '../bson/response'
 import { collectionOf, isReservedName } from '../collections/names'
 import { ConfigKeys } from '../config/definitions'
 import type { MongocampContext } from '../context'
+import { readOptions } from '../documents/query'
 import { readScope } from '../documents/scope'
 import { secretFieldsOf, withoutSecrets } from '../documents/secrets'
+import { withoutHidden } from '../documents/field-access'
 import { ErrorCodes } from '../http/error-codes'
 import { MongocampError } from '../http/errors'
 import { filterParameter } from '../lucene'
@@ -31,6 +33,13 @@ import { filterOptions, pathParam, queryParams } from '../http/input'
  */
 
 export const HeartbeatMillis = 25_000
+
+/** At most this many documents get an `upsert` for one change of a referenced document (2.10.0, `followRefs`); more send `refresh`. */
+export const MaxFollowedDocuments = 100
+
+function booleanParam(value: string | null): boolean {
+  return value === 'true'
+}
 const ChangeStreamHistoryLost = 286
 
 /** How long a "no change streams" answer is kept (2.5.0): a replica set that is started later is found without a restart. */
@@ -99,9 +108,12 @@ export function registerWatchRoutes(app: H3, context: MongocampContext): void {
     const params = queryParams(event)
     // 2.4.0: the references of each upsert are expanded like a read (a change of the referenced document sends no event)
     const refs = context.documents.refs(collection, params.getAll('expand').flatMap(value => value.split(',')))
-    const scope = await readScope(context, user, collection, convertFields(filterParameter(params.get('filter'), filterOptions(params, config, context.collections.refFields(context, collection)))), 'watch')
+    const clientFilter = convertFields(filterParameter(params.get('filter'), filterOptions(params, config, context.collections.refFields(context, collection))))
+    const scope = await readScope(context, user, collection, clientFilter, 'watch')
     const target = collectionOf(database, collection)
     const secrets = secretFieldsOf(database, collection)
+    // 2.10.0: the fields the user may not read (field rules); a filter on them is refused
+    const hidden = await context.documents.hidden(user, collection, clientFilter)
     const lastEventId = event.req.headers.get('last-event-id')?.trim() ?? ''
     // 2.5.0: a Last-Event-ID that is no resume token of this server is not given to the driver (which answered 500): the stream starts now
     // and the client gets `reset` to load the list again
@@ -109,6 +121,8 @@ export function registerWatchRoutes(app: H3, context: MongocampContext): void {
 
     const stream = createEventStream(event)
     let changes: ChangeStream | undefined
+    // 2.10.0: the change streams of the referenced collections (followRefs)
+    const followers: ChangeStream[] = []
     let closed = false
     const close = async () => {
       if (!closed) {
@@ -116,6 +130,7 @@ export function registerWatchRoutes(app: H3, context: MongocampContext): void {
         open.delete(close)
         clearInterval(heartbeat)
         await changes?.close().catch(() => undefined)
+        await Promise.all(followers.map(follower => follower.close().catch(() => undefined)))
         await stream.close().catch(() => undefined)
       }
     }
@@ -142,7 +157,8 @@ export function registerWatchRoutes(app: H3, context: MongocampContext): void {
       if (!inScope) {
         return { event: 'remove', data: { id } }
       }
-      const expanded = refs.length > 0 ? (await context.documents.expand(user, [document], refs))[0]! : document
+      const visible = withoutHidden(document, hidden)
+      const expanded = refs.length > 0 ? (await context.documents.expand(user, [visible], refs))[0]! : visible
       return { event: 'upsert', data: { id, document: withoutSecrets(documentToJson(expanded), secrets) } }
     }
 
@@ -197,6 +213,40 @@ export function registerWatchRoutes(app: H3, context: MongocampContext): void {
       stream.push({ event: 'reset', data: '{}' }).catch(() => close())
     }
     start(resumable ? lastEventId : undefined)
+    // 2.10.0 (opt-in `followRefs=true`): a change of a referenced document sends `upsert` for the documents of the stream that refer to it,
+    // expanded again; more than `MaxFollowedDocuments` send `refresh` (the client loads again). These events carry no id: resuming
+    // follows the changes of the collection itself.
+    if (booleanParam(params.get('followRefs')) && refs.length > 0) {
+      let followQueue = Promise.resolve()
+      for (const ref of refs) {
+        const follower = collectionOf(database, ref.collection).watch([{ $match: { operationType: { $in: ['update', 'replace', 'delete'] } } }])
+        followers.push(follower)
+        follower.on('change', (change: ChangeStreamDocument) => {
+          if (closed || !('documentKey' in change)) {
+            return
+          }
+          const changedId = change.documentKey._id
+          followQueue = followQueue.then(async () => {
+            const referring = await target.find({ $and: [{ [ref.field]: changedId }, scope] }, readOptions).limit(MaxFollowedDocuments + 1).toArray()
+            if (closed || referring.length === 0) {
+              return
+            }
+            if (referring.length > MaxFollowedDocuments) {
+              await stream.push({ event: 'refresh', data: '{}' })
+              return
+            }
+            for (const document of referring) {
+              const visible = withoutHidden(document, hidden)
+              const expanded = (await context.documents.expand(user, [visible], refs))[0]!
+              await stream.push({ event: 'upsert', data: JSON.stringify({ id: documentToJson({ v: document._id }).v, document: withoutSecrets(documentToJson(expanded), secrets) }) })
+            }
+          }).catch(() => close())
+        })
+        follower.on('error', () => {
+          close().catch(() => undefined)
+        })
+      }
+    }
     // the first bytes go out at once, so the client knows that the stream is open (not awaited: nobody reads the stream before it is returned)
     stream.pushComment('open').catch(() => close())
     return stream

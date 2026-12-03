@@ -39,8 +39,8 @@
     "dev": "nuxi dev playground",
     "dev:build": "nuxi build playground",
     "dev:prepare": "nuxt-module-build build --stub && nuxt-module-build prepare && nuxi prepare playground && nuxi prepare docs/tutorial/app",
-    "release": "npm run lint && npm run test && npm run prepack && changelogen --minor --release --no-commit --no-tag --no-github && node scripts/sync-versions.mjs --commit && pnpm -r --include-workspace-root --filter @sfxcode/mongocamp-server-core --filter @sfxcode/nuxt-mongocamp-server publish --access public && git push --follow-tags && changelogen gh release",
-    "release:next": "npm run lint && npm run test && npm run prepack && changelogen --prerelease=alpha --release --no-commit --no-tag --no-github && node scripts/sync-versions.mjs --commit && pnpm -r --include-workspace-root --filter @sfxcode/mongocamp-server-core --filter @sfxcode/nuxt-mongocamp-server publish --access public --tag next && git push --follow-tags && changelogen gh release",
+    "release": "npm run lint && npm run test && npm run prepack && changelogen --minor --release --no-commit --no-tag --no-github && node scripts/sync-versions.mjs --commit && pnpm -r --include-workspace-root --filter @sfxcode/mongocamp-server-core --filter @sfxcode/mongocamp-client --filter @sfxcode/nuxt-mongocamp-server publish --access public && git push --follow-tags && changelogen gh release",
+    "release:next": "npm run lint && npm run test && npm run prepack && changelogen --prerelease=alpha --release --no-commit --no-tag --no-github && node scripts/sync-versions.mjs --commit && pnpm -r --include-workspace-root --filter @sfxcode/mongocamp-server-core --filter @sfxcode/mongocamp-client --filter @sfxcode/nuxt-mongocamp-server publish --access public --tag next && git push --follow-tags && changelogen gh release",
     "lint": "eslint .",
     "lint:fix": "eslint --fix .",
     "test": "vitest run",
@@ -61,6 +61,7 @@
     "test:e2e": "vitest run --project e2e"
   },
   "dependencies": {
+    "@nuxt/devtools-kit": "^4.3.0",
     "@nuxt/kit": "^4.7.1",
     "@sfxcode/mongocamp-server-core": "workspace:*",
     "bson": "^7.3.4",

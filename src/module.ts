@@ -1,4 +1,5 @@
 import { isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
+import { addCustomTab } from '@nuxt/devtools-kit'
 import { addImports, addImportsDir, addPlugin, addServerHandler, addServerImports, addServerPlugin, addServerTemplate, addTypeTemplate, createResolver, defineNuxtModule, resolveFiles, updateTemplates, useLogger } from '@nuxt/kit'
 import { defu } from 'defu'
 import { name, version } from '../package.json'
@@ -126,12 +127,20 @@ export default defineNuxtModule<ModuleOptions>({
       // 2.5.0: only with the embedded server (an external server needs neither the connection nor the configuration in the app)
       nuxt.options.runtimeConfig.mongocampServer = defu(nuxt.options.runtimeConfig.mongocampServer, { ...server, version: { name: 'mongocamp-nitro-server', version } })
       addServerHandler({ route: `${server.prefix}/**`, handler: resolve(runtimeDir, 'server/mongocamp/handler') })
+      // 2.10.0: the MongoCamp tab of the Nuxt DevTools, development only
+      if (nuxt.options.dev) {
+        addServerHandler({ route: '/__mongocamp_devtools/**', handler: resolve(runtimeDir, 'server/mongocamp/devtools') })
+        addServerHandler({ route: '/__mongocamp_devtools', handler: resolve(runtimeDir, 'server/mongocamp/devtools') })
+        addCustomTab({ name: 'mongocamp', title: 'MongoCamp', icon: 'carbon:data-base', view: { type: 'iframe', src: '/__mongocamp_devtools' } }, nuxt)
+      }
       addServerPlugin(resolve(runtimeDir, 'server/mongocamp/plugin'))
       // the core of the embedded server for the server code of the application (events, job handlers, direct access)
       addServerImports([
         { name: 'useMongocampCore', from: resolve(runtimeDir, 'server/mongocamp/core') },
         // the documents of a collection with the rules of the API, in-process (2.4.0)
         { name: 'useMongocampServerCollection', from: resolve(runtimeDir, 'server/composables/mongocampServerCollection') },
+        // several writes in one transaction (2.10.0)
+        { name: 'useMongocampTransaction', from: resolve(runtimeDir, 'server/composables/mongocampTransaction') },
       ])
       // the typed hooks of the embedded server for the Nitro plugins of the application: nitroApp.hooks.hook('mongocamp:ready', ...)
       addTypeTemplate({

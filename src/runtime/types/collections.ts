@@ -1,4 +1,4 @@
-import type { ExpandedDocument } from '@sfxcode/mongocamp-server-core'
+import type { ExpandedDocument, ExpandHead, ExpandPath } from '@sfxcode/mongocamp-server-core'
 
 /**
  * The documents of the declared collections by name (2.3.0). Empty here; the module adds the declarations of `server/mongocamp/*.ts`
@@ -16,6 +16,9 @@ declare global {
   /** The references of the declared collections (2.4.0): `{ orders: { customerId: 'customers' } }`. */
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface MongocampCollectionRefs {}
+  /** The views of the declared collections (2.10.0): `{ orders: { openByCustomer: { params, result } } }`. */
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface MongocampCollectionViews {}
 }
 
 /** The names of the declared collections. */
@@ -30,8 +33,17 @@ export type MongocampDocumentInput<N extends MongocampCollectionName> = N extend
 /** The references of a declared collection: field → target collection name (`{}` without refs). */
 export type MongocampRefs<N extends MongocampCollectionName> = N extends keyof MongocampCollectionRefs ? MongocampCollectionRefs[N] : Record<never, never>
 
+/** The views of a declared collection: name → `{ params, result }` (`{}` without views). */
+export type MongocampViews<N extends MongocampCollectionName> = N extends keyof MongocampCollectionViews ? MongocampCollectionViews[N] : Record<never, never>
+
 /** The fields of a declared collection that a read can expand. */
 export type MongocampRefName<N extends MongocampCollectionName> = keyof MongocampRefs<N> & string
 
-/** A document of a declared collection with the references `K` expanded (target document or `null`, arrays of documents). */
-export type MongocampExpandedDocument<N extends MongocampCollectionName, K extends MongocampRefName<N>> = ExpandedDocument<MongocampDocument<N>, MongocampRefs<N>, K, MongocampCollections>
+/** What a read of a declared collection can expand (2.10.0): a reference or a path through references (`customerId.companyId`). */
+export type MongocampExpandPath<N extends MongocampCollectionName> = ExpandPath<MongocampRefs<N>>
+
+/**
+ * A document of a declared collection with the references `K` expanded (target document or `null`, arrays of documents). For nested paths
+ * (2.10.0) the first level is typed, deeper levels are `Record<string, unknown>`.
+ */
+export type MongocampExpandedDocument<N extends MongocampCollectionName, K extends MongocampExpandPath<N>> = ExpandedDocument<MongocampDocument<N>, MongocampRefs<N>, ExpandHead<K, MongocampRefs<N>>, MongocampCollections>

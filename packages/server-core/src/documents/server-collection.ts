@@ -11,7 +11,9 @@ import type { CountMode } from '../http/paging'
 import { DefaultRowsPerPage } from '../http/paging'
 import { ConfigKeys } from '../config/definitions'
 import { filterParameter } from '../lucene'
+import type { ExpandedDocument, ExpandHead, ExpandPath } from '../collections/refs'
 import { plainNumbers, projectionFromList, sortFromList } from './query'
+import type { DocumentService } from './service'
 
 /**
  * The documents of a collection in server code (2.4.0): `server.collection('orders', { user })` — the same operations as the API
@@ -50,6 +52,8 @@ export interface ServerFindOptions {
   withDeleted?: boolean
   /** References to expand (2.4.0): declared ref fields, read with the grant and scope of their collection. */
   expand?: readonly string[]
+  /** Full-text search (2.10.0, collections declared with `search`): the best matches first unless `sort` is given. */
+  q?: string
 }
 
 export interface ServerPage<T> {
@@ -64,12 +68,28 @@ export interface ServerPage<T> {
 /** An id, or a document that was read (its `_id`; the schema type of a declared collection has an optional `_id`). */
 export type ServerDocumentIdentity = string | number | ObjectId | { _id?: unknown }
 
-export interface ServerCollection<T, I = T> {
+/** The result of an expanding read: typed when the references are known, else `T` as before 2.10. */
+export type ServerExpanded<T, Refs, K extends string, Collections> = string extends keyof Refs ? T : ExpandedDocument<T, Refs, ExpandHead<K, Refs>, Collections>
+
+/**
+ * The documents of a collection. `Refs` and `Collections` (2.10.0) type the result of `expand`: the references of the collection
+ * (field → target name) and the documents of the targets by name (the Nuxt module fills both for declared collections).
+ */
+export interface ServerCollection<T, I = T, Refs = Record<string, string>, Collections = Record<never, never>> {
   readonly name: string
-  find: (options?: ServerFindOptions) => Promise<T[]>
-  findPage: (options?: ServerFindOptions) => Promise<ServerPage<T>>
+  find: {
+    <K extends ExpandPath<Refs>>(options: ServerFindOptions & { expand: readonly K[] }): Promise<ServerExpanded<T, Refs, K, Collections>[]>
+    (options?: ServerFindOptions): Promise<T[]>
+  }
+  findPage: {
+    <K extends ExpandPath<Refs>>(options: ServerFindOptions & { expand: readonly K[] }): Promise<ServerPage<ServerExpanded<T, Refs, K, Collections>>>
+    (options?: ServerFindOptions): Promise<ServerPage<T>>
+  }
   /** The document, `null` when it is missing or not in the scope of the user. */
-  findById: (id: ServerDocumentIdentity, options?: { withDeleted?: boolean, expand?: readonly string[] }) => Promise<T | null>
+  findById: {
+    <K extends ExpandPath<Refs>>(id: ServerDocumentIdentity, options: { withDeleted?: boolean, expand: readonly K[] }): Promise<ServerExpanded<T, Refs, K, Collections> | null>
+    (id: ServerDocumentIdentity, options?: { withDeleted?: boolean, expand?: readonly string[] }): Promise<T | null>
+  }
   count: (filter?: Document | string, options?: { withDeleted?: boolean }) => Promise<number>
   insert: (document: I) => Promise<Schemas['InsertResponse']>
   insertMany: (documents: I[], options?: { ordered?: boolean }) => Promise<Schemas['InsertResponse']>
@@ -101,8 +121,8 @@ function isDocument(target: ServerDocumentIdentity): target is { _id: unknown } 
   return isPlainObject(target) && '_id' in target
 }
 
-export function createServerCollection<T = Document, I = T>(context: MongocampContext, name: string, options: ServerCollectionOptions): ServerCollection<T, I> {
-  const service = context.documents
+/** `service`: the document service to use (2.10.0: one bound to the session of a transaction); default the server's. */
+export function createServerCollection<T = Document, I = T, Refs = Record<string, string>, Collections = Record<never, never>>(context: MongocampContext, name: string, options: ServerCollectionOptions, service: DocumentService = context.documents): ServerCollection<T, I, Refs, Collections> {
   let resolved: Promise<AuthorizedUser> | undefined
   const user = (): Promise<AuthorizedUser> => {
     resolved ??= resolveUser().then(authorized => options.keepTimestamps === true ? authorized.keepingTimestamps() : authorized)
@@ -165,7 +185,7 @@ export function createServerCollection<T = Document, I = T>(context: MongocampCo
     }
     const rowsPerPage = find.rowsPerPage ?? DefaultRowsPerPage
     const pageNumber = find.page ?? 1
-    const result = await service.page(await user(), name, request, { rowsPerPage, page: pageNumber }, find.count ?? 'exact', { operation: 'list', withDeleted: find.withDeleted, expand: find.expand })
+    const result = await service.page(await user(), name, request, { rowsPerPage, page: pageNumber }, find.count ?? 'exact', { operation: 'list', withDeleted: find.withDeleted, expand: find.expand, q: find.q })
     return {
       documents: result.documents.map(plain),
       page: pageNumber,
@@ -177,12 +197,13 @@ export function createServerCollection<T = Document, I = T>(context: MongocampCo
 
   return {
     name,
-    find: async (find = {}) => (await page(find)).documents,
-    findPage: page,
-    findById: async (id, read = {}) => {
+    // the overloads only type the result of expand: one implementation each
+    find: (async (find: ServerFindOptions = {}) => (await page(find)).documents) as ServerCollection<T, I, Refs, Collections>['find'],
+    findPage: page as ServerCollection<T, I, Refs, Collections>['findPage'],
+    findById: (async (id: ServerDocumentIdentity, read: { withDeleted?: boolean, expand?: readonly string[] } = {}) => {
       const document = await service.get(await user(), name, idOf(id), read)
       return document === null ? null : plain(document)
-    },
+    }) as ServerCollection<T, I, Refs, Collections>['findById'],
     count: async (filter, read = {}) => service.count(await user(), name, filterOf(filter), read),
     insert: async document => service.insert(await user(), name, document as Document),
     insertMany: async (documents, write = {}) => service.insertMany(await user(), name, documents as Document[], write.ordered ?? true),

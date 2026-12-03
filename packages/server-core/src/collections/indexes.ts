@@ -44,7 +44,7 @@ export interface ResolvedIndex {
   /** Key and options, to see whether a stored index is still the declared one. */
   fingerprint: string
   /** Declared, or added for a behaviour. */
-  origin: 'declaration' | 'owner'
+  origin: 'declaration' | 'owner' | 'tenant' | 'search'
   /** The partial filter was added by soft delete (2.6.0: told in the declaration answer). */
   softDeleteFilter?: boolean
 }
@@ -139,6 +139,18 @@ export function resolveIndexes(declarations: readonly IndexDeclaration[] | undef
   if (behaviours.owner !== undefined && !indexes.some(index => Object.keys(index.key)[0] === behaviours.owner!.field)) {
     // every read of an owner-scoped collection filters by the owner
     indexes.push(resolved({ [behaviours.owner.field]: 1 }, {}, undefined, 'owner'))
+  }
+  if (behaviours.search !== undefined) {
+    // 2.10.0: the text index of search; a collection has at most one
+    if (indexes.some(index => Object.values(index.key).includes('text'))) {
+      throw new Error('search manages the text index of the collection: remove the declared text index')
+    }
+    const { fields, language } = behaviours.search
+    indexes.push(resolved(Object.fromEntries(Object.keys(fields).map(field => [field, 'text' as const])), { weights: { ...fields }, default_language: language ?? 'english' }, 'search', 'search'))
+  }
+  if (behaviours.tenant !== undefined && !indexes.some(index => Object.keys(index.key)[0] === behaviours.tenant!.field)) {
+    // 2.10.0: every read and write of a tenant collection filters by the tenant
+    indexes.push(resolved({ [behaviours.tenant.field]: 1 }, {}, undefined, 'tenant'))
   }
   const names = new Set<string>()
   for (const index of indexes) {

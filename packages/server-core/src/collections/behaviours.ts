@@ -54,6 +54,28 @@ export interface OwnerOptions {
   preserveOnInsert?: boolean
 }
 
+/** The tenant of a user (2.10.0): a text (e.g. an organisation id), or null when the user belongs to none. */
+export type TenantOf = (context: { user: UserInformation, collectionName: string }) => string | null | Promise<string | null>
+
+export interface TenantOptions {
+  /** The field with the tenant of a document, default `tenant`. */
+  field?: string
+  /** The tenant of the user of a request; a user without one (null) gets 403 on the collection. */
+  of: TenantOf
+  /** Administrators read and write the documents of every tenant (default true). */
+  adminBypass?: boolean
+}
+
+/**
+ * Full-text search (2.10.0): the fields of a text index that the server manages, with weights (`{ title: 10, body: 1 }`, or a list of
+ * fields with weight 1). Reads take `q` (MongoDB `$text`) and are sorted by relevance unless a sort is given.
+ */
+export interface SearchOptions {
+  fields: readonly string[] | Readonly<Record<string, number>>
+  /** The language of the stemming and the stop words (MongoDB `default_language`), default `english`; `none` for neither. */
+  language?: string
+}
+
 export interface SoftDeleteOptions {
   /** Default `deletedAt`. */
   field?: string
@@ -82,6 +104,13 @@ export interface BehaviourFlags {
   softDelete?: boolean | SoftDeleteOptions
   versioned?: boolean | VersionedOptions
   audit?: boolean | AuditOptions
+  /**
+   * Multi-tenancy (2.10.0): every document belongs to the tenant of the user who created it, and every read and write sees the documents
+   * of the caller's tenant only. Built like `owner`, which it combines with.
+   */
+  tenant?: TenantOptions
+  /** Full-text search (2.10.0): a managed text index and `q` on reads; a list of fields or `{ fields, language }`. */
+  search?: SearchOptions | readonly string[]
   /** Fields clients cannot write (server code and before-hooks can); a replace keeps their stored values. */
   protectedFields?: readonly string[]
 }
@@ -92,6 +121,8 @@ export interface ResolvedBehaviours {
   softDelete?: { field: string, purgeAfterDays?: number }
   versioned?: { mode: 'counter' | 'timestamp', field: string, required: boolean }
   audit?: { retentionDays: number }
+  tenant?: { field: string, of: TenantOf, adminBypass: boolean }
+  search?: { fields: Record<string, number>, language?: string }
   protectedFields: string[]
 }
 
@@ -104,14 +135,16 @@ export const BehaviourDefaults = {
   deletedAt: 'deletedAt',
   version: '_v',
   auditRetentionDays: 365,
+  tenant: 'tenant',
 } as const
 
-const optionKeys: Record<Exclude<keyof BehaviourFlags, 'protectedFields'>, readonly string[]> = {
+const optionKeys: Record<Exclude<keyof BehaviourFlags, 'protectedFields' | 'search'>, readonly string[]> = {
   timestamps: ['createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'preserveOnInsert', 'preserveOnUpdate'],
   owner: ['field', 'read', 'adminBypass', 'preserveOnInsert'],
   softDelete: ['field', 'purgeAfterDays'],
   versioned: ['mode', 'field', 'required'],
   audit: ['retentionDays'],
+  tenant: ['field', 'of', 'adminBypass'],
 }
 
 /** Checks a field path: segments without `$` or empty parts, never `_id`. */
@@ -240,6 +273,23 @@ export function resolveBehaviours(flags: BehaviourFlags): ResolvedBehaviours {
   if (audit !== undefined) {
     resolved.audit = { retentionDays: positiveNumber(audit.retentionDays, 'audit.retentionDays') ?? BehaviourDefaults.auditRetentionDays }
   }
+  if (flags.tenant !== undefined) {
+    const tenant = options<TenantOptions>(flags.tenant as TenantOptions | boolean, 'tenant')
+    if (tenant === undefined || typeof tenant.of !== 'function') {
+      throw new TypeError('tenant needs a function of: the tenant of the user of a request')
+    }
+    if (tenant.adminBypass !== undefined && typeof tenant.adminBypass !== 'boolean') {
+      throw new TypeError('tenant.adminBypass must be true or false')
+    }
+    resolved.tenant = {
+      field: tenant.field !== undefined ? checkFieldPath(tenant.field, 'tenant.field') : BehaviourDefaults.tenant,
+      of: tenant.of,
+      adminBypass: tenant.adminBypass ?? true,
+    }
+  }
+  if (flags.search !== undefined) {
+    resolved.search = resolveSearch(flags.search)
+  }
   if (flags.protectedFields !== undefined) {
     if (!Array.isArray(flags.protectedFields)) {
       throw new TypeError('protectedFields must be a list of field names')
@@ -248,6 +298,34 @@ export function resolveBehaviours(flags: BehaviourFlags): ResolvedBehaviours {
   }
   checkOverlaps(resolved)
   return resolved
+}
+
+function resolveSearch(search: unknown): { fields: Record<string, number>, language?: string } {
+  const options = (Array.isArray(search) ? { fields: search } : search) as SearchOptions
+  if (options === null || typeof options !== 'object') {
+    throw new TypeError('search must be a list of fields or { fields, language }')
+  }
+  const unknown = Object.keys(options).filter(key => key !== 'fields' && key !== 'language')
+  if (unknown.length > 0) {
+    throw new Error(`search has unknown options ${unknown.join(', ')} (known: fields, language)`)
+  }
+  const entries: Array<[string, unknown]> = Array.isArray(options.fields)
+    ? (options.fields as readonly string[]).map(field => [field, 1])
+    : options.fields !== null && typeof options.fields === 'object' ? Object.entries(options.fields) : []
+  if (entries.length === 0) {
+    throw new Error('search needs at least one field')
+  }
+  const fields = Object.fromEntries(entries.map(([field, weight]) => {
+    checkFieldPath(field, 'a field of search')
+    if (typeof weight !== 'number' || !Number.isInteger(weight) || weight < 1 || weight > 99_999) {
+      throw new Error(`the weight of the search field ${field} must be a whole number from 1 to 99999`)
+    }
+    return [field, weight]
+  }))
+  if (options.language !== undefined && (typeof options.language !== 'string' || options.language.trim() === '')) {
+    throw new Error('search.language must be a language name of MongoDB (e.g. english, german, none)')
+  }
+  return { fields, ...(options.language !== undefined ? { language: options.language } : {}) }
 }
 
 /** The paths of the fields of `timestamps`. */
@@ -286,7 +364,7 @@ export function preservesOwnerOnInsert(owner: ResolvedBehaviours['owner'], event
 /** The fields the behaviours write, with the behaviour that writes them (the version of mode `timestamp` is the updatedAt field). */
 export function systemFields(behaviours: ResolvedBehaviours): Array<{ path: string, by: string }> {
   const fields: Array<{ path: string, by: string }> = []
-  const { timestamps, owner, softDelete, versioned } = behaviours
+  const { timestamps, owner, softDelete, versioned, tenant } = behaviours
   if (timestamps !== undefined) {
     for (const key of ['createdAt', 'updatedAt', 'createdBy', 'updatedBy'] as const) {
       const path = timestamps[key]
@@ -303,6 +381,9 @@ export function systemFields(behaviours: ResolvedBehaviours): Array<{ path: stri
   }
   if (versioned !== undefined && versioned.mode === 'counter') {
     fields.push({ path: versioned.field, by: 'versioned.field' })
+  }
+  if (tenant !== undefined) {
+    fields.push({ path: tenant.field, by: 'tenant.field' })
   }
   return fields
 }
@@ -403,6 +484,8 @@ type OwnerField<F, T> = [Enabled<F>] extends [never]
     ? AtPath<P, string>
     : [OptionalNameOf<Enabled<T>, 'createdBy', 'createdBy'>] extends [never] ? AtPath<'owner', string> : unknown
 
+type TenantField<F> = F extends object ? AtPath<NameOf<F, 'field', 'tenant'>, string> : unknown
+
 type SoftDeleteField<F> = [Enabled<F>] extends [never] ? unknown : AtOptionalPath<NameOf<Enabled<F>, 'field', 'deletedAt'>, Date>
 
 type VersionField<F> = [Enabled<F>] extends [never]
@@ -411,7 +494,7 @@ type VersionField<F> = [Enabled<F>] extends [never]
 
 /** The fields the behaviours of a declaration add to its documents (`unknown` without behaviours). */
 export type SystemFields<D> = D extends BehaviourFlags
-  ? TimestampFields<D['timestamps']> & OwnerField<D['owner'], D['timestamps']> & SoftDeleteField<D['softDelete']> & VersionField<D['versioned']>
+  ? TimestampFields<D['timestamps']> & OwnerField<D['owner'], D['timestamps']> & SoftDeleteField<D['softDelete']> & VersionField<D['versioned']> & TenantField<D['tenant']>
   : unknown
 
 /** Objects merged and shown as one type (also nested), other values as they are. */

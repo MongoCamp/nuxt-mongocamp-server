@@ -59,7 +59,7 @@ export function collectionsServerTemplate(files: CollectionFile[], rootDir: stri
 export function collectionsTypeTemplate(files: CollectionFile[], typesDir: string): string {
   const entries = (type: string) => files.map(file => `    ${JSON.stringify(file.key)}: ${type}<typeof import(${JSON.stringify(importPath(typesDir, file.path))}).default>`)
   return [
-    'import type { InferDocument, InferDocumentInput, InferRefs } from \'@sfxcode/mongocamp-server-core\'',
+    'import type { InferDocument, InferDocumentInput, InferRefs, InferViews } from \'@sfxcode/mongocamp-server-core\'',
     '',
     'declare global {',
     '  /** The documents of the declared collections (`server/mongocamp/<name>.ts`) as they are stored, by file name. */',
@@ -73,6 +73,10 @@ export function collectionsTypeTemplate(files: CollectionFile[], typesDir: strin
     '  /** The references of the declared collections (2.4.0): field → target collection, for `expand`. */',
     '  interface MongocampCollectionRefs {',
     ...entries('InferRefs'),
+    '  }',
+    '  /** The views of the declared collections (2.10.0): name → params and result, for `view()`. */',
+    '  interface MongocampCollectionViews {',
+    ...entries('InferViews'),
     '  }',
     '}',
     '',

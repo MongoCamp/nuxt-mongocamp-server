@@ -98,6 +98,11 @@ import {
     SuggestedValidatorFromJSON,
     SuggestedValidatorToJSON,
 } from '../models/SuggestedValidator';
+import {
+    type ViewRequest,
+    ViewRequestFromJSON,
+    ViewRequestToJSON,
+} from '../models/ViewRequest';
 
 export interface AggregateRequest {
     /**
@@ -374,6 +379,37 @@ export interface RenameCollectionRequest {
      * 
      */
     renameRequest: RenameRequest;
+}
+
+export interface RunViewRequest {
+    /**
+     * The name of your MongoDb Collection
+     */
+    collectionName: string;
+    /**
+     * The name of the view
+     */
+    viewName: string;
+    /**
+     * Count elements per page
+     */
+    rowsPerPage?: number;
+    /**
+     * Requested page of the ResultSets
+     */
+    page?: number;
+    /**
+     * How the result is counted: exact (default), estimated or none (2.0.0).
+     */
+    count?: string;
+    /**
+     * The Extended JSON mode of the answer: relaxed (default), canonical or plain.
+     */
+    extendedJson?: string;
+    /**
+     * 
+     */
+    viewRequest?: ViewRequest;
 }
 
 /**
@@ -1777,6 +1813,95 @@ export class CollectionApi extends runtime.BaseAPI {
      */
     async renameCollection(requestParameters: RenameCollectionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<RenameResponse> {
         const response = await this.renameCollectionRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for runView without sending the request
+     */
+    async runViewRequestOpts(requestParameters: RunViewRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['collectionName'] == null) {
+            throw new runtime.RequiredError(
+                'collectionName',
+                'Required parameter "collectionName" was null or undefined when calling runView().'
+            );
+        }
+
+        if (requestParameters['viewName'] == null) {
+            throw new runtime.RequiredError(
+                'viewName',
+                'Required parameter "viewName" was null or undefined when calling runView().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        if (requestParameters['rowsPerPage'] != null) {
+            queryParameters['rowsPerPage'] = requestParameters['rowsPerPage'];
+        }
+
+        if (requestParameters['page'] != null) {
+            queryParameters['page'] = requestParameters['page'];
+        }
+
+        if (requestParameters['count'] != null) {
+            queryParameters['count'] = requestParameters['count'];
+        }
+
+        if (requestParameters['extendedJson'] != null) {
+            queryParameters['extendedJson'] = requestParameters['extendedJson'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/mongodb/collections/{collectionName}/views/{viewName}`;
+        urlPath = urlPath.replace('{collectionName}', encodeURIComponent(String(requestParameters['collectionName'])));
+        urlPath = urlPath.replace('{viewName}', encodeURIComponent(String(requestParameters['viewName'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: ViewRequestToJSON(requestParameters['viewRequest']),
+        };
+    }
+
+    /**
+     * Runs a view of a declared collection (2.10.0): the parameters of the body are validated by the schema of the view (400 with issues), the pipeline of the server runs after the read scope of the caller, without the fields the caller may not read; collections of $lookup / $unionWith need the read grant. 404 for an unknown view.
+     * Run a declared View
+     */
+    async runViewRaw(requestParameters: RunViewRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<{ [key: string]: any | null; }>>> {
+        const requestOptions = await this.runViewRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse<any>(response);
+    }
+
+    /**
+     * Runs a view of a declared collection (2.10.0): the parameters of the body are validated by the schema of the view (400 with issues), the pipeline of the server runs after the read scope of the caller, without the fields the caller may not read; collections of $lookup / $unionWith need the read grant. 404 for an unknown view.
+     * Run a declared View
+     */
+    async runView(requestParameters: RunViewRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<{ [key: string]: any | null; }>> {
+        const response = await this.runViewRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

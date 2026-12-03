@@ -3,6 +3,7 @@ import { stringifyJson } from '../bson/json'
 import type { ExtendedJsonMode } from '../bson/response'
 import { documentToJson } from '../bson/response'
 import { withoutSecrets } from './secrets'
+import { withoutHidden } from './field-access'
 import { removeInternalNames } from '../http/database-errors'
 import { MongocampError } from '../http/errors'
 import { plainNumbers } from './query'
@@ -105,16 +106,16 @@ export function exportCursor(collection: Collection, query: ExportQuery): FindCu
 /** Documents per expansion of an export (one query per reference and batch). */
 export const ExportExpandBatch = 100
 
-async function* converted(cursor: AsyncIterable<Document>, mode?: ExtendedJsonMode, secrets: readonly string[] = [], expand?: ExportStreamOptions['expand']): AsyncGenerator<Record<string, unknown>> {
+async function* converted(cursor: AsyncIterable<Document>, mode?: ExtendedJsonMode, secrets: readonly string[] = [], expand?: ExportStreamOptions['expand'], hidden: readonly string[] = []): AsyncGenerator<Record<string, unknown>> {
   if (expand === undefined) {
     for await (const document of cursor) {
-      yield withoutSecrets(documentToJson(document, mode), secrets)
+      yield withoutSecrets(documentToJson(withoutHidden(document, hidden), mode), secrets)
     }
     return
   }
   let batch: Document[] = []
   const flush = async function* () {
-    for (const document of await expand(batch)) {
+    for (const document of await expand(batch.map(entry => withoutHidden(entry, hidden)))) {
       yield withoutSecrets(documentToJson(document, mode), secrets)
     }
     batch = []
@@ -153,6 +154,8 @@ export interface ExportStreamOptions {
   mode?: ExtendedJsonMode
   /** Fields that are never exported (`documents/secrets.ts`). */
   secrets?: readonly string[]
+  /** Paths the caller may not read (2.10.0, field rules of the declaration), removed from every document. */
+  hidden?: readonly string[]
   /** Writes `endMarker` / `errorMarker` at the end. */
   trailer?: boolean
   /** Expands the references of a batch of documents (2.4.0, query parameter `expand`). */
@@ -185,7 +188,7 @@ export function exportStream(cursor: FindCursor<Document>, format: ExportFormat,
   let count = 0
   let capped = false
   async function* counted(): AsyncGenerator<Record<string, unknown>> {
-    for await (const document of converted(upTo(cursor, options.cap, () => (capped = true)), options.mode, options.secrets, options.expand)) {
+    for await (const document of converted(upTo(cursor, options.cap, () => (capped = true)), options.mode, options.secrets, options.expand, options.hidden)) {
       count++
       yield document
     }

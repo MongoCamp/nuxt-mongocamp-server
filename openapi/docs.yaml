@@ -2169,6 +2169,62 @@ paths:
       - httpAuth: []
       - httpAuth1: []
       - apiKeyAuth: []
+  /mongodb/batch:
+    post:
+      tags:
+      - Document
+      summary: Several Writes in one Request
+      description: 'Inserts, replaces, partial updates and deletes of documents of any collections in one request (2.10.0). Every operation is checked like its own route (grants, access rules, hooks, validation, behaviours). With `atomic` (default) all operations run in one transaction, all or nothing; it needs a replica set or a sharded cluster (501, code 5012 otherwise). With `atomic: false` they run one after another and each result is reported (an error stops nothing). At most 1000 operations (413, code 4134).'
+      operationId: batch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchRequest'
+        required: true
+      responses:
+        '200':
+          description: The result of every operation in the order of the request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchResponse'
+        '400':
+          description: 'Invalid value for: body'
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
   /mongodb/collections:
     get:
       tags:
@@ -4059,6 +4115,12 @@ paths:
       description: Get Documents paginated from given Collection
       operationId: listDocuments
       parameters:
+      - name: q
+        in: query
+        description: 'Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search.'
+        required: false
+        schema:
+          type: string
       - name: expand
         in: query
         description: 'References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference.'
@@ -4321,6 +4383,12 @@ paths:
         Length
       operationId: find
       parameters:
+      - name: q
+        in: query
+        description: 'Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search.'
+        required: false
+        schema:
+          type: string
       - name: expand
         in: query
         description: 'References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference.'
@@ -4496,6 +4564,12 @@ paths:
         without loading them
       operationId: countDocuments
       parameters:
+      - name: q
+        in: query
+        description: 'Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search.'
+        required: false
+        schema:
+          type: string
       - name: withDeleted
         in: query
         description: 'Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.'
@@ -4570,6 +4644,12 @@ paths:
         without loading them
       operationId: countDocumentsByBody
       parameters:
+      - name: q
+        in: query
+        description: 'Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search.'
+        required: false
+        schema:
+          type: string
       - name: withDeleted
         in: query
         description: 'Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.'
@@ -4649,6 +4729,12 @@ paths:
         headers are the same.'
       operationId: searchDocuments
       parameters:
+      - name: q
+        in: query
+        description: 'Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search.'
+        required: false
+        schema:
+          type: string
       - name: expand
         in: query
         description: 'References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference.'
@@ -5807,23 +5893,148 @@ paths:
       - httpAuth: []
       - httpAuth1: []
       - apiKeyAuth: []
+  /mongodb/collections/{collectionName}/views/{viewName}:
+    post:
+      tags:
+      - Collection
+      summary: Run a declared View
+      description: 'Runs a view of a declared collection (2.10.0): the parameters of the body are validated by the schema of the view (400 with issues), the pipeline of the server runs after the read scope of the caller, without the fields the caller may not read; collections of $lookup / $unionWith need the read grant. 404 for an unknown view.'
+      operationId: runView
+      parameters:
+      - name: collectionName
+        in: path
+        description: The name of your MongoDb Collection
+        required: true
+        schema:
+          type: string
+      - name: viewName
+        in: path
+        description: The name of the view
+        required: true
+        schema:
+          type: string
+      - name: rowsPerPage
+        in: query
+        description: Count elements per page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - name: page
+        in: query
+        description: Requested page of the ResultSets
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - name: count
+        in: query
+        description: 'How the result is counted: exact (default), estimated or none (2.0.0).'
+        required: false
+        schema:
+          type: string
+      - name: extendedJson
+        in: query
+        description: 'The Extended JSON mode of the answer: relaxed (default), canonical or plain.'
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ViewRequest'
+        required: false
+      responses:
+        '200':
+          description: The documents of the view.
+          headers:
+            x-pagination-count-rows:
+              required: false
+              schema:
+                type: integer
+                format: int64
+            x-pagination-rows-per-page:
+              required: true
+              schema:
+                type: integer
+                format: int64
+            x-pagination-current-page:
+              required: true
+              schema:
+                type: integer
+                format: int64
+            x-pagination-count-pages:
+              required: false
+              schema:
+                type: integer
+                format: int64
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+        '400':
+          description: 'Invalid value for: body'
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
   /mongodb/collections/{collectionName}/documents/watch:
     get:
       tags:
       - Document
       summary: Live Updates of a Collection
-      description: 'The changes of the documents as Server-Sent Events (2.3.0), scoped like every read and by `filter`. Events: `upsert` (data `{ id, document }`, a document that is in the scope), `remove` (data `{ id }`, deleted or left the scope), `reset` (the client loads again). The `id` of an event is the resume token: send it as `Last-Event-ID` to resume. A comment every 25 seconds. Needs a replica set or a sharded cluster: 501 (code 5011) otherwise; at most `WATCH_MAX_STREAMS` streams per instance (503).'
+      description: 'The changes of the documents as Server-Sent Events (2.3.0), scoped like every read and by `filter`. Events: `upsert` (data `{ id, document }`, a document that is in the scope), `remove` (data `{ id }`, deleted or left the scope), `reset` (the client loads again). With `followRefs=true` and `expand` (2.10.0) a change of a referenced document sends `upsert` (without id) for the documents that refer to it, `refresh` when more than 100 do (the client loads again). The `id` of an event is the resume token: send it as `Last-Event-ID` to resume. A comment every 25 seconds. Needs a replica set or a sharded cluster: 501 (code 5011) otherwise; at most `WATCH_MAX_STREAMS` streams per instance (503).'
       operationId: watchDocuments
       parameters:
       - name: expand
         in: query
-        description: 'References to expand in each upsert (2.4.0), like on the list of documents. A change of a referenced document sends no event.'
+        description: 'References to expand in each upsert (2.4.0), like on the list of documents. A change of a referenced document sends no event, unless followRefs (2.10.0).'
         required: false
         explode: true
         schema:
           type: array
           items:
             type: string
+      - name: followRefs
+        in: query
+        description: 'With expand (2.10.0): a change of a referenced document sends upsert for the documents that refer to it (refresh beyond 100).'
+        required: false
+        schema:
+          type: boolean
       - name: collectionName
         in: path
         description: The name of your MongoDb Collection
@@ -8464,11 +8675,13 @@ components:
                 description: 2.6.0
                 type: boolean
               origin:
-                description: 'Declared, or added for a behaviour (owner = the index on the owner field), 2.6.0.'
+                description: 'Declared, or added for a behaviour (owner = the index on the owner field, 2.6.0; tenant = on the tenant field, 2.10.0).'
                 type: string
                 enum:
                 - declaration
                 - owner
+                - tenant
+                - search
               partialFilterExpression:
                 description: The partial filter as relaxed Extended JSON (2.6.0), as index details show it.
                 type: object
@@ -8581,6 +8794,169 @@ components:
               type: number
           required:
           - retentionDays
+        views:
+          description: The views of the declaration (2.10.0); POST …/views/{name} runs one.
+          type: array
+          items:
+            type: object
+            required:
+            - name
+            - hasParams
+            properties:
+              name:
+                type: string
+              hasParams:
+                type: boolean
+              description:
+                type: string
+        search:
+          description: Full-text search (2.10.0); reads take q.
+          type: object
+          properties:
+            fields:
+              description: The fields of the text index with their weights.
+              type: object
+              additionalProperties:
+                type: integer
+            language:
+              type: string
+          required:
+          - fields
+          - language
+        tenant:
+          description: The tenant behaviour (2.10.0)
+          type: object
+          properties:
+            field:
+              type: string
+            adminBypass:
+              type: boolean
+          required:
+          - field
+          - adminBypass
+        access:
+          description: 'The access rules of the declaration (2.10.0), per operation: all, none, roles or custom (a function on the server). A missing rule is all.'
+          type: object
+          properties:
+            read:
+              $ref: '#/components/schemas/AccessRuleSummary'
+            create:
+              $ref: '#/components/schemas/AccessRuleSummary'
+            update:
+              $ref: '#/components/schemas/AccessRuleSummary'
+            delete:
+              $ref: '#/components/schemas/AccessRuleSummary'
+            adminBypass:
+              description: Administrators are not checked.
+              type: boolean
+          required:
+          - read
+          - create
+          - update
+          - delete
+          - adminBypass
+    ViewRequest:
+      title: ViewRequest
+      description: The parameters of a view (2.10.0), Extended JSON.
+      type: object
+      properties:
+        params:
+          type: object
+          additionalProperties: true
+    BatchRequest:
+      title: BatchRequest
+      description: Several writes (2.10.0, POST /mongodb/batch).
+      type: object
+      required:
+      - operations
+      properties:
+        atomic:
+          description: All operations in one transaction (default true); false runs them one after another and reports each result.
+          type: boolean
+        operations:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchOperation'
+    BatchOperation:
+      title: BatchOperation
+      description: 'One write: insert (document), replace (id, document), update (id, document: the fields to set, null removes one) or delete (id).'
+      type: object
+      required:
+      - op
+      - collection
+      properties:
+        op:
+          type: string
+          enum:
+          - insert
+          - replace
+          - update
+          - delete
+        collection:
+          description: The collection (name or database:name).
+          type: string
+        id:
+          description: The id of the document (replace, update, delete), as in the path of the document routes.
+          type: string
+        document:
+          description: The document (insert, replace) or the fields to set (update), Extended JSON.
+          type: object
+          additionalProperties: true
+    BatchResponse:
+      title: BatchResponse
+      type: object
+      required:
+      - atomic
+      - results
+      properties:
+        atomic:
+          type: boolean
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchResult'
+    BatchResult:
+      title: BatchResult
+      description: The result of one operation; with atomic every result is ok (a failing operation fails the request).
+      type: object
+      required:
+      - ok
+      properties:
+        ok:
+          type: boolean
+        insertedId:
+          description: The id of an inserted document.
+          type: string
+        matchedCount:
+          type: integer
+          format: int64
+        modifiedCount:
+          type: integer
+          format: int64
+        deletedCount:
+          type: integer
+          format: int64
+        error:
+          $ref: '#/components/schemas/ErrorDescription'
+    AccessRuleSummary:
+      title: AccessRuleSummary
+      description: An access rule of a declared collection as clients see it (2.10.0).
+      type: object
+      required:
+      - kind
+      properties:
+        kind:
+          type: string
+          enum:
+          - all
+          - none
+          - roles
+          - custom
+        roles:
+          description: The roles of a rule of kind roles.
+          type: array
+          items:
+            type: string
     SchemaAnalysis:
       title: SchemaAnalysis
       type: object

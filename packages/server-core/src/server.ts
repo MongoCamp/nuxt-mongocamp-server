@@ -1,3 +1,4 @@
+import type { TransactionOptions } from 'mongodb'
 import { H3 } from 'h3'
 import { dropScalaLeftovers } from './system/scala-leftovers'
 import { AuthService } from './auth/service'
@@ -16,6 +17,8 @@ import { CollectionRegistry } from './collections/declarations'
 import { DocumentService } from './documents/service'
 import type { ServerCollection, ServerCollectionOptions } from './documents/server-collection'
 import { createServerCollection } from './documents/server-collection'
+import type { MongocampTransaction } from './documents/transaction'
+import { runTransaction } from './documents/transaction'
 import { newRequestId, preflightResponse, withCommonHeaders } from './http/cors'
 import type { ErrorResponseOptions } from './http/errors'
 import { toErrorResponse } from './http/errors'
@@ -35,6 +38,8 @@ import { registerCollectionRoutes } from './routes/collections'
 import { registerDatabaseRoutes } from './routes/databases'
 import { registerDocsRoutes } from './routes/docs'
 import { registerDocumentRoutes } from './routes/documents'
+import { registerBatchRoutes } from './routes/batch'
+import { registerViewRoutes } from './routes/views'
 import { registerIndexRoutes } from './routes/indexes'
 import { registerJobRoutes } from './routes/jobs'
 import { registerMonitoringRoutes } from './routes/monitoring'
@@ -117,7 +122,12 @@ export interface MongocampServer {
    * The documents of a collection for a user in server code (2.4.0): the same grants, scope, validation, behaviours and events as the API.
    * `user`: an id, an authorized user, a request (its credentials) or `'system'`.
    */
-  collection: <T = Record<string, unknown>, I = T>(name: string, options: ServerCollectionOptions) => ServerCollection<T, I>
+  collection: <T = Record<string, unknown>, I = T, Refs = Record<string, string>, Collections = Record<never, never>>(name: string, options: ServerCollectionOptions) => ServerCollection<T, I, Refs, Collections>
+  /**
+   * Several writes of server collections in one transaction (2.10.0), all or nothing; events after the commit. Needs a replica set
+   * (501 otherwise). `tx.collection(name, { user })` as `collection`.
+   */
+  transaction: <R>(body: (transaction: MongocampTransaction) => Promise<R>, options?: TransactionOptions) => Promise<R>
   close: () => Promise<void>
 }
 
@@ -142,6 +152,8 @@ const routeGroups: Array<(app: H3, context: MongocampContext) => void> = [
   // before the documents: `…/documents/watch` is no document id
   registerWatchRoutes,
   registerDocumentRoutes,
+  registerBatchRoutes,
+  registerViewRoutes,
   registerIndexRoutes,
   registerBucketRoutes,
 ]
@@ -305,6 +317,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     registerJobHandler: (className, handler) => jobs.registerHandler(className, handler),
     use,
     collection: (name, collectionOptions) => createServerCollection(context, name, collectionOptions),
+    transaction: (body, transactionOptions) => runTransaction(context, body, transactionOptions),
     routes: () => app['~routes'].filter(route => route.route && route.method).map(route => `${route.method} ${route.route}`),
     close: async () => {
       // the live updates end first (2.5.0), then the features finish their writes before the database client is closed

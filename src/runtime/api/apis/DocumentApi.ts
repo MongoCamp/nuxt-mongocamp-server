@@ -19,6 +19,16 @@ import {
     AuditEntryToJSON,
 } from '../models/AuditEntry';
 import {
+    type BatchRequest,
+    BatchRequestFromJSON,
+    BatchRequestToJSON,
+} from '../models/BatchRequest';
+import {
+    type BatchResponse,
+    BatchResponseFromJSON,
+    BatchResponseToJSON,
+} from '../models/BatchResponse';
+import {
     type CountRequest,
     CountRequestFromJSON,
     CountRequestToJSON,
@@ -85,11 +95,22 @@ export interface DeleteRequest {
     documentId: string;
 }
 
+export interface BatchOperationRequest {
+    /**
+     * 
+     */
+    batchRequest: BatchRequest;
+}
+
 export interface CountDocumentsRequest {
     /**
      * The name of your MongoDb Collection
      */
     collectionName: string;
+    /**
+     * Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search.
+     */
+    q?: string;
     /**
      * Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.
      */
@@ -113,6 +134,10 @@ export interface CountDocumentsByBodyRequest {
      * 
      */
     countRequest: CountRequest;
+    /**
+     * Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search.
+     */
+    q?: string;
     /**
      * Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise.
      */
@@ -238,6 +263,10 @@ export interface FindRequest {
      */
     mongoFindRequest: MongoFindRequest;
     /**
+     * Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search.
+     */
+    q?: string;
+    /**
      * References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference.
      */
     expand?: Array<string>;
@@ -356,6 +385,10 @@ export interface ListDocumentsRequest {
      */
     collectionName: string;
     /**
+     * Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search.
+     */
+    q?: string;
+    /**
      * References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference.
      */
     expand?: Array<string>;
@@ -421,6 +454,10 @@ export interface SearchDocumentsRequest {
      * 
      */
     searchRequest: SearchRequest;
+    /**
+     * Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search.
+     */
+    q?: string;
     /**
      * References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference.
      */
@@ -522,9 +559,13 @@ export interface WatchDocumentsRequest {
      */
     collectionName: string;
     /**
-     * References to expand in each upsert (2.4.0), like on the list of documents. A change of a referenced document sends no event.
+     * References to expand in each upsert (2.4.0), like on the list of documents. A change of a referenced document sends no event, unless followRefs (2.10.0).
      */
     expand?: Array<string>;
+    /**
+     * With expand (2.10.0): a change of a referenced document sends upsert for the documents that refer to it (refresh beyond 100).
+     */
+    followRefs?: boolean;
     /**
      * Lucene filter of the documents to watch.
      */
@@ -615,6 +656,70 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for batch without sending the request
+     */
+    async batchRequestOpts(requestParameters: BatchOperationRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['batchRequest'] == null) {
+            throw new runtime.RequiredError(
+                'batchRequest',
+                'Required parameter "batchRequest" was null or undefined when calling batch().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/mongodb/batch`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: BatchRequestToJSON(requestParameters['batchRequest']),
+        };
+    }
+
+    /**
+     * Inserts, replaces, partial updates and deletes of documents of any collections in one request (2.10.0). Every operation is checked like its own route (grants, access rules, hooks, validation, behaviours). With `atomic` (default) all operations run in one transaction, all or nothing; it needs a replica set or a sharded cluster (501, code 5012 otherwise). With `atomic: false` they run one after another and each result is reported (an error stops nothing). At most 1000 operations (413, code 4134).
+     * Several Writes in one Request
+     */
+    async batchRaw(requestParameters: BatchOperationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<BatchResponse>> {
+        const requestOptions = await this.batchRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => BatchResponseFromJSON(jsonValue));
+    }
+
+    /**
+     * Inserts, replaces, partial updates and deletes of documents of any collections in one request (2.10.0). Every operation is checked like its own route (grants, access rules, hooks, validation, behaviours). With `atomic` (default) all operations run in one transaction, all or nothing; it needs a replica set or a sharded cluster (501, code 5012 otherwise). With `atomic: false` they run one after another and each result is reported (an error stops nothing). At most 1000 operations (413, code 4134).
+     * Several Writes in one Request
+     */
+    async batch(requestParameters: BatchOperationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<BatchResponse> {
+        const response = await this.batchRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for countDocuments without sending the request
      */
     async countDocumentsRequestOpts(requestParameters: CountDocumentsRequest): Promise<runtime.RequestOpts> {
@@ -626,6 +731,10 @@ export class DocumentApi extends runtime.BaseAPI {
         }
 
         const queryParameters: any = {};
+
+        if (requestParameters['q'] != null) {
+            queryParameters['q'] = requestParameters['q'];
+        }
 
         if (requestParameters['withDeleted'] != null) {
             queryParameters['withDeleted'] = requestParameters['withDeleted'];
@@ -707,6 +816,10 @@ export class DocumentApi extends runtime.BaseAPI {
         }
 
         const queryParameters: any = {};
+
+        if (requestParameters['q'] != null) {
+            queryParameters['q'] = requestParameters['q'];
+        }
 
         if (requestParameters['withDeleted'] != null) {
             queryParameters['withDeleted'] = requestParameters['withDeleted'];
@@ -1077,6 +1190,10 @@ export class DocumentApi extends runtime.BaseAPI {
         }
 
         const queryParameters: any = {};
+
+        if (requestParameters['q'] != null) {
+            queryParameters['q'] = requestParameters['q'];
+        }
 
         if (requestParameters['expand'] != null) {
             queryParameters['expand'] = requestParameters['expand'];
@@ -1548,6 +1665,10 @@ export class DocumentApi extends runtime.BaseAPI {
 
         const queryParameters: any = {};
 
+        if (requestParameters['q'] != null) {
+            queryParameters['q'] = requestParameters['q'];
+        }
+
         if (requestParameters['expand'] != null) {
             queryParameters['expand'] = requestParameters['expand'];
         }
@@ -1730,6 +1851,10 @@ export class DocumentApi extends runtime.BaseAPI {
         }
 
         const queryParameters: any = {};
+
+        if (requestParameters['q'] != null) {
+            queryParameters['q'] = requestParameters['q'];
+        }
 
         if (requestParameters['expand'] != null) {
             queryParameters['expand'] = requestParameters['expand'];
@@ -2084,6 +2209,10 @@ export class DocumentApi extends runtime.BaseAPI {
             queryParameters['expand'] = requestParameters['expand'];
         }
 
+        if (requestParameters['followRefs'] != null) {
+            queryParameters['followRefs'] = requestParameters['followRefs'];
+        }
+
         if (requestParameters['filter'] != null) {
             queryParameters['filter'] = requestParameters['filter'];
         }
@@ -2111,7 +2240,7 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
     /**
-     * The changes of the documents as Server-Sent Events (2.3.0), scoped like every read and by `filter`. Events: `upsert` (data `{ id, document }`, a document that is in the scope), `remove` (data `{ id }`, deleted or left the scope), `reset` (the client loads again). The `id` of an event is the resume token: send it as `Last-Event-ID` to resume. A comment every 25 seconds. Needs a replica set or a sharded cluster: 501 (code 5011) otherwise; at most `WATCH_MAX_STREAMS` streams per instance (503).
+     * The changes of the documents as Server-Sent Events (2.3.0), scoped like every read and by `filter`. Events: `upsert` (data `{ id, document }`, a document that is in the scope), `remove` (data `{ id }`, deleted or left the scope), `reset` (the client loads again). With `followRefs=true` and `expand` (2.10.0) a change of a referenced document sends `upsert` (without id) for the documents that refer to it, `refresh` when more than 100 do (the client loads again). The `id` of an event is the resume token: send it as `Last-Event-ID` to resume. A comment every 25 seconds. Needs a replica set or a sharded cluster: 501 (code 5011) otherwise; at most `WATCH_MAX_STREAMS` streams per instance (503).
      * Live Updates of a Collection
      */
     async watchDocumentsRaw(requestParameters: WatchDocumentsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<string>> {
@@ -2126,7 +2255,7 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
     /**
-     * The changes of the documents as Server-Sent Events (2.3.0), scoped like every read and by `filter`. Events: `upsert` (data `{ id, document }`, a document that is in the scope), `remove` (data `{ id }`, deleted or left the scope), `reset` (the client loads again). The `id` of an event is the resume token: send it as `Last-Event-ID` to resume. A comment every 25 seconds. Needs a replica set or a sharded cluster: 501 (code 5011) otherwise; at most `WATCH_MAX_STREAMS` streams per instance (503).
+     * The changes of the documents as Server-Sent Events (2.3.0), scoped like every read and by `filter`. Events: `upsert` (data `{ id, document }`, a document that is in the scope), `remove` (data `{ id }`, deleted or left the scope), `reset` (the client loads again). With `followRefs=true` and `expand` (2.10.0) a change of a referenced document sends `upsert` (without id) for the documents that refer to it, `refresh` when more than 100 do (the client loads again). The `id` of an event is the resume token: send it as `Last-Event-ID` to resume. A comment every 25 seconds. Needs a replica set or a sharded cluster: 501 (code 5011) otherwise; at most `WATCH_MAX_STREAMS` streams per instance (503).
      * Live Updates of a Collection
      */
     async watchDocuments(requestParameters: WatchDocumentsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<string> {

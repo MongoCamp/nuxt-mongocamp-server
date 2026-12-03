@@ -488,6 +488,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mongodb/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Several Writes in one Request
+         * @description Inserts, replaces, partial updates and deletes of documents of any collections in one request (2.10.0). Every operation is checked like its own route (grants, access rules, hooks, validation, behaviours). With `atomic` (default) all operations run in one transaction, all or nothing; it needs a replica set or a sharded cluster (501, code 5012 otherwise). With `atomic: false` they run one after another and each result is reported (an error stops nothing). At most 1000 operations (413, code 4134).
+         */
+        post: operations["batch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mongodb/collections": {
         parameters: {
             query?: never;
@@ -1196,6 +1216,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mongodb/collections/{collectionName}/views/{viewName}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a declared View
+         * @description Runs a view of a declared collection (2.10.0): the parameters of the body are validated by the schema of the view (400 with issues), the pipeline of the server runs after the read scope of the caller, without the fields the caller may not read; collections of $lookup / $unionWith need the read grant. 404 for an unknown view.
+         */
+        post: operations["runView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mongodb/collections/{collectionName}/documents/watch": {
         parameters: {
             query?: never;
@@ -1205,7 +1245,7 @@ export interface paths {
         };
         /**
          * Live Updates of a Collection
-         * @description The changes of the documents as Server-Sent Events (2.3.0), scoped like every read and by `filter`. Events: `upsert` (data `{ id, document }`, a document that is in the scope), `remove` (data `{ id }`, deleted or left the scope), `reset` (the client loads again). The `id` of an event is the resume token: send it as `Last-Event-ID` to resume. A comment every 25 seconds. Needs a replica set or a sharded cluster: 501 (code 5011) otherwise; at most `WATCH_MAX_STREAMS` streams per instance (503).
+         * @description The changes of the documents as Server-Sent Events (2.3.0), scoped like every read and by `filter`. Events: `upsert` (data `{ id, document }`, a document that is in the scope), `remove` (data `{ id }`, deleted or left the scope), `reset` (the client loads again). With `followRefs=true` and `expand` (2.10.0) a change of a referenced document sends `upsert` (without id) for the documents that refer to it, `refresh` when more than 100 do (the client loads again). The `id` of an event is the resume token: send it as `Last-Event-ID` to resume. A comment every 25 seconds. Needs a replica set or a sharded cluster: 501 (code 5011) otherwise; at most `WATCH_MAX_STREAMS` streams per instance (503).
          */
         get: operations["watchDocuments"];
         put?: never;
@@ -2207,10 +2247,10 @@ export interface components {
                 /** @description 2.6.0 */
                 sparse: boolean;
                 /**
-                 * @description Declared, or added for a behaviour (owner = the index on the owner field), 2.6.0.
+                 * @description Declared, or added for a behaviour (owner = the index on the owner field, 2.6.0; tenant = on the tenant field, 2.10.0).
                  * @enum {string}
                  */
-                origin: "declaration" | "owner";
+                origin: "declaration" | "owner" | "tenant" | "search";
                 /** @description The partial filter as relaxed Extended JSON (2.6.0), as index details show it. */
                 partialFilterExpression?: {
                     [key: string]: unknown;
@@ -2267,6 +2307,99 @@ export interface components {
             audit?: {
                 retentionDays: number;
             };
+            /** @description The views of the declaration (2.10.0); POST …/views/{name} runs one. */
+            views?: {
+                name: string;
+                hasParams: boolean;
+                description?: string;
+            }[];
+            /** @description Full-text search (2.10.0); reads take q. */
+            search?: {
+                /** @description The fields of the text index with their weights. */
+                fields: {
+                    [key: string]: number;
+                };
+                language: string;
+            };
+            /** @description The tenant behaviour (2.10.0) */
+            tenant?: {
+                field: string;
+                adminBypass: boolean;
+            };
+            /** @description The access rules of the declaration (2.10.0), per operation: all, none, roles or custom (a function on the server). A missing rule is all. */
+            access?: {
+                read: components["schemas"]["AccessRuleSummary"];
+                create: components["schemas"]["AccessRuleSummary"];
+                update: components["schemas"]["AccessRuleSummary"];
+                delete: components["schemas"]["AccessRuleSummary"];
+                /** @description Administrators are not checked. */
+                adminBypass: boolean;
+            };
+        };
+        /**
+         * ViewRequest
+         * @description The parameters of a view (2.10.0), Extended JSON.
+         */
+        ViewRequest: {
+            params?: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * BatchRequest
+         * @description Several writes (2.10.0, POST /mongodb/batch).
+         */
+        BatchRequest: {
+            /** @description All operations in one transaction (default true); false runs them one after another and reports each result. */
+            atomic?: boolean;
+            operations: components["schemas"]["BatchOperation"][];
+        };
+        /**
+         * BatchOperation
+         * @description One write: insert (document), replace (id, document), update (id, document: the fields to set, null removes one) or delete (id).
+         */
+        BatchOperation: {
+            /** @enum {string} */
+            op: "insert" | "replace" | "update" | "delete";
+            /** @description The collection (name or database:name). */
+            collection: string;
+            /** @description The id of the document (replace, update, delete), as in the path of the document routes. */
+            id?: string;
+            /** @description The document (insert, replace) or the fields to set (update), Extended JSON. */
+            document?: {
+                [key: string]: unknown;
+            };
+        };
+        /** BatchResponse */
+        BatchResponse: {
+            atomic: boolean;
+            results: components["schemas"]["BatchResult"][];
+        };
+        /**
+         * BatchResult
+         * @description The result of one operation; with atomic every result is ok (a failing operation fails the request).
+         */
+        BatchResult: {
+            ok: boolean;
+            /** @description The id of an inserted document. */
+            insertedId?: string;
+            /** Format: int64 */
+            matchedCount?: number;
+            /** Format: int64 */
+            modifiedCount?: number;
+            /** Format: int64 */
+            deletedCount?: number;
+            error?: components["schemas"]["ErrorDescription"];
+        };
+        /**
+         * AccessRuleSummary
+         * @description An access rule of a declared collection as clients see it (2.10.0).
+         */
+        AccessRuleSummary: {
+            /** @enum {string} */
+            kind: "all" | "none" | "roles" | "custom";
+            /** @description The roles of a rule of kind roles. */
+            roles?: string[];
         };
         /** SchemaAnalysis */
         SchemaAnalysis: {
@@ -4275,6 +4408,62 @@ export interface operations {
             };
         };
     };
+    batch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchRequest"];
+            };
+        };
+        responses: {
+            /** @description The result of every operation in the order of the request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchResponse"];
+                };
+            };
+            /** @description Invalid value for: body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
     listCollections: {
         parameters: {
             query?: never;
@@ -5837,6 +6026,8 @@ export interface operations {
     listDocuments: {
         parameters: {
             query?: {
+                /** @description Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search. */
+                q?: string;
                 /** @description References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. */
                 expand?: string[];
                 /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
@@ -6025,6 +6216,8 @@ export interface operations {
     find: {
         parameters: {
             query?: {
+                /** @description Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search. */
+                q?: string;
                 /** @description References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. */
                 expand?: string[];
                 /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
@@ -6147,6 +6340,8 @@ export interface operations {
     countDocuments: {
         parameters: {
             query?: {
+                /** @description Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search. */
+                q?: string;
                 /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
                 /** @description Filter Query like on the list of documents, by default all documents are counted */
@@ -6202,6 +6397,8 @@ export interface operations {
     countDocumentsByBody: {
         parameters: {
             query?: {
+                /** @description Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search. */
+                q?: string;
                 /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
                 withDeleted?: boolean;
                 /**
@@ -6264,6 +6461,8 @@ export interface operations {
     searchDocuments: {
         parameters: {
             query?: {
+                /** @description Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search. */
+                q?: string;
                 /** @description References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. */
                 expand?: string[];
                 /** @description Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. */
@@ -7095,11 +7294,89 @@ export interface operations {
             };
         };
     };
+    runView: {
+        parameters: {
+            query?: {
+                /** @description Count elements per page */
+                rowsPerPage?: number;
+                /** @description Requested page of the ResultSets */
+                page?: number;
+                /** @description How the result is counted: exact (default), estimated or none (2.0.0). */
+                count?: string;
+                /** @description The Extended JSON mode of the answer: relaxed (default), canonical or plain. */
+                extendedJson?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The name of your MongoDb Collection */
+                collectionName: string;
+                /** @description The name of the view */
+                viewName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ViewRequest"];
+            };
+        };
+        responses: {
+            /** @description The documents of the view. */
+            200: {
+                headers: {
+                    "x-pagination-count-rows"?: number;
+                    "x-pagination-rows-per-page": number;
+                    "x-pagination-current-page": number;
+                    "x-pagination-count-pages"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description Invalid value for: body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
     watchDocuments: {
         parameters: {
             query?: {
-                /** @description References to expand in each upsert (2.4.0), like on the list of documents. A change of a referenced document sends no event. */
+                /** @description References to expand in each upsert (2.4.0), like on the list of documents. A change of a referenced document sends no event, unless followRefs (2.10.0). */
                 expand?: string[];
+                /** @description With expand (2.10.0): a change of a referenced document sends upsert for the documents that refer to it (refresh beyond 100). */
+                followRefs?: boolean;
                 /** @description Lucene filter of the documents to watch. */
                 filter?: string;
                 filterCaseInsensitive?: boolean;

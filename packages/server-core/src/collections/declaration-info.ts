@@ -1,5 +1,6 @@
 import type { Schemas } from '../api-types'
 import { documentToJson } from '../bson/response'
+import { describeAccess } from './access'
 import { systemFields } from './behaviours'
 import type { DeclaredCollection, ReferenceTo } from './declarations'
 
@@ -34,5 +35,11 @@ export function declarationInfo(declared: DeclaredCollection, referencedBy: Refe
     ...(behaviours.softDelete !== undefined ? { softDelete: { ...behaviours.softDelete } } : {}),
     ...(behaviours.versioned !== undefined ? { versioned: { ...behaviours.versioned } } : {}),
     ...(behaviours.audit !== undefined ? { audit: { ...behaviours.audit } } : {}),
+    ...(behaviours.search !== undefined ? { search: { fields: { ...behaviours.search.fields }, language: behaviours.search.language ?? 'english' } } : {}),
+    ...(behaviours.tenant !== undefined ? { tenant: { field: behaviours.tenant.field, adminBypass: behaviours.tenant.adminBypass } } : {}),
+    // 2.10.0: the rules as kinds (all, none, roles, custom); functions stay on the server
+    ...(declared.access !== undefined ? { access: describeAccess(declared.access) } : {}),
+    // 2.10.0: the names of the views (their pipelines stay on the server)
+    ...(declared.views !== undefined ? { views: declared.views.map(view => ({ name: view.name, hasParams: view.definition.params !== undefined, ...(view.definition.description !== undefined ? { description: view.definition.description } : {}) })) } : {}),
   }
 }

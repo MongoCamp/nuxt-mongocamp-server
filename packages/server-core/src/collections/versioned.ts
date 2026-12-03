@@ -1,4 +1,4 @@
-import type { Document } from 'mongodb'
+import type { ClientSession, Document } from 'mongodb'
 import { isPlainObject } from '../bson/request'
 import { documentToJson } from '../bson/response'
 import type { MongocampContext } from '../context'
@@ -9,7 +9,9 @@ import { secretFieldsOf, withoutSecrets } from '../documents/secrets'
 import type { ResolvedBehaviours } from './behaviours'
 import type { MongocampCollectionDefinition } from './declarations'
 import { collectionOf } from './names'
-import { getPath, setPath } from './protect'
+import { getPath, setPath, stripDocument } from './protect'
+import { deniedFieldPaths } from './access'
+import type { UserInformation } from '../auth/model'
 
 /**
  * The behaviour `versioned` (2.3.0): a replace or partial update that sends the version of the document it is based on only succeeds when
@@ -113,10 +115,13 @@ export function registerVersionCapture(context: MongocampContext, own: Set<Mongo
  */
 export function registerVersioned(context: MongocampContext, own: Set<MongocampCollectionDefinition>): () => void {
   /** 409 when the document of the filter without the version exists: then the version was outdated. */
-  const conflictCheck = (collection: string, filter: Document) => async (): Promise<void> => {
-    const stored = await collectionOf(context.database, collection).findOne(filter)
-    if (stored !== null) {
+  const conflictCheck = (collection: string, filter: Document, identity: { user: UserInformation, isAdmin?: boolean, session?: ClientSession }) => async (): Promise<void> => {
+    const found = await collectionOf(context.database, collection).findOne(filter, identity.session !== undefined ? { session: identity.session } : {})
+    if (found !== null) {
       const secrets = secretFieldsOf(context.database, collection)
+      // 2.10.0: without the fields the user may not read (field rules)
+      const hidden = await deniedFieldPaths(context.collections.resolve(context, collection), { user: identity.user, isAdmin: identity.isAdmin === true }, collection, 'read')
+      const stored = hidden.length > 0 ? stripDocument(found, hidden) : found
       throw MongocampError.versionConflict(withoutSecrets(documentToJson(stored), secrets), withoutSecrets(stored, secrets))
     }
   }
@@ -143,7 +148,7 @@ export function registerVersioned(context: MongocampContext, own: Set<MongocampC
         setPath(event.document, versioned.field, base + 1)
       }
       if (sent !== undefined && sent !== null) {
-        event.onNoMatch = conflictCheck(event.collectionName, event.filter)
+        event.onNoMatch = conflictCheck(event.collectionName, event.filter, event)
         event.filter = withVersion(event.filter, versioned, sent)
       }
     }, { stage: 'system' }),
@@ -157,7 +162,7 @@ export function registerVersioned(context: MongocampContext, own: Set<MongocampC
       const sent = sentVersions.get(event)
       sentVersions.delete(event)
       if (sent !== undefined && sent !== null) {
-        event.onNoMatch = conflictCheck(event.collectionName, event.filter)
+        event.onNoMatch = conflictCheck(event.collectionName, event.filter, event)
         event.filter = withVersion(event.filter, versioned, sent)
       }
     }, { stage: 'system' }),

@@ -4,7 +4,11 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "bin": {
+    "mongocamp": "./bin/mongocamp.mjs"
   },
   "scripts": {
     "test": "vitest run",
@@ -18,6 +22,7 @@
     "@prometheus-io/client": "0.16.1",
     "@standard-schema/spec": "1.1.0",
     "busboy": "1.6.0",
+    "citty": "0.2.2",
     "croner": "11.0.1",
     "h3": "2.0.8",
     "hookable": "^5.5.3",
@@ -40,7 +45,8 @@
     "zod": "^4.6.7"
   },
   "files": [
-    "dist"
+    "dist",
+    "bin"
   ],
   "publishConfig": {
     "access": "public",
@@ -48,6 +54,10 @@
       ".": {
         "types": "./dist/index.d.mts",
         "import": "./dist/index.mjs"
+      },
+      "./testing": {
+        "types": "./dist/testing.d.mts",
+        "import": "./dist/testing.mjs"
       }
     },
     "types": "./dist/index.d.mts",

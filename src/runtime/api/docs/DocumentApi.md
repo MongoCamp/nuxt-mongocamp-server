@@ -5,6 +5,7 @@ All URIs are relative to *http://localhost*
 | Method | HTTP request | Description |
 |------------- | ------------- | -------------|
 | [**_delete**](DocumentApi.md#_delete) | **DELETE** /mongodb/collections/{collectionName}/documents/{documentId} | Delete Document from Collection |
+| [**batch**](DocumentApi.md#batchoperation) | **POST** /mongodb/batch | Several Writes in one Request |
 | [**countDocuments**](DocumentApi.md#countdocuments) | **GET** /mongodb/collections/{collectionName}/documents/count | Count Documents in Collection |
 | [**countDocumentsByBody**](DocumentApi.md#countdocumentsbybody) | **POST** /mongodb/collections/{collectionName}/documents/count | Count Documents in Collection (filter in the body) |
 | [**deleteMany**](DocumentApi.md#deletemany) | **DELETE** /mongodb/collections/{collectionName}/documents/many/delete | Delete Many in Collection |
@@ -106,9 +107,87 @@ example().catch(console.error);
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
+## batch
+
+> BatchResponse batch(batchRequest)
+
+Several Writes in one Request
+
+Inserts, replaces, partial updates and deletes of documents of any collections in one request (2.10.0). Every operation is checked like its own route (grants, access rules, hooks, validation, behaviours). With &#x60;atomic&#x60; (default) all operations run in one transaction, all or nothing; it needs a replica set or a sharded cluster (501, code 5012 otherwise). With &#x60;atomic: false&#x60; they run one after another and each result is reported (an error stops nothing). At most 1000 operations (413, code 4134).
+
+### Example
+
+```ts
+import {
+  Configuration,
+  DocumentApi,
+} from '';
+import type { BatchOperationRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new DocumentApi(config);
+
+  const body = {
+    // BatchRequest
+    batchRequest: ...,
+  } satisfies BatchOperationRequest;
+
+  try {
+    const data = await api.batch(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **batchRequest** | [BatchRequest](BatchRequest.md) |  | |
+
+### Return type
+
+[**BatchResponse**](BatchResponse.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`, `text/plain`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | The result of every operation in the order of the request. |  -  |
+| **400** | Invalid value for: body |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
 ## countDocuments
 
-> CountResponse countDocuments(collectionName, withDeleted, filter, filterCaseInsensitive)
+> CountResponse countDocuments(collectionName, q, withDeleted, filter, filterCaseInsensitive)
 
 Count Documents in Collection
 
@@ -139,6 +218,8 @@ async function example() {
   const body = {
     // string | The name of your MongoDb Collection
     collectionName: collectionName_example,
+    // string | Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search. (optional)
+    q: q_example,
     // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
     // string | Filter Query like on the list of documents, by default all documents are counted (optional)
@@ -165,6 +246,7 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
+| **q** | `string` | Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search. | [Optional] [Defaults to `undefined`] |
 | **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **filter** | `string` | Filter Query like on the list of documents, by default all documents are counted | [Optional] [Defaults to `undefined`] |
 | **filterCaseInsensitive** | `boolean` | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* | [Optional] [Defaults to `false`] |
@@ -194,7 +276,7 @@ example().catch(console.error);
 
 ## countDocumentsByBody
 
-> CountResponse countDocumentsByBody(collectionName, countRequest, withDeleted, filterCaseInsensitive)
+> CountResponse countDocumentsByBody(collectionName, countRequest, q, withDeleted, filterCaseInsensitive)
 
 Count Documents in Collection (filter in the body)
 
@@ -227,6 +309,8 @@ async function example() {
     collectionName: collectionName_example,
     // CountRequest
     countRequest: {"filter":"country:DE"},
+    // string | Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search. (optional)
+    q: q_example,
     // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
     withDeleted: true,
     // boolean | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* (optional)
@@ -252,6 +336,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **countRequest** | [CountRequest](CountRequest.md) |  | |
+| **q** | `string` | Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search. | [Optional] [Defaults to `undefined`] |
 | **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **filterCaseInsensitive** | `boolean` | true: wildcards and prefixes of the Lucene filter ignore the case (the behaviour before 2.0.0). By default they are case-sensitive, so an index on the field serves a prefix like name:abc* | [Optional] [Defaults to `false`] |
 
@@ -577,7 +662,7 @@ example().catch(console.error);
 
 ## find
 
-> Array&lt;{ [key: string]: any | null; }&gt; find(collectionName, mongoFindRequest, expand, withDeleted, rowsPerPage, page, count, after, extendedJson)
+> Array&lt;{ [key: string]: any | null; }&gt; find(collectionName, mongoFindRequest, q, expand, withDeleted, rowsPerPage, page, count, after, extendedJson)
 
 Documents in Collection
 
@@ -610,6 +695,8 @@ async function example() {
     collectionName: collectionName_example,
     // MongoFindRequest
     mongoFindRequest: {"filter":{"additionalProp1":"string","additionalProp2":123},"sort":{"additionalProp2":-1},"projection":{"additionalProp1":1,"additionalProp2":1}},
+    // string | Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search. (optional)
+    q: q_example,
     // Array<string> | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. (optional)
     expand: ...,
     // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
@@ -645,6 +732,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **mongoFindRequest** | [MongoFindRequest](MongoFindRequest.md) |  | |
+| **q** | `string` | Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search. | [Optional] [Defaults to `undefined`] |
 | **expand** | `Array<string>` | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. | [Optional] |
 | **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
@@ -1104,7 +1192,7 @@ example().catch(console.error);
 
 ## listDocuments
 
-> Array&lt;{ [key: string]: any | null; }&gt; listDocuments(collectionName, expand, withDeleted, filter, sort, projection, rowsPerPage, page, count, after, extendedJson, filterCaseInsensitive)
+> Array&lt;{ [key: string]: any | null; }&gt; listDocuments(collectionName, q, expand, withDeleted, filter, sort, projection, rowsPerPage, page, count, after, extendedJson, filterCaseInsensitive)
 
 Documents in Collection
 
@@ -1135,6 +1223,8 @@ async function example() {
   const body = {
     // string | The name of your MongoDb Collection
     collectionName: collectionName_example,
+    // string | Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search. (optional)
+    q: q_example,
     // Array<string> | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. (optional)
     expand: ...,
     // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
@@ -1177,6 +1267,7 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
+| **q** | `string` | Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search. | [Optional] [Defaults to `undefined`] |
 | **expand** | `Array<string>` | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. | [Optional] |
 | **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **filter** | `string` | MongoDB filter query, all documents by default | [Optional] [Defaults to `undefined`] |
@@ -1296,7 +1387,7 @@ example().catch(console.error);
 
 ## searchDocuments
 
-> Array&lt;{ [key: string]: any | null; }&gt; searchDocuments(collectionName, searchRequest, expand, withDeleted, rowsPerPage, page, count, after, extendedJson, filterCaseInsensitive)
+> Array&lt;{ [key: string]: any | null; }&gt; searchDocuments(collectionName, searchRequest, q, expand, withDeleted, rowsPerPage, page, count, after, extendedJson, filterCaseInsensitive)
 
 Search Documents in Collection
 
@@ -1329,6 +1420,8 @@ async function example() {
     collectionName: collectionName_example,
     // SearchRequest
     searchRequest: {"filter":"name:John AND age:[18 TO 65]","sort":["-age"],"projection":["name","age"]},
+    // string | Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search. (optional)
+    q: q_example,
     // Array<string> | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. (optional)
     expand: ...,
     // boolean | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. (optional)
@@ -1366,6 +1459,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
 | **searchRequest** | [SearchRequest](SearchRequest.md) |  | |
+| **q** | `string` | Full-text search (2.10.0, collections declared with search): the words; the best matches first unless sort is given. 400 for a collection without search. | [Optional] [Defaults to `undefined`] |
 | **expand** | `Array<string>` | References to expand (2.4.0): declared ref fields of the collection, repeated or comma separated, at most 5. Each becomes the referenced document, read with the grant and the read scope of its collection (null, or left out of an array, when the caller cannot read it). 400 for a field that is no reference. | [Optional] |
 | **withDeleted** | `boolean` | Soft-deleted documents too (collections declared with softDelete, 2.3.0); needs the administrate grant of the collection, 403 otherwise. | [Optional] [Defaults to `false`] |
 | **rowsPerPage** | `number` | Count elements per page | [Optional] [Defaults to `undefined`] |
@@ -1665,11 +1759,11 @@ example().catch(console.error);
 
 ## watchDocuments
 
-> string watchDocuments(collectionName, expand, filter, filterCaseInsensitive, lastEventID)
+> string watchDocuments(collectionName, expand, followRefs, filter, filterCaseInsensitive, lastEventID)
 
 Live Updates of a Collection
 
-The changes of the documents as Server-Sent Events (2.3.0), scoped like every read and by &#x60;filter&#x60;. Events: &#x60;upsert&#x60; (data &#x60;{ id, document }&#x60;, a document that is in the scope), &#x60;remove&#x60; (data &#x60;{ id }&#x60;, deleted or left the scope), &#x60;reset&#x60; (the client loads again). The &#x60;id&#x60; of an event is the resume token: send it as &#x60;Last-Event-ID&#x60; to resume. A comment every 25 seconds. Needs a replica set or a sharded cluster: 501 (code 5011) otherwise; at most &#x60;WATCH_MAX_STREAMS&#x60; streams per instance (503).
+The changes of the documents as Server-Sent Events (2.3.0), scoped like every read and by &#x60;filter&#x60;. Events: &#x60;upsert&#x60; (data &#x60;{ id, document }&#x60;, a document that is in the scope), &#x60;remove&#x60; (data &#x60;{ id }&#x60;, deleted or left the scope), &#x60;reset&#x60; (the client loads again). With &#x60;followRefs&#x3D;true&#x60; and &#x60;expand&#x60; (2.10.0) a change of a referenced document sends &#x60;upsert&#x60; (without id) for the documents that refer to it, &#x60;refresh&#x60; when more than 100 do (the client loads again). The &#x60;id&#x60; of an event is the resume token: send it as &#x60;Last-Event-ID&#x60; to resume. A comment every 25 seconds. Needs a replica set or a sharded cluster: 501 (code 5011) otherwise; at most &#x60;WATCH_MAX_STREAMS&#x60; streams per instance (503).
 
 ### Example
 
@@ -1687,8 +1781,10 @@ async function example() {
   const body = {
     // string | The name of your MongoDb Collection
     collectionName: collectionName_example,
-    // Array<string> | References to expand in each upsert (2.4.0), like on the list of documents. A change of a referenced document sends no event. (optional)
+    // Array<string> | References to expand in each upsert (2.4.0), like on the list of documents. A change of a referenced document sends no event, unless followRefs (2.10.0). (optional)
     expand: ...,
+    // boolean | With expand (2.10.0): a change of a referenced document sends upsert for the documents that refer to it (refresh beyond 100). (optional)
+    followRefs: true,
     // string | Lucene filter of the documents to watch. (optional)
     filter: filter_example,
     // boolean (optional)
@@ -1715,7 +1811,8 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **collectionName** | `string` | The name of your MongoDb Collection | [Defaults to `undefined`] |
-| **expand** | `Array<string>` | References to expand in each upsert (2.4.0), like on the list of documents. A change of a referenced document sends no event. | [Optional] |
+| **expand** | `Array<string>` | References to expand in each upsert (2.4.0), like on the list of documents. A change of a referenced document sends no event, unless followRefs (2.10.0). | [Optional] |
+| **followRefs** | `boolean` | With expand (2.10.0): a change of a referenced document sends upsert for the documents that refer to it (refresh beyond 100). | [Optional] [Defaults to `undefined`] |
 | **filter** | `string` | Lucene filter of the documents to watch. | [Optional] [Defaults to `undefined`] |
 | **filterCaseInsensitive** | `boolean` |  | [Optional] [Defaults to `undefined`] |
 | **lastEventID** | `string` | The id of the last event the client got, to resume after it. | [Optional] [Defaults to `undefined`] |

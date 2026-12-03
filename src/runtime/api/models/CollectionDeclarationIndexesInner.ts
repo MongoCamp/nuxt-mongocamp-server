@@ -36,7 +36,7 @@ export interface CollectionDeclarationIndexesInner {
      */
     sparse: boolean;
     /**
-     * Declared, or added for a behaviour (owner = the index on the owner field), 2.6.0.
+     * Declared, or added for a behaviour (owner = the index on the owner field, 2.6.0; tenant = on the tenant field, 2.10.0).
      */
     origin: CollectionDeclarationIndexesInnerOriginEnum;
     /**
@@ -60,6 +60,8 @@ export interface CollectionDeclarationIndexesInner {
 export const CollectionDeclarationIndexesInnerOriginEnum = {
     Declaration: 'declaration',
     Owner: 'owner',
+    Tenant: 'tenant',
+    Search: 'search',
 } as const;
 export type CollectionDeclarationIndexesInnerOriginEnum = typeof CollectionDeclarationIndexesInnerOriginEnum[keyof typeof CollectionDeclarationIndexesInnerOriginEnum];
 

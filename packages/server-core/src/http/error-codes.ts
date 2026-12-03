@@ -24,6 +24,8 @@ export const ErrorCodes = {
   mvnRepositoryConfigurationInvalid: 5002,
   /** Live updates need change streams: a replica set or a sharded cluster (2.3.0). */
   changeStreamsUnsupported: 5011,
+  /** Transactions (2.10.0, `server.transaction()`, `POST /batch` atomic) need a replica set or a sharded cluster. */
+  transactionsUnsupported: 5012,
 
   unauthorizedUser: 4011,
   unauthorizedUserForOtherUser: 4012,
@@ -34,9 +36,13 @@ export const ErrorCodes = {
   uploadTooLarge: 4132,
   /** 413 (2.6.0): the import is greater than `IMPORT_MAX_BYTES`. */
   importTooLarge: 4133,
+  /** 413 (2.10.0): a batch with more than 1000 operations. */
+  batchTooLarge: 4134,
 
   forbiddenStage: 4031,
   forbiddenCollectionInStage: 4032,
+  /** 403 (2.10.0): an access rule or a field rule of a declared collection refuses the request. */
+  accessDenied: 4033,
 
   jobAlreadyAdded: 4121,
   jobCouldNotUpdated: 4122,

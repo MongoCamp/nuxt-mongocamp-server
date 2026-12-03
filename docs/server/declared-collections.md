@@ -310,6 +310,26 @@ Writing back: the client composable sends expanded references as their ids. A `r
 
 What `refs` does not do: no expansion of the expanded documents (one level), no reverse expansion (the orders of a customer are a find with `customerId:<id>`), no referential integrity (deleting a customer does not touch its orders — use a before-hook for that). A change of a customer does not send a live event for its orders.
 
+### Nested expand (2.10)
+
+`expand=customerId.companyId` also expands the references of the target, at most 3 levels deep (`customerId.companyId.countryId`). Every level is read with the grants and rules of its own collection; `MaxExpands` (5) counts the references of all levels. On the client and in server code the first level is typed with the target document, deeper levels as plain objects.
+
+### Live updates of referenced documents (2.10)
+
+With `followRefs` (`useMongocampLive('orders', { expand: ['customerId'], followRefs: true })`, query `followRefs=true`), a change of a referenced document sends `upsert` for the documents that refer to it, expanded again. More than 100 send `refresh` and the client loads again. Off by default; needs a replica set.
+
+## Full-text search (2.10)
+
+```ts
+defineMongocampCollection({ name: 'articles', schema, search: { fields: { title: 10, body: 1 }, language: 'english' } })
+```
+
+`search` manages one text index (`mongocamp_idx_search`, origin `search`; a declared text index next to it is refused). Reads take `q` (`?q=pasta`, `find({ q: 'pasta' })`, count too): the words are combined with the filter and the read scope, the best matches first unless `sort` is given. `q` on a collection without `search` answers `400`.
+
+## Access rules, views, transactions (2.10)
+
+See [Access Rules](/server/access) (`access`, `fields`, `tenant`), [Views](/server/views) and [Transactions & Batches](/server/transactions).
+
 ## The MongoDB validator
 
 When the declarations are registered, each collection that is not `off` gets its validator:

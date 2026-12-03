@@ -223,6 +223,33 @@ describe.runIf(isInProcess() && replicaSetUrl !== undefined)('live updates (repl
     }
   })
 
+  it('follows the references with followRefs (2.10.0): a changed note updates the links to it, many send refresh', async () => {
+    const note = new ObjectId(((await (await call('watch_alice', 'PUT', `/mongodb/collections/${notes}/documents`, { text: 'before' })).json()) as { insertedIds: string[] }).insertedIds[0])
+    await db.collection(links).insertOne({ name: 'follower', noteId: note })
+    const plain = reader(await watch('watch_alice', links, '?expand=noteId'))
+    const following = reader(await watch('watch_alice', links, '?expand=noteId&followRefs=true'))
+    try {
+      await new Promise(resolve => setTimeout(resolve, 300))
+      await db.collection(notes).updateOne({ _id: note }, { $set: { text: 'after' } })
+      const events = await following.until(1)
+      expect(events.map(event => [event.event, (event.data.document as { name: string }).name, (event.data.document as { noteId: { text: string } }).noteId.text]))
+        .toEqual([['upsert', 'follower', 'after']])
+      expect(events[0]!.id).toBeUndefined()
+      // without followRefs nothing is sent for the change of the note
+      expect(plain.events).toEqual([])
+      await db.collection(links).insertMany(Array.from({ length: 101 }, (_, index) => ({ name: `many-${index}`, noteId: note })))
+      await following.until(102)
+      const before = following.events.length
+      await db.collection(notes).updateOne({ _id: note }, { $set: { text: 'again' } })
+      const after = await following.until(before + 1)
+      expect(after.at(-1)!.event).toBe('refresh')
+    }
+    finally {
+      await plain.stop()
+      await following.stop()
+    }
+  })
+
   it('refuses collections of the server and users without the read grant', async () => {
     expect((await watch('watch_admin', 'mc_users')).status).toBe(400)
     const outsider = await fetch(`${server.baseUrl}/mongodb/collections/${orders}/documents/watch`)

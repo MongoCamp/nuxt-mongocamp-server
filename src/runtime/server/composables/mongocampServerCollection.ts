@@ -1,6 +1,6 @@
 import type { AuthorizedUser, ServerCollection } from '@sfxcode/mongocamp-server-core'
 import type { H3Event } from 'h3'
-import type { MongocampCollectionName, MongocampDocument, MongocampDocumentInput } from '../../types/collections'
+import type { MongocampCollectionName, MongocampDocument, MongocampDocumentInput, MongocampRefs } from '../../types/collections'
 import { useMongocampCore } from '../mongocamp/core'
 
 /**
@@ -28,7 +28,7 @@ function isEvent(user: unknown): user is H3Event {
   return user !== null && typeof user === 'object' && 'req' in user && (user as { req: unknown }).req instanceof Request
 }
 
-export function useMongocampServerCollection<N extends MongocampCollectionName>(name: N, options: ServerCollectionUserOptions): ServerCollection<MongocampDocument<N>, MongocampDocumentInput<N>>
+export function useMongocampServerCollection<N extends MongocampCollectionName>(name: N, options: ServerCollectionUserOptions): ServerCollection<MongocampDocument<N>, MongocampDocumentInput<N>, MongocampRefs<N>, MongocampCollections>
 export function useMongocampServerCollection<T = Record<string, unknown>, I = T>(name: string, options: ServerCollectionUserOptions): ServerCollection<T, I>
 export function useMongocampServerCollection(name: string, options: ServerCollectionUserOptions): ServerCollection<Record<string, unknown>> {
   const user = isEvent(options.user) ? options.user.req : options.user

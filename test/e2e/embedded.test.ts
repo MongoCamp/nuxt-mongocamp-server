@@ -75,5 +75,12 @@ describe('a Nuxt app with the embedded server', () => {
     const types = join(buildDir, 'types/mongocamp-collections.d.ts')
     expect(existsSync(types)).toBe(true)
     expect(readFileSync(types, 'utf8')).toContain('notes')
+    // 2.10.0: the views of the declared collections are typed too
+    expect(readFileSync(types, 'utf8')).toContain('interface MongocampCollectionViews')
+  })
+
+  it('has no DevTools route in a production build (2.10.0)', async () => {
+    const response = await fetch('/__mongocamp_devtools/snapshot')
+    expect(response.headers.get('content-type') ?? '').not.toContain('application/json')
   })
 })

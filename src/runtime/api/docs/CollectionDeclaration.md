@@ -19,6 +19,10 @@ Name | Type
 `softDelete` | [CollectionDeclarationSoftDelete](CollectionDeclarationSoftDelete.md)
 `versioned` | [CollectionDeclarationVersioned](CollectionDeclarationVersioned.md)
 `audit` | [CollectionDeclarationAudit](CollectionDeclarationAudit.md)
+`views` | [Array&lt;CollectionDeclarationViewsInner&gt;](CollectionDeclarationViewsInner.md)
+`search` | [CollectionDeclarationSearch](CollectionDeclarationSearch.md)
+`tenant` | [CollectionDeclarationTenant](CollectionDeclarationTenant.md)
+`access` | [CollectionDeclarationAccess](CollectionDeclarationAccess.md)
 
 ## Example
 
@@ -40,6 +44,10 @@ const example = {
   "softDelete": null,
   "versioned": null,
   "audit": null,
+  "views": null,
+  "search": null,
+  "tenant": null,
+  "access": null,
 } satisfies CollectionDeclaration
 
 console.log(example)

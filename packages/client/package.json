@@ -1,0 +1,41 @@
+{
+  "name": "@sfxcode/mongocamp-client",
+  "version": "2.9.0",
+  "description": "A framework-free client for MongoCamp servers: the generated API, typed collections, batches, views and live updates.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "unbuild",
+    "prepack": "unbuild"
+  },
+  "dependencies": {
+    "bson": "^7.3.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "6.0.3",
+    "unbuild": "3.6.1"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "import": "./dist/index.mjs"
+      }
+    },
+    "types": "./dist/index.d.mts",
+    "module": "./dist/index.mjs"
+  },
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "sideEffects": false
+}
