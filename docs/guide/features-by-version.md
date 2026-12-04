@@ -2,6 +2,11 @@
 
 What each release added, with links to the documentation. Fixes and internal changes are in the [changelog](https://github.com/MongoCamp/nuxt-mongocamp-server/blob/main/CHANGELOG.md). New features are opt-in, and an application that changes nothing keeps its behaviour; 3.0 also changes a few defaults, each with a way back — see the [migration guide](/migration/to-3.0).
 
+## 3.2 — field names
+
+**Changed default**
+- [Field names](/server/declared-collections#field-names-3-2) that start with `$` (any depth) or contain `.` at the top level are refused with `400` in inserts, replaces, imports and the stored values of updates; way back `DOCUMENTS_CHECK_FIELD_NAMES=false` or `checkFieldNames: false` per declaration
+
 ## 3.1 — consumer findings
 
 - [`mongocamp:ready` reaches late listeners](/extensions/jobs#handlers-in-a-nuxt-app): a plugin that hooks it after the server is ready is called at once

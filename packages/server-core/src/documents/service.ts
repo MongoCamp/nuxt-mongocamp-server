@@ -21,6 +21,7 @@ import { importStream } from './import'
 import type { CountMode, Paging, PaginationInfo } from '../http/paging'
 import { limitPaging } from '../http/paging'
 import { checkDeniedFilterOperators } from './pipeline-guard'
+import { fieldNameIssues, refuseFieldNames, updateFieldNameIssues } from './field-names'
 import { getPath, setPath } from '../collections/protect'
 import { evaluateRule } from '../collections/access'
 import { fileScope } from '../gridfs/declarations'
@@ -214,6 +215,18 @@ export class DocumentService {
   /** Refuses filters, projections and updates of the caller with an operator of `FILTER_OPERATORS_DENIED` (2.5.0). */
   private checkOperators(...values: unknown[]): void {
     checkDeniedFilterOperators(values, this.context.config.list(ConfigKeys.FilterOperatorsDenied))
+  }
+
+  /** 3.2.0: whether the field names of the writes are checked (`DOCUMENTS_CHECK_FIELD_NAMES`; `checkFieldNames` of a declaration wins). */
+  private checksFieldNames(collection: string): boolean {
+    return this.context.collections.resolve(this.context, collection)?.definition.checkFieldNames ?? this.context.config.boolean(ConfigKeys.DocumentsCheckFieldNames)
+  }
+
+  /** 3.2.0: 400 for documents with field names that start with `$` or contain `.` at the top level (`[3].a.b` for the 4th of several). */
+  private checkFieldNames(collection: string, documents: Document[], several: boolean): void {
+    if (this.checksFieldNames(collection)) {
+      refuseFieldNames(documents.flatMap((document, index) => fieldNameIssues(document, several ? `[${index}]` : '')))
+    }
   }
 
   /**
@@ -621,6 +634,9 @@ export class DocumentService {
   /** Inserts one document (decoded). */
   async insert(user: AuthorizedUser, collection: string, document: Document, internal: InternalWrite = {}): Promise<Schemas['InsertResponse']> {
     this.require(user, collection, 'write')
+    if (internal.restoredFrom === undefined && internal.draft === undefined) {
+      this.checkFieldNames(collection, [document], false)
+    }
     const { documents } = await this.interceptInsert(user, collection, [document], 'insert')
     const result = await this.collection(collection).insertOne(documents[0]!)
     return this.inserted(user, collection, { wasAcknowledged: result.acknowledged, insertedIds: [idToString(result.insertedId)] }, documents, internal)
@@ -629,6 +645,7 @@ export class DocumentService {
   /** Inserts documents; `ordered: false` stores the ones that can be stored and reports the others in `errors`. */
   async insertMany(user: AuthorizedUser, collection: string, input: Document[], ordered = true): Promise<Schemas['InsertResponse']> {
     this.require(user, collection, 'write')
+    this.checkFieldNames(collection, input, true)
     const { documents } = await this.interceptInsert(user, collection, input, 'insertMany')
     const target = this.collection(collection)
     if (ordered) {
@@ -659,8 +676,16 @@ export class DocumentService {
   /** Imports the lines of a body stream (all or nothing); the hooks see the valid documents of each batch. */
   async import(user: AuthorizedUser, collection: string, body: ReadableStream<Uint8Array> | null, maxBytes: number): Promise<ImportState> {
     this.require(user, collection, 'write')
-    const beforeBatch = this.context.interceptors.has('document:beforeInsert')
-      ? async (documents: Document[], lines: number[]) => (await this.interceptInsert(user, collection, documents, 'import', lines)).documents
+    const intercepts = this.context.interceptors.has('document:beforeInsert')
+    const checks = this.checksFieldNames(collection)
+    const beforeBatch = intercepts || checks
+      ? async (documents: Document[], lines: number[]) => {
+        if (checks) {
+          // 3.2.0: the line of the import names the document
+          refuseFieldNames(documents.flatMap((document, index) => fieldNameIssues(document, `[line ${lines[index]}]`)))
+        }
+        return intercepts ? (await this.interceptInsert(user, collection, documents, 'import', lines)).documents : documents
+      }
       : undefined
     const state = await importStream(this.collection(collection), body, maxBytes, beforeBatch)
     // published after the import is complete, an aborted import has no event
@@ -674,6 +699,9 @@ export class DocumentService {
   /** Replaces the document of the path id (decoded body); 404 when it is missing or not in the scope, 409 of a version check. */
   async replace(user: AuthorizedUser, collection: string, id: string, body: Document, internal: InternalWrite = {}): Promise<Schemas['UpdateResponse']> {
     this.require(user, collection, 'write')
+    if (internal.restoredFrom === undefined && internal.draft === undefined) {
+      this.checkFieldNames(collection, [body], false)
+    }
     // the hooks change the body in place: its id is taken before
     const bodyId = body._id
     const { filter, document, onNoMatch } = await this.intercept('document:beforeReplace', user, collection, { filter: await this.scope(user, collection, pathIdFilter(id), 'write'), document: body, ...(internal.draft !== undefined ? { draft: internal.draft } : {}) })
@@ -694,6 +722,9 @@ export class DocumentService {
   async update(user: AuthorizedUser, collection: string, id: string, operators: Document): Promise<Schemas['UpdateResponse']> {
     this.require(user, collection, 'write')
     this.checkOperators(operators)
+    if (this.checksFieldNames(collection)) {
+      refuseFieldNames(updateFieldNameIssues(operators))
+    }
     const { filter, update, onNoMatch } = await this.intercept('document:beforeUpdate', user, collection, { filter: await this.scope(user, collection, pathIdFilter(id), 'write'), update: operators, many: false })
     const old = await this.oldValues('document:update', collection, filter)
     const result = await this.collection(collection).updateOne(filter, update)
@@ -708,6 +739,9 @@ export class DocumentService {
   async updateMany(user: AuthorizedUser, collection: string, filter: Document, operators: Document): Promise<Schemas['UpdateResponse']> {
     this.require(user, collection, 'write')
     this.checkOperators(filter, operators)
+    if (this.checksFieldNames(collection)) {
+      refuseFieldNames(updateFieldNameIssues(operators))
+    }
     // 3.0.0 (security review H1): a filter on a hidden field would probe its values by matchedCount
     await this.hidden(user, collection, filter)
     const payload = await this.intercept('document:beforeUpdate', user, collection, { filter: await this.scope(user, collection, filter, 'write'), update: operators, many: true })

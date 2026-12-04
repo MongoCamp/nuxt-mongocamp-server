@@ -1,5 +1,9 @@
 # Migrating to 3.0
 
+::: tip 3.2
+3.2 changes one default: field names that start with `$` (any depth) or contain `.` at the top level are refused with `400` (code `4010`, the paths in `issues`). An application that stores such names sets `DOCUMENTS_CHECK_FIELD_NAMES=false`, or `checkFieldNames: false` in the declaration of that collection. Stored documents are not touched. See [field names](/server/declared-collections#field-names-3-2).
+:::
+
 3.0 changes only a few defaults and removes only names that 2.x already deprecated. Each change has a one-line way back, and the upgrade deletes or rewrites no data: a database written by 2.11 starts with 3.0 as it is. Everything new in 3.0 is opt-in — see [what 3.0 adds](#new-in-3-0).
 
 ## Upgrade in five steps

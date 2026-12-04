@@ -113,6 +113,8 @@ export const ConfigKeys = {
   ServerHeaderEnabled: 'SERVER_HEADER_ENABLED',
   ErrorsExposeInternal: 'ERRORS_EXPOSE_INTERNAL',
   UsersReadHideApiKey: 'USERS_READ_HIDE_API_KEY',
+  // 3.2.0: field names that start with `$` or contain `.` at the top level are refused
+  DocumentsCheckFieldNames: 'DOCUMENTS_CHECK_FIELD_NAMES',
   ExportCsvEscapeFormulas: 'EXPORT_CSV_ESCAPE_FORMULAS',
   // new in 2.0.0: the time zone of dates without offset in Lucene filters
   FilterTimeZone: 'FILTER_TIME_ZONE',
@@ -252,6 +254,7 @@ export const configDefinitions: ConfigDefinition[] = [
   // 3.0.0: hidden by default (2.x default false follows when nobody set it; USERS_READ_HIDE_API_KEY=false keeps 2.x)
   define(K.UsersReadHideApiKey, 'Boolean', true, { previousDefaults: [false] }),
   define(K.ExportCsvEscapeFormulas, 'Boolean', false),
+  define(K.DocumentsCheckFieldNames, 'Boolean', true),
   define(K.FilterTimeZone, 'String', 'UTC'),
   define(K.MigrationDropScalaLeftovers, 'Boolean', false, nonPersistent),
   define(K.JobsEnabled, 'Boolean', true, nonPersistent),

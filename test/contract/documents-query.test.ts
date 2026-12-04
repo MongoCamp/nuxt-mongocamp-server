@@ -330,14 +330,16 @@ describe('Extended JSON in documents (DocumentExtendedJsonSuite, DocumentExtende
     expect((await raw('', { method: 'PUT', body: '{"_id": "bad", "v": {"$string": 5}}' })).status).toBe(400)
   })
 
-  it('refuses invalid wrappers with a message that names the wrapper, a map with more keys stays a document', async () => {
+  it('refuses invalid wrappers with a message that names the wrapper; a map with more keys is no wrapper', async () => {
     for (const document of [{ v: { $numberInt: '12.5' } }, { v: { $oid: 'xyz' } }, { nested: { v: { $timestamp: { t: 1 } } } }, { v: [{ $uuid: 'no' }] }]) {
       const response = await admin('PUT', documentsPath(collection), document)
       expect(response.status).toBe(400)
       expect(response.headers.get('x-error-message')).toContain('$')
     }
-    expect((await admin('PUT', documentsPath(collection), { _id: 'plain', v: { $numberInt: '9', other: 1 } })).status).toBe(200)
-    expect((await admin('GET', documentsPath(collection, '/plain'))).body.v).toEqual({ $numberInt: '9', other: 1 })
+    // 3.2.0: it stays a document, whose `$` field name is refused (DOCUMENTS_CHECK_FIELD_NAMES, default on)
+    const refused = await admin('PUT', documentsPath(collection), { _id: 'plain', v: { $numberInt: '9', other: 1 } })
+    expect(refused.status).toBe(400)
+    expect(refused.body).toMatchObject({ issues: [{ path: 'v.$numberInt' }] })
   })
 })
 
