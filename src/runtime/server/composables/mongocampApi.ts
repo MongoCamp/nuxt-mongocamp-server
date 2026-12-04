@@ -11,9 +11,3 @@ export function useMongocampEventApi(_event: H3Event, token?: string) {
   const config = useRuntimeConfig()
   return useMongocampServerApi(config.public.mongocamp?.url, config.mongocampApiKey, token)
 }
-
-/**
- * @deprecated since 2.8.0, use `useMongocampEventApi` — in server code the name also matched the browser composable `useMongocampApi()`,
- * so editors and a type check over the whole project picked the wrong one. Removed in 3.0.
- */
-export const useMongocampApi = useMongocampEventApi

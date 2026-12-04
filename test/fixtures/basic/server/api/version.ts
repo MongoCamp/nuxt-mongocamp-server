@@ -1,1 +1,1 @@
-export default defineHandler(event => useMongocampApi(event).systemApi.version())
+export default defineHandler(event => useMongocampEventApi(event).systemApi.version())

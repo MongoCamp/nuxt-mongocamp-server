@@ -118,8 +118,8 @@ export default defineNuxtModule<ModuleOptions>({
     // server composables (2.5.0: explicit, so that an application with an external server bundles neither the core nor the driver)
     addServerImports([
       { name: 'useMongocampServerApi', from: resolve(runtimeDir, 'server/composables/mongocampServerApi') },
-      // 2.8.0: useMongocampEventApi; the old name stays (deprecated) — in server code it also matched the browser useMongocampApi()
-      ...['useMongocampEventApi', 'useMongocampApi'].map(name => ({ name, from: resolve(runtimeDir, server.enabled ? 'server/mongocamp/embedded-api' : 'server/composables/mongocampApi') })),
+      // 2.8.0: useMongocampEventApi (3.0.0: the old server name useMongocampApi is removed, it matched the browser useMongocampApi())
+      { name: 'useMongocampEventApi', from: resolve(runtimeDir, server.enabled ? 'server/mongocamp/embedded-api' : 'server/composables/mongocampApi') },
     ])
 
     if (server.enabled) {
