@@ -179,6 +179,10 @@ export function clientAddress(request: Request, trustedProxies: readonly string[
   return connection
 }
 
+function hasCredentials(credentials: Credentials): boolean {
+  return credentials.apiKey !== undefined || credentials.bearer !== undefined || credentials.basic !== undefined
+}
+
 function hashed(value: string): string {
   return createHash('sha256').update(value).digest('hex').slice(0, 24)
 }
@@ -192,7 +196,11 @@ export function rateLimited(state: RateLimitState, what: string): MongocampError
 /** The limits of a server; reads the configuration on every call (a stored change applies at once). */
 export class RateLimiter {
   private memory: RateLimitStore | undefined
+  private loginMemory: RateLimitStore | undefined
   private mongo: RateLimitStore | undefined
+  private warnedUnknown = false
+  /** Where the limiter warns (the logger of the server). */
+  warn: (message: string) => void = () => undefined
 
   constructor(private readonly config: ConfigStore, private readonly database: MongocampDatabase, private readonly clock: () => number = Date.now) {}
 
@@ -201,6 +209,17 @@ export class RateLimiter {
       return this.mongo ??= new MongoRateLimitStore(this.database, this.clock)
     }
     return this.memory ??= new MemoryRateLimitStore(this.clock)
+  }
+
+  /**
+   * The store of the failed logins (3.0.0, security review M3): in memory its own store, so the request counters of many addresses cannot
+   * push the login counters out.
+   */
+  get loginStore(): RateLimitStore {
+    if (this.config.string(ConfigKeys.RateLimitStore) === 'mongo') {
+      return this.store
+    }
+    return this.loginMemory ??= new MemoryRateLimitStore(this.clock)
   }
 
   get login(): RateLimit | undefined {
@@ -212,49 +231,68 @@ export class RateLimiter {
   }
 
   address(request: Request): string {
-    return clientAddress(request, this.config.list(ConfigKeys.RateLimitTrustedProxies))
+    const address = clientAddress(request, this.config.list(ConfigKeys.RateLimitTrustedProxies))
+    if (address === 'unknown' && !this.warnedUnknown) {
+      this.warnedUnknown = true
+      this.warn('rate limits: the runtime gives no client address, all clients share one counter (the failed logins of a user lock it for everyone); set RATE_LIMIT_TRUSTED_PROXIES behind a proxy')
+    }
+    return address
   }
 
-  /** Runs a password check of a login (or Basic auth) under the limit of failed logins. */
+  /**
+   * Runs a password check of a login (or Basic auth) under the limit of failed logins. 3.0.0 (security review M4): the attempt is counted
+   * before the (slow) check and forgotten on success, so parallel guesses cannot pass the limit together.
+   */
   async guardLogin<T>(userId: string, address: string | undefined, check: () => Promise<T>): Promise<T> {
     const limit = this.login
     if (limit === undefined) {
       return check()
     }
     const key = `login:${hashed(userId)}:${address ?? 'unknown'}`
-    const state = await this.store.peek(key, limit.windowMs)
-    if (state.count >= limit.count) {
+    const state = await this.loginStore.hit(key, limit.windowMs)
+    if (state.count > limit.count) {
       throw rateLimited(state, 'failed logins')
     }
-    try {
-      const result = await check()
-      if (state.count > 0) {
-        await this.store.reset(key)
-      }
-      return result
-    }
-    catch (error) {
-      if (error instanceof MongocampError && error.status === 401) {
-        await this.store.hit(key, limit.windowMs)
-      }
-      throw error
-    }
+    const result = await check()
+    await this.loginStore.reset(key)
+    return result
   }
 
-  /** Counts a request; 429 above `RATE_LIMIT_REQUESTS`. */
+  /**
+   * Counts a request before authentication; 429 above `RATE_LIMIT_REQUESTS`. 3.0.0 (security review M3): credentials are not trusted
+   * before they are checked — a request without them counts for its address, one with them is refused when its address is over the limit
+   * (failed credentials count there, `afterRequest`) and counts for its user once authenticated (`checkUser`).
+   */
   async checkRequest(request: Request, credentials: Credentials): Promise<void> {
     const limit = this.requests
     if (limit === undefined) {
       return
     }
-    const key = credentials.apiKey !== undefined
-      ? `key:${hashed(credentials.apiKey)}`
-      : credentials.bearer !== undefined
-        ? `token:${hashed(credentials.bearer)}`
-        : credentials.basic !== undefined ? `user:${hashed(credentials.basic.username)}` : `ip:${this.address(request)}`
-    const state = await this.store.hit(`requests:${key}`, limit.windowMs)
+    const key = `requests:ip:${this.address(request)}`
+    const state = hasCredentials(credentials) ? await this.store.peek(key, limit.windowMs) : await this.store.hit(key, limit.windowMs)
+    if (state.count > limit.count || (hasCredentials(credentials) && state.count >= limit.count)) {
+      throw rateLimited(state, 'requests')
+    }
+  }
+
+  /** Counts a request of an authenticated user; 429 above `RATE_LIMIT_REQUESTS`. */
+  async checkUser(userId: string): Promise<void> {
+    const limit = this.requests
+    if (limit === undefined) {
+      return
+    }
+    const state = await this.store.hit(`requests:user:${hashed(userId)}`, limit.windowMs)
     if (state.count > limit.count) {
       throw rateLimited(state, 'requests')
     }
+  }
+
+  /** After the answer: a request with credentials that did not authenticate a user counts for its address. */
+  async afterRequest(request: Request, credentials: Credentials, authenticated: boolean): Promise<void> {
+    const limit = this.requests
+    if (limit === undefined || authenticated || !hasCredentials(credentials)) {
+      return
+    }
+    await this.store.hit(`requests:ip:${this.address(request)}`, limit.windowMs)
   }
 }

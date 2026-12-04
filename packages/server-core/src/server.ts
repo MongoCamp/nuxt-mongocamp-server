@@ -225,6 +225,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
   // 2.11.0: the rate limits (RATE_LIMIT_*), off until configured
   const limiter = new RateLimiter(config, database)
   auth.limiter = limiter
+  limiter.warn = message => logger.warn(message)
   const jobOptions = typeof options.jobs === 'object' ? options.jobs : { enabled: options.jobs ?? true }
   const handlers = new Map<string, JobHandler>([
     [CleanUpTokenJobClass, async () => {
@@ -313,13 +314,15 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     const handle = async (traceId?: string): Promise<Response> => {
       const start = await requestEvents.started(request, requestId, traceId)
       let response: Response
+      const credentials = readCredentials(request)
       try {
-        await limiter.checkRequest(request, readCredentials(request))
+        await limiter.checkRequest(request, credentials)
         response = await app.fetch(request)
       }
       catch (error) {
         response = toErrorResponse(error, errorLogger(logger), errorOptions(config, new URL(request.url)))
       }
+      await limiter.afterRequest(request, credentials, auth.userOf(request) !== undefined).catch(() => undefined)
       requestEvents.completed(start, response)
       if (fetchOptions.log) {
         addRequestFields(fetchOptions.log, request, response, start.fields, auth.userOf(request))
