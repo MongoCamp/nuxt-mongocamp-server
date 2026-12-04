@@ -26,7 +26,7 @@ Unknown routes answer `404` in the same form, with CORS headers.
 | `4010` | 400 | A document that is not valid: refused by the schema of a [declared collection](/server/declared-collections) or by a before-hook (`MongocampError.validation`); the fields are in `issues` |
 | `4011` | 401 / 403 | User not authorized: 401 for a missing or invalid token, 403 for a missing grant (`AUTH_GRANT_DENIED_STATUS`) |
 | `4012` | 401 / 403 | User not authorized for another user |
-| `4013` | 401 | The user is disabled (3.0) |
+| `4013` | 401 | The user is disabled (3.0): a login with the right password, Basic auth, the api key; a token issued before answers `4011` (revoked) |
 | `4014` | 401 | A refresh token that was used before: the session is revoked (3.0) |
 | `4031` | 403 | Denied aggregation operator |
 | `4032` | 403 | Aggregation reads a collection without the grant, or another database |
@@ -36,6 +36,7 @@ Unknown routes answer `404` in the same form, with CORS headers.
 | `4042` | 404 | Job class (handler) not found |
 | `4091` | 409 | Collection (target) exists |
 | `4093` | 409 | Another user has this e-mail address or linked identity (3.0) |
+| `4094` | 409 | A queued job is running and cannot be deleted (`DELETE /system/queue/{id}`, 3.1.0) |
 | `4092` | 409 | A write based on an outdated version ([versioned](/server/declared-collections#versioned)); `current` holds the stored document, in the `extendedJson` mode of the request (2.6) |
 | `4121` | 412 | Job already added |
 | `4131` | 413 | The body is greater than `BODY_MAX_BYTES` (2.6) |

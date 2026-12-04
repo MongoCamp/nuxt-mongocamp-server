@@ -349,7 +349,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update own Profile
+         * @description 3.1.0: the logged in user changes its own displayName; null (or "") removes it. Other fields (email, roles, disabled) are changed by an administrator (PATCH /admin/users/{userId}).
+         */
+        patch: operations["updateProfile"];
         trace?: never;
     };
     "/auth/permissions": {
@@ -3362,6 +3366,13 @@ export interface components {
             disabled?: boolean;
         };
         /**
+         * ProfileUpdateRequest
+         * @description 3.1.0, the fields a user changes in its own profile; null removes displayName
+         */
+        ProfileUpdateRequest: {
+            displayName?: string | null;
+        };
+        /**
          * UserUpdateRequest
          * @description 3.0.0, the profile fields of a user; null removes email or displayName
          */
@@ -4257,6 +4268,52 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserProfile"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    updateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdateRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {

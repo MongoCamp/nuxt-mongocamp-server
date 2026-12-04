@@ -42,6 +42,13 @@ describe.runIf(isInProcess())('open registration, verification and password rese
     await server?.close()
   })
 
+  it('announces the auth flows that are on as features of the capabilities (3.1.0)', async () => {
+    const capabilities = await (await request('/system/capabilities', { headers: bearer(admin) }, server.baseUrl)).json() as { features: string[] }
+    expect(capabilities.features).toEqual(expect.arrayContaining(['authRegistration:open', 'authPasswordReset', 'authRequireVerifiedEmail']))
+    expect(capabilities.features).not.toContain('authPasswordless')
+    expect(capabilities.features).not.toContain('authRegistration:invite')
+  })
+
   it('registers with a verification mail; the address must be verified before the login', async () => {
     const email = address('ada')
     const registered = await post(server, '/auth/register', { email: email.toUpperCase(), password: 'ada-password-1', displayName: 'Ada' })

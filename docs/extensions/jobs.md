@@ -67,6 +67,8 @@ export default definePlugin((nitroApp) => {
 })
 ```
 
+A listener of `mongocamp:ready` that is registered after the server is ready — a plugin that runs after another plugin already awaited `useMongocampCore()` — is called at once with the server (since 3.1.0; in 3.0.0 it was never called, and its queue handlers never ran).
+
 Registering a handler schedules the stored jobs of that class right away, and adds it to `GET /system/jobs/classes`. `registerJobHandler` returns a function that removes the handler and stops those jobs again. It works the same on a server you host yourself.
 
 ## Several instances
@@ -110,7 +112,7 @@ await core.enqueue('sendWelcome', { to: 'ada@example.org' }, { delay: '5m', retr
 | `key` | dedupe: while a job with the key is pending or running, `enqueue` answers that job |
 
 - The jobs are documents of `mc_queue`. A worker claims a job atomically with a lease (`QUEUE_LEASE`, default 60 s) that it renews while the handler runs; a job runs once even with several instances. A job whose instance crashed is claimed again when its lease ran out.
-- After the last attempt a job stays `failed` (dead letter, event `queue:failed`) until an administrator retries it (`POST /system/queue/{id}/retry`) or deletes it (`DELETE /system/queue/{id}`); `GET /system/queue?state=failed` lists them. Done jobs are removed after `QUEUE_KEEP_DONE` (7 days).
+- After the last attempt a job stays `failed` (dead letter, event `queue:failed`) until an administrator retries it (`POST /system/queue/{id}/retry`) or deletes it (`DELETE /system/queue/{id}`; a running job answers `409`, code `4094`, since 3.1.0); `GET /system/queue?state=failed` lists them. Done jobs are removed after `QUEUE_KEEP_DONE` (7 days).
 - An instance works on the queue only when it has handlers and `QUEUE_WORKER` is on (default); `QUEUE_CONCURRENCY` (default 1) jobs at once, polled every `QUEUE_POLL_INTERVAL` (1 s; a job enqueued on the instance starts at once).
 - The DevTools tab **Queue** shows the counts per state, the failed and the latest jobs.
 

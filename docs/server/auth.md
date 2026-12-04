@@ -99,8 +99,9 @@ The hook is not awaited by the answer (so its time tells nothing); a failure is 
 Besides `userId`, `password`, `apiKey` and `roles`, a user *may* have `email`, `emailVerified`, `displayName`, linked `identities` (`{ provider, subject }` of other login providers, kept for a later feature; no OAuth login in 3.0) and `disabled`; the server records `lastLoginAt` on each login. Users without these fields work as before, no data migration is needed.
 
 - `email` is unique among the users that have one (stored trimmed and in lower case; a duplicate answers `409`, code `4093`). The unique indexes are partial: only documents with the field are indexed.
-- `disabled: true` blocks the user: no login, and its tokens, Basic auth and api key answer `401` (code `4013`). Disabling revokes its tokens.
+- `disabled: true` blocks the user: no login, and Basic auth and its api key answer `401` (code `4013`; a login with the right password too). Disabling revokes its tokens, so a token issued before answers `401` with code `4011` (invalid token).
 - `PUT /admin/users` accepts the fields, `PATCH /admin/users/{userId}` changes `email`, `emailVerified`, `displayName` and `disabled` (`null` removes `email` or `displayName`). The profile answers include them when the user has them.
+- `PATCH /auth/profile` (3.1.0, `authApi.updateProfile`) lets a logged-in user change its own `displayName` (`null` removes it); every other field stays with the administrator.
 - The static handler reads them from `AUTH_USERS`.
 
 ## Permissions

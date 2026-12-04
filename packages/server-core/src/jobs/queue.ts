@@ -373,6 +373,14 @@ export class JobQueue {
     }
   }
 
+  /** 3.1.0: whether the job with the id is running (a delete answers 409 then, not 404). */
+  async isRunning(id: string): Promise<boolean> {
+    if (!ObjectId.isValid(id)) {
+      return false
+    }
+    return await this.collection.countDocuments({ _id: new ObjectId(id), state: 'running' }, { limit: 1 }) === 1
+  }
+
   /** Deletes a job that is not running; false when there is none. */
   async delete(id: string): Promise<boolean> {
     if (!ObjectId.isValid(id)) {

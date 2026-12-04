@@ -901,6 +901,56 @@ paths:
       - httpAuth: []
       - httpAuth1: []
       - apiKeyAuth: []
+    patch:
+      tags:
+      - Auth
+      summary: Update own Profile
+      description: '3.1.0: the logged in user changes its own displayName; null (or "") removes it. Other fields (email, roles, disabled)
+        are changed by an administrator (PATCH /admin/users/{userId}).'
+      operationId: updateProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdateRequest'
+        required: true
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
   /auth/permissions:
     get:
       tags:
@@ -11550,6 +11600,15 @@ components:
         disabled:
           description: 3.0.0, no login and no requests
           type: boolean
+    ProfileUpdateRequest:
+      title: ProfileUpdateRequest
+      description: 3.1.0, the fields a user changes in its own profile; null removes displayName
+      type: object
+      properties:
+        displayName:
+          type:
+          - string
+          - 'null'
     UserUpdateRequest:
       title: UserUpdateRequest
       description: 3.0.0, the profile fields of a user; null removes email or displayName

@@ -55,6 +55,20 @@ describe.runIf(isInProcess())('optional user fields', () => {
     expect(Date.now() - new Date(profile.lastLoginAt!).getTime()).toBeLessThan(60_000)
   })
 
+  it('lets a user change its own displayName, nothing else (3.1.0)', async () => {
+    const token = await loginToken({ user: ada, password: 'ada-password' }, server.baseUrl)
+    const changed = await call(token, 'PATCH', '/auth/profile', { displayName: 'Ada L.' })
+    expect(changed.status, await changed.clone().text()).toBe(200)
+    expect(await changed.json()).toMatchObject({ user: ada, displayName: 'Ada L.', email: 'ada@example.org' })
+    expect(await (await call(token, 'GET', '/auth/profile')).json()).toMatchObject({ displayName: 'Ada L.' })
+    for (const body of [{ email: 'other@example.org' }, { disabled: true }, { roles: ['adminRole'] }, { displayName: 'x', emailVerified: true }]) {
+      expect((await call(token, 'PATCH', '/auth/profile', body)).status).toBe(400)
+    }
+    const removed = await (await call(token, 'PATCH', '/auth/profile', { displayName: null })).json() as Record<string, unknown>
+    expect(removed).not.toHaveProperty('displayName')
+    expect((await call(token, 'PATCH', '/auth/profile', { displayName: 'Ada' })).status).toBe(200)
+  })
+
   it('blocks a disabled user: login, its tokens, Basic auth and its api key', async () => {
     const token = await loginToken({ user: ada, password: 'ada-password' }, server.baseUrl)
     const apiKey = (await (await call(admin, 'PATCH', `/admin/users/${ada}/apikey`)).json() as { value: string }).value
