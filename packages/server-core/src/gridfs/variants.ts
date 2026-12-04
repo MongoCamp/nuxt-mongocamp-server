@@ -24,7 +24,7 @@ const VariantParamNames = ['w', 'h', 'fit', 'format', 'quality', 'preset'] as co
 /** How often a variant was rendered (not served from a cache), for tests and metrics. */
 export const variantStats = { renders: 0 }
 
-type SharpFactory = (input: Buffer) => {
+type SharpFactory = (input: Buffer, options?: { limitInputPixels?: number, failOn?: 'none' | 'truncated' | 'error' | 'warning' }) => {
   rotate: () => ReturnType<SharpFactory>
   resize: (options: { width?: number, height?: number, fit?: string, withoutEnlargement?: boolean }) => ReturnType<SharpFactory>
   toFormat: (format: string, options?: { quality?: number }) => ReturnType<SharpFactory>
@@ -184,6 +184,14 @@ class VariantCache {
 const cache = new VariantCache()
 const rendering = new Map<string, Promise<{ data: Buffer, type: string }>>()
 
+/**
+ * 3.0.0 (security review M5): a small compressed file can decode to gigabytes of pixels. Images above `MaxInputPixels` are refused (415),
+ * at most `MaxParallelRenders` renders run at once (more answer 503 with `Retry-After`).
+ */
+export const MaxInputPixels = 40_000_000
+export const MaxParallelRenders = 4
+let activeRenders = 0
+
 async function readAll(stream: NodeJS.ReadableStream): Promise<Buffer> {
   const chunks: Buffer[] = []
   for await (const chunk of stream) {
@@ -207,11 +215,27 @@ async function render(bucket: Bucket, document: Document, params: VariantParams)
   if (sharp === undefined) {
     throw new MongocampError('image variants need the optional dependency sharp (npm install sharp)', 501, ErrorCodes.dependencyMissing)
   }
+  if (activeRenders >= MaxParallelRenders) {
+    const busy = new MongocampError('the image variants are busy, try again', 503, ErrorCodes.renderBusy)
+    busy.headers = { 'retry-after': '1' }
+    throw busy
+  }
+  activeRenders += 1
+  try {
+    return await renderNew(sharp, bucket, document, params, name)
+  }
+  finally {
+    activeRenders -= 1
+  }
+}
+
+async function renderNew(sharp: NonNullable<Awaited<ReturnType<typeof loadSharp>>>, bucket: Bucket, document: Document, params: VariantParams, name: string): Promise<{ data: Buffer, type: string }> {
+  const fileId = document._id as ObjectId
   const source = await readAll(gridFsBucket(bucket).openDownloadStream(fileId))
   const format = params.format ?? 'webp'
   let data: Buffer
   try {
-    let image = sharp(source).rotate()
+    let image = sharp(source, { limitInputPixels: MaxInputPixels, failOn: 'error' }).rotate()
     if (params.w !== undefined || params.h !== undefined) {
       image = image.resize({ ...(params.w !== undefined ? { width: params.w } : {}), ...(params.h !== undefined ? { height: params.h } : {}), fit: params.fit ?? 'cover', withoutEnlargement: true })
     }

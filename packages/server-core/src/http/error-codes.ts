@@ -61,4 +61,6 @@ export const ErrorCodes = {
   dependencyMissing: 5013,
   /** 429 (2.11.0): too many requests or failed logins (`RATE_LIMIT_*`); `Retry-After` says when to try again. */
   rateLimited: 4291,
+  /** 503 (3.0.0): the image variants of the server are busy (at most `MaxParallelRenders` at once); `Retry-After` 1. */
+  renderBusy: 5031,
 } as const
