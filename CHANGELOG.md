@@ -1,6 +1,22 @@
 # Changelog
 
 
+## v3.1.0
+
+[compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v3.0.0...v3.1.0)
+
+### 🚀 Enhancements
+
+- Fixes from the 3.0 consumer findings (nuxt-ui-mongocamp) ([ad57907](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/ad57907))
+
+### 🩹 Fixes
+
+- **types:** Export ReferenceTo and Schemas from the core ([532f95d](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/532f95d))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v3.0.0
 
 [compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v2.11.0...v3.0.0)
