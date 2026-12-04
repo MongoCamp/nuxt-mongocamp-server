@@ -12,6 +12,7 @@
 | server `useMongocampApi(event)` | deprecated name of `useMongocampEventApi(event)` (since 2.8) | removed (in server code it matched the browser `useMongocampApi()`) | `useMongocampEventApi(event)` |
 | `_`-prefixed files in `server/mongocamp/` | scanned as declarations | ignored, so helpers (`_shared.ts`) can live next to the declarations | rename the file without `_` |
 | `JobInformation` (generated client) | `description`, `lastScheduledFireTime`, `nextScheduledFireTime`, `scheduleInformation` optional, while the API answered `null` | required and nullable (`string \| null`, `Date \| null`); the answers are unchanged (types only) | check for `null` instead of `undefined` |
+| Whole numbers in collections with `validation: 'error'` | stored as Int32 (the answer of the schema was written) | stored as sent: Int64 for a plain whole number or `$numberLong`, Int32 for `$numberInt`, as in undeclared collections and with `'warn'`; defaults of the schema stay Int32 | send `{ "$numberInt": "3" }` for an Int32 |
 | `gnerateNewApiKeyForUser` | deprecated alias of `generateNewApiKeyForUser` (since 2.6) | removed | call `generateNewApiKeyForUser` |
 | `*` grants | matched every collection and bucket | do not match the server's own collections and buckets (`AUTH_PREFIX` names such as `mc_users`, `mc_backups`, `system.*`, `.files` / `.chunks`, `.variants`) | a grant that names the collection, or an administrator role |
 

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { Int32, MongoServerError, ObjectId } from 'mongodb'
+import { Int32, Long, MongoServerError, ObjectId } from 'mongodb'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { collections, defineMongocampCollection } from '@sfxcode/mongocamp-server-core'
@@ -53,13 +53,13 @@ describe.runIf(isInProcess())('validation of declared collections', () => {
     await server?.close()
   })
 
-  it('stores a valid document as the schema returns it: default applied, whole numbers as int', async () => {
+  it('stores a valid document as the schema returns it: default applied (int), sent whole numbers as long (3.0.0)', async () => {
     expect((await call('PUT', documents(strict), { customer: 'a' })).status).toBe(200)
     expect((await call('PUT', documents(strict), { customer: 'b', qty: 3 })).status).toBe(200)
     const [a, b] = await stored(strict, { customer: { $in: ['a', 'b'] } })
     expect(a).toMatchObject({ customer: 'a', qty: new Int32(1) })
-    // the API stores whole numbers as long elsewhere; the number of the schema is written as int by the driver
-    expect(b!.qty).toBeInstanceOf(Int32)
+    // 3.0.0: a sent whole number stays a long as everywhere else in the API (2.x: written as int with validation 'error')
+    expect(b!.qty).toBeInstanceOf(Long)
   })
 
   it('refuses an invalid document with 400 and its issues', async () => {

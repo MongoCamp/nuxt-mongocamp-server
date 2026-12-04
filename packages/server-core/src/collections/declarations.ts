@@ -403,6 +403,25 @@ export function toSchemaValues(value: unknown): unknown {
   return value
 }
 
+/**
+ * 3.0.0 (plan 12 phase 18): the BSON number types of the input in the answer of the schema. The schema sees plain numbers
+ * (`toSchemaValues`), so a `Long`, `Int32` or `Double` that was sent came back as a JS number and the driver wrote it as Int32 or Double.
+ * Where the schema answers the same number at the same path, the value that was sent is put back; values the schema changed stay as it
+ * answers them.
+ */
+export function restoreNumberTypes(input: unknown, output: unknown): unknown {
+  if (typeof output === 'number' && (input instanceof Long || input instanceof Int32 || input instanceof Double)) {
+    return Number(input.valueOf()) === output ? input : output
+  }
+  if (Array.isArray(output) && Array.isArray(input)) {
+    return output.map((entry, index) => restoreNumberTypes(input[index], entry))
+  }
+  if (isPlainObject(output) && isPlainObject(input)) {
+    return Object.fromEntries(Object.entries(output).map(([key, entry]) => [key, restoreNumberTypes((input as Document)[key], entry)]))
+  }
+  return output
+}
+
 /** A path of a Standard Schema issue in dot notation (`items.0.qty`), after the position of the document (`[3].qty`) if given. */
 export function issuePath(path: StandardSchemaV1.Issue['path'], position?: number): string {
   const segments = (path ?? []).map(segment => String(typeof segment === 'object' && segment !== null ? segment.key : segment))
@@ -431,7 +450,7 @@ export async function validateDocument(declared: DeclaredCollection, document: D
   if (!isPlainObject(result.value)) {
     return { issues: [{ path: issuePath([], position), message: 'the schema of the collection does not answer an object' }] }
   }
-  const validated: Document = { ...result.value }
+  const validated: Document = { ...restoreNumberTypes(document, result.value) as Document }
   if ('_id' in document) {
     validated._id = document._id
   }
