@@ -379,7 +379,7 @@ example().catch(console.error);
 
 Delete Many in Collection
 
-Delete many Documents in given Collection
+Delete many Documents in given Collection. The body is the filter (a MongoDB filter), or since 3.0.0 &#x60;{ \&quot;$lucene\&quot;: \&quot;&lt;query&gt;\&quot; }&#x60; for a Lucene filter too long for the query parameter filter; one of both.
 
 ### Example
 
@@ -2021,7 +2021,7 @@ example().catch(console.error);
 
 Update many in Collection
 
-Update many Documents in given Collection
+Update many Documents in given Collection. &#x60;filter&#x60; of the body is a MongoDB filter, or since 3.0.0 &#x60;{ \&quot;$lucene\&quot;: \&quot;&lt;query&gt;\&quot; }&#x60; for a Lucene filter too long for the query parameter filter; one of both.
 
 ### Example
 

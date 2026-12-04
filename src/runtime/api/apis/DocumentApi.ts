@@ -1030,7 +1030,7 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
     /**
-     * Delete many Documents in given Collection
+     * Delete many Documents in given Collection. The body is the filter (a MongoDB filter), or since 3.0.0 `{ \"$lucene\": \"<query>\" }` for a Lucene filter too long for the query parameter filter; one of both.
      * Delete Many in Collection
      */
     async deleteManyRaw(requestParameters: DeleteManyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<DeleteResponse>> {
@@ -1041,7 +1041,7 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
     /**
-     * Delete many Documents in given Collection
+     * Delete many Documents in given Collection. The body is the filter (a MongoDB filter), or since 3.0.0 `{ \"$lucene\": \"<query>\" }` for a Lucene filter too long for the query parameter filter; one of both.
      * Delete Many in Collection
      */
     async deleteMany(requestParameters: DeleteManyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<DeleteResponse> {
@@ -2565,7 +2565,7 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
     /**
-     * Update many Documents in given Collection
+     * Update many Documents in given Collection. `filter` of the body is a MongoDB filter, or since 3.0.0 `{ \"$lucene\": \"<query>\" }` for a Lucene filter too long for the query parameter filter; one of both.
      * Update many in Collection
      */
     async updateManyRaw(requestParameters: UpdateManyOperationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<UpdateResponse>> {
@@ -2576,7 +2576,7 @@ export class DocumentApi extends runtime.BaseAPI {
     }
 
     /**
-     * Update many Documents in given Collection
+     * Update many Documents in given Collection. `filter` of the body is a MongoDB filter, or since 3.0.0 `{ \"$lucene\": \"<query>\" }` for a Lucene filter too long for the query parameter filter; one of both.
      * Update many in Collection
      */
     async updateMany(requestParameters: UpdateManyOperationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<UpdateResponse> {

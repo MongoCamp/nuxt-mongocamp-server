@@ -72,12 +72,19 @@ function stringListField(body: Record<string, unknown>, field: string): string[]
 }
 
 /** The filter of the body or the Lucene filter of the query, not both; an empty filter needs `matchAll=true`. */
+/** 3.0.0: a Lucene filter in the body of `many/update` and `many/delete` (`{ "$lucene": "status:open" }`), for filters too long for a URL. */
+export const LuceneBodyKey = '$lucene'
+
 function manyFilter(params: URLSearchParams, bodyFilterMap: Record<string, unknown>, options: ConvertOptions): Record<string, unknown> {
   const lucene = params.get('filter')
   if (lucene !== null && Object.keys(bodyFilterMap).length > 0) {
     throw MongocampError.badRequest('send the filter in the request body or as query parameter filter, not both', ErrorCodes.ambiguousFilter)
   }
-  const filter = convertFields(lucene !== null ? filterParameter(lucene, options) : bodyFilterMap)
+  const bodyLucene = bodyFilterMap[LuceneBodyKey]
+  if (bodyLucene !== undefined && (typeof bodyLucene !== 'string' || Object.keys(bodyFilterMap).length > 1)) {
+    throw MongocampError.badRequest(`${LuceneBodyKey} must be the only field of the filter, with a Lucene query as text`)
+  }
+  const filter = convertFields(lucene !== null ? filterParameter(lucene, options) : typeof bodyLucene === 'string' ? filterParameter(bodyLucene, options) : bodyFilterMap)
   // an empty filter matches every document, for an HTTP API that is too easy to do by accident (a filter built from an empty list of ids)
   if (Object.keys(filter).length === 0 && !booleanQuery(params, 'matchAll', false)) {
     throw MongocampError.badRequest(

@@ -1123,7 +1123,7 @@ export interface paths {
         head?: never;
         /**
          * Update many in Collection
-         * @description Update many Documents in given Collection
+         * @description Update many Documents in given Collection. `filter` of the body is a MongoDB filter, or since 3.0.0 `{ "$lucene": "<query>" }` for a Lucene filter too long for the query parameter filter; one of both.
          */
         patch: operations["updateMany"];
         trace?: never;
@@ -1140,7 +1140,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Many in Collection
-         * @description Delete many Documents in given Collection
+         * @description Delete many Documents in given Collection. The body is the filter (a MongoDB filter), or since 3.0.0 `{ "$lucene": "<query>" }` for a Lucene filter too long for the query parameter filter; one of both.
          */
         delete: operations["deleteMany"];
         options?: never;

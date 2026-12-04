@@ -11,7 +11,7 @@ _exists_:isbn
 name:Joh*
 ```
 
-Long filters can go in the request body: `POST …/documents/search`, `POST …/documents/count`, `POST …/documents/export` and `filter` in the aggregate body.
+Long filters can go in the request body: `POST …/documents/search`, `POST …/documents/count`, `POST …/documents/export` and `filter` in the aggregate body. Since 3.0 `many/update` and `many/delete` take `{ "$lucene": "<query>" }` as their body filter (`filter` of the update body, the whole body of the delete); a filter in the query and in the body answers `400`. The typed client (`useMongocampCollection().find()`, `findPage`, `paginated`) sends filters longer than 2000 characters as `POST …/search` by itself; there a read scope sees the operation `search` instead of `list`.
 
 A filter that cannot be parsed answers `400` (code `4001`) with the reason in `x-error-additional-info`. Fuzzy (`city:plain~`), regular expression (`city:/pl.*/`) and boost (`city:plain^2`) queries are not supported and also answer `400`.
 
