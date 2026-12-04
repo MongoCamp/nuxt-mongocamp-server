@@ -29,7 +29,8 @@ export async function scanCollections(dirs: string[], resolve: (dir: string) => 
   const files = new Map<string, CollectionFile>()
   for (const dir of dirs) {
     for (const path of (await resolve(dir)).sort()) {
-      if (path.endsWith('.d.ts')) {
+      // 3.0.0: `_helpers.ts` and other `_`-prefixed files are helpers of the declarations, no declarations
+      if (path.endsWith('.d.ts') || basename(path).startsWith('_')) {
         continue
       }
       const key = basename(path, extname(path))

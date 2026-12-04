@@ -16,9 +16,10 @@ describe('declared collections of the application', () => {
     expect(resolveServerOptions({ collectionsDir: ' ' }).collectionsDir).toBe('mongocamp')
   })
 
-  it('are keyed by file name, the application wins over a layer, type declarations are left out', async () => {
+  it('are keyed by file name, the application wins over a layer, type declarations and _ files are left out', async () => {
     const listing: Record<string, string[]> = {
-      '/app/server/mongocamp': ['/app/server/mongocamp/orders.ts', '/app/server/mongocamp/types.d.ts'],
+      // 3.0.0: _helpers.ts is a helper, no declaration
+      '/app/server/mongocamp': ['/app/server/mongocamp/orders.ts', '/app/server/mongocamp/types.d.ts', '/app/server/mongocamp/_helpers.ts'],
       '/layer/server/mongocamp': ['/layer/server/mongocamp/orders.ts', '/layer/server/mongocamp/customers.mjs'],
     }
     const files = await scanCollections(Object.keys(listing), async dir => listing[dir] ?? [])
