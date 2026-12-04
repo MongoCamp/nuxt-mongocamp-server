@@ -3161,6 +3161,14 @@ export interface components {
                 };
                 language: string;
             };
+            /** @description Embeddings (3.2.0), a vector field kept in sync with text fields through the job queue. */
+            embedding?: {
+                from: string[];
+                field: string;
+                /** Format: int32 */
+                dimensions: number;
+                readable: boolean;
+            };
             /** @description The tenant behaviour (2.10.0) */
             tenant?: {
                 field: string;

@@ -104,6 +104,13 @@ import {
     CollectionDeclarationSoftDeleteToJSON,
     CollectionDeclarationSoftDeleteToJSONTyped,
 } from './CollectionDeclarationSoftDelete';
+import type { CollectionDeclarationEmbedding } from './CollectionDeclarationEmbedding';
+import {
+    CollectionDeclarationEmbeddingFromJSON,
+    CollectionDeclarationEmbeddingFromJSONTyped,
+    CollectionDeclarationEmbeddingToJSON,
+    CollectionDeclarationEmbeddingToJSONTyped,
+} from './CollectionDeclarationEmbedding';
 
 /**
  * 
@@ -174,6 +181,10 @@ export interface CollectionDeclaration {
     /**
      * 
      */
+    embedding?: CollectionDeclarationEmbedding;
+    /**
+     * 
+     */
     tenant?: CollectionDeclarationTenant;
     /**
      * 
@@ -237,6 +248,7 @@ export function CollectionDeclarationFromJSONTyped(json: any, ignoreDiscriminato
         'audit': json['audit'] == null ? undefined : CollectionDeclarationAuditFromJSON(json['audit']),
         'views': json['views'] == null ? undefined : ((json['views'] as Array<any>).map(CollectionDeclarationViewsInnerFromJSON)),
         'search': json['search'] == null ? undefined : CollectionDeclarationSearchFromJSON(json['search']),
+        'embedding': json['embedding'] == null ? undefined : CollectionDeclarationEmbeddingFromJSON(json['embedding']),
         'tenant': json['tenant'] == null ? undefined : CollectionDeclarationTenantFromJSON(json['tenant']),
         'drafts': json['drafts'] == null ? undefined : CollectionDeclarationDraftsFromJSON(json['drafts']),
         'access': json['access'] == null ? undefined : CollectionDeclarationAccessFromJSON(json['access']),
@@ -269,6 +281,7 @@ export function CollectionDeclarationToJSONTyped(value?: CollectionDeclaration |
         'audit': CollectionDeclarationAuditToJSON(value['audit']),
         'views': value['views'] == null ? undefined : ((value['views'] as Array<any>).map(CollectionDeclarationViewsInnerToJSON)),
         'search': CollectionDeclarationSearchToJSON(value['search']),
+        'embedding': CollectionDeclarationEmbeddingToJSON(value['embedding']),
         'tenant': CollectionDeclarationTenantToJSON(value['tenant']),
         'drafts': CollectionDeclarationDraftsToJSON(value['drafts']),
         'access': CollectionDeclarationAccessToJSON(value['access']),

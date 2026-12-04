@@ -34,6 +34,7 @@ docs/CollectionDeclaration.md
 docs/CollectionDeclarationAccess.md
 docs/CollectionDeclarationAudit.md
 docs/CollectionDeclarationDrafts.md
+docs/CollectionDeclarationEmbedding.md
 docs/CollectionDeclarationIndexesInner.md
 docs/CollectionDeclarationOwner.md
 docs/CollectionDeclarationReferencedByInner.md
@@ -158,6 +159,7 @@ models/CollectionDeclaration.ts
 models/CollectionDeclarationAccess.ts
 models/CollectionDeclarationAudit.ts
 models/CollectionDeclarationDrafts.ts
+models/CollectionDeclarationEmbedding.ts
 models/CollectionDeclarationIndexesInner.ts
 models/CollectionDeclarationOwner.ts
 models/CollectionDeclarationReferencedByInner.ts

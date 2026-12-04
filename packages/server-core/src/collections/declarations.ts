@@ -30,6 +30,7 @@ import { registerDrafts } from './drafts'
 import { registerFileRefs } from './file-refs'
 import type { DeclarationHooks } from './hooks'
 import { registerDeclarationHooks } from './hooks'
+import { registerEmbedding } from './embedding'
 import { registerTimestamps } from './timestamps'
 import { registerVersionCapture, registerVersioned } from './versioned'
 import { checkName, CollectionSeparator, databaseOf, parseCollectionName } from './names'
@@ -571,9 +572,12 @@ export function collections(definitions: MongocampCollectionDefinition[]): Mongo
         await ensureAuditIndexes(context)
       }
       const stopAudit = audited ? registerAudit(context, own) : () => {}
+      // 3.2.0: embeddings through the job queue
+      const stopEmbedding = declared.some(entry => entry.behaviours.embedding !== undefined) ? registerEmbedding(context, own) : () => {}
       // 3.0.0: the hooks of the declarations, stage change (after the guard, before Nitro hooks, validation and behaviours)
       const stopHooks = declared.some(entry => entry.definition.hooks !== undefined) ? registerDeclarationHooks(context, own) : () => {}
       return () => {
+        stopEmbedding()
         stopHooks()
         stopAudit()
         stopDrafts()

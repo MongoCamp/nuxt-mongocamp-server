@@ -102,6 +102,13 @@ function systemFieldType(by: string): string | string[] {
   }
   // 3.0.0: the value of the tenant function (a text, an ObjectId or a number); was typed as a date before, which the 2.x default `warn`
   // only logged
+  // 3.2.0: the vector of the embedding and the hash of its text
+  if (by === 'embedding.field') {
+    return 'array'
+  }
+  if (by === 'embedding.hash') {
+    return 'string'
+  }
   if (by === 'tenant.field') {
     return ['string', 'objectId', 'int', 'long']
   }

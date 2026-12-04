@@ -21,6 +21,7 @@ Name | Type
 `audit` | [CollectionDeclarationAudit](CollectionDeclarationAudit.md)
 `views` | [Array&lt;CollectionDeclarationViewsInner&gt;](CollectionDeclarationViewsInner.md)
 `search` | [CollectionDeclarationSearch](CollectionDeclarationSearch.md)
+`embedding` | [CollectionDeclarationEmbedding](CollectionDeclarationEmbedding.md)
 `tenant` | [CollectionDeclarationTenant](CollectionDeclarationTenant.md)
 `drafts` | [CollectionDeclarationDrafts](CollectionDeclarationDrafts.md)
 `access` | [CollectionDeclarationAccess](CollectionDeclarationAccess.md)
@@ -47,6 +48,7 @@ const example = {
   "audit": null,
   "views": null,
   "search": null,
+  "embedding": null,
   "tenant": null,
   "drafts": null,
   "access": null,

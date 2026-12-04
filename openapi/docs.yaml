@@ -11159,6 +11159,26 @@ components:
           required:
           - fields
           - language
+        embedding:
+          description: Embeddings (3.2.0), a vector field kept in sync with text fields through the job queue.
+          type: object
+          properties:
+            from:
+              type: array
+              items:
+                type: string
+            field:
+              type: string
+            dimensions:
+              type: integer
+              format: int32
+            readable:
+              type: boolean
+          required:
+          - from
+          - field
+          - dimensions
+          - readable
         tenant:
           description: The tenant behaviour (2.10.0)
           type: object

@@ -17,6 +17,7 @@ import type { SeedDefinition } from '../migrations/seeds'
 import { runSeeds } from '../migrations/seeds'
 import { listBackups, restoreBackup, runBackup } from '../jobs/backup'
 import { declarationSource } from './zod-source'
+import { backfillEmbeddings } from '../collections/embedding'
 
 /**
  * `mongocamp` (2.10.0): maintenance of a MongoCamp database from the command line, with the configuration of the server (the same env
@@ -29,6 +30,7 @@ import { declarationSource } from './zod-source'
  *   mongocamp status                                 # the declared collections are not known here: the database, version, counts
  *   mongocamp migrate status|up|down <id>            # 2.11.0: the migrations of server/mongocamp/migrations (--dir)
  *   mongocamp seed                                   # 2.11.0: the seeds of server/mongocamp/seeds (--dir)
+ *   mongocamp embed <collection>                     # 3.2.0: embed the documents without a vector of their text
  *   mongocamp backup [list]                          # 2.11.0: write a backup now, or list them
  *   mongocamp restore <id> [--into db] [--replace]   # 2.11.0: into a new database by default
  *
@@ -245,6 +247,16 @@ const migrateDown = defineCommand({
   }),
 })
 
+const embed = defineCommand({
+  meta: { name: 'embed', description: '3.2.0: embed the documents of a collection declared with embedding that have no vector of their text yet' },
+  args: { collection: { type: 'positional', required: true, description: 'The declared collection' }, collections: definitionArgs.collections },
+  run: ({ args }) => withCore(async (core) => {
+    await useDeclarations(core, args.collections)
+    const embedded = await backfillEmbeddings(core.context, args.collection, done => console.info(`${done} embedded`))
+    console.info(embedded === 0 ? 'every document has its vector' : `embedded ${embedded} documents of ${args.collection}`)
+  }),
+})
+
 const seed = defineCommand({
   meta: { name: 'seed', description: 'Upsert the seed documents by their keys (server/mongocamp/seeds)' },
   args: definitionArgs,
@@ -321,6 +333,7 @@ export const main = defineCommand({
     status,
     migrate: defineCommand({ meta: { name: 'migrate', description: 'Migrations of server/mongocamp/migrations' }, subCommands: { status: migrateStatus, up: migrateUp, down: migrateDown } }),
     seed,
+    embed,
     backup,
     restore,
   },

@@ -2,6 +2,8 @@ import type { Document } from 'mongodb'
 import type { UserInformation } from '../auth/model'
 import type { DraftsOptions, ResolvedDrafts } from './drafts'
 import { DraftFields, resolveDrafts } from './drafts'
+import type { EmbeddingOptions, ResolvedEmbedding } from './embedding'
+import { resolveEmbedding } from './embedding'
 
 /**
  * Behaviours of declared collections (2.3.0): one flag each in `defineMongocampCollection`, with working defaults; an options object
@@ -118,6 +120,11 @@ export interface BehaviourFlags {
    * are drafts. `true` or `{ readers }` (who reads the working copies with `drafts=true`, default the `update` access rule).
    */
   drafts?: boolean | DraftsOptions
+  /**
+   * Embeddings (3.2.0): a vector field kept in sync with text fields through the job queue (`collections/embedding.ts`):
+   * `{ from: ['title', 'body'], dimensions: 1536, embed: texts => vectors }`.
+   */
+  embedding?: EmbeddingOptions
   /** Fields clients cannot write (server code and before-hooks can); a replace keeps their stored values. */
   protectedFields?: readonly string[]
 }
@@ -131,6 +138,7 @@ export interface ResolvedBehaviours {
   tenant?: { field: string, of: TenantOf, adminBypass: boolean }
   search?: { fields: Record<string, number>, language?: string }
   drafts?: ResolvedDrafts
+  embedding?: ResolvedEmbedding
   protectedFields: string[]
 }
 
@@ -146,7 +154,7 @@ export const BehaviourDefaults = {
   tenant: 'tenant',
 } as const
 
-const optionKeys: Record<Exclude<keyof BehaviourFlags, 'protectedFields' | 'search'>, readonly string[]> = {
+const optionKeys: Record<Exclude<keyof BehaviourFlags, 'protectedFields' | 'search' | 'embedding'>, readonly string[]> = {
   timestamps: ['createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'preserveOnInsert', 'preserveOnUpdate'],
   owner: ['field', 'read', 'adminBypass', 'preserveOnInsert'],
   softDelete: ['field', 'purgeAfterDays'],
@@ -303,6 +311,14 @@ export function resolveBehaviours(flags: BehaviourFlags): ResolvedBehaviours {
   if (drafts !== undefined) {
     resolved.drafts = drafts
   }
+  const embedding = resolveEmbedding(flags.embedding, checkFieldPath)
+  if (embedding !== undefined) {
+    const unknown = Object.keys(flags.embedding!).filter(key => !['from', 'field', 'dimensions', 'embed', 'batchSize', 'readable'].includes(key))
+    if (unknown.length > 0) {
+      throw new Error(`embedding has unknown options ${unknown.join(', ')} (known: from, field, dimensions, embed, batchSize, readable)`)
+    }
+    resolved.embedding = embedding
+  }
   if (flags.protectedFields !== undefined) {
     if (!Array.isArray(flags.protectedFields)) {
       throw new TypeError('protectedFields must be a list of field names')
@@ -402,6 +418,9 @@ export function systemFields(behaviours: ResolvedBehaviours): Array<{ path: stri
     for (const [key, path] of Object.entries(DraftFields)) {
       fields.push({ path, by: `drafts.${key}` })
     }
+  }
+  if (behaviours.embedding !== undefined) {
+    fields.push({ path: behaviours.embedding.field, by: 'embedding.field' }, { path: behaviours.embedding.hashField, by: 'embedding.hash' })
   }
   return fields
 }

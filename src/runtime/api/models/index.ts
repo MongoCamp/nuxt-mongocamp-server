@@ -19,6 +19,7 @@ export * from './CollectionDeclaration';
 export * from './CollectionDeclarationAccess';
 export * from './CollectionDeclarationAudit';
 export * from './CollectionDeclarationDrafts';
+export * from './CollectionDeclarationEmbedding';
 export * from './CollectionDeclarationIndexesInner';
 export * from './CollectionDeclarationOwner';
 export * from './CollectionDeclarationReferencedByInner';

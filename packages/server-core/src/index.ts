@@ -93,6 +93,9 @@ export type { ExpandedFile, FileRefDeclaration, FileTarget } from './collections
 export type { SeedDefinition, SeedResult } from './migrations/seeds'
 export type { MongocampFeature } from './features'
 export { CleanUpTokenJob, CleanUpTokenJobClass, JobScheduler } from './jobs/scheduler'
+// 3.2.0: embeddings
+export { backfillEmbeddings, embedDocuments, embeddingText, EmbedJob } from './collections/embedding'
+export type { EmbeddingOptions, ResolvedEmbedding } from './collections/embedding'
 // 3.1.0: webhooks
 export { checkWebhookUrl, isInternalAddress, signature as webhookSignature, verifySignature as verifyWebhookSignature, WebhookEvents, Webhooks, webhooks } from './events/webhooks'
 export type { WebhookDefinition, WebhookDelivery, WebhookEvent } from './events/webhooks'
