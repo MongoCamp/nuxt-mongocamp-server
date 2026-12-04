@@ -123,16 +123,18 @@ describe.runIf(await reachable())('migrations', () => {
   it('waits for an instance that holds the lock and takes over a lease that ran out', async () => {
     const server = await start(database)
     servers.push(server)
-    // another instance holds the lock and dies: no heartbeat, the lease runs out after 300 ms
-    await client.db(database).collection('mc_locks').insertOne({ _id: 'migrations' as never, owner: 'dead', acquiredAt: new Date(), expiresAt: new Date(Date.now() + 300) })
+    // another instance holds the lock and dies: no heartbeat, the lease runs out after a second (long enough that the check below runs
+    // before it ends, also on a busy machine)
+    const expiresAt = Date.now() + 1000
+    await client.db(database).collection('mc_locks').insertOne({ _id: 'migrations' as never, owner: 'dead', acquiredAt: new Date(), expiresAt: new Date(expiresAt) })
     expect(await tryLock(server.context.database, 'migrations')).toBeUndefined()
-    const started = Date.now()
     let ran = false
     await server.use(migrations([{ id: '2026-12-06-late', up: () => {
       ran = true
     } }], { pollMs: 50 }))
     expect(ran).toBe(true)
-    expect(Date.now() - started).toBeGreaterThanOrEqual(250)
+    // it waited for the lease of the dead instance
+    expect(Date.now()).toBeGreaterThanOrEqual(expiresAt)
     expect(await client.db(database).collection('mc_locks').countDocuments()).toBe(0)
   })
 
