@@ -46,7 +46,7 @@ describe('declared collections', () => {
   it('resolve the database and the default mode, and refuse names of the server', () => {
     const ctx = context()
     expect(declare(ctx, [orders, defineMongocampCollection({ name: 'events', database: 'logs', schema: z.object({}), validation: 'error' })]).map(entry => [entry.databaseName, entry.definition.name, entry.validation]))
-      .toEqual([['main', 'orders', 'warn'], ['logs', 'events', 'error']])
+      .toEqual([['main', 'orders', 'error'], ['logs', 'events', 'error']])
     expect(() => declare(ctx, [defineMongocampCollection({ name: 'mc_users', schema: z.object({}), source: 'users.ts' })])).toThrow(/mc_users[\s\S]*\(users\.ts\)/)
   })
 

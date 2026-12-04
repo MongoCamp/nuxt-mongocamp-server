@@ -35,7 +35,7 @@ export default defineMongocampCollection({
 | `name` | — | The collection, without database. **Name the file like the collection**: the client types use the file name, and the server warns when they differ. |
 | `database` | the default database | Another database. |
 | `schema` | — | A Standard Schema of the documents **as they are stored**. |
-| `validation` | `'warn'` | `'off'`, `'warn'` or `'error'`, see below. |
+| `validation` | `'error'` (3.0; `'warn'` in 2.x) | `'off'`, `'warn'` or `'error'`, see below. |
 | `validator` | converted from `schema` | An explicit `$jsonSchema` validator for MongoDB, for schemas that cannot be converted. |
 | `indexes` | — | The [indexes](#indexes) of the collection (2.4), created at the start. |
 | `refs` | — | [References](#relations) to documents of other collections (2.4), for `expand` on reads. |
@@ -55,8 +55,10 @@ await server.use(collections([orders, customers]))
 | Mode | Writes through the API | MongoDB validator |
 | --- | --- | --- |
 | `off` | not validated | never touched |
-| `warn` (default) | validated; invalid documents are logged and written unchanged | `validationAction: 'warn'` (MongoDB logs) |
-| `error` | invalid documents are refused with `400` | `validationAction: 'error'` (MongoDB refuses) |
+| `warn` | validated; invalid documents are logged and written unchanged | `validationAction: 'warn'` (MongoDB logs) |
+| `error` (default since 3.0) | invalid documents are refused with `400` | `validationAction: 'error'` (MongoDB refuses) |
+
+At the start, a declaration without `validation` checks a sample of up to 200 stored documents and logs a warning with the number of invalid ones, so an upgrade from 2.x shows the collections whose writes would now be refused. `validation: 'warn'` keeps the 2.x behaviour.
 
 Start with `warn` on a collection that already has data, check the log, then switch to `error`.
 

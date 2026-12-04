@@ -39,7 +39,7 @@ describe.runIf(isInProcess())('validation of declared collections', () => {
     })
     await server.core.use(collections([
       defineMongocampCollection({ name: strict, schema: order, validation: 'error' }),
-      defineMongocampCollection({ name: lenient, schema: order }),
+      defineMongocampCollection({ name: lenient, schema: order, validation: 'warn' }),
     ]))
     token = await loginToken(adminCredentials, server.baseUrl)
   })

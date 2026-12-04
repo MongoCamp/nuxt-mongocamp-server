@@ -7,11 +7,11 @@ The schema of step 2 already gives you the types. Add `validation: 'error'` so t
 | `validation` | A write through the API | The MongoDB validator |
 | --- | --- | --- |
 | `'off'` | not checked | not touched |
-| `'warn'` (default) | checked; an invalid document is **stored** and logged | logs |
-| `'error'` | refused with `400` | refuses |
+| `'warn'` | checked; an invalid document is **stored** and logged | logs |
+| `'error'` (default) | refused with `400` | refuses |
 
-::: tip Start strict
-`'warn'` is the default so that declaring an existing collection does not break its writers. For a new collection start with `'error'`.
+::: tip Existing collections
+`'error'` is the default since 3.0. When you declare a collection that other writers already filled, start with `'warn'`: the start logs how many stored documents do not match, and nothing is refused until you switch.
 :::
 
 The server turns the schema into a `$jsonSchema` validator of the collection, so the shell and other services are checked too. Partial updates (`$set`) are checked by that validator, whole documents by the schema itself.

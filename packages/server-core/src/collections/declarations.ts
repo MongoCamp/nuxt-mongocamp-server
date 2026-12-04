@@ -52,7 +52,37 @@ import { syncValidator } from './validator-sync'
  */
 export type ValidationMode = 'off' | 'warn' | 'error'
 
-export const DefaultValidationMode: ValidationMode = 'warn'
+/** 3.0.0: `error` (2.x: `warn`); `validation: 'warn'` in a declaration keeps the 2.x behaviour. */
+export const DefaultValidationMode: ValidationMode = 'error'
+
+/** How many stored documents the start-time check of the 3.0 default looks at per collection. */
+export const ValidationSampleSize = 200
+
+/**
+ * 3.0.0: a declaration without `validation` refuses invalid documents now. At the start, a sample of the stored documents is validated and
+ * a warning names the collections that hold invalid ones, so an upgrade does not fail silently on the next write of such a document.
+ */
+async function reportInvalidDocuments(context: MongocampContext, entry: DeclaredCollection): Promise<number> {
+  if (entry.validation !== 'error' || entry.definition.validation !== undefined) {
+    return 0
+  }
+  try {
+    const sample = await context.database.db(entry.databaseName).collection(entry.definition.name).aggregate([{ $sample: { size: ValidationSampleSize } }]).toArray()
+    let invalid = 0
+    for (const document of sample) {
+      if ((await validateDocument(entry, document)).issues !== undefined) {
+        invalid += 1
+      }
+    }
+    if (invalid > 0) {
+      context.logger.warn(`[mongocamp] ${invalid} of ${sample.length} sampled documents of ${entry.databaseName}:${entry.definition.name} do not match its schema. Since 3.0 a declaration without validation refuses invalid documents (validation: 'error'); writes of these documents answer 400. Set validation: 'warn' to keep the 2.x behaviour.`)
+    }
+    return invalid
+  }
+  catch {
+    return 0
+  }
+}
 
 /**
  * A declared collection. Behaviours (2.3.0) are flags of the same object: `timestamps`, `owner`, `softDelete`, `versioned`, `audit`,
@@ -470,6 +500,7 @@ export function collections(definitions: MongocampCollectionDefinition[]): Mongo
         }
         // also without declared indexes: own indexes of an earlier declaration are dropped then
         entry.indexSync = await syncIndexes(context.database.db(entry.databaseName), entry, context.logger)
+        await reportInvalidDocuments(context, entry)
       }
       const own = new Set<MongocampCollectionDefinition>(definitions)
       const stopValidation = declared.some(entry => entry.validation !== 'off') ? validationInterceptors(context, own) : () => {}

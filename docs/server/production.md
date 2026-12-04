@@ -16,7 +16,7 @@ What to set and check before a MongoCamp server, embedded or standalone, goes li
   - `BODY_MAX_BYTES` (64 MiB by default);
   - `PAGING_MAX_ROWS`, `EXPORT_MAX_DOCUMENTS` and `GRIDFS_UPLOAD_MAX_BYTES` (off by default; set them to what your app needs);
   - `IMPORT_MAX_BYTES` (1 GiB by default).
-- [ ] Declared collections with `validation: 'error'`. The default `'warn'` stores invalid documents and only logs them.
+- [ ] Declared collections keep `validation: 'error'` (the default since 3.0); `'warn'` stores invalid documents and only logs them.
 
 ## What the server answers
 
