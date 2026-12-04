@@ -53,6 +53,7 @@ export default defineConfig({
         text: `v${version}`,
         items: [
           { text: 'Features by Version', link: '/guide/features-by-version' },
+          { text: 'Migration to 3.0', link: '/migration/to-3.0' },
           { text: 'Migration to 2.0', link: '/migration/to-2.0' },
           { text: 'Migration from Scala', link: '/migration/from-scala' },
           { text: 'Changelog', link: `${repository}/blob/main/CHANGELOG.md` },
@@ -158,6 +159,7 @@ export default defineConfig({
         {
           text: 'Migration',
           items: [
+            { text: 'Migration to 3.0', link: '/migration/to-3.0' },
             { text: 'Migration to 2.0', link: '/migration/to-2.0' },
             { text: 'Migration from Scala', link: '/migration/from-scala' },
           ],

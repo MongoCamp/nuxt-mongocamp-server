@@ -1,6 +1,16 @@
 # Migrating to 3.0
 
-3.0 changes only a few defaults and removes only names that 2.x already deprecated. Each change has a one-line way back, and the upgrade deletes or rewrites no data: a database written by 2.11 starts with 3.0 as it is.
+3.0 changes only a few defaults and removes only names that 2.x already deprecated. Each change has a one-line way back, and the upgrade deletes or rewrites no data: a database written by 2.11 starts with 3.0 as it is. Everything new in 3.0 is opt-in — see [what 3.0 adds](#new-in-3-0).
+
+## Upgrade in five steps
+
+1. **Update** `@sfxcode/nuxt-mongocamp-server` (and `@sfxcode/mongocamp-server-core` / `@sfxcode/mongocamp-client` if you use them directly) to 3.0.
+2. **Start once and read the log.** The start names declared collections that hold documents their schema refuses (`validation: 'error'` is the default now); set `validation: 'warn'` on those you cannot clean up yet.
+3. **Search your code** for the removed names: server-side `useMongocampApi(event)` → `useMongocampEventApi(event)`, `gnerateNewApiKeyForUser` → `generateNewApiKeyForUser`; rename declaration files that start with `_`.
+4. **Check roles with a `*` grant**: they no longer reach `mc_users`, `mc_roles`, `mc_configuration`, `mc_audit`, the backups bucket and the `.files` / `.chunks` collections of buckets. Add a grant that names the collection where a non-admin role really needs it.
+5. **Run your tests.** Requests that read hidden fields through expressions, or `copy` / `clear` a collection a user sees only partly, now answer `403` (below).
+
+The 2.x way back of each change is in the last column of the table.
 
 ## Breaking changes
 
@@ -41,3 +51,24 @@ A value that an earlier version stored as its default, and that nobody changed (
 | `useMongocampApiCollection(name).updatePartial(id, changes)` | `.patch(id, changes)` | `updatePartial` stays |
 | `@sfxcode/mongocamp-client` errors (`MongocampClientError`, an `Error` with the answer's fields) | `MongocampRequestError` | same fields; also a `ResponseError`, and `current` of a version conflict is decoded (`ObjectId`, `Date`) |
 | `ResponseError` / `MongocampRequestError` | `MongocampRequestError` from every call | a subclass of `ResponseError`, old `catch` code keeps working; `isMongocampError(e)` |
+
+## Error codes added in 3.0
+
+| Code | Status | |
+| --- | --- | --- |
+| `4013` | 401 | the user is disabled |
+| `4014` | 401 | a refresh token used a second time; its session is revoked |
+| `4035` | 403 | login with an unverified e-mail address (`AUTH_REQUIRE_VERIFIED_EMAIL`) |
+| `4093` | 409 | another user has this e-mail address |
+| `4403` | 400 | a used, expired or unknown link of an auth flow |
+| `5031` | 503 | image variants are busy |
+
+## New in 3.0
+
+All opt-in; an application that switches nothing on works as before.
+
+- **Auth** — optional [user fields](/server/auth#user-fields-3-0) (`email`, `displayName`, `disabled`, ...), [sessions with rotating refresh tokens](/server/auth#sessions-with-refresh-rotation-3-0-opt-in), [registration, verification, password reset](/server/auth#registration-verification-password-reset-3-0-opt-in), [login by link or code](/server/auth#passwordless-login-3-0-opt-in), and the [client side](/guide/authentication#registration-verification-reset-login-links-sessions-3-0) in `useMongocampAuth()` and the standalone client.
+- **Events** — a [job queue](/extensions/jobs#job-queue-3-0) with retries and dead letters, [webhooks](/extensions/webhooks) of document events (signed, retried, SSRF-guarded), and an [outbox](/server/transactions) so the events of a transaction are never lost.
+- **AI** — [embeddings](/server/declared-collections#embeddings-3-0) kept in sync through the queue, and an [MCP endpoint](/extensions/mcp) for AI clients with the rights of a user.
+- **Data and DX** — [hooks in the declaration](/server/declared-collections#hooks-in-the-declaration-3-0) typed by the schema, `MongocampDocument<'orders'>` / `MongocampExpanded<'orders', 'customerId'>`, one [error type](/guide/client-composables#errors) for every call, long Lucene filters in request bodies (`$lucene`), an `_id` prefix as an index range, opt-in [response compression](/server/configuration), faster large reads.
+

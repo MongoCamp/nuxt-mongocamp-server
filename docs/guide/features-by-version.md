@@ -1,6 +1,36 @@
 # Features by Version
 
-What each minor release added, with links to the documentation. Fixes and internal changes are in the [changelog](https://github.com/MongoCamp/nuxt-mongocamp-server/blob/main/CHANGELOG.md). Since 2.0 every release is non-breaking: new features are opt-in, and an application that changes nothing keeps its behaviour.
+What each release added, with links to the documentation. Fixes and internal changes are in the [changelog](https://github.com/MongoCamp/nuxt-mongocamp-server/blob/main/CHANGELOG.md). New features are opt-in, and an application that changes nothing keeps its behaviour; 3.0 also changes a few defaults, each with a way back — see the [migration guide](/migration/to-3.0).
+
+## 3.0 — security, auth flows, events, AI
+
+**Changed defaults** ([migration guide](/migration/to-3.0))
+- [`validation: 'error'`](/server/declared-collections#modes) for declared collections, with a start-time report of stored invalid documents
+- [`USERS_READ_HIDE_API_KEY=true`](/server/documents), `*` grants no longer reach the server's own collections and buckets ([auth](/server/auth))
+- [Stored defaults follow new defaults](/server/configuration), nothing is rewritten
+- A [security review](/server/access#aggregations-that-read-other-collections-3-0): expressions, `distinct`, `$lookup` / `$unionWith`, history, whole-collection and whole-bucket routes, rate limits, image variants
+
+**Auth** (all opt-in)
+- [Optional user fields](/server/auth#user-fields-3-0): `email`, `emailVerified`, `displayName`, `disabled`, `lastLoginAt`
+- [Sessions with rotating refresh tokens](/server/auth#sessions-with-refresh-rotation-3-0-opt-in) in an httpOnly cookie, reuse detection, list and revoke
+- [Registration, verification, password reset](/server/auth#registration-verification-password-reset-3-0-opt-in) and [login by link or code](/server/auth#passwordless-login-3-0-opt-in), mails through `mongocamp:auth:mail`
+- [Client flows](/guide/authentication#registration-verification-reset-login-links-sessions-3-0) in `useMongocampAuth()` and the standalone client
+
+**Events**
+- [Job queue](/extensions/jobs#job-queue-3-0): one-off jobs with retries, dead letters, dedupe, exactly-once claim across instances
+- [Webhooks](/extensions/webhooks) of document events: HMAC-signed, retried, delivery log, SSRF guard
+- [Transactional outbox](/server/transactions): events of transactions are committed with the writes
+
+**AI**
+- [Embeddings](/server/declared-collections#embeddings-3-0) kept in sync through the queue, `mongocamp embed`
+- [MCP endpoint](/extensions/mcp) for AI clients, with the rights of a user
+
+**Developer experience**
+- [Hooks in the declaration](/server/declared-collections#hooks-in-the-declaration-3-0) typed by the schema; global `MongocampDocument<'orders'>` and `MongocampExpanded<'orders', 'customerId'>`; `_id` in the declared types
+- [One error type](/guide/client-composables#errors) (`MongocampRequestError`) for every call; `replace` / `patch` names
+- [Long filters in request bodies](/server/filters) (`$lucene`, automatic in `find`), `_id` prefixes as index ranges
+- [Response compression](/server/configuration) (`RESPONSE_COMPRESSION`) and about a third faster large reads
+- A Playwright browser suite in CI, contract coverage of the main server
 
 ## 2.11 — schema evolution, files, operations
 

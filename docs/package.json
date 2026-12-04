@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "spec": "node scripts/spec.mjs",
-    "dev": "node scripts/spec.mjs && vitepress dev",
-    "build": "node scripts/spec.mjs && vitepress build",
-    "preview": "vitepress preview"
+    "dev": "node scripts/spec.mjs && node scripts/llms.mjs && vitepress dev",
+    "build": "node scripts/spec.mjs && node scripts/llms.mjs && vitepress build",
+    "preview": "vitepress preview",
+    "llms": "node scripts/llms.mjs"
   },
   "devDependencies": {
     "vitepress": "2.0.0-alpha.21",

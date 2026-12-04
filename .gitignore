@@ -17,6 +17,9 @@ node_modules
 **/.vitepress/dist
 # generated from openapi/docs.yaml by docs/scripts/spec.mjs
 docs/public/openapi.json
+# 3.0.0: written by docs/scripts/llms.mjs at the build
+docs/public/llms.txt
+docs/public/llms-full.txt
 
 brain
 
