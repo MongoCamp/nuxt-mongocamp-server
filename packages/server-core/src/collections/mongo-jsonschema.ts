@@ -100,6 +100,11 @@ function systemFieldType(by: string): string | string[] {
   if (by === 'drafts.replace') {
     return 'bool'
   }
+  // 3.0.0: the value of the tenant function (a text, an ObjectId or a number); was typed as a date before, which the 2.x default `warn`
+  // only logged
+  if (by === 'tenant.field') {
+    return ['string', 'objectId', 'int', 'long']
+  }
   return by === 'versioned.field' ? ['int', 'long'] : 'date'
 }
 

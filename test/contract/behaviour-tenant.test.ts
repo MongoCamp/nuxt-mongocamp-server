@@ -61,7 +61,8 @@ describe.runIf(isInProcess())('behaviour tenant', () => {
   })
 
   it('stamps inserts with the caller\'s tenant, ignoring a sent one', async () => {
-    expect((await call('alice', 'PUT', documents, { name: 'a-1', orgId: 'org-b' })).status).toBe(200)
+    const first = await call('alice', 'PUT', documents, { name: 'a-1', orgId: 'org-b' })
+    expect(first.status, await first.clone().text()).toBe(200)
     expect((await call('bob', 'PUT', `${documents}/many/insert`, [{ name: 'b-1' }, { name: 'b-2' }])).status).toBe(200)
     expect(await withDatabase(db => db.collection(projects).find({}, { projection: { _id: 0, name: 1, orgId: 1 } }).sort({ name: 1 }).toArray()))
       .toEqual([{ name: 'a-1', orgId: 'org-a' }, { name: 'b-1', orgId: 'org-b' }, { name: 'b-2', orgId: 'org-b' }])
