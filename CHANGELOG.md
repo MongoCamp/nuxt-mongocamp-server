@@ -1,6 +1,18 @@
 # Changelog
 
 
+## v3.1.1
+
+[compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v3.1.0...v3.1.1)
+
+### 🩹 Fixes
+
+- Act-as scope for history, withDeleted, copy/clear; UTF-8 upload names ([cb77c47](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/cb77c47))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v3.1.0
 
 [compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v3.0.0...v3.1.0)
