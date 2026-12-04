@@ -185,7 +185,8 @@ export async function capabilities(config: ConfigStore, serverVersion: string, i
   return {
     serverVersion,
     mongoDbMajor: major,
-    features: [...Features],
+    // 3.0.0: the opt-in features of this server (the client uses the sessions only when they are on)
+    features: [...Features, ...(config.boolean(ConfigKeys.AuthSessions) ? ['authSessions'] : [])],
     limits: capabilityLimits(config),
     aggregationStagesDenied: [...config.list(ConfigKeys.AggregationStagesDenied)].sort(),
   } as Schemas['Capabilities']

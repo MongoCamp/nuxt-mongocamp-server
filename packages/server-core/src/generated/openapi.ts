@@ -48,6 +48,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/refresh-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh token of a session
+         * @description 3.0.0, AUTH_SESSIONS only: exchanges the refresh token (body refreshToken, or the httpOnly cookie mongocamp_refresh) for a new access token and a new refresh token (rotation, the cookie is set again). A refresh token that was exchanged before revokes the session (401, code 4014); the previous one within AUTH_REFRESH_GRACE_DURATION gets an access token without a new refresh token.
+         */
+        post: operations["refreshSessionToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sessions of the user
+         * @description 3.0.0, AUTH_SESSIONS only: the active sessions of the logged in user; current marks the one of this token.
+         */
+        get: operations["listSessions"];
+        put?: never;
+        post?: never;
+        /**
+         * Revoke all sessions
+         * @description 3.0.0, AUTH_SESSIONS only: ends every session of the logged in user and their access tokens (logout everywhere).
+         */
+        delete: operations["revokeSessions"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a session
+         * @description 3.0.0, AUTH_SESSIONS only: ends one session of the logged in user and its access tokens; 404 for an unknown one.
+         */
+        delete: operations["revokeSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/token/refresh": {
         parameters: {
             query?: never;
@@ -2414,6 +2478,34 @@ export interface components {
             userProfile: components["schemas"]["UserProfile"];
             /** Format: date-time */
             expirationDate: string;
+            /** @description 3.0.0, AUTH_SESSIONS only; also set as httpOnly cookie */
+            refreshToken?: string;
+            /** Format: date-time */
+            refreshExpirationDate?: string;
+            sessionId?: string;
+        };
+        /**
+         * RefreshTokenRequest
+         * @description 3.0.0, the refresh token; without it the cookie mongocamp_refresh is used
+         */
+        RefreshTokenRequest: {
+            refreshToken?: string;
+        };
+        /**
+         * Session
+         * @description 3.0.0, a login session with a refresh token (AUTH_SESSIONS)
+         */
+        Session: {
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            userAgent?: string;
+            ip?: string;
+            current: boolean;
         };
         /** Map_Any */
         Map_Any: {
@@ -3030,6 +3122,181 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonValue_Boolean"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    refreshSessionToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RefreshTokenRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResult"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    listSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"][];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    revokeSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonValue_Boolean"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    revokeSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the session */
+                sessionId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;

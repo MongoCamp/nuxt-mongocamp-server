@@ -103,6 +103,7 @@ docs/MongoIndex.md
 docs/OpCounters.md
 docs/PasswordUpdateRequest.md
 docs/PipelineStage.md
+docs/RefreshTokenRequest.md
 docs/RenameRequest.md
 docs/RenameResponse.md
 docs/ReplicaSetState.md
@@ -111,6 +112,7 @@ docs/SchemaAnalysis.md
 docs/SchemaAnalysisField.md
 docs/SchemaAnalysisFieldType.md
 docs/SearchRequest.md
+docs/Session.md
 docs/SettingsResponse.md
 docs/SuggestedValidator.md
 docs/SystemApi.md
@@ -210,6 +212,7 @@ models/MongoIndex.ts
 models/OpCounters.ts
 models/PasswordUpdateRequest.ts
 models/PipelineStage.ts
+models/RefreshTokenRequest.ts
 models/RenameRequest.ts
 models/RenameResponse.ts
 models/ReplicaSetState.ts
@@ -218,6 +221,7 @@ models/SchemaAnalysis.ts
 models/SchemaAnalysisField.ts
 models/SchemaAnalysisFieldType.ts
 models/SearchRequest.ts
+models/Session.ts
 models/SettingsResponse.ts
 models/SuggestedValidator.ts
 models/SystemInfo.ts

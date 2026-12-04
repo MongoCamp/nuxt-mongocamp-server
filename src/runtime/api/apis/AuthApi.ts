@@ -49,6 +49,16 @@ import {
     PasswordUpdateRequestToJSON,
 } from '../models/PasswordUpdateRequest';
 import {
+    type RefreshTokenRequest,
+    RefreshTokenRequestFromJSON,
+    RefreshTokenRequestToJSON,
+} from '../models/RefreshTokenRequest';
+import {
+    type Session,
+    SessionFromJSON,
+    SessionToJSON,
+} from '../models/Session';
+import {
     type UserProfile,
     UserProfileFromJSON,
     UserProfileToJSON,
@@ -59,6 +69,20 @@ export interface LoginRequest {
      * Login Information for your Users
      */
     login: Login;
+}
+
+export interface RefreshSessionTokenRequest {
+    /**
+     * 
+     */
+    refreshTokenRequest?: RefreshTokenRequest;
+}
+
+export interface RevokeSessionRequest {
+    /**
+     * The id of the session
+     */
+    sessionId: string;
 }
 
 export interface UpdatePasswordRequest {
@@ -185,6 +209,60 @@ export class AuthApi extends runtime.BaseAPI {
      */
     async isAuthenticated(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
         const response = await this.isAuthenticatedRaw(initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for listSessions without sending the request
+     */
+    async listSessionsRequestOpts(): Promise<runtime.RequestOpts> {
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/auth/sessions`;
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * 3.0.0, AUTH_SESSIONS only: the active sessions of the logged in user; current marks the one of this token.
+     * Sessions of the user
+     */
+    async listSessionsRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<Session>>> {
+        const requestOptions = await this.listSessionsRequestOpts();
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(SessionFromJSON));
+    }
+
+    /**
+     * 3.0.0, AUTH_SESSIONS only: the active sessions of the logged in user; current marks the one of this token.
+     * Sessions of the user
+     */
+    async listSessions(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<Session>> {
+        const response = await this.listSessionsRaw(initOverrides);
         return await response.value();
     }
 
@@ -346,6 +424,48 @@ export class AuthApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for refreshSessionToken without sending the request
+     */
+    async refreshSessionTokenRequestOpts(requestParameters: RefreshSessionTokenRequest): Promise<runtime.RequestOpts> {
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/auth/refresh-token`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: RefreshTokenRequestToJSON(requestParameters['refreshTokenRequest']),
+        };
+    }
+
+    /**
+     * 3.0.0, AUTH_SESSIONS only: exchanges the refresh token (body refreshToken, or the httpOnly cookie mongocamp_refresh) for a new access token and a new refresh token (rotation, the cookie is set again). A refresh token that was exchanged before revokes the session (401, code 4014); the previous one within AUTH_REFRESH_GRACE_DURATION gets an access token without a new refresh token.
+     * Refresh token of a session
+     */
+    async refreshSessionTokenRaw(requestParameters: RefreshSessionTokenRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<LoginResult>> {
+        const requestOptions = await this.refreshSessionTokenRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => LoginResultFromJSON(jsonValue));
+    }
+
+    /**
+     * 3.0.0, AUTH_SESSIONS only: exchanges the refresh token (body refreshToken, or the httpOnly cookie mongocamp_refresh) for a new access token and a new refresh token (rotation, the cookie is set again). A refresh token that was exchanged before revokes the session (401, code 4014); the previous one within AUTH_REFRESH_GRACE_DURATION gets an access token without a new refresh token.
+     * Refresh token of a session
+     */
+    async refreshSessionToken(requestParameters: RefreshSessionTokenRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<LoginResult> {
+        const response = await this.refreshSessionTokenRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for refreshToken without sending the request
      */
     async refreshTokenRequestOpts(): Promise<runtime.RequestOpts> {
@@ -396,6 +516,122 @@ export class AuthApi extends runtime.BaseAPI {
      */
     async refreshToken(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<LoginResult> {
         const response = await this.refreshTokenRaw(initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for revokeSession without sending the request
+     */
+    async revokeSessionRequestOpts(requestParameters: RevokeSessionRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['sessionId'] == null) {
+            throw new runtime.RequiredError(
+                'sessionId',
+                'Required parameter "sessionId" was null or undefined when calling revokeSession().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/auth/sessions/{sessionId}`;
+        urlPath = urlPath.replace('{sessionId}', encodeURIComponent(String(requestParameters['sessionId'])));
+
+        return {
+            path: urlPath,
+            method: 'DELETE',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * 3.0.0, AUTH_SESSIONS only: ends one session of the logged in user and its access tokens; 404 for an unknown one.
+     * Revoke a session
+     */
+    async revokeSessionRaw(requestParameters: RevokeSessionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
+        const requestOptions = await this.revokeSessionRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => JsonValueBooleanFromJSON(jsonValue));
+    }
+
+    /**
+     * 3.0.0, AUTH_SESSIONS only: ends one session of the logged in user and its access tokens; 404 for an unknown one.
+     * Revoke a session
+     */
+    async revokeSession(requestParameters: RevokeSessionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
+        const response = await this.revokeSessionRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for revokeSessions without sending the request
+     */
+    async revokeSessionsRequestOpts(): Promise<runtime.RequestOpts> {
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/auth/sessions`;
+
+        return {
+            path: urlPath,
+            method: 'DELETE',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * 3.0.0, AUTH_SESSIONS only: ends every session of the logged in user and their access tokens (logout everywhere).
+     * Revoke all sessions
+     */
+    async revokeSessionsRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
+        const requestOptions = await this.revokeSessionsRequestOpts();
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => JsonValueBooleanFromJSON(jsonValue));
+    }
+
+    /**
+     * 3.0.0, AUTH_SESSIONS only: ends every session of the logged in user and their access tokens (logout everywhere).
+     * Revoke all sessions
+     */
+    async revokeSessions(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
+        const response = await this.revokeSessionsRaw(initOverrides);
         return await response.value();
     }
 

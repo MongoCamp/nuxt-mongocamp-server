@@ -148,6 +148,192 @@ paths:
       - httpAuth1: []
       - apiKeyAuth: []
       - httpAuth: []
+  /auth/refresh-token:
+    post:
+      tags:
+      - Auth
+      summary: Refresh token of a session
+      description: '3.0.0, AUTH_SESSIONS only: exchanges the refresh token (body refreshToken, or the httpOnly cookie mongocamp_refresh) for a new access token and a new refresh token (rotation, the cookie is set again). A refresh token that was exchanged before revokes the session (401, code 4014); the previous one within AUTH_REFRESH_GRACE_DURATION gets an access token without a new refresh token.'
+      operationId: refreshSessionToken
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+        required: false
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResult'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+  /auth/sessions:
+    get:
+      tags:
+      - Auth
+      summary: Sessions of the user
+      description: '3.0.0, AUTH_SESSIONS only: the active sessions of the logged in user; current marks the one of this token.'
+      operationId: listSessions
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Session'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
+    delete:
+      tags:
+      - Auth
+      summary: Revoke all sessions
+      description: '3.0.0, AUTH_SESSIONS only: ends every session of the logged in user and their access tokens (logout everywhere).'
+      operationId: revokeSessions
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonValue_Boolean'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
+  /auth/sessions/{sessionId}:
+    delete:
+      tags:
+      - Auth
+      summary: Revoke a session
+      description: '3.0.0, AUTH_SESSIONS only: ends one session of the logged in user and its access tokens; 404 for an unknown one.'
+      operationId: revokeSession
+      parameters:
+      - name: sessionId
+        in: path
+        description: The id of the session
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonValue_Boolean'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
   /auth/token/refresh:
     get:
       tags:
@@ -9340,6 +9526,49 @@ components:
         expirationDate:
           type: string
           format: date-time
+        refreshToken:
+          description: 3.0.0, AUTH_SESSIONS only; also set as httpOnly cookie
+          type: string
+        refreshExpirationDate:
+          type: string
+          format: date-time
+        sessionId:
+          type: string
+    RefreshTokenRequest:
+      title: RefreshTokenRequest
+      description: 3.0.0, the refresh token; without it the cookie mongocamp_refresh is used
+      type: object
+      properties:
+        refreshToken:
+          type: string
+    Session:
+      title: Session
+      description: 3.0.0, a login session with a refresh token (AUTH_SESSIONS)
+      type: object
+      required:
+      - id
+      - createdAt
+      - lastUsedAt
+      - expiresAt
+      - current
+      properties:
+        id:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        userAgent:
+          type: string
+        ip:
+          type: string
+        current:
+          type: boolean
     Map_Any:
       title: Map_Any
       type: object

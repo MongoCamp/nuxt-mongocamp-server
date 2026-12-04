@@ -68,6 +68,7 @@ export function registerAdminRoutes(app: H3, context: MongocampContext): void {
     if (update.set.disabled === true) {
       // a disabled user has no valid token any more
       await auth.tokens.invalidateUserTokens(userId)
+      await auth.revokeSessions(userId)
     }
     else {
       auth.tokens.refreshUserTokens(user)
@@ -92,6 +93,7 @@ export function registerAdminRoutes(app: H3, context: MongocampContext): void {
     if (result.matched) {
       // all tokens of the user are revoked
       await auth.tokens.invalidateUserTokens(userId)
+      await auth.revokeSessions(userId)
       events.publish('user:updatePassword', { user: admin.user, changedUserId: userId })
     }
     return jsonResponse({ value: result.modified })
@@ -116,6 +118,7 @@ export function registerAdminRoutes(app: H3, context: MongocampContext): void {
       throw AuthErrors.userNotFound(userId)
     }
     await auth.tokens.invalidateUserTokens(userId)
+    await auth.revokeSessions(userId)
     events.publish('user:delete', { user: admin.user, deletedUser: userId })
     return jsonResponse({ value: deleted })
   })

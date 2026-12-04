@@ -161,6 +161,8 @@ Off by default. A restart is required after a change. How the features are switc
 | `BACKUP_COLLECTIONS` | `[]` (declared and `mc_*`) | yes | Collections of a backup |
 | `BACKUP_DIRECTORY` | — (bucket `mc_backups`) | yes | Directory for the backups instead of the bucket |
 | `BACKUP_RETENTION` | `7` | yes | Backups that are kept (newest) |
+| `AUTH_SESSIONS` | `false` | yes, restart | 3.0: [sessions](/server/auth#sessions-with-refresh-rotation-3-0-opt-in) with rotating refresh tokens (httpOnly cookie) |
+| `AUTH_SESSION_DURATION` | `30d` | yes | 3.0: lifetime of a session |
 | `RESPONSE_COMPRESSION` | `false` | yes | 3.0: gzip (or deflate) of JSON, YAML, text, CSV and NDJSON answers when the request accepts it; streams are compressed as they are read. A large page shrinks about 14 times at no measurable cost; leave it off behind a proxy that compresses |
 
 ## Migration

@@ -24,6 +24,23 @@ Passwords are stored as salted **scrypt** hashes. Hashes of older servers are re
 
 With the `mongo` handler and no users, the server creates the user `admin` (role `adminRole`) with a random password at startup and prints the password to the log.
 
+## Sessions with refresh rotation (3.0, opt-in)
+
+With `AUTH_SESSIONS=true` a login also opens a session: the answer has `refreshToken`, `refreshExpirationDate` and `sessionId`, and the refresh token is set as an httpOnly cookie (`mongocamp_refresh`, `SameSite=Strict`, for the auth routes only, `Secure` on https). The access token is the same as without sessions (`AUTH_EXPIRING_DURATION`). Without the setting, nothing changes: no field, no cookie, no route.
+
+| Route | |
+| --- | --- |
+| `POST /auth/refresh-token` | exchanges the refresh token (body `refreshToken`, or the cookie) for a new access token **and a new refresh token** |
+| `GET /auth/sessions` | the active sessions of the user (`userAgent`, `ip`, `lastUsedAt`, `current`) |
+| `DELETE /auth/sessions/{id}` | ends one session and its access tokens |
+| `DELETE /auth/sessions` | ends all sessions of the user (logout everywhere) |
+
+- A refresh token works once. A token that was exchanged before is a stolen copy: the session and its access tokens are revoked (`401`, code `4014`). The previous token within `AUTH_REFRESH_GRACE_DURATION` is no reuse (two tabs refresh at once): it gets an access token, the refresh token stays the newer one.
+- Logout ends the session of its token; a new password ends the other sessions, an administrator's new password, disabling or deleting a user end all of them.
+- The database holds the SHA-256 of the refresh tokens (`mc_sessions`, removed a day after they expire). A revoked session ends its access tokens at once on this instance, on others within the 5 minutes of their memory copy.
+- `AUTH_SESSION_DURATION` (default `30d`) is the lifetime of a session.
+- The Nuxt module uses the cookie for its token refresh when the login answered a session (same origin: the embedded server or a proxy); otherwise it refreshes as in 2.x.
+
 ## User fields (3.0)
 
 Besides `userId`, `password`, `apiKey` and `roles`, a user *may* have `email`, `emailVerified`, `displayName`, linked `identities` (OAuth / OIDC) and `disabled`; the server records `lastLoginAt` on each login. Users without these fields work as before, no data migration is needed.

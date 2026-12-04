@@ -76,6 +76,8 @@ export const ConfigKeys = {
   AuthCacheDb: 'AUTH_CACHE_DB',
   AuthExpiringDuration: 'AUTH_EXPIRING_DURATION',
   AuthRefreshGraceDuration: 'AUTH_REFRESH_GRACE_DURATION',
+  AuthSessions: 'AUTH_SESSIONS',
+  AuthSessionDuration: 'AUTH_SESSION_DURATION',
   AuthGrantDeniedStatus: 'AUTH_GRANT_DENIED_STATUS',
   ImportMaxBytes: 'IMPORT_MAX_BYTES',
   WatchMaxStreams: 'WATCH_MAX_STREAMS',
@@ -182,6 +184,9 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.AuthCacheDb, 'Boolean', true),
   define(K.AuthExpiringDuration, 'Duration', 6 * 3_600_000),
   define(K.AuthRefreshGraceDuration, 'Duration', 60_000),
+  // 3.0.0: opt-in sessions with rotating refresh tokens (auth/sessions.ts); off: login and refresh as in 2.x
+  define(K.AuthSessions, 'Boolean', false, restart),
+  define(K.AuthSessionDuration, 'Duration', 30 * 86_400_000),
   // 2.1.0: 403 by default, a user who only lacks a grant keeps the session (401 clears it in the clients); 401 stays configurable
   // a database created before 2.2.0 kept answering 401 for a missing grant
   define(K.AuthGrantDeniedStatus, 'Long', 403, { previousDefaults: [401] }),

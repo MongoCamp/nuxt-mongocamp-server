@@ -39,6 +39,18 @@ export interface LoginResult {
      * 
      */
     expirationDate: Date;
+    /**
+     * 3.0.0, AUTH_SESSIONS only; also set as httpOnly cookie
+     */
+    refreshToken?: string;
+    /**
+     * 
+     */
+    refreshExpirationDate?: Date;
+    /**
+     * 
+     */
+    sessionId?: string;
 }
 
 /**
@@ -64,6 +76,9 @@ export function LoginResultFromJSONTyped(json: any, ignoreDiscriminator: boolean
         'authToken': json['authToken'],
         'userProfile': UserProfileFromJSON(json['userProfile']),
         'expirationDate': (json['expirationDate'] == null ? json['expirationDate'] : parseDateTime(json['expirationDate'])),
+        'refreshToken': json['refreshToken'] == null ? undefined : json['refreshToken'],
+        'refreshExpirationDate': json['refreshExpirationDate'] == null ? undefined : (parseDateTime(json['refreshExpirationDate'])),
+        'sessionId': json['sessionId'] == null ? undefined : json['sessionId'],
     };
 }
 
@@ -81,6 +96,9 @@ export function LoginResultToJSONTyped(value?: LoginResult | null, ignoreDiscrim
         'authToken': value['authToken'],
         'userProfile': UserProfileToJSON(value['userProfile']),
         'expirationDate': value['expirationDate'] == null ? value['expirationDate'] : serializeDateTime(value['expirationDate']),
+        'refreshToken': value['refreshToken'],
+        'refreshExpirationDate': value['refreshExpirationDate'] == null ? value['refreshExpirationDate'] : serializeDateTime(value['refreshExpirationDate']),
+        'sessionId': value['sessionId'],
     };
 }
 

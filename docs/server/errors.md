@@ -27,6 +27,7 @@ Unknown routes answer `404` in the same form, with CORS headers.
 | `4011` | 401 / 403 | User not authorized: 401 for a missing or invalid token, 403 for a missing grant (`AUTH_GRANT_DENIED_STATUS`) |
 | `4012` | 401 / 403 | User not authorized for another user |
 | `4013` | 401 | The user is disabled (3.0) |
+| `4014` | 401 | A refresh token that was used before: the session is revoked (3.0) |
 | `4031` | 403 | Denied aggregation operator |
 | `4032` | 403 | Aggregation reads a collection without the grant, or another database |
 | `4033` | 403 | An access rule or a field rule of a declared collection refuses the request (2.10.0) |

@@ -14,6 +14,7 @@ import { encodeToken } from './jwt'
 import type { UserInformation, UserProfile } from './model'
 import { AuthorizedUser, toUserProfile } from './model'
 import { hashPassword, verifyNothing, verifyPassword } from './password'
+import { SessionStore } from './sessions'
 import { TokenCache } from './token-cache'
 import type { RateLimiter } from '../http/rate-limit'
 
@@ -69,6 +70,9 @@ export function readCredentials(request: Request): Credentials {
 export const BasicAuthCacheMillis = 60_000
 const BasicAuthCacheEntries = 1000
 
+/** A login answer with the refresh token of a session (3.0.0, `AUTH_SESSIONS`). */
+export type SessionLoginResult = LoginResult & { refreshToken?: string, refreshExpirationDate?: string, sessionId?: string }
+
 /** 3.0.0 (plan 12 phase 22): a disabled user (`disabled: true`) neither logs in nor sends requests (absent: enabled). */
 export function requireEnabled(user: UserInformation): UserInformation {
   if (user.disabled === true) {
@@ -80,6 +84,8 @@ export function requireEnabled(user: UserInformation): UserInformation {
 export class AuthService {
   readonly holder: AuthHolder
   readonly tokens: TokenCache
+  /** 3.0.0: opt-in sessions with rotating refresh tokens (`AUTH_SESSIONS`). */
+  readonly sessions: SessionStore
   /** Key: SHA-256 of user and password; value: the stored hash that was verified, valid while the user still has it. */
   private readonly basicCache = new Map<string, { hash: string, expires: number }>()
   /** The limit of failed logins (2.11.0), set by the server. */
@@ -90,6 +96,7 @@ export class AuthService {
   constructor(database: MongocampDatabase, private readonly config: ConfigStore, private readonly version: VersionInfo) {
     this.holder = createAuthHolder(database, config)
     this.tokens = new TokenCache(database, config, userId => this.holder.findUserOption(userId))
+    this.sessions = new SessionStore(database, config)
   }
 
   /** `AUTH_PREFIX`: a `*` grant does not reach the internal collections and buckets with it (3.0.0). */
@@ -102,6 +109,9 @@ export class AuthService {
       await this.holder.createIndicesAndInitData(message => logger.info(message), message => logger.warn(message))
     }
     await this.tokens.createIndexes()
+    if (this.sessions.enabled) {
+      await this.sessions.createIndexes()
+    }
   }
 
   /** The users and roles in the database, for the routes that change them (only with `AUTH_HANDLER=mongo`). */
@@ -228,23 +238,70 @@ export class AuthService {
   }
 
   /** A new token for the user (`AuthHolder.generateLoginResult`), valid for `AUTH_EXPIRING_DURATION`. */
-  async generateLoginResult(user: UserInformation): Promise<LoginResult> {
+  async generateLoginResult(user: UserInformation, sessionId?: string): Promise<LoginResult> {
     const profile = await this.profileOf(user)
     const expirationDate = new Date(Date.now() + this.config.number(ConfigKeys.AuthExpiringDuration))
     const authToken = encodeToken(
       { user: profile.user, isAdmin: profile.isAdmin, expiresAt: expirationDate, issuer: `${this.version.name}/${this.version.version}` },
       this.config.string(ConfigKeys.AuthSecret),
     )
-    await this.tokens.saveToken(authToken, user)
+    await this.tokens.saveToken(authToken, user, sessionId)
     return { authToken, userProfile: profile, expirationDate: instantString(expirationDate) }
   }
 
   /** `address` (2.11.0): the client address for the limit of failed logins. */
-  async login(userId: string, password: string, address?: string): Promise<LoginResult> {
+  async login(userId: string, password: string, address?: string, meta: { userAgent?: string | undefined } = {}): Promise<SessionLoginResult> {
     const user = requireEnabled(await this.verifyCredentials(userId, password, false, address))
+    return this.startLogin(user, { ...meta, ip: address })
+  }
+
+  /**
+   * The answer of a login after the user is verified (password, and 3.0.0 the other flows): the last login is recorded and, with
+   * `AUTH_SESSIONS`, a session with a refresh token is opened.
+   */
+  async startLogin(user: UserInformation, meta: { userAgent?: string | undefined, ip?: string | undefined } = {}): Promise<SessionLoginResult> {
     // 3.0.0: the time of the last login (users of the database)
     await this.mongoHolder?.touchLogin(user.userId)
-    return this.generateLoginResult(user)
+    if (!this.sessions.enabled) {
+      return this.generateLoginResult(user)
+    }
+    const { session, refreshToken } = await this.sessions.create(user.userId, meta)
+    const result = await this.generateLoginResult(user, session._id)
+    return { ...result, refreshToken, refreshExpirationDate: instantString(session.expiresAt), sessionId: session._id }
+  }
+
+  /**
+   * 3.0.0: a new access token for a refresh token (`AUTH_SESSIONS`); 401 for an unknown, expired or revoked one, and for a reused one
+   * (the session and its access tokens are revoked then). A disabled user cannot refresh.
+   */
+  async refreshSession(refreshToken: string): Promise<SessionLoginResult> {
+    const result = await this.sessions.rotate(refreshToken)
+    if (result === undefined) {
+      throw MongocampError.unauthorized('the refresh token is not valid')
+    }
+    if (result.kind === 'reuse') {
+      await this.tokens.invalidateSessionTokens([result.session._id])
+      throw new MongocampError('the refresh token was used before: the session is revoked', 401, ErrorCodes.refreshTokenReused)
+    }
+    const user = await this.holder.findUserOption(result.session.userId)
+    if (user === undefined || user.disabled === true) {
+      await this.revokeSessions(result.session.userId)
+      throw user === undefined ? MongocampError.unauthorized() : new MongocampError('the user is disabled', 401, ErrorCodes.userDisabled)
+    }
+    const login = await this.generateLoginResult(user, result.session._id)
+    return {
+      ...login,
+      ...(result.kind === 'rotated' ? { refreshToken: result.refreshToken } : {}),
+      refreshExpirationDate: instantString(result.session.expiresAt),
+      sessionId: result.session._id,
+    }
+  }
+
+  /** 3.0.0: ends every session of a user and their access tokens (a new password, a disabled or deleted user, logout everywhere). */
+  async revokeSessions(userId: string, keep?: string): Promise<void> {
+    if (this.sessions.enabled) {
+      await this.tokens.invalidateSessionTokens(await this.sessions.revokeAll(userId, keep))
+    }
   }
 
   /**

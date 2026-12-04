@@ -9,6 +9,9 @@ Name | Type
 `authToken` | string
 `userProfile` | [UserProfile](UserProfile.md)
 `expirationDate` | Date
+`refreshToken` | string
+`refreshExpirationDate` | Date
+`sessionId` | string
 
 ## Example
 
@@ -20,6 +23,9 @@ const example = {
   "authToken": null,
   "userProfile": null,
   "expirationDate": null,
+  "refreshToken": null,
+  "refreshExpirationDate": null,
+  "sessionId": null,
 } satisfies LoginResult
 
 console.log(example)

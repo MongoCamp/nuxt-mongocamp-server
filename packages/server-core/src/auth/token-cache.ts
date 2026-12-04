@@ -13,7 +13,7 @@ import type { UserInformation } from './model'
  * then lives 5 minutes. Without `AUTH_CACHE_DB` the memory copy lives `AUTH_EXPIRING_DURATION`.
  */
 
-export const TokenCacheKeys = { token: 'token', validTo: 'validTo', userId: 'userId' } as const
+export const TokenCacheKeys = { token: 'token', validTo: 'validTo', userId: 'userId', sessionId: 'sessionId' } as const
 
 /** The database holds the SHA-256 of a token, not the token: whoever can read the collection cannot use the tokens. */
 export function hashToken(token: string): string {
@@ -28,6 +28,8 @@ function tokenFilter(token: string) {
 interface MemoryEntry {
   user: UserInformation
   expiresAt: number
+  /** The session of the token (3.0.0, `AUTH_SESSIONS`). */
+  sessionId?: string
 }
 
 const memoryDurationWithDatabase = 5 * 60_000
@@ -77,8 +79,9 @@ export class TokenCache {
     return entry.user
   }
 
-  private memoryPut(token: string, user: UserInformation): void {
-    this.memory.set(token, { user, expiresAt: this.now() + this.memoryDuration })
+  /** The session of a token stays when its user is replaced (`refreshUserTokens`). */
+  private memoryPut(token: string, user: UserInformation, sessionId: string | undefined = this.memory.get(token)?.sessionId): void {
+    this.memory.set(token, { user, expiresAt: this.now() + this.memoryDuration, ...(sessionId !== undefined ? { sessionId } : {}) })
   }
 
   private evictExpired(): void {
@@ -110,7 +113,7 @@ export class TokenCache {
     }
     const user = await this.findUser(String(entry[TokenCacheKeys.userId]))
     if (user) {
-      this.memoryPut(token, user)
+      this.memoryPut(token, user, typeof entry[TokenCacheKeys.sessionId] === 'string' ? entry[TokenCacheKeys.sessionId] as string : undefined)
     }
     return user
   }
@@ -181,14 +184,43 @@ export class TokenCache {
     return [...this.memory].filter(([, entry]) => entry.user.userId === userId).map(([token]) => token)
   }
 
-  async saveToken(token: string, user: UserInformation): Promise<void> {
-    this.memoryPut(token, user)
+  async saveToken(token: string, user: UserInformation, sessionId?: string): Promise<void> {
+    this.memoryPut(token, user, sessionId)
     if (this.useDatabase) {
       await this.collection.insertOne({
         [TokenCacheKeys.token]: hashToken(token),
         [TokenCacheKeys.userId]: user.userId,
+        ...(sessionId !== undefined ? { [TokenCacheKeys.sessionId]: sessionId } : {}),
         [TokenCacheKeys.validTo]: new Date(this.now() + this.config.number(ConfigKeys.AuthExpiringDuration)),
       })
+    }
+  }
+
+  /** 3.0.0: the session of a valid token (`AUTH_SESSIONS`), undefined for a token without one. */
+  async sessionOf(token: string): Promise<string | undefined> {
+    const cached = this.memory.get(token)
+    if (cached !== undefined) {
+      return cached.sessionId
+    }
+    if (!this.useDatabase) {
+      return undefined
+    }
+    const entry = await this.collection.findOne(tokenFilter(token))
+    return typeof entry?.[TokenCacheKeys.sessionId] === 'string' ? entry[TokenCacheKeys.sessionId] as string : undefined
+  }
+
+  /** 3.0.0: revokes the access tokens of sessions (a revoked session or a reused refresh token). */
+  async invalidateSessionTokens(sessionIds: string[]): Promise<void> {
+    if (sessionIds.length === 0) {
+      return
+    }
+    for (const [token, entry] of [...this.memory]) {
+      if (entry.sessionId !== undefined && sessionIds.includes(entry.sessionId)) {
+        await this.invalidateToken(token)
+      }
+    }
+    if (this.useDatabase) {
+      await this.collection.deleteMany({ [TokenCacheKeys.sessionId]: { $in: sessionIds } })
     }
   }
 

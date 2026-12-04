@@ -67,4 +67,6 @@ export const ErrorCodes = {
   duplicateUser: 4093,
   /** 401 (3.0.0): the user is disabled (`disabled: true`). */
   userDisabled: 4013,
+  /** 401 (3.0.0): a refresh token that was exchanged before; the session is revoked. */
+  refreshTokenReused: 4014,
 } as const
