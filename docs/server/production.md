@@ -37,7 +37,7 @@ What to set and check before a MongoCamp server, embedded or standalone, goes li
 - [ ] Request logging and metrics, if you need them ([Request Logging & Metrics](/extensions/monitoring)).
 - [ ] Orchestrators probe `GET /health/live` and `GET /health/ready` (no authentication; ready checks MongoDB, the migrations and the shutdown). The images have a `HEALTHCHECK`.
 - [ ] Migrations: `MIGRATIONS_ON_START=check` when a pipeline runs `mongocamp migrate up` before the rollout ([Migrations](/server/migrations)).
-- [ ] Rate limits: `RATE_LIMIT_LOGIN=10/15m` against password guessing; `RATE_LIMIT_STORE=mongo` with several instances; behind a proxy `RATE_LIMIT_TRUSTED_PROXIES` (otherwise `X-Forwarded-For` is ignored). Optional `RATE_LIMIT_REQUESTS`.
+- [ ] Rate limits: `RATE_LIMIT_LOGIN` (default `10/15m` since 3.0) against password guessing; `RATE_LIMIT_STORE=mongo` with several instances; behind a proxy `RATE_LIMIT_TRUSTED_PROXIES` (otherwise `X-Forwarded-For` is ignored). Optional `RATE_LIMIT_REQUESTS`.
 - [ ] Compression: by the proxy, or without one `RESPONSE_COMPRESSION=true` (3.0); a page of 1000 documents goes from about 270 kB to 19 kB.
 - [ ] Backups: a job with class `mongocamp.BackupJob` and a cron, `BACKUP_RETENTION`, `BACKUP_DIRECTORY` on a volume (or the bucket `mc_backups` — then back up the database as well). Test a restore: `mongocamp restore <id>` writes into a new database.
 - [ ] Tracing: `server.use(tracing())` with your OpenTelemetry SDK, or `OTEL_ENABLED=true` and `OTEL_EXPORTER_OTLP_ENDPOINT` for the standalone server; user ids are hashed unless `OTEL_HASH_USER_ID=false`.

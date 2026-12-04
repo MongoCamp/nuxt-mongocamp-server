@@ -260,7 +260,8 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.FileLinkMaxDuration, 'Duration', 7 * 86_400_000),
   define(K.OtelEnabled, 'Boolean', false, nonPersistent),
   define(K.OtelHashUserId, 'Boolean', true, restart),
-  define(K.RateLimitLogin, 'String', ''),
+  // 3.0.0: on by default (2.11: empty, off)
+  define(K.RateLimitLogin, 'String', '10/15m', { previousDefaults: [''] }),
   define(K.RateLimitRequests, 'String', ''),
   define(K.RateLimitStore, 'String', 'memory', restart),
   define(K.RateLimitTrustedProxies, 'List[String]', []),

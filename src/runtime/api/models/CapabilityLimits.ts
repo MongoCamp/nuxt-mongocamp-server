@@ -44,7 +44,7 @@ export interface CapabilityLimits {
      */
     grantDeniedStatus: number;
     /**
-     * RATE_LIMIT_LOGIN (2.11.0): failed logins per user and address, like 10/15m; empty when off.
+     * RATE_LIMIT_LOGIN (2.11.0; 3.0.0: default 10/15m): failed logins per user and address, like 10/15m; empty when off.
      */
     rateLimitLogin?: string;
     /**

@@ -106,7 +106,7 @@ describe.runIf(await reachable())('health endpoints', () => {
 
   it('answers 503 when MongoDB is gone, live stays 200', async () => {
     const database = `mongocamp_health_${randomBytes(4).toString('hex')}`
-    const core = await createMongocampServer({ env: {}, connectionUri: mongoUrl, configRefresh: false, jobs: { enabled: false, refresh: false }, featureSwitches: false, config: { CONNECTION_DATABASE: database, AUTH_HANDLER: 'static', AUTH_USERS: JSON.stringify([{ userId: TestAdmin.id, password: TestAdmin.password, roles: ['admin'] }]), AUTH_ROLES: JSON.stringify([{ name: 'admin', isAdmin: true, collectionGrants: [] }]) } })
+    const core = await createMongocampServer({ env: {}, connectionUri: mongoUrl, configRefresh: false, jobs: { enabled: false, refresh: false }, config: { CONNECTION_DATABASE: database, AUTH_HANDLER: 'static', AUTH_USERS: JSON.stringify([{ userId: TestAdmin.id, password: TestAdmin.password, roles: ['admin'] }]), AUTH_ROLES: JSON.stringify([{ name: 'admin', isAdmin: true, collectionGrants: [] }]) } })
     const { authToken } = await (await login(core, TestAdmin.id, TestAdmin.password)).json() as { authToken: string }
     await core.context.database.client.close()
     const answer = await get(core, '/health/ready', { headers: { authorization: `Bearer ${authToken}` } })
@@ -124,7 +124,7 @@ describe.runIf(await reachable())('rate limiting', () => {
   const users = JSON.stringify([{ userId: 'ann', password: 'ann-password', roles: [] }])
   const servers: MongocampServer[] = []
   const start = async (config: Record<string, unknown>) => {
-    const core = await createMongocampServer({ env: {}, connectionUri: mongoUrl, configRefresh: false, jobs: { enabled: false, refresh: false }, featureSwitches: false, config: { CONNECTION_DATABASE: database, AUTH_HANDLER: 'static', AUTH_USERS: users, AUTH_ROLES: '[]', ...config } })
+    const core = await createMongocampServer({ env: {}, connectionUri: mongoUrl, configRefresh: false, jobs: { enabled: false, refresh: false }, config: { CONNECTION_DATABASE: database, AUTH_HANDLER: 'static', AUTH_USERS: users, AUTH_ROLES: '[]', ...config } })
     servers.push(core)
     return core
   }
@@ -136,8 +136,13 @@ describe.runIf(await reachable())('rate limiting', () => {
     await client.close()
   })
 
-  it('is off by default', async () => {
-    const core = await start({})
+  it('limits failed logins by default (3.0.0: 10/15m), an empty RATE_LIMIT_LOGIN switches it off', async () => {
+    const limited = await start({})
+    for (let i = 0; i < 10; i++) {
+      expect((await login(limited, 'ann', 'wrong', '203.0.113.9')).status).toBe(401)
+    }
+    expect((await login(limited, 'ann', 'wrong', '203.0.113.9')).status).toBe(429)
+    const core = await start({ RATE_LIMIT_LOGIN: '' })
     for (let i = 0; i < 12; i++) {
       expect((await login(core, 'ann', 'wrong', '203.0.113.1')).status).toBe(401)
     }

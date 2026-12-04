@@ -11,7 +11,7 @@ import { ErrorCodes } from './error-codes'
 import { MongocampError } from './errors'
 
 /**
- * Rate limiting (2.11.0, off by default): `RATE_LIMIT_LOGIN` (e.g. `10/15m`) limits the failed logins (`/auth/login` and Basic auth) per
+ * Rate limiting (2.11.0; 3.0.0: `RATE_LIMIT_LOGIN` defaults to `10/15m`, the rest is off by default): `RATE_LIMIT_LOGIN` limits the failed logins (`/auth/login` and Basic auth) per
  * user and client address — at the limit the next attempt answers 429 with `Retry-After`, a successful login resets the count;
  * `RATE_LIMIT_REQUESTS` (e.g. `600/1m`) limits all requests per API key, session token, Basic user or (without credentials) client
  * address. A sliding window (the current and the previous window, weighted) in memory per instance (`RATE_LIMIT_STORE=memory`, default)

@@ -2402,7 +2402,7 @@ export interface components {
             gridfsUploadMaxBytes: number;
             /** Format: int32 */
             grantDeniedStatus: number;
-            /** @description RATE_LIMIT_LOGIN (2.11.0): failed logins per user and address, like 10/15m; empty when off. */
+            /** @description RATE_LIMIT_LOGIN (2.11.0; 3.0.0: default 10/15m): failed logins per user and address, like 10/15m; empty when off. */
             rateLimitLogin?: string;
             /** @description RATE_LIMIT_REQUESTS (2.11.0): requests per API key, token, user or address; empty when off. */
             rateLimitRequests?: string;
