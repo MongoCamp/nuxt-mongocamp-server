@@ -193,7 +193,27 @@ function appendPrefix(negated: boolean, result: Filter, field: string, prefix: s
   }
   const regex = anchoredRegex(`${literalToRegex(prefix)}(.*?)`, caseInsensitive)
   Object.assign(result, textOrNumberMatch(negated, field, regex, prefix))
-  addObjectIdText(negated, result, field, prefix, regex)
+  if (!addObjectIdRange(negated, result, field, prefix)) {
+    addObjectIdText(negated, result, field, prefix, regex)
+  }
+}
+
+/**
+ * 3.0.0: a hex prefix on `_id` (`_id:6ad7*`) is the range of ObjectIds that start with it (`$gte` the prefix filled with `0`, `$lte` filled
+ * with `f`), which the `_id` index serves; text ids still match by the regular expression. Answers false for other fields and prefixes.
+ */
+function addObjectIdRange(negated: boolean, result: Filter, field: string, prefix: string): boolean {
+  if (field !== '_id' || !/^[\da-f]{1,24}$/i.test(prefix)) {
+    return false
+  }
+  const lower = prefix.toLowerCase()
+  const range = { $gte: new ObjectId(lower.padEnd(24, '0')), $lte: new ObjectId(lower.padEnd(24, 'f')) }
+  const textFilter: Filter = { ...result }
+  for (const key of Object.keys(result)) {
+    Reflect.deleteProperty(result, key)
+  }
+  Object.assign(result, negated ? { $and: [textFilter, { _id: { $not: range } }] } : { $or: [textFilter, { _id: range }] })
+  return true
 }
 
 function appendWildcard(negated: boolean, result: Filter, field: string, text: string, caseInsensitive: boolean): void {

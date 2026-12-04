@@ -14,6 +14,9 @@ function comparable(value: unknown): unknown {
   if (value instanceof Long) {
     return value.toNumber()
   }
+  if (value instanceof ObjectId) {
+    return { $oid: value.toHexString() }
+  }
   if (Array.isArray(value)) {
     return value.map(comparable)
   }
@@ -127,12 +130,22 @@ describe('Lucene query converter', () => {
 
   it('matches ObjectId ids by their hex text with a prefix or a wildcard on _id (2.1.0)', () => {
     const objectId = (regex: string) => ({ $expr: { $and: [{ $eq: [{ $type: '$_id' }, 'objectId'] }, { $regexMatch: { input: { $toString: '$_id' }, regex, options: 'i' } }] } })
-    expect(comparable(luceneToFilter('_id:6ad7*', 'x'))).toEqual({ $or: [{ _id: { $regex: '^6ad7', $options: 's' } }, objectId('^6ad7')] })
+    // 3.0.0: a hex prefix is the range of ObjectIds that start with it (the _id index serves it)
+    const range = { $gte: { $oid: '6ad700000000000000000000' }, $lte: { $oid: '6ad7ffffffffffffffffffff' } }
+    expect(comparable(luceneToFilter('_id:6ad7*', 'x'))).toEqual({ $or: [{ _id: { $regex: '^6ad7', $options: 's' } }, { _id: range }] })
+    expect(comparable(luceneToFilter('_id:6AD7*', 'x'))).toEqual({ $or: [{ _id: { $regex: '^6AD7', $options: 's' } }, { _id: range }] })
+    expect(comparable(luceneToFilter('-_id:6ad7*', 'x'))).toEqual({ $and: [{ _id: { $not: { $regex: '^6ad7', $options: 's' } } }, { _id: { $not: range } }] })
+    // a wildcard inside the text cannot be a range: the hex text of the ObjectIds (no index)
     expect(comparable(luceneToFilter('_id:*fa38*', 'x'))).toEqual({ $or: [{ _id: { $regex: '^(.*?)fa38', $options: 's' } }, objectId('^(.*?)fa38')] })
-    expect(comparable(luceneToFilter('-_id:6ad7*', 'x'))).toEqual({ $and: [{ _id: { $not: { $regex: '^6ad7', $options: 's' } } }, { $nor: [objectId('^6ad7')] }] })
     // other characters cannot be in a hex text, other fields stay as they are
     assertQuery('_id:abc-*', '{"_id": {"$regex": "^abc\\\\-", "$options": "s"}}')
     assertQuery('other:6ad7*', '{"other": {"$regex": "^6ad7", "$options": "s"}}')
+  })
+
+  it('matches quoted date-like text as text too (3.0.0: kept from 2.1.0, documented)', () => {
+    const filter = comparable(luceneToFilter('title:"2024-01-01"', 'x')) as { $or: Array<Record<string, unknown>> }
+    expect(filter.$or).toContainEqual({ title: { $eq: '2024-01-01' } })
+    expect(filter.$or).toContainEqual({ title: { $eq: { $date: '2024-01-01T00:00:00Z' } } })
   })
 
   it('keeps the offset of a date', () => {

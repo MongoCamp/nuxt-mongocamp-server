@@ -54,7 +54,9 @@ usePaginatedFind('users', { filter: 'name:abc*', filterCaseInsensitive: true })
 
 A prefix or wildcard made of number characters also matches numbers by their decimal text: `n:1*` finds 10 and 123, and `price:*.5` finds 2.5. Such a filter cannot use an index.
 
-On `_id`, a prefix or wildcard of hex characters also matches ObjectIds by their hex text, ignoring the case: `_id:6ad7e7*`, `_id:*f60718`. It cannot use an index either.
+On `_id`, a prefix or wildcard of hex characters also matches ObjectIds by their hex text, ignoring the case: `_id:6ad7e7*`, `_id:*f60718`. Since 3.0 a prefix (`_id:6ad7e7*`) is the range of ObjectIds that start with it, which the `_id` index serves; a wildcard inside the text (`_id:*f60718`) cannot use an index.
+
+A quoted value that looks like a date, a number or a boolean matches the converted value **and** the same text (2.1): `title:"2024-01-01"` finds the text `2024-01-01` in a text field and the date in a date field.
 
 A wildcard is never quoted. Escape a space instead: `name:John\ Do*`.
 

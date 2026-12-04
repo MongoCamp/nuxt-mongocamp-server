@@ -528,5 +528,9 @@ describe('filter parameter of the server on documents', () => {
   it('converts an id that looks like an ObjectId', async () => {
     const { insertedId } = await collection.insertOne({ id: 7 })
     expect(await ids(`_id:${insertedId.toHexString()}`)).toEqual(['7'])
+    // 3.0.0: a hex prefix is an ObjectId range; a full id with * too
+    expect(await ids(`_id:${insertedId.toHexString().slice(0, 20)}*`)).toContain('7')
+    expect(await ids(`_id:${insertedId.toHexString()}*`)).toEqual(['7'])
+    expect(await ids(`-_id:${insertedId.toHexString()}*`)).not.toContain('7')
   })
 })
