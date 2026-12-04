@@ -5,7 +5,8 @@
 const instantPattern = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|([+-])(\d{2}):(\d{2}))$/
 
 export function parseIsoInstant(value: string): Date | undefined {
-  if (value.length < 20 || value.length > 35) {
+  // 3.0.0: the cheap checks first, every text of an answer passes here (`T` after the date)
+  if (value.length < 20 || value.length > 35 || value.charCodeAt(10) !== 84) {
     return undefined
   }
   const match = instantPattern.exec(value)
@@ -42,5 +43,6 @@ export function parseIsoInstant(value: string): Date | undefined {
  * Writes a date like `java.time.Instant.toString` / `DateTimeFormatter.ISO_INSTANT`: UTC, milliseconds only when they are not zero.
  */
 export function instantString(date: Date): string {
-  return date.toISOString().replace('.000Z', 'Z')
+  const text = date.toISOString()
+  return text.endsWith('.000Z') ? `${text.slice(0, -5)}Z` : text
 }

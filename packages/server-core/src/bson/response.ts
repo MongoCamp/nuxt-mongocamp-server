@@ -106,9 +106,24 @@ export function legacyValue(value: unknown): unknown {
   return null
 }
 
+/** An own property, also for a stored field named `__proto__` (an assignment would set the prototype instead). */
+function setOwn(target: Record<string, unknown>, key: string, value: unknown): void {
+  if (key === '__proto__') {
+    Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true })
+  }
+  else {
+    target[key] = value
+  }
+}
+
 /** A document in the default format. */
 export function legacyDocument(document: object): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(document).map(([key, value]) => [key, legacyValue(value)]))
+  // 3.0.0: a loop instead of Object.fromEntries(Object.entries(...).map(...)): no arrays per field (large pages, plan 12 phase 20)
+  const result: Record<string, unknown> = {}
+  for (const key of Object.keys(document)) {
+    setOwn(result, key, legacyValue((document as Record<string, unknown>)[key]))
+  }
+  return result
 }
 
 // dates that Java's relaxed mode writes as ISO string: 1970-01-01 to 9999-12-31
@@ -227,7 +242,11 @@ export function extendedValue(value: unknown, mode: ExtendedMode): unknown {
 }
 
 export function extendedDocument(document: Record<string, unknown>, mode: ExtendedMode): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(document).map(([key, value]) => [key, extendedValue(value, mode)]))
+  const result: Record<string, unknown> = {}
+  for (const key of Object.keys(document)) {
+    setOwn(result, key, extendedValue(document[key], mode))
+  }
+  return result
 }
 
 /** A document for a response in the mode of the query parameter `extendedJson`, relaxed Extended JSON by default. */

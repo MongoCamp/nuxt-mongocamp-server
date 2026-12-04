@@ -51,6 +51,16 @@ export function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
 }
 
 /**
+ * 3.0.0 (plan 12 phase 20): an answer of documents that `documentToJson` converted already (no `Long` or bigint left, exact numbers are
+ * `JSON.rawJSON`): written without the replacer of `stringifyJson`, which is called for every value (about a fifth of a large page read).
+ */
+export function convertedJsonResponse(body: unknown, init: ResponseInit = {}): Response {
+  const headers = new Headers(init.headers)
+  headers.set('content-type', 'application/json')
+  return new Response(JSON.stringify(body), { ...init, headers })
+}
+
+/**
  * The values of a JSON object of type `Map[String, Any]` in a request (documents, filters, updates), as the Scala server decodes them
  * (`CirceSchema.decodeFromJson`):
  * - a whole number is a 64 bit integer (`Long`), other numbers are doubles

@@ -1,6 +1,6 @@
 import type { H3, H3Event } from 'h3'
 import type { Document } from 'mongodb'
-import { decodeAnyObject, jsonResponse } from '../bson/json'
+import { convertedJsonResponse, decodeAnyObject, jsonResponse } from '../bson/json'
 import { convertFields, convertToOperationMap, isPlainObject, pathIdFilter } from '../bson/request'
 import type { ExtendedJsonMode } from '../bson/response'
 import { DefaultExtendedJsonMode, documentToJson, parseExtendedJsonMode } from '../bson/response'
@@ -32,7 +32,8 @@ export { MaxOldValues } from '../documents/service'
 
 /** A page of documents without the secret fields of the collection (`documents/secrets.ts`). */
 function pageResponse(page: Page, secrets: readonly string[] = []): Response {
-  return jsonResponse(page.items.map(item => withoutSecrets(item, secrets)), { headers: paginationHeaders(page.info) })
+  // 3.0.0: the items are converted by documentToJson
+  return convertedJsonResponse(page.items.map(item => withoutSecrets(item, secrets)), { headers: paginationHeaders(page.info) })
 }
 
 function extendedJsonMode(params: URLSearchParams): ExtendedJsonMode {
