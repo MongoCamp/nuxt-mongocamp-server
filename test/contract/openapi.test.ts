@@ -56,7 +56,10 @@ describe('OpenAPI spec and routes', () => {
     const server = await startExtraServer({ DOCS_SWAGGER: true, METRICS_ENABLED: true })
     try {
       const specRoutes = new Set(operations.map(({ method, path }) => `${method} ${path.replaceAll(/\{([^}]+)\}/g, ':$1')}`))
-      const extras = server.core.routes().filter(route => !specRoutes.has(route))
+      const routes = server.core.routes()
+      // 3.0.0: the adapter of h3's route list sees every operation of the spec (fails loudly when h3 changes its internals)
+      expect([...specRoutes].filter(route => !routes.includes(route))).toEqual([])
+      const extras = routes.filter(route => !specRoutes.has(route))
       expect(extras.sort()).toEqual([
         'GET /docs',
         'GET /docs/docs.yaml',

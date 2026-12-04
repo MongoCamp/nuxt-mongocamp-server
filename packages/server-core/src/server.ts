@@ -1,5 +1,6 @@
 import type { TransactionOptions } from 'mongodb'
 import { H3 } from 'h3'
+import { listRoutes } from './http/routes'
 import { dropScalaLeftovers } from './system/scala-leftovers'
 import { AuthService, readCredentials } from './auth/service'
 import { RateLimiter } from './http/rate-limit'
@@ -348,7 +349,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     use,
     collection: (name, collectionOptions) => createServerCollection(context, name, collectionOptions),
     transaction: (body, transactionOptions) => runTransaction(context, body, transactionOptions),
-    routes: () => app['~routes'].filter(route => route.route && route.method).map(route => `${route.method} ${route.route}`),
+    routes: () => listRoutes(app),
     close: async () => {
       // 2.11.0: the readiness answers 503 from now on
       context.lifecycle.shuttingDown = true
