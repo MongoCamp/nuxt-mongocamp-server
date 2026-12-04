@@ -18,7 +18,8 @@ const loginPending = ref(false)
 
 const { data: version, error: versionError, refresh: reloadVersion } = await useLazyAsyncData('version', () => systemApi.version())
 
-const { data: adminRole, refresh: reloadRole } = await useLazyAsyncData('adminRole', () => findByField('mc_roles', 'name', 'admin*'))
+// 3.0: only with a session — before the login the read answered 401, which the server logged on every page load (SSR)
+const { data: adminRole, refresh: reloadRole } = await useLazyAsyncData('adminRole', () => (isLoggedIn.value ? findByField('mc_roles', 'name', 'admin*') : Promise.resolve(null)), { watch: [isLoggedIn] })
 
 // users and roles with the token of the logged in user (an administrator sees them, everyone else gets a 403)
 const admin = useMongocampApiAdmin()
