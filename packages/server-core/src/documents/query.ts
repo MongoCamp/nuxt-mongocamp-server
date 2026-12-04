@@ -5,6 +5,7 @@ import { documentToJson } from '../bson/response'
 import { afterFilter, cursorProjection, cursorSort, decodeCursor, encodeCursor, stripAdded } from '../http/cursor'
 import type { CountMode, PaginationInfo, Paging } from '../http/paging'
 import { paginationInfo, resolvePaging } from '../http/paging'
+import { isSessionBound } from './session'
 
 /**
  * Paginated reads of documents (`MongoPaginatedFilter`, `MongoPaginatedAggregation`). Documents are read with `promoteValues: false`, so
@@ -57,7 +58,8 @@ export async function countMatching(collection: Collection, filter: Document, co
   if (count === 'none') {
     return undefined
   }
-  return Object.keys(filter).length === 0 ? collection.estimatedDocumentCount() : collection.countDocuments(filter)
+  // estimatedDocumentCount is not allowed in a transaction (and would read outside of it)
+  return Object.keys(filter).length === 0 && !isSessionBound(collection) ? collection.estimatedDocumentCount() : collection.countDocuments(filter)
 }
 
 /** One page of a find with its pagination: by page number (`skip`) or, with `paging.after`, by cursor (`http/cursor.ts`). */
@@ -65,7 +67,11 @@ export async function readPage(collection: Collection, request: FindRequest, pag
   const { rows, page, skip } = resolvePaging(paging)
   const sort = plainNumbers(request.sort) as Record<string, 1 | -1>
   const projection = plainNumbers(request.projection) as Record<string, unknown>
-  const total = countMatching(collection, request.filter, count)
+  const total = () => countMatching(collection, request.filter, count)
+  // 3.0.0: in a transaction one after the other (see isSessionBound), otherwise in parallel
+  const both = async (documents: () => Promise<Document[]>): Promise<[number | undefined, Document[]]> => isSessionBound(collection)
+    ? [await total(), await documents()]
+    : Promise.all([total(), documents()])
   if (paging.after === undefined) {
     let cursor = collection.find(request.filter, readOptions)
     if (Object.keys(sort).length > 0) {
@@ -74,7 +80,7 @@ export async function readPage(collection: Collection, request: FindRequest, pag
     if (Object.keys(projection).length > 0) {
       cursor = cursor.project(projection)
     }
-    const [allCount, documents] = await Promise.all([total, cursor.skip(skip).limit(rows).toArray()])
+    const [allCount, documents] = await both(() => cursor.skip(skip).limit(rows).toArray())
     return { documents, info: paginationInfo(allCount, rows, page) }
   }
   const sortKeys = cursorSort(sort)
@@ -85,7 +91,7 @@ export async function readPage(collection: Collection, request: FindRequest, pag
   if (Object.keys(read.projection).length > 0) {
     cursor = cursor.project(read.projection)
   }
-  const [allCount, documents] = await Promise.all([total, cursor.limit(rows).toArray()])
+  const [allCount, documents] = await both(() => cursor.limit(rows).toArray())
   const next = documents.length === rows ? encodeCursor(sortKeys, documents.at(-1)!) : undefined
   return { documents: documents.map(document => stripAdded(document, read.added, projection)), info: paginationInfo(allCount, rows, undefined, next) }
 }

@@ -24,10 +24,24 @@ const OptionsPosition: Readonly<Record<string, number>> = {
   bulkWrite: 1,
 }
 
+const SessionBound = Symbol('mongocamp.sessionBound')
+
+/**
+ * True for a collection of `withSession` (3.0.0). In a transaction the commands must not run in parallel: the first ones would all start
+ * the transaction with the same number ("start a new transaction at the active transaction number"), so `readPage` counts and reads one
+ * after the other there.
+ */
+export function isSessionBound(collection: object): boolean {
+  return (collection as Record<symbol, unknown>)[SessionBound] === true
+}
+
 /** The collection with every listed driver call in `session`. */
 export function withSession<T extends Document>(collection: Collection<T>, session: ClientSession): Collection<T> {
   return new Proxy(collection, {
     get(target, property, receiver) {
+      if (property === SessionBound) {
+        return true
+      }
       const value = Reflect.get(target, property, receiver) as unknown
       const position = typeof property === 'string' ? OptionsPosition[property] : undefined
       if (position === undefined || typeof value !== 'function') {
