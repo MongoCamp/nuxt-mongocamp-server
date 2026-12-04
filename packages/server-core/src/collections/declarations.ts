@@ -115,6 +115,11 @@ export interface MongocampCollectionDefinition<S extends StandardSchemaV1 = Stan
   /** File references (2.11.0): a write is refused (400) when a referenced file of a bucket does not exist. */
   validateRefs?: boolean
   /**
+   * 3.2.0: refuse field names that start with `$` (any depth) or contain `.` (top level) with 400; wins over
+   * `DOCUMENTS_CHECK_FIELD_NAMES` (default on), `false` for a collection that really stores such names.
+   */
+  checkFieldNames?: boolean
+  /**
    * Before-hooks of this collection (3.0.0), typed by the schema: `beforeInsert`, `beforeReplace`, `beforeUpdate`, `beforeDelete`,
    * `beforeRead` (see `DeclarationHooks`).
    */

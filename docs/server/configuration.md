@@ -103,6 +103,7 @@ A full connection string (`connectionUri`, or `NUXT_MONGOCAMP_SERVER_CONNECTION_
 | `FILTER_TIME_ZONE` | `UTC` | Time zone of dates without a zone in Lucene filters: an IANA name (`Europe/Berlin`) or an offset (`+05:30`) |
 | `IMPORT_MAX_BYTES` | `1073741824` (1 GiB) | Largest body of an import, read for every request |
 | `WATCH_MAX_STREAMS` | `100` | Open [live updates](/server/documents#live-updates) of one instance (each holds a change stream); `503` beyond |
+| `DOCUMENTS_CHECK_FIELD_NAMES` | `true` (3.2) | Field names that start with `$` (at any depth) or contain `.` (at the top level) are refused with `400` (code `4010`, the paths in `issues`): inserts, `many/insert`, imports, replaces and the values of `$set`, `$setOnInsert`, `$push`, `$addToSet`. Dotted and positional update paths and `$`/`.` in values stay allowed; hooks and driver writes are not checked. `checkFieldNames` of a [declaration](/server/declared-collections#field-names-3-2) wins. `false` stores such names as before |
 | `FILTER_OPERATORS_DENIED` | `["$where", "$function", "$accumulator"]` | Operators refused anywhere in the filters, projections and updates of clients and server code (`403`, code `4031`, 2.5). An empty list allows them |
 
 ## Limits

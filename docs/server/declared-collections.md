@@ -183,6 +183,10 @@ Since 2.11 a document can be put back from its history: `POST …/documents/{id}
 
 Fields that clients cannot write — inserts and updates drop them, a replace keeps the stored value. Server code can: before-hooks and Nitro plugins (they run after the guard), and writes with the driver (`useMongocampCore()`, scripts).
 
+### Field names (3.2)
+
+Since 3.2 the server refuses field names that start with `$` (at any depth, `{ a: { $set: 1 } }`) or contain `.` at the top level (`{ 'a.b': 1 }`) with `400` and the paths in `issues` — in every collection, see [`DOCUMENTS_CHECK_FIELD_NAMES`](/server/configuration). MongoDB stores them, but a `$` name turns into an operator once the document is passed into an update or a filter, and a dotted top-level name cannot be addressed by an update. `checkFieldNames: false` in a declaration stores them for that collection (`true` checks it while the config key is off). Restores from the history and drafts are not checked again.
+
 ### Example: ownership
 
 An app where every user keeps their own notes and can share them, a change of someone else is not overwritten, and only server code sets `approved`:
