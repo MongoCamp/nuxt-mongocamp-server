@@ -112,6 +112,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register
+         * @description 3.0.0, AUTH_REGISTRATION=open or invite: a new user with an e-mail address (open: unverified, a verification mail; invite: with the token of an invitation, verified). 202 whether or not the address or user exists.
+         */
+        post: operations["registerUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify the e-mail address
+         * @description 3.0.0, AUTH_REGISTRATION: marks the address of the token as verified; 400 (code 4403) for a used, expired or unknown token.
+         */
+        post: operations["verifyEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/request-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a verification mail
+         * @description 3.0.0, AUTH_REGISTRATION: sends the verification mail again; 202 for every address.
+         */
+        post: operations["requestEmailVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite a user
+         * @description 3.0.0, AUTH_REGISTRATION=invite, administrators: a mail with a registration link for the address, with the given roles.
+         */
+        post: operations["inviteUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/request-password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a password reset
+         * @description 3.0.0, AUTH_PASSWORD_RESET: a mail with a reset link to the user with this address; 202 for every address.
+         */
+        post: operations["requestPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset the password
+         * @description 3.0.0, AUTH_PASSWORD_RESET: sets the password of the token user; its tokens and sessions end. 400 (code 4403) for a used, expired or unknown token.
+         */
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/token/refresh": {
         parameters: {
             query?: never;
@@ -2484,6 +2604,34 @@ export interface components {
             refreshExpirationDate?: string;
             sessionId?: string;
         };
+        /** RegisterRequest */
+        RegisterRequest: {
+            email: string;
+            password: string;
+            /** @description the e-mail address when absent */
+            userId?: string;
+            displayName?: string;
+            /** @description with AUTH_REGISTRATION=invite */
+            inviteToken?: string;
+        };
+        /** TokenRequest */
+        TokenRequest: {
+            token: string;
+        };
+        /** EmailRequest */
+        EmailRequest: {
+            email: string;
+        };
+        /** InviteRequest */
+        InviteRequest: {
+            email: string;
+            roles?: string[];
+        };
+        /** ResetPasswordRequest */
+        ResetPasswordRequest: {
+            token: string;
+            password: string;
+        };
         /**
          * RefreshTokenRequest
          * @description 3.0.0, the refresh token; without it the cookie mongocamp_refresh is used
@@ -3300,6 +3448,282 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonValue_Boolean"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    registerUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonValue_Boolean"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    verifyEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonValue_Boolean"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    requestEmailVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonValue_Boolean"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    inviteUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonValue_Boolean"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    requestPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonValue_Boolean"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {

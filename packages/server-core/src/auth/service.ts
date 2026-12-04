@@ -14,6 +14,8 @@ import { encodeToken } from './jwt'
 import type { UserInformation, UserProfile } from './model'
 import { AuthorizedUser, toUserProfile } from './model'
 import { hashPassword, verifyNothing, verifyPassword } from './password'
+import type { AuthFlows } from './flows/flows'
+import { requireVerifiedEmail } from './flows/flows'
 import { SessionStore } from './sessions'
 import { TokenCache } from './token-cache'
 import type { RateLimiter } from '../http/rate-limit'
@@ -86,6 +88,8 @@ export class AuthService {
   readonly tokens: TokenCache
   /** 3.0.0: opt-in sessions with rotating refresh tokens (`AUTH_SESSIONS`). */
   readonly sessions: SessionStore
+  /** 3.0.0: registration, verification, password reset (`AUTH_REGISTRATION`, `AUTH_PASSWORD_RESET`); set by the server when one is on. */
+  flows: AuthFlows | undefined
   /** Key: SHA-256 of user and password; value: the stored hash that was verified, valid while the user still has it. */
   private readonly basicCache = new Map<string, { hash: string, expires: number }>()
   /** The limit of failed logins (2.11.0), set by the server. */
@@ -128,7 +132,12 @@ export class AuthService {
    * `AUTH_TOKEN`) are tried in this order: bearer token, basic auth, api key. Without valid credentials: 401 "user not authorized".
    */
   async authenticateUser(credentials: Credentials, address?: string): Promise<UserInformation> {
-    return requireEnabled(await this.credentialUser(credentials, address))
+    const user = requireEnabled(await this.credentialUser(credentials, address))
+    // 3.0.0: AUTH_REQUIRE_VERIFIED_EMAIL also for Basic auth and api keys
+    if (credentials.bearer === undefined) {
+      requireVerifiedEmail(this.config, user)
+    }
+    return user
   }
 
   private async credentialUser(credentials: Credentials, address?: string): Promise<UserInformation> {
@@ -252,6 +261,7 @@ export class AuthService {
   /** `address` (2.11.0): the client address for the limit of failed logins. */
   async login(userId: string, password: string, address?: string, meta: { userAgent?: string | undefined } = {}): Promise<SessionLoginResult> {
     const user = requireEnabled(await this.verifyCredentials(userId, password, false, address))
+    requireVerifiedEmail(this.config, user)
     return this.startLogin(user, { ...meta, ip: address })
   }
 

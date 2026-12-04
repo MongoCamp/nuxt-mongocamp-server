@@ -5,6 +5,7 @@ All URIs are relative to *http://localhost*
 | Method | HTTP request | Description |
 |------------- | ------------- | -------------|
 | [**generateNewApiKey**](AuthApi.md#generatenewapikey) | **PATCH** /auth/profile/apikey | Update ApiKey |
+| [**inviteUser**](AuthApi.md#inviteuser) | **POST** /auth/invite | Invite a user |
 | [**isAuthenticated**](AuthApi.md#isauthenticated) | **GET** /auth/authenticated | Check Authentication |
 | [**listSessions**](AuthApi.md#listsessions) | **GET** /auth/sessions | Sessions of the user |
 | [**login**](AuthApi.md#login) | **POST** /auth/login | Login User |
@@ -12,11 +13,16 @@ All URIs are relative to *http://localhost*
 | [**logoutByDelete**](AuthApi.md#logoutbydelete) | **DELETE** /auth/logout | Logout User |
 | [**refreshSessionToken**](AuthApi.md#refreshsessiontoken) | **POST** /auth/refresh-token | Refresh token of a session |
 | [**refreshToken**](AuthApi.md#refreshtoken) | **GET** /auth/token/refresh | Refresh User |
+| [**registerUser**](AuthApi.md#registeruser) | **POST** /auth/register | Register |
+| [**requestEmailVerification**](AuthApi.md#requestemailverification) | **POST** /auth/request-verification | Request a verification mail |
+| [**requestPasswordReset**](AuthApi.md#requestpasswordreset) | **POST** /auth/request-password-reset | Request a password reset |
+| [**resetPassword**](AuthApi.md#resetpasswordoperation) | **POST** /auth/reset-password | Reset the password |
 | [**revokeSession**](AuthApi.md#revokesession) | **DELETE** /auth/sessions/{sessionId} | Revoke a session |
 | [**revokeSessions**](AuthApi.md#revokesessions) | **DELETE** /auth/sessions | Revoke all sessions |
 | [**updatePassword**](AuthApi.md#updatepassword) | **PATCH** /auth/profile/password | Update Password |
 | [**userPermissions**](AuthApi.md#userpermissions) | **GET** /auth/permissions | Collection permissions |
 | [**userProfile**](AuthApi.md#userprofile) | **GET** /auth/profile | User Profile |
+| [**verifyEmail**](AuthApi.md#verifyemail) | **POST** /auth/verify-email | Verify the e-mail address |
 
 
 
@@ -77,6 +83,83 @@ This endpoint does not need any parameter.
 ### HTTP request headers
 
 - **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## inviteUser
+
+> JsonValueBoolean inviteUser(inviteRequest)
+
+Invite a user
+
+3.0.0, AUTH_REGISTRATION&#x3D;invite, administrators: a mail with a registration link for the address, with the given roles.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  AuthApi,
+} from '';
+import type { InviteUserRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new AuthApi(config);
+
+  const body = {
+    // InviteRequest
+    inviteRequest: ...,
+  } satisfies InviteUserRequest;
+
+  try {
+    const data = await api.inviteUser(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **inviteRequest** | [InviteRequest](InviteRequest.md) |  | |
+
+### Return type
+
+[**JsonValueBoolean**](JsonValueBoolean.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
 - **Accept**: `application/json`
 
 
@@ -571,6 +654,278 @@ This endpoint does not need any parameter.
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
+## registerUser
+
+> JsonValueBoolean registerUser(registerRequest)
+
+Register
+
+3.0.0, AUTH_REGISTRATION&#x3D;open or invite: a new user with an e-mail address (open: unverified, a verification mail; invite: with the token of an invitation, verified). 202 whether or not the address or user exists.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  AuthApi,
+} from '';
+import type { RegisterUserRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new AuthApi();
+
+  const body = {
+    // RegisterRequest
+    registerRequest: ...,
+  } satisfies RegisterUserRequest;
+
+  try {
+    const data = await api.registerUser(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **registerRequest** | [RegisterRequest](RegisterRequest.md) |  | |
+
+### Return type
+
+[**JsonValueBoolean**](JsonValueBoolean.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **202** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## requestEmailVerification
+
+> JsonValueBoolean requestEmailVerification(emailRequest)
+
+Request a verification mail
+
+3.0.0, AUTH_REGISTRATION: sends the verification mail again; 202 for every address.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  AuthApi,
+} from '';
+import type { RequestEmailVerificationRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new AuthApi();
+
+  const body = {
+    // EmailRequest
+    emailRequest: ...,
+  } satisfies RequestEmailVerificationRequest;
+
+  try {
+    const data = await api.requestEmailVerification(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **emailRequest** | [EmailRequest](EmailRequest.md) |  | |
+
+### Return type
+
+[**JsonValueBoolean**](JsonValueBoolean.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **202** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## requestPasswordReset
+
+> JsonValueBoolean requestPasswordReset(emailRequest)
+
+Request a password reset
+
+3.0.0, AUTH_PASSWORD_RESET: a mail with a reset link to the user with this address; 202 for every address.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  AuthApi,
+} from '';
+import type { RequestPasswordResetRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new AuthApi();
+
+  const body = {
+    // EmailRequest
+    emailRequest: ...,
+  } satisfies RequestPasswordResetRequest;
+
+  try {
+    const data = await api.requestPasswordReset(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **emailRequest** | [EmailRequest](EmailRequest.md) |  | |
+
+### Return type
+
+[**JsonValueBoolean**](JsonValueBoolean.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **202** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## resetPassword
+
+> JsonValueBoolean resetPassword(resetPasswordRequest)
+
+Reset the password
+
+3.0.0, AUTH_PASSWORD_RESET: sets the password of the token user; its tokens and sessions end. 400 (code 4403) for a used, expired or unknown token.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  AuthApi,
+} from '';
+import type { ResetPasswordOperationRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new AuthApi();
+
+  const body = {
+    // ResetPasswordRequest
+    resetPasswordRequest: ...,
+  } satisfies ResetPasswordOperationRequest;
+
+  try {
+    const data = await api.resetPassword(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **resetPasswordRequest** | [ResetPasswordRequest](ResetPasswordRequest.md) |  | |
+
+### Return type
+
+[**JsonValueBoolean**](JsonValueBoolean.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
 ## revokeSession
 
 > JsonValueBoolean revokeSession(sessionId)
@@ -929,6 +1284,74 @@ This endpoint does not need any parameter.
 ### HTTP request headers
 
 - **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## verifyEmail
+
+> JsonValueBoolean verifyEmail(tokenRequest)
+
+Verify the e-mail address
+
+3.0.0, AUTH_REGISTRATION: marks the address of the token as verified; 400 (code 4403) for a used, expired or unknown token.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  AuthApi,
+} from '';
+import type { VerifyEmailRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new AuthApi();
+
+  const body = {
+    // TokenRequest
+    tokenRequest: ...,
+  } satisfies VerifyEmailRequest;
+
+  try {
+    const data = await api.verifyEmail(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **tokenRequest** | [TokenRequest](TokenRequest.md) |  | |
+
+### Return type
+
+[**JsonValueBoolean**](JsonValueBoolean.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
 - **Accept**: `application/json`
 
 

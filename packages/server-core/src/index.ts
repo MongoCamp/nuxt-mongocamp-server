@@ -63,7 +63,7 @@ export type { PaginationInfo, Paging } from './http/paging'
 
 // events, before-hooks and Nitro hooks
 export { EventBus } from './events/bus'
-export type { EventListener, EventName, EventTarget, HttpRequestFields, MongocampEvent, MongocampEvents } from './events/bus'
+export type { AuthMail, EventListener, EventName, EventTarget, HttpRequestFields, MongocampEvent, MongocampEvents } from './events/bus'
 export { WriteInterceptors } from './events/interceptors'
 export type { DraftAction, InterceptorBase, InterceptorName, InterceptorStage, InterceptorTarget, ReadOperation, WriteInterceptor, WriteInterceptorPayloads } from './events/interceptors'
 export { connectHooks, forwardEventsToHooks, forwardInterceptorsToHooks, HookPrefix } from './events/hooks'

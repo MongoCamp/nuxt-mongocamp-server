@@ -19,10 +19,20 @@ import {
     CollectionPermissionToJSON,
 } from '../models/CollectionPermission';
 import {
+    type EmailRequest,
+    EmailRequestFromJSON,
+    EmailRequestToJSON,
+} from '../models/EmailRequest';
+import {
     type ErrorDescription,
     ErrorDescriptionFromJSON,
     ErrorDescriptionToJSON,
 } from '../models/ErrorDescription';
+import {
+    type InviteRequest,
+    InviteRequestFromJSON,
+    InviteRequestToJSON,
+} from '../models/InviteRequest';
 import {
     type JsonValueBoolean,
     JsonValueBooleanFromJSON,
@@ -54,15 +64,37 @@ import {
     RefreshTokenRequestToJSON,
 } from '../models/RefreshTokenRequest';
 import {
+    type RegisterRequest,
+    RegisterRequestFromJSON,
+    RegisterRequestToJSON,
+} from '../models/RegisterRequest';
+import {
+    type ResetPasswordRequest,
+    ResetPasswordRequestFromJSON,
+    ResetPasswordRequestToJSON,
+} from '../models/ResetPasswordRequest';
+import {
     type Session,
     SessionFromJSON,
     SessionToJSON,
 } from '../models/Session';
 import {
+    type TokenRequest,
+    TokenRequestFromJSON,
+    TokenRequestToJSON,
+} from '../models/TokenRequest';
+import {
     type UserProfile,
     UserProfileFromJSON,
     UserProfileToJSON,
 } from '../models/UserProfile';
+
+export interface InviteUserRequest {
+    /**
+     * 
+     */
+    inviteRequest: InviteRequest;
+}
 
 export interface LoginRequest {
     /**
@@ -76,6 +108,34 @@ export interface RefreshSessionTokenRequest {
      * 
      */
     refreshTokenRequest?: RefreshTokenRequest;
+}
+
+export interface RegisterUserRequest {
+    /**
+     * 
+     */
+    registerRequest: RegisterRequest;
+}
+
+export interface RequestEmailVerificationRequest {
+    /**
+     * 
+     */
+    emailRequest: EmailRequest;
+}
+
+export interface RequestPasswordResetRequest {
+    /**
+     * 
+     */
+    emailRequest: EmailRequest;
+}
+
+export interface ResetPasswordOperationRequest {
+    /**
+     * 
+     */
+    resetPasswordRequest: ResetPasswordRequest;
 }
 
 export interface RevokeSessionRequest {
@@ -97,6 +157,13 @@ export interface UserPermissionsRequest {
      * Resolve the rights for this collection only (also if the user has none)
      */
     collection?: string;
+}
+
+export interface VerifyEmailRequest {
+    /**
+     * 
+     */
+    tokenRequest: TokenRequest;
 }
 
 /**
@@ -155,6 +222,70 @@ export class AuthApi extends runtime.BaseAPI {
      */
     async generateNewApiKey(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueString> {
         const response = await this.generateNewApiKeyRaw(initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for inviteUser without sending the request
+     */
+    async inviteUserRequestOpts(requestParameters: InviteUserRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['inviteRequest'] == null) {
+            throw new runtime.RequiredError(
+                'inviteRequest',
+                'Required parameter "inviteRequest" was null or undefined when calling inviteUser().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/auth/invite`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: InviteRequestToJSON(requestParameters['inviteRequest']),
+        };
+    }
+
+    /**
+     * 3.0.0, AUTH_REGISTRATION=invite, administrators: a mail with a registration link for the address, with the given roles.
+     * Invite a user
+     */
+    async inviteUserRaw(requestParameters: InviteUserRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
+        const requestOptions = await this.inviteUserRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => JsonValueBooleanFromJSON(jsonValue));
+    }
+
+    /**
+     * 3.0.0, AUTH_REGISTRATION=invite, administrators: a mail with a registration link for the address, with the given roles.
+     * Invite a user
+     */
+    async inviteUser(requestParameters: InviteUserRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
+        const response = await this.inviteUserRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -520,6 +651,202 @@ export class AuthApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for registerUser without sending the request
+     */
+    async registerUserRequestOpts(requestParameters: RegisterUserRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['registerRequest'] == null) {
+            throw new runtime.RequiredError(
+                'registerRequest',
+                'Required parameter "registerRequest" was null or undefined when calling registerUser().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/auth/register`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: RegisterRequestToJSON(requestParameters['registerRequest']),
+        };
+    }
+
+    /**
+     * 3.0.0, AUTH_REGISTRATION=open or invite: a new user with an e-mail address (open: unverified, a verification mail; invite: with the token of an invitation, verified). 202 whether or not the address or user exists.
+     * Register
+     */
+    async registerUserRaw(requestParameters: RegisterUserRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
+        const requestOptions = await this.registerUserRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => JsonValueBooleanFromJSON(jsonValue));
+    }
+
+    /**
+     * 3.0.0, AUTH_REGISTRATION=open or invite: a new user with an e-mail address (open: unverified, a verification mail; invite: with the token of an invitation, verified). 202 whether or not the address or user exists.
+     * Register
+     */
+    async registerUser(requestParameters: RegisterUserRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
+        const response = await this.registerUserRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for requestEmailVerification without sending the request
+     */
+    async requestEmailVerificationRequestOpts(requestParameters: RequestEmailVerificationRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['emailRequest'] == null) {
+            throw new runtime.RequiredError(
+                'emailRequest',
+                'Required parameter "emailRequest" was null or undefined when calling requestEmailVerification().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/auth/request-verification`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: EmailRequestToJSON(requestParameters['emailRequest']),
+        };
+    }
+
+    /**
+     * 3.0.0, AUTH_REGISTRATION: sends the verification mail again; 202 for every address.
+     * Request a verification mail
+     */
+    async requestEmailVerificationRaw(requestParameters: RequestEmailVerificationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
+        const requestOptions = await this.requestEmailVerificationRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => JsonValueBooleanFromJSON(jsonValue));
+    }
+
+    /**
+     * 3.0.0, AUTH_REGISTRATION: sends the verification mail again; 202 for every address.
+     * Request a verification mail
+     */
+    async requestEmailVerification(requestParameters: RequestEmailVerificationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
+        const response = await this.requestEmailVerificationRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for requestPasswordReset without sending the request
+     */
+    async requestPasswordResetRequestOpts(requestParameters: RequestPasswordResetRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['emailRequest'] == null) {
+            throw new runtime.RequiredError(
+                'emailRequest',
+                'Required parameter "emailRequest" was null or undefined when calling requestPasswordReset().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/auth/request-password-reset`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: EmailRequestToJSON(requestParameters['emailRequest']),
+        };
+    }
+
+    /**
+     * 3.0.0, AUTH_PASSWORD_RESET: a mail with a reset link to the user with this address; 202 for every address.
+     * Request a password reset
+     */
+    async requestPasswordResetRaw(requestParameters: RequestPasswordResetRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
+        const requestOptions = await this.requestPasswordResetRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => JsonValueBooleanFromJSON(jsonValue));
+    }
+
+    /**
+     * 3.0.0, AUTH_PASSWORD_RESET: a mail with a reset link to the user with this address; 202 for every address.
+     * Request a password reset
+     */
+    async requestPasswordReset(requestParameters: RequestPasswordResetRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
+        const response = await this.requestPasswordResetRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for resetPassword without sending the request
+     */
+    async resetPasswordRequestOpts(requestParameters: ResetPasswordOperationRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['resetPasswordRequest'] == null) {
+            throw new runtime.RequiredError(
+                'resetPasswordRequest',
+                'Required parameter "resetPasswordRequest" was null or undefined when calling resetPassword().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/auth/reset-password`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: ResetPasswordRequestToJSON(requestParameters['resetPasswordRequest']),
+        };
+    }
+
+    /**
+     * 3.0.0, AUTH_PASSWORD_RESET: sets the password of the token user; its tokens and sessions end. 400 (code 4403) for a used, expired or unknown token.
+     * Reset the password
+     */
+    async resetPasswordRaw(requestParameters: ResetPasswordOperationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
+        const requestOptions = await this.resetPasswordRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => JsonValueBooleanFromJSON(jsonValue));
+    }
+
+    /**
+     * 3.0.0, AUTH_PASSWORD_RESET: sets the password of the token user; its tokens and sessions end. 400 (code 4403) for a used, expired or unknown token.
+     * Reset the password
+     */
+    async resetPassword(requestParameters: ResetPasswordOperationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
+        const response = await this.resetPasswordRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for revokeSession without sending the request
      */
     async revokeSessionRequestOpts(requestParameters: RevokeSessionRequest): Promise<runtime.RequestOpts> {
@@ -808,6 +1135,55 @@ export class AuthApi extends runtime.BaseAPI {
      */
     async userProfile(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<UserProfile> {
         const response = await this.userProfileRaw(initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for verifyEmail without sending the request
+     */
+    async verifyEmailRequestOpts(requestParameters: VerifyEmailRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['tokenRequest'] == null) {
+            throw new runtime.RequiredError(
+                'tokenRequest',
+                'Required parameter "tokenRequest" was null or undefined when calling verifyEmail().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/auth/verify-email`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: TokenRequestToJSON(requestParameters['tokenRequest']),
+        };
+    }
+
+    /**
+     * 3.0.0, AUTH_REGISTRATION: marks the address of the token as verified; 400 (code 4403) for a used, expired or unknown token.
+     * Verify the e-mail address
+     */
+    async verifyEmailRaw(requestParameters: VerifyEmailRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
+        const requestOptions = await this.verifyEmailRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => JsonValueBooleanFromJSON(jsonValue));
+    }
+
+    /**
+     * 3.0.0, AUTH_REGISTRATION: marks the address of the token as verified; 400 (code 4403) for a used, expired or unknown token.
+     * Verify the e-mail address
+     */
+    async verifyEmail(requestParameters: VerifyEmailRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
+        const response = await this.verifyEmailRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

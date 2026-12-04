@@ -163,6 +163,13 @@ Off by default. A restart is required after a change. How the features are switc
 | `BACKUP_RETENTION` | `7` | yes | Backups that are kept (newest) |
 | `AUTH_SESSIONS` | `false` | yes, restart | 3.0: [sessions](/server/auth#sessions-with-refresh-rotation-3-0-opt-in) with rotating refresh tokens (httpOnly cookie) |
 | `AUTH_SESSION_DURATION` | `30d` | yes | 3.0: lifetime of a session |
+| `AUTH_REGISTRATION` | `off` | yes, restart | 3.0: `open` or `invite` [self-registration](/server/auth#registration-verification-password-reset-3-0-opt-in) |
+| `AUTH_REGISTRATION_ROLES` | `[]` | yes | 3.0: roles of an open registration |
+| `AUTH_REQUIRE_VERIFIED_EMAIL` | `false` | yes | 3.0: no login with an unverified address |
+| `AUTH_PASSWORD_RESET` | `false` | yes, restart | 3.0: password reset by mail |
+| `AUTH_PASSWORD_MIN_LENGTH` | `8` | yes | 3.0: registration and reset |
+| `AUTH_APP_URL` | empty (origin of the request) | yes | 3.0: base of the links in the mails |
+| `AUTH_VERIFY_DURATION`, `AUTH_RESET_DURATION`, `AUTH_INVITE_DURATION` | `24h`, `1h`, `7d` | yes | 3.0: lifetime of the tokens |
 | `RESPONSE_COMPRESSION` | `false` | yes | 3.0: gzip (or deflate) of JSON, YAML, text, CSV and NDJSON answers when the request accepts it; streams are compressed as they are read. A large page shrinks about 14 times at no measurable cost; leave it off behind a proxy that compresses |
 
 ## Migration

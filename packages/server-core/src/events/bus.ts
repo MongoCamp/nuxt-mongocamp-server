@@ -18,6 +18,21 @@ export interface EventBase {
 }
 
 /** `actedBy` (2.7.0): the administrator who sent the request when it acted for `user` (header `X-AUTH-ACT-AS`). */
+/** A mail of the auth flows (3.0.0). */
+export interface AuthMail {
+  kind: 'verify' | 'reset' | 'invite' | 'magic'
+  /** The address to send to. */
+  to: string
+  /** The link of the application with the token (`AUTH_APP_URL` + `/verify-email`, `/reset-password`, `/register`, `/login-link`). */
+  url: string
+  token: string
+  /** The 6-digit code of a magic link (phase 25). */
+  code?: string
+  expiresAt: Date
+  /** The user the mail is for (absent for an invitation). */
+  user?: { userId: string, displayName?: string }
+}
+
 type ByUser<T = object> = { user: UserInformation, actedBy?: UserInformation } & T
 type Document = Record<string, unknown>
 
@@ -45,6 +60,11 @@ export interface MongocampEvents {
   'config:update': { key: string, newValue: unknown, oldValue: unknown, callingMethod: string }
 
   'user:login': ByUser
+  /**
+   * 3.0.0: a mail of the auth flows to send (verification, password reset, invitation, magic link): the core sends no mail itself, a
+   * listener does (Nitro hook `mongocamp:auth:mail`, or `server.events.on('auth:mail', ...)`).
+   */
+  'auth:mail': AuthMail
   'user:logout': ByUser
   'user:create': ByUser<{ createdUser: UserInformation }>
   'user:delete': ByUser<{ deletedUser: string }>

@@ -1,5 +1,6 @@
 import type { TransactionOptions } from 'mongodb'
 import { H3 } from 'h3'
+import { AuthFlows } from './auth/flows/flows'
 import { listRoutes } from './http/routes'
 import { dropScalaLeftovers } from './system/scala-leftovers'
 import { AuthService, readCredentials } from './auth/service'
@@ -249,6 +250,15 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
         + `removed ${leftovers.removedTokenEntries} token entries, rewrote ${leftovers.rewrittenJobs} job expressions, removed ${leftovers.removedSettings} plugin settings`)
     }
     await auth.initialize(logger)
+    // 3.0.0 (plan 12 phase 24): registration, verification and password reset (opt-in, users of the database)
+    const mongoHolder = auth.mongoHolder
+    if (mongoHolder !== undefined) {
+      const flows = new AuthFlows(auth, mongoHolder, config, events, logger)
+      if (flows.registration !== 'off' || flows.passwordReset) {
+        await flows.initialize()
+        auth.flows = flows
+      }
+    }
     await jobs.initialize()
   }
   catch (error) {

@@ -31,6 +31,7 @@ Unknown routes answer `404` in the same form, with CORS headers.
 | `4031` | 403 | Denied aggregation operator |
 | `4032` | 403 | Aggregation reads a collection without the grant, or another database |
 | `4033` | 403 | An access rule or a field rule of a declared collection refuses the request (2.10.0) |
+| `4035` | 403 | Login with an unverified e-mail address (`AUTH_REQUIRE_VERIFIED_EMAIL`, 3.0) |
 | `4041` | 404 | Job not found |
 | `4042` | 404 | Job class (handler) not found |
 | `4091` | 409 | Collection (target) exists |
@@ -42,6 +43,7 @@ Unknown routes answer `404` in the same form, with CORS headers.
 | `4133` | 413 | The import is greater than `IMPORT_MAX_BYTES` (2.6) |
 | `4281` | 428 | A versioned collection with `required: true` got a write without version |
 | `4401`, `4402` | 400 | Bad insert request, id missing for replace |
+| `4403` | 400 | A token of an auth flow (verification, reset, invitation, magic link) that is used, expired or unknown (3.0) |
 | `5011` | 501 | [Live updates](/server/documents#live-updates) need a replica set or a sharded cluster |
 | `5031` | 503 | Image variants are busy (at most 4 render at once), `Retry-After: 1` (3.0) |
 

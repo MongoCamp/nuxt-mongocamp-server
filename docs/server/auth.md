@@ -41,6 +41,55 @@ With `AUTH_SESSIONS=true` a login also opens a session: the answer has `refreshE
 - `AUTH_SESSION_DURATION` (default `30d`) is the lifetime of a session.
 - The Nuxt module uses the cookie for its token refresh when the login answered a session (same origin: the embedded server or a proxy); otherwise it refreshes as in 2.x.
 
+## Registration, verification, password reset (3.0, opt-in)
+
+Off by default (no routes). Users of the database (`AUTH_HANDLER=mongo`) only.
+
+| Setting | |
+| --- | --- |
+| `AUTH_REGISTRATION` | `off` (default), `open`: anyone registers with an e-mail address and gets a verification mail; `invite`: only with the token of an invitation (`POST /auth/invite`, administrators), the address counts as verified and the user gets the roles of the invitation |
+| `AUTH_REGISTRATION_ROLES` | roles of an open registration (default none) |
+| `AUTH_REQUIRE_VERIFIED_EMAIL` | `true`: a user with an unverified address cannot log in (`403`, code `4035`); users without an address are not affected |
+| `AUTH_PASSWORD_RESET` | `true`: `POST /auth/request-password-reset` and `POST /auth/reset-password` |
+| `AUTH_PASSWORD_MIN_LENGTH` | default `8`, for registration and reset |
+| `AUTH_APP_URL` | the base of the links in the mails (`/verify-email`, `/reset-password`, `/register` with `?token=`); default the origin of the request |
+| `AUTH_VERIFY_DURATION`, `AUTH_RESET_DURATION`, `AUTH_INVITE_DURATION` | `24h`, `1h`, `7d` |
+
+- `POST /auth/register` `{ email, password, userId?, displayName?, inviteToken? }` answers `202` whether or not the address or user id exists (an existing one gets nothing); so do `request-verification` and `request-password-reset`. Known and unknown addresses take the same time.
+- Tokens are single-use and expire; the database holds their SHA-256 (`mc_auth_tokens`, TTL). A used, expired or unknown token answers `400` (code `4403`). A reset ends every token and session of the user.
+- At most one mail of a kind per address and minute.
+
+### Sending the mails
+
+The server sends no mail. Each mail is the event `auth:mail` with `{ kind: 'verify' | 'reset' | 'invite' | 'magic', to, url, token, code?, expiresAt, user? }` — a Nitro hook `mongocamp:auth:mail` in a Nuxt app, `server.events.on('auth:mail', ...)` standalone. Without a listener the server logs a warning once.
+
+```ts
+// server/plugins/auth-mail.ts with nodemailer
+import { definePlugin } from 'nitro'
+import nodemailer from 'nodemailer'
+
+const transport = nodemailer.createTransport(process.env.SMTP_URL)
+const subjects = { verify: 'Confirm your address', reset: 'Reset your password', invite: 'You are invited', magic: 'Your login link' }
+
+export default definePlugin((nitroApp) => {
+  nitroApp.hooks.hook('mongocamp:auth:mail', async (mail) => {
+    await transport.sendMail({ from: 'app@example.org', to: mail.to, subject: subjects[mail.kind], text: `${mail.url}${mail.code ? `\n\nCode: ${mail.code}` : ''}` })
+  })
+})
+```
+
+```ts
+// with Resend
+import { Resend } from 'resend'
+
+const resend = new Resend(process.env.RESEND_API_KEY)
+nitroApp.hooks.hook('mongocamp:auth:mail', async (mail) => {
+  await resend.emails.send({ from: 'app@example.org', to: mail.to, subject: mail.kind, html: `<a href="${mail.url}">${mail.url}</a>` })
+})
+```
+
+The hook is not awaited by the answer (so its time tells nothing); a failure is logged.
+
 ## User fields (3.0)
 
 Besides `userId`, `password`, `apiKey` and `roles`, a user *may* have `email`, `emailVerified`, `displayName`, linked `identities` (OAuth / OIDC) and `disabled`; the server records `lastLoginAt` on each login. Users without these fields work as before, no data migration is needed.

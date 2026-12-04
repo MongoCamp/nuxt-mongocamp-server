@@ -69,4 +69,8 @@ export const ErrorCodes = {
   userDisabled: 4013,
   /** 401 (3.0.0): a refresh token that was exchanged before; the session is revoked. */
   refreshTokenReused: 4014,
+  /** 400 (3.0.0): a token of an auth flow (verification, reset, invitation, magic link) that is used, expired or unknown. */
+  invalidAuthToken: 4403,
+  /** 403 (3.0.0): login of a user with an unverified e-mail address (`AUTH_REQUIRE_VERIFIED_EMAIL`). */
+  emailNotVerified: 4035,
 } as const

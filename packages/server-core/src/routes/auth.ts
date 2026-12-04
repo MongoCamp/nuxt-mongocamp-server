@@ -5,6 +5,7 @@ import type { SessionLoginResult } from '../auth/service'
 import { readCredentials } from '../auth/service'
 import { refreshCookie, refreshTokenOf, sessionInfo, wantsRefreshTokenInBody } from '../auth/sessions'
 import { MongocampError } from '../http/errors'
+import { asObject, optionalString, requiredString, stringList } from '../http/validate'
 import { jsonResponse } from '../bson/json'
 import type { MongocampContext } from '../context'
 import { pathParam, queryParams, readJson, readOptionalJson } from '../http/input'
@@ -103,6 +104,55 @@ export function registerAuthRoutes(app: H3, context: MongocampContext): void {
     }
     const maxAge = result.refreshExpirationDate !== undefined ? (new Date(result.refreshExpirationDate).getTime() - Date.now()) / 1000 : 0
     return jsonResponse(inBody ? result : rest, { headers: { 'set-cookie': refreshCookie(event.req, refreshToken, maxAge) } })
+  }
+
+  // 3.0.0 (plan 12 phase 24): registration, verification and password reset; the routes exist only when they are switched on
+  const flows = auth.flows
+  if (flows !== undefined) {
+    const accepted = () => jsonResponse({ value: true }, { status: 202 })
+    if (flows.registration !== 'off') {
+      app.post('/auth/register', async (event) => {
+        const body = asObject(await readJson(event))
+        await flows.register({
+          email: requiredString(body, 'email'),
+          password: requiredString(body, 'password'),
+          userId: optionalString(body, 'userId'),
+          displayName: optionalString(body, 'displayName'),
+          inviteToken: optionalString(body, 'inviteToken'),
+        }, event.req)
+        // the same answer whether the address was new or not
+        return accepted()
+      })
+
+      app.post('/auth/verify-email', async (event) => {
+        await flows.verifyEmail(requiredString(asObject(await readJson(event)), 'token'))
+        return jsonResponse({ value: true })
+      })
+
+      app.post('/auth/request-verification', async (event) => {
+        await flows.requestVerification(requiredString(asObject(await readJson(event)), 'email'), event.req)
+        return accepted()
+      })
+
+      app.post('/auth/invite', async (event) => {
+        await auth.requireAdmin(event.req)
+        const body = asObject(await readJson(event))
+        await flows.invite(requiredString(body, 'email'), body.roles === undefined ? [] : stringList(body.roles, 'roles'), event.req)
+        return jsonResponse({ value: true })
+      })
+    }
+    if (flows.passwordReset) {
+      app.post('/auth/request-password-reset', async (event) => {
+        await flows.requestPasswordReset(requiredString(asObject(await readJson(event)), 'email'), event.req)
+        return accepted()
+      })
+
+      app.post('/auth/reset-password', async (event) => {
+        const body = asObject(await readJson(event))
+        await flows.resetPassword(requiredString(body, 'token'), requiredString(body, 'password'))
+        return jsonResponse({ value: true })
+      })
+    }
   }
 
   const mongoHolder = auth.mongoHolder

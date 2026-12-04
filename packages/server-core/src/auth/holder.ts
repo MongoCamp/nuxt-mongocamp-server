@@ -78,7 +78,7 @@ async function paginate<T>(collection: Collection, filter: Filter<Document>, pag
 export class MongoAuthHolder implements AuthHolder {
   readonly kind = 'mongo' as const
 
-  constructor(private readonly database: MongocampDatabase, private readonly config: ConfigStore) {}
+  constructor(readonly database: MongocampDatabase, private readonly config: ConfigStore) {}
 
   get users(): Collection {
     return this.database.db().collection(this.database.internalCollectionName('users'))

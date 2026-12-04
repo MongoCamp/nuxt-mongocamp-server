@@ -78,6 +78,15 @@ export const ConfigKeys = {
   AuthRefreshGraceDuration: 'AUTH_REFRESH_GRACE_DURATION',
   AuthSessions: 'AUTH_SESSIONS',
   AuthSessionDuration: 'AUTH_SESSION_DURATION',
+  AuthRegistration: 'AUTH_REGISTRATION',
+  AuthRegistrationRoles: 'AUTH_REGISTRATION_ROLES',
+  AuthRequireVerifiedEmail: 'AUTH_REQUIRE_VERIFIED_EMAIL',
+  AuthPasswordReset: 'AUTH_PASSWORD_RESET',
+  AuthPasswordMinLength: 'AUTH_PASSWORD_MIN_LENGTH',
+  AuthAppUrl: 'AUTH_APP_URL',
+  AuthVerifyDuration: 'AUTH_VERIFY_DURATION',
+  AuthResetDuration: 'AUTH_RESET_DURATION',
+  AuthInviteDuration: 'AUTH_INVITE_DURATION',
   AuthGrantDeniedStatus: 'AUTH_GRANT_DENIED_STATUS',
   ImportMaxBytes: 'IMPORT_MAX_BYTES',
   WatchMaxStreams: 'WATCH_MAX_STREAMS',
@@ -187,6 +196,16 @@ export const configDefinitions: ConfigDefinition[] = [
   // 3.0.0: opt-in sessions with rotating refresh tokens (auth/sessions.ts); off: login and refresh as in 2.x
   define(K.AuthSessions, 'Boolean', false, restart),
   define(K.AuthSessionDuration, 'Duration', 30 * 86_400_000),
+  // 3.0.0 (plan 12 phase 24): self-registration, e-mail verification, password reset (auth/flows); mails through the event auth:mail
+  define(K.AuthRegistration, 'String', 'off', restart),
+  define(K.AuthRegistrationRoles, 'List[String]', []),
+  define(K.AuthRequireVerifiedEmail, 'Boolean', false),
+  define(K.AuthPasswordReset, 'Boolean', false, restart),
+  define(K.AuthPasswordMinLength, 'Long', 8),
+  define(K.AuthAppUrl, 'String', ''),
+  define(K.AuthVerifyDuration, 'Duration', 86_400_000),
+  define(K.AuthResetDuration, 'Duration', 3_600_000),
+  define(K.AuthInviteDuration, 'Duration', 7 * 86_400_000),
   // 2.1.0: 403 by default, a user who only lacks a grant keeps the session (401 clears it in the clients); 401 stays configurable
   // a database created before 2.2.0 kept answering 401 for a missing grant
   define(K.AuthGrantDeniedStatus, 'Long', 403, { previousDefaults: [401] }),
