@@ -170,6 +170,8 @@ Off by default. A restart is required after a change. How the features are switc
 | `AUTH_PASSWORD_MIN_LENGTH` | `8` | yes | 3.0: registration and reset |
 | `AUTH_APP_URL` | empty (origin of the request) | yes | 3.0: base of the links in the mails |
 | `AUTH_VERIFY_DURATION`, `AUTH_RESET_DURATION`, `AUTH_INVITE_DURATION` | `24h`, `1h`, `7d` | yes | 3.0: lifetime of the tokens |
+| `AUTH_PASSWORDLESS` | `false` | yes, restart | 3.0: [login by link or code](/server/auth#passwordless-login-3-0-opt-in) |
+| `AUTH_PASSWORDLESS_DURATION` | `15m` | yes | 3.0: lifetime of a login link |
 | `RESPONSE_COMPRESSION` | `false` | yes | 3.0: gzip (or deflate) of JSON, YAML, text, CSV and NDJSON answers when the request accepts it; streams are compressed as they are read. A large page shrinks about 14 times at no measurable cost; leave it off behind a proxy that compresses |
 
 ## Migration

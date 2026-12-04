@@ -80,6 +80,26 @@ export class AuthTokenStore {
     return used ?? undefined
   }
 
+  /**
+   * 3.0.0 (phase 25): the 6-digit code of a magic link for an address. A right code uses the token; a wrong one counts, after
+   * `maxAttempts` wrong codes the token ends. The code hash includes the address, so a code of another user never matches.
+   */
+  async consumeCode(email: string, code: string, maxAttempts: number): Promise<AuthTokenDocument | undefined> {
+    const now = new Date(this.now())
+    const open = { email, kind: 'magic' as const, usedAt: { $exists: false }, expiresAt: { $gt: now } }
+    const used = await this.collection.findOneAndUpdate(
+      { ...open, codeHash: hashAuthToken(`${email}:${code}`), attempts: { $lt: maxAttempts } },
+      { $set: { usedAt: now } },
+      { returnDocument: 'after' },
+    )
+    if (used !== null) {
+      return used
+    }
+    await this.collection.updateMany(open, { $inc: { attempts: 1 } })
+    await this.collection.updateMany({ ...open, attempts: { $gte: maxAttempts } }, { $set: { usedAt: now } })
+    return undefined
+  }
+
   /** Looks at a token without using it (the form of an invitation shows its address). */
   async peek(kind: AuthTokenKind, token: string): Promise<AuthTokenDocument | undefined> {
     const found = await this.collection.findOne({ _id: hashAuthToken(token), kind, usedAt: { $exists: false }, expiresAt: { $gt: new Date(this.now()) } })

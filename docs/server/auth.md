@@ -59,6 +59,10 @@ Off by default (no routes). Users of the database (`AUTH_HANDLER=mongo`) only.
 - Tokens are single-use and expire; the database holds their SHA-256 (`mc_auth_tokens`, TTL). A used, expired or unknown token answers `400` (code `4403`). A reset ends every token and session of the user.
 - At most one mail of a kind per address and minute.
 
+### Passwordless login (3.0, opt-in)
+
+`AUTH_PASSWORDLESS=true`: `POST /auth/passwordless/request { email }` (always `202`) mails a login link (`AUTH_APP_URL/login-link?token=…`) and a 6-digit `code` to the user with this address. `POST /auth/passwordless/login` takes `{ token }` (the link) or `{ email, code }` and answers like a login (with a session when `AUTH_SESSIONS` is on). Link and code are one token: the first use ends both; after 5 wrong codes it ends too, and with `RATE_LIMIT_LOGIN` wrong codes count as failed logins of the address. The code of one user never works for another. The login verifies the address. `AUTH_PASSWORDLESS_DURATION` (default `15m`) is the lifetime; one mail per address and minute.
+
 ### Sending the mails
 
 The server sends no mail. Each mail is the event `auth:mail` with `{ kind: 'verify' | 'reset' | 'invite' | 'magic', to, url, token, code?, expiresAt, user? }` — a Nitro hook `mongocamp:auth:mail` in a Nuxt app, `server.events.on('auth:mail', ...)` standalone. Without a listener the server logs a warning once.

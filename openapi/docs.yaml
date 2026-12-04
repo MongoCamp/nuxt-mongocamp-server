@@ -614,6 +614,99 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorDescription'
+  /auth/passwordless/request:
+    post:
+      tags:
+      - Auth
+      summary: Request a login link
+      description: '3.0.0, AUTH_PASSWORDLESS: a mail with a login link and a 6-digit code to the user with this address; 202 for every address.'
+      operationId: requestLoginLink
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+        required: true
+      responses:
+        '202':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonValue_Boolean'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+  /auth/passwordless/login:
+    post:
+      tags:
+      - Auth
+      summary: Login with a link or code
+      description: '3.0.0, AUTH_PASSWORDLESS: logs in with the token of the link, or the address and the code (5 attempts, then the code ends;
+        failed codes count for RATE_LIMIT_LOGIN). The address counts as verified. 400 (code 4403) for a used, expired, unknown or wrong one.'
+      operationId: loginWithLink
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordlessLoginRequest'
+        required: true
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResult'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
   /auth/token/refresh:
     get:
       tags:
@@ -9872,6 +9965,17 @@ components:
         token:
           type: string
         password:
+          type: string
+    PasswordlessLoginRequest:
+      title: PasswordlessLoginRequest
+      description: 3.0.0, the token of the login link, or the address and the 6-digit code
+      type: object
+      properties:
+        token:
+          type: string
+        email:
+          type: string
+        code:
           type: string
     RefreshTokenRequest:
       title: RefreshTokenRequest

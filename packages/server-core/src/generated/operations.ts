@@ -15,6 +15,8 @@ export const operations: Array<[string, string, string, string, string]> = [
   ['POST', '/auth/invite', 'inviteUser', 'Auth', 'Invite a user'],
   ['POST', '/auth/request-password-reset', 'requestPasswordReset', 'Auth', 'Request a password reset'],
   ['POST', '/auth/reset-password', 'resetPassword', 'Auth', 'Reset the password'],
+  ['POST', '/auth/passwordless/request', 'requestLoginLink', 'Auth', 'Request a login link'],
+  ['POST', '/auth/passwordless/login', 'loginWithLink', 'Auth', 'Login with a link or code'],
   ['GET', '/auth/token/refresh', 'refreshToken', 'Auth', 'Refresh User'],
   ['PATCH', '/auth/profile/password', 'updatePassword', 'Auth', 'Update Password'],
   ['PATCH', '/auth/profile/apikey', 'generateNewApiKey', 'Auth', 'Update ApiKey'],

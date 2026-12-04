@@ -9,12 +9,14 @@ All URIs are relative to *http://localhost*
 | [**isAuthenticated**](AuthApi.md#isauthenticated) | **GET** /auth/authenticated | Check Authentication |
 | [**listSessions**](AuthApi.md#listsessions) | **GET** /auth/sessions | Sessions of the user |
 | [**login**](AuthApi.md#login) | **POST** /auth/login | Login User |
+| [**loginWithLink**](AuthApi.md#loginwithlink) | **POST** /auth/passwordless/login | Login with a link or code |
 | [**logout**](AuthApi.md#logout) | **POST** /auth/logout | Logout User |
 | [**logoutByDelete**](AuthApi.md#logoutbydelete) | **DELETE** /auth/logout | Logout User |
 | [**refreshSessionToken**](AuthApi.md#refreshsessiontoken) | **POST** /auth/refresh-token | Refresh token of a session |
 | [**refreshToken**](AuthApi.md#refreshtoken) | **GET** /auth/token/refresh | Refresh User |
 | [**registerUser**](AuthApi.md#registeruser) | **POST** /auth/register | Register |
 | [**requestEmailVerification**](AuthApi.md#requestemailverification) | **POST** /auth/request-verification | Request a verification mail |
+| [**requestLoginLink**](AuthApi.md#requestloginlink) | **POST** /auth/passwordless/request | Request a login link |
 | [**requestPasswordReset**](AuthApi.md#requestpasswordreset) | **POST** /auth/request-password-reset | Request a password reset |
 | [**resetPassword**](AuthApi.md#resetpasswordoperation) | **POST** /auth/reset-password | Reset the password |
 | [**revokeSession**](AuthApi.md#revokesession) | **DELETE** /auth/sessions/{sessionId} | Revoke a session |
@@ -374,6 +376,74 @@ No authorization required
 |-------------|-------------|------------------|
 | **200** |  |  -  |
 | **400** | Invalid value for: body |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## loginWithLink
+
+> LoginResult loginWithLink(passwordlessLoginRequest)
+
+Login with a link or code
+
+3.0.0, AUTH_PASSWORDLESS: logs in with the token of the link, or the address and the code (5 attempts, then the code ends; failed codes count for RATE_LIMIT_LOGIN). The address counts as verified. 400 (code 4403) for a used, expired, unknown or wrong one.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  AuthApi,
+} from '';
+import type { LoginWithLinkRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new AuthApi();
+
+  const body = {
+    // PasswordlessLoginRequest
+    passwordlessLoginRequest: ...,
+  } satisfies LoginWithLinkRequest;
+
+  try {
+    const data = await api.loginWithLink(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **passwordlessLoginRequest** | [PasswordlessLoginRequest](PasswordlessLoginRequest.md) |  | |
+
+### Return type
+
+[**LoginResult**](LoginResult.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
 | **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
@@ -750,6 +820,74 @@ async function example() {
 
   try {
     const data = await api.requestEmailVerification(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **emailRequest** | [EmailRequest](EmailRequest.md) |  | |
+
+### Return type
+
+[**JsonValueBoolean**](JsonValueBoolean.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **202** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## requestLoginLink
+
+> JsonValueBoolean requestLoginLink(emailRequest)
+
+Request a login link
+
+3.0.0, AUTH_PASSWORDLESS: a mail with a login link and a 6-digit code to the user with this address; 202 for every address.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  AuthApi,
+} from '';
+import type { RequestLoginLinkRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new AuthApi();
+
+  const body = {
+    // EmailRequest
+    emailRequest: ...,
+  } satisfies RequestLoginLinkRequest;
+
+  try {
+    const data = await api.requestLoginLink(body);
     console.log(data);
   } catch (error) {
     console.error(error);

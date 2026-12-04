@@ -59,6 +59,11 @@ import {
     PasswordUpdateRequestToJSON,
 } from '../models/PasswordUpdateRequest';
 import {
+    type PasswordlessLoginRequest,
+    PasswordlessLoginRequestFromJSON,
+    PasswordlessLoginRequestToJSON,
+} from '../models/PasswordlessLoginRequest';
+import {
     type RefreshTokenRequest,
     RefreshTokenRequestFromJSON,
     RefreshTokenRequestToJSON,
@@ -103,6 +108,13 @@ export interface LoginRequest {
     login: Login;
 }
 
+export interface LoginWithLinkRequest {
+    /**
+     * 
+     */
+    passwordlessLoginRequest: PasswordlessLoginRequest;
+}
+
 export interface RefreshSessionTokenRequest {
     /**
      * 
@@ -118,6 +130,13 @@ export interface RegisterUserRequest {
 }
 
 export interface RequestEmailVerificationRequest {
+    /**
+     * 
+     */
+    emailRequest: EmailRequest;
+}
+
+export interface RequestLoginLinkRequest {
     /**
      * 
      */
@@ -447,6 +466,55 @@ export class AuthApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for loginWithLink without sending the request
+     */
+    async loginWithLinkRequestOpts(requestParameters: LoginWithLinkRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['passwordlessLoginRequest'] == null) {
+            throw new runtime.RequiredError(
+                'passwordlessLoginRequest',
+                'Required parameter "passwordlessLoginRequest" was null or undefined when calling loginWithLink().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/auth/passwordless/login`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: PasswordlessLoginRequestToJSON(requestParameters['passwordlessLoginRequest']),
+        };
+    }
+
+    /**
+     * 3.0.0, AUTH_PASSWORDLESS: logs in with the token of the link, or the address and the code (5 attempts, then the code ends; failed codes count for RATE_LIMIT_LOGIN). The address counts as verified. 400 (code 4403) for a used, expired, unknown or wrong one.
+     * Login with a link or code
+     */
+    async loginWithLinkRaw(requestParameters: LoginWithLinkRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<LoginResult>> {
+        const requestOptions = await this.loginWithLinkRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => LoginResultFromJSON(jsonValue));
+    }
+
+    /**
+     * 3.0.0, AUTH_PASSWORDLESS: logs in with the token of the link, or the address and the code (5 attempts, then the code ends; failed codes count for RATE_LIMIT_LOGIN). The address counts as verified. 400 (code 4403) for a used, expired, unknown or wrong one.
+     * Login with a link or code
+     */
+    async loginWithLink(requestParameters: LoginWithLinkRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<LoginResult> {
+        const response = await this.loginWithLinkRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for logout without sending the request
      */
     async logoutRequestOpts(): Promise<runtime.RequestOpts> {
@@ -745,6 +813,55 @@ export class AuthApi extends runtime.BaseAPI {
      */
     async requestEmailVerification(requestParameters: RequestEmailVerificationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
         const response = await this.requestEmailVerificationRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for requestLoginLink without sending the request
+     */
+    async requestLoginLinkRequestOpts(requestParameters: RequestLoginLinkRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['emailRequest'] == null) {
+            throw new runtime.RequiredError(
+                'emailRequest',
+                'Required parameter "emailRequest" was null or undefined when calling requestLoginLink().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/auth/passwordless/request`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: EmailRequestToJSON(requestParameters['emailRequest']),
+        };
+    }
+
+    /**
+     * 3.0.0, AUTH_PASSWORDLESS: a mail with a login link and a 6-digit code to the user with this address; 202 for every address.
+     * Request a login link
+     */
+    async requestLoginLinkRaw(requestParameters: RequestLoginLinkRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
+        const requestOptions = await this.requestLoginLinkRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => JsonValueBooleanFromJSON(jsonValue));
+    }
+
+    /**
+     * 3.0.0, AUTH_PASSWORDLESS: a mail with a login link and a 6-digit code to the user with this address; 202 for every address.
+     * Request a login link
+     */
+    async requestLoginLink(requestParameters: RequestLoginLinkRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
+        const response = await this.requestLoginLinkRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

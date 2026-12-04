@@ -84,6 +84,7 @@ export * from './MongoFindRequest';
 export * from './MongoIndex';
 export * from './OpCounters';
 export * from './PasswordUpdateRequest';
+export * from './PasswordlessLoginRequest';
 export * from './PipelineStage';
 export * from './RefreshTokenRequest';
 export * from './RegisterRequest';

@@ -254,7 +254,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     const mongoHolder = auth.mongoHolder
     if (mongoHolder !== undefined) {
       const flows = new AuthFlows(auth, mongoHolder, config, events, logger)
-      if (flows.registration !== 'off' || flows.passwordReset) {
+      if (flows.registration !== 'off' || flows.passwordReset || flows.passwordless) {
         await flows.initialize()
         auth.flows = flows
       }

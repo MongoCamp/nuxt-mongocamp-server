@@ -141,6 +141,24 @@ export function registerAuthRoutes(app: H3, context: MongocampContext): void {
         return jsonResponse({ value: true })
       })
     }
+    // 3.0.0 (plan 12 phase 25): passwordless login by magic link or code (AUTH_PASSWORDLESS)
+    if (flows.passwordless) {
+      app.post('/auth/passwordless/request', async (event) => {
+        await flows.requestMagicLink(requiredString(asObject(await readJson(event)), 'email'), event.req)
+        return accepted()
+      })
+
+      app.post('/auth/passwordless/login', async (event) => {
+        const body = asObject(await readJson(event))
+        const input = { token: optionalString(body, 'token'), email: optionalString(body, 'email'), code: optionalString(body, 'code') }
+        const address = auth.limiter?.address(event.req)
+        // codes count as failed logins of the address (RATE_LIMIT_LOGIN): 6 digits must not be guessed over many requests
+        const user = input.token === undefined && input.email !== undefined && auth.limiter !== undefined
+          ? await auth.limiter.guardLogin(input.email.trim().toLowerCase(), address, () => flows.magicLogin(input))
+          : await flows.magicLogin(input)
+        return sessionResponse(event, await auth.startLogin(user, { userAgent: event.req.headers.get('user-agent') ?? undefined, ip: address }), wantsRefreshTokenInBody(event.req))
+      })
+    }
     if (flows.passwordReset) {
       app.post('/auth/request-password-reset', async (event) => {
         await flows.requestPasswordReset(requiredString(asObject(await readJson(event)), 'email'), event.req)

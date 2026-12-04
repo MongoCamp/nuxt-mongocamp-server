@@ -34,6 +34,9 @@ export interface Registration {
   inviteToken?: string | undefined
 }
 
+/** Wrong codes of a magic link before it ends. */
+export const MaxCodeAttempts = 5
+
 /** At most one mail of a kind per address within this time. */
 export const MailIntervalMillis = 60_000
 
@@ -60,6 +63,10 @@ export class AuthFlows {
 
   get passwordReset(): boolean {
     return this.config.boolean(ConfigKeys.AuthPasswordReset)
+  }
+
+  get passwordless(): boolean {
+    return this.config.boolean(ConfigKeys.AuthPasswordless)
   }
 
   /** The listener of `auth:mail` usually comes later (the Nitro hooks connect after the start): a mail without one warns once. */
@@ -210,6 +217,50 @@ export class AuthFlows {
     await this.holder.updateProfile(user.userId, { set: { emailVerified: true }, unset: [] })
     await this.auth.tokens.invalidateUserTokens(user.userId)
     await this.auth.revokeSessions(user.userId)
+  }
+
+  /**
+   * 3.0.0 (plan 12 phase 25): a magic link with a 6-digit code to a user with this address (same answer for every address). The link and
+   * the code are one token: whichever is used first ends both.
+   */
+  async requestMagicLink(email: string, request: Request): Promise<void> {
+    const address = normalizeEmail(email)
+    this.later(async () => {
+      const user = await this.holder.findUserByEmailOption(address)
+      if (user === undefined || user.disabled === true || user.email === undefined || await this.tokens.recentlyIssued('magic', user.email, MailIntervalMillis)) {
+        return
+      }
+      const issued = await this.tokens.issue('magic', { email: user.email, userId: user.userId }, this.config.number(ConfigKeys.AuthPasswordlessDuration), { code: true })
+      this.mail({ kind: 'magic', to: user.email, url: this.link('magic', issued.token, request), token: issued.token, ...(issued.code !== undefined ? { code: issued.code } : {}), expiresAt: issued.expiresAt, user: this.recipient(user) })
+    })
+  }
+
+  /**
+   * The user of a magic link (`token`) or of its code (`email` + `code`, at most `MaxCodeAttempts` tries); the address counts as
+   * verified. 400 for a used, expired or unknown link or a wrong code.
+   */
+  async magicLogin(input: { token?: string | undefined, email?: string | undefined, code?: string | undefined }): Promise<UserInformation> {
+    let used: AuthTokenDocument | undefined
+    if (input.token !== undefined) {
+      used = await this.tokens.consume('magic', input.token)
+    }
+    else if (input.email !== undefined && input.code !== undefined && /^\d{6}$/.test(input.code.trim())) {
+      used = await this.tokens.consumeCode(normalizeEmail(input.email), input.code.trim(), MaxCodeAttempts)
+    }
+    else if (input.email === undefined || input.code === undefined) {
+      throw MongocampError.badRequest('send token, or email and code')
+    }
+    const user = used?.userId !== undefined ? await this.holder.findUserOption(used.userId) : undefined
+    if (used === undefined || user === undefined || user.email !== used.email) {
+      throw new MongocampError('the login link or code is not valid (used, expired, unknown or wrong)', 400, ErrorCodes.invalidAuthToken)
+    }
+    if (user.disabled === true) {
+      throw new MongocampError('the user is disabled', 401, ErrorCodes.userDisabled)
+    }
+    if (user.emailVerified !== true) {
+      return this.holder.updateProfile(user.userId, { set: { emailVerified: true }, unset: [] })
+    }
+    return user
   }
 
   /** An invitation (administrators): a mail with a registration link for the address, the roles are given with it. */

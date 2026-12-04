@@ -23,7 +23,7 @@ describe('OpenAPI spec and routes', () => {
     const missing: string[] = []
     // 3.0.0: the routes of opt-in features exist only when they are on (checked below with an extra server that switches them on)
     const optIn = (path: string) => path === '/auth/refresh-token' || path.startsWith('/auth/sessions')
-      || ['/auth/register', '/auth/verify-email', '/auth/request-verification', '/auth/invite', '/auth/request-password-reset', '/auth/reset-password'].includes(path)
+      || ['/auth/register', '/auth/verify-email', '/auth/request-verification', '/auth/invite', '/auth/request-password-reset', '/auth/reset-password', '/auth/passwordless/request', '/auth/passwordless/login'].includes(path)
     for (const { method, path } of operations.filter(operation => !optIn(operation.path))) {
       const response = await request(samplePath(path), { method })
       if (routeMissing(response.status, await response.text())) {
@@ -56,7 +56,7 @@ describe('OpenAPI spec and routes', () => {
   })
 
   it.runIf(isInProcess())('registers only routes of the spec beside the documented extras', async () => {
-    const server = await startExtraServer({ DOCS_SWAGGER: true, METRICS_ENABLED: true, AUTH_SESSIONS: true, AUTH_REGISTRATION: 'invite', AUTH_PASSWORD_RESET: true })
+    const server = await startExtraServer({ DOCS_SWAGGER: true, METRICS_ENABLED: true, AUTH_SESSIONS: true, AUTH_REGISTRATION: 'invite', AUTH_PASSWORD_RESET: true, AUTH_PASSWORDLESS: true })
     try {
       const specRoutes = new Set(operations.map(({ method, path }) => `${method} ${path.replaceAll(/\{([^}]+)\}/g, ':$1')}`))
       const routes = server.core.routes()

@@ -104,6 +104,7 @@ docs/MongoFindRequest.md
 docs/MongoIndex.md
 docs/OpCounters.md
 docs/PasswordUpdateRequest.md
+docs/PasswordlessLoginRequest.md
 docs/PipelineStage.md
 docs/RefreshTokenRequest.md
 docs/RegisterRequest.md
@@ -218,6 +219,7 @@ models/MongoFindRequest.ts
 models/MongoIndex.ts
 models/OpCounters.ts
 models/PasswordUpdateRequest.ts
+models/PasswordlessLoginRequest.ts
 models/PipelineStage.ts
 models/RefreshTokenRequest.ts
 models/RegisterRequest.ts
