@@ -1,5 +1,6 @@
 import { parseCollectionName } from '../collections/names'
 import type { MongocampDatabase } from '../database'
+import { referencedPath } from './field-access'
 
 /**
  * Fields that the document routes never answer (2.1.0): the password hash of the users collection (`<AUTH_PREFIX>users` of the default
@@ -33,17 +34,6 @@ export function withoutSecrets<T extends Record<string, unknown>>(document: T, f
 
 /** Whether a value (a projection) refers to a secret field by an expression (`'$password'`, `{ $concat: ['$password'] }`). */
 export function referencesSecret(value: unknown, fields: readonly string[]): boolean {
-  if (fields.length === 0) {
-    return false
-  }
-  if (typeof value === 'string') {
-    return fields.some(field => value === `$${field}` || value.startsWith(`$${field}.`))
-  }
-  if (Array.isArray(value)) {
-    return value.some(entry => referencesSecret(entry, fields))
-  }
-  if (value !== null && typeof value === 'object') {
-    return Object.values(value).some(entry => referencesSecret(entry, fields))
-  }
-  return false
+  // 3.0.0: the expression analysis of the field rules ($$ROOT, $getField, ...), without the keys (a key names an output field)
+  return referencedPath(value, fields, { keys: false }) !== undefined
 }

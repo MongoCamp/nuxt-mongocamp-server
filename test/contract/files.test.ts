@@ -87,7 +87,9 @@ describe.runIf(isInProcess())('declared buckets, links, variants, file reference
     const short = await (await server.call(ann, 'POST', `${files}/${id}/link`, { expiresIn: 1 })).json() as { url: string }
     await new Promise(resolve => setTimeout(resolve, 2100))
     expect((await request(short.url, {}, server.baseUrl)).status).toBe(410)
-    expect((await server.call(ann, 'DELETE', '/mongodb/buckets/photos/links')).status).toBe(200)
+    // 3.0.0 (security review M1): the links of all users of an owner bucket are revoked by an administrator only
+    expect((await server.call(ann, 'DELETE', '/mongodb/buckets/photos/links')).status).toBe(403)
+    expect((await server.call(await server.token('admin'), 'DELETE', '/mongodb/buckets/photos/links')).status).toBe(200)
     expect((await request(link.url, {}, server.baseUrl)).status).toBe(403)
   })
 

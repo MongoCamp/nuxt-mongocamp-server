@@ -1,3 +1,4 @@
+import type { AuthorizedUser } from '../auth/model'
 import type { H3, H3Event } from 'h3'
 import { jsonResponse } from '../bson/json'
 import { copyCollection, copyResponse } from '../collections/copy'
@@ -249,9 +250,17 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
     return jsonResponse({ name: fullName(target) })
   })
 
+  // 3.0.0 (security review M2): copy and clear work on every document; with scopes, hidden fields or rules only for administrators
+  const requireWhole = async (user: AuthorizedUser, collection: string, what: string) => {
+    if (await context.documents.restricted(user, collection) && !user.canAdministrate(collection)) {
+      throw MongocampError.forbidden(`${what} of ${collection} reaches documents or fields this user may not use: it needs the administrate grant`, ErrorCodes.accessDenied)
+    }
+  }
+
   app.post('/mongodb/collections/:collectionName/copy', async (event) => {
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'read')
+    await requireWhole(user, collection, 'copy')
     const body = asObject(await readJson(event))
     const request = {
       target: requiredString(body, 'target'),
@@ -278,6 +287,7 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
   app.delete('/mongodb/collections/:collectionName/clear', async (event) => {
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'write')
+    await requireWhole(user, collection, 'clear')
     await requireExistingCollection(database, collection)
     const result = await collectionOf(database, collection).deleteMany({})
     context.events.publish('collection:clear', { user: user.user, collectionName: collection })

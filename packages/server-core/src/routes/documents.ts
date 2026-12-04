@@ -16,7 +16,7 @@ import type { Page } from '../documents/query'
 import { projectionFromList, sortFromList } from '../documents/query'
 import { draftsOf, withDeletedOf } from '../documents/scope'
 import { referencesSecret, secretFieldsOf, withoutSecrets } from '../documents/secrets'
-import { overlaps } from '../documents/field-access'
+import { overlaps, withoutHidden } from '../documents/field-access'
 import { ErrorCodes } from '../http/error-codes'
 import { MongocampError } from '../http/errors'
 import { paginationHeaders, readCountMode, readPaging } from '../http/paging'
@@ -362,9 +362,12 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     }
     return declared
   }
-  const auditPage = async (params: URLSearchParams, filter: Document): Promise<Response> => {
+  // 3.0.0 (security review H4): the snapshots before / after without the fields the caller may not read (field rules, drafts)
+  const auditPage = async (params: URLSearchParams, filter: Document, hidden: readonly string[]): Promise<Response> => {
     const result = await service.auditRecords(filter, readPaging(params), readCountMode(params))
-    return pageResponse({ items: result.documents.map(document => documentToJson(document, extendedJsonMode(params))), info: result.info })
+    const visible = (snapshot: unknown) => snapshot !== null && typeof snapshot === 'object' ? withoutHidden(snapshot as Document, hidden) : snapshot
+    const items = result.documents.map(record => hidden.length === 0 ? record : { ...record, before: visible(record.before), after: visible(record.after) })
+    return pageResponse({ items: items.map(document => documentToJson(document, extendedJsonMode(params))), info: result.info })
   }
 
   // 2.3.0: the audit records of a document, newest first; for the users who can read the document (administrators also of deleted ones)
@@ -379,13 +382,13 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
       throw MongocampError.notFound('could not find document')
     }
     const documentId = readable !== null ? readable._id : idFilter._id
-    return auditPage(params, { collection: declared.definition.name, database: declared.databaseName, documentId })
+    return auditPage(params, { collection: declared.definition.name, database: declared.databaseName, documentId }, await service.hidden(user, collection))
   })
 
   // 2.3.0: the audit records of a collection, newest first (administrators of the collection); `since` an ISO time, `operation` one kind
   app.get('/mongodb/collections/:collectionName/history', async (event) => {
     const collection = collectionParam(event)
-    await auth.requireCollection(event.req, collection, 'administrate')
+    const user = await auth.requireCollection(event.req, collection, 'administrate')
     const declared = auditedOf(collection)
     const params = queryParams(event)
     const filter: Document = { collection: declared.definition.name, database: declared.databaseName }
@@ -401,6 +404,6 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     if (operation !== null && operation !== '') {
       filter.operation = operation
     }
-    return auditPage(params, filter)
+    return auditPage(params, filter, await service.hidden(user, collection))
   })
 }

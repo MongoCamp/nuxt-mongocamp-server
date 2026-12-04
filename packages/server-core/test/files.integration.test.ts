@@ -145,7 +145,9 @@ describe.runIf(await reachable())('declared buckets', () => {
     const short = await (await ann.fetch(`/mongodb/buckets/avatars/files/${id}/link`, { method: 'POST', body: JSON.stringify({ expiresIn: 1 }) })).json() as { url: string }
     await new Promise(resolve => setTimeout(resolve, 2100))
     expect((await server.core.fetch(new Request(`http://test${short.url}`))).status).toBe(410)
-    expect((await ann.fetch('/mongodb/buckets/avatars/links', { method: 'DELETE' })).status).toBe(200)
+    // 3.0.0 (security review M1): revoking every link of an owner bucket reaches the links of all users: administrate only
+    expect((await ann.fetch('/mongodb/buckets/avatars/links', { method: 'DELETE' })).status).toBe(403)
+    expect((await server.admin.fetch('/mongodb/buckets/avatars/links', { method: 'DELETE' })).status).toBe(200)
     expect((await server.core.fetch(new Request(`http://test${link.url}`))).status).toBe(403)
   })
 

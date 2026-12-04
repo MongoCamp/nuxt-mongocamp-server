@@ -84,6 +84,11 @@ export class AuthService {
     this.tokens = new TokenCache(database, config, userId => this.holder.findUserOption(userId))
   }
 
+  /** `AUTH_PREFIX`: a `*` grant does not reach the internal collections and buckets with it (3.0.0). */
+  get internalPrefix(): string {
+    return this.config.string(ConfigKeys.AuthPrefix)
+  }
+
   async initialize(logger: MongocampLogger = consoleLogger): Promise<void> {
     if (this.holder instanceof MongoAuthHolder) {
       await this.holder.createIndicesAndInitData(message => logger.info(message), message => logger.warn(message))
@@ -141,16 +146,19 @@ export class AuthService {
     if (user === undefined) {
       throw MongocampError.unauthorized(`the user ${userId} does not exist`)
     }
-    return new AuthorizedUser(user, await this.holder.findRoles(user.roles))
+    return new AuthorizedUser(user, await this.holder.findRoles(user.roles), undefined, false, this.internalPrefix)
   }
 
   async authenticate(request: Request): Promise<AuthorizedUser> {
     const credentials = readCredentials(request)
     const user = await this.authenticateUser(credentials, credentials.basic !== undefined ? this.limiter?.address(request) : undefined)
     this.requestUsers.set(request, user.userId)
+    // 3.0.0: the request limit of a user counts only verified credentials
+    await this.limiter?.checkUser(user.userId)
     const roles = await this.holder.findRoles(user.roles)
     const keep = request.headers.get(KeepTimestampsHeader)?.trim().toLowerCase() === 'true'
-    const authorized = keep ? new AuthorizedUser(user, roles).keepingTimestamps() : new AuthorizedUser(user, roles)
+    const plain = new AuthorizedUser(user, roles, undefined, false, this.internalPrefix)
+    const authorized = keep ? plain.keepingTimestamps() : plain
     const actAs = request.headers.get(ActAsHeader)?.trim()
     if (actAs === undefined || actAs === '') {
       return authorized

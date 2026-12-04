@@ -33,17 +33,59 @@ export function overlaps(path: string, hidden: string): boolean {
   return path === hidden || path.startsWith(`${hidden}.`) || hidden.startsWith(`${path}.`)
 }
 
-/** The hidden path a value refers to: as a key (filter, sort, projection) or as an expression (`'$salary'`); undefined when none. */
-export function referencedPath(value: unknown, hidden: readonly string[]): string | undefined {
+/** The variables that stand for the whole document in an expression (`$$ROOT.salary`, `{ $objectToArray: '$$ROOT' }`). */
+const DocumentVariables = ['$$ROOT', '$$CURRENT']
+
+/** The operators that name a field by a plain string (`{ $getField: 'salary' }`, `{ $getField: { field: 'salary', input: ... } }`). */
+const FieldNameOperators = ['$getField', '$setField', '$unsetField']
+
+/** The path an expression string refers to: `'$salary'` → `salary`, `'$$ROOT.salary'` → `salary`, `'$$ROOT'` → `''` (all). */
+function expressionPath(value: string): string | undefined {
+  if (value.startsWith('$$')) {
+    const dot = value.indexOf('.')
+    const variable = dot === -1 ? value : value.slice(0, dot)
+    // other variables ($$NOW, $$this of $map, ...) refer to values that are checked where they are bound
+    return DocumentVariables.includes(variable) ? (dot === -1 ? '' : value.slice(dot + 1)) : undefined
+  }
+  return value.startsWith('$') ? value.slice(1) : undefined
+}
+
+function referencedBy(path: string, protectedPaths: readonly string[]): string | undefined {
+  return path === '' ? protectedPaths[0] : protectedPaths.find(entry => overlaps(path, entry))
+}
+
+/** The field a `$getField` family operator names; `''` (all) when the name is computed and cannot be checked. */
+function operatorField(argument: unknown): string | undefined {
+  if (typeof argument === 'string') {
+    return argument.startsWith('$') ? undefined : argument
+  }
+  if (argument !== null && typeof argument === 'object' && 'field' in argument) {
+    const field = (argument as { field: unknown }).field
+    if (typeof field === 'string') {
+      return field.startsWith('$') ? '' : field
+    }
+    const literal = field !== null && typeof field === 'object' ? (field as { $literal?: unknown }).$literal : undefined
+    return typeof literal === 'string' ? literal : ''
+  }
+  return undefined
+}
+
+/**
+ * The protected path a value refers to, as a key (filter, sort, projection; with `keys`) or in an expression: `'$salary'`, `'$$ROOT'` and
+ * `'$$ROOT.salary'` (3.0.0), `{ $getField: 'salary' }` (3.0.0; a computed name counts as all fields); undefined when none.
+ */
+export function referencedPath(value: unknown, hidden: readonly string[], options: { keys?: boolean } = {}): string | undefined {
   if (hidden.length === 0) {
     return undefined
   }
+  const keys = options.keys ?? true
   if (typeof value === 'string') {
-    return value.startsWith('$') ? hidden.find(path => overlaps(value.slice(1), path)) : undefined
+    const path = expressionPath(value)
+    return path === undefined ? undefined : referencedBy(path, hidden)
   }
   if (Array.isArray(value)) {
     for (const entry of value) {
-      const found = referencedPath(entry, hidden)
+      const found = referencedPath(entry, hidden, options)
       if (found !== undefined) {
         return found
       }
@@ -52,7 +94,15 @@ export function referencedPath(value: unknown, hidden: readonly string[]): strin
   }
   if (value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
     for (const [key, entry] of Object.entries(value)) {
-      const found = (!key.startsWith('$') ? hidden.find(path => overlaps(key, path)) : undefined) ?? referencedPath(entry, hidden)
+      let found: string | undefined
+      if (!key.startsWith('$')) {
+        found = keys ? hidden.find(path => overlaps(key, path)) : undefined
+      }
+      else if (FieldNameOperators.includes(key)) {
+        const field = operatorField(entry)
+        found = field === undefined ? undefined : referencedBy(field, hidden)
+      }
+      found ??= referencedPath(entry, hidden, options)
       if (found !== undefined) {
         return found
       }

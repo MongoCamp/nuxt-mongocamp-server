@@ -183,12 +183,27 @@ export class DocumentService {
   /** The grant of the caller; `withDeleted` only for the administrators of the collection. */
   private require(user: AuthorizedUser, collection: string, right: 'read' | 'write' | 'administrate', options: ScopeOptions = {}): void {
     this.context.auth.requireRight(user, collection, right)
+    this.requireFilesCollection(user, collection)
     if (options.withDeleted === true && !user.canAdministrate(collection)) {
       throw MongocampError.forbidden('withDeleted needs the administrate grant of the collection')
     }
   }
 
-  /** The filter with the read scope of the caller. */
+  /**
+   * 3.0.0 (security review M1): the `.files` / `.chunks` collections of a declared bucket with `owner` or `access` are read and written by
+   * the bucket routes (with the rules of the files); through the document routes only with the administrate right.
+   */
+  private requireFilesCollection(user: AuthorizedUser, collection: string): void {
+    const suffix = ['.files', '.chunks'].find(entry => collection.endsWith(entry))
+    if (suffix === undefined || user.isAdmin) {
+      return
+    }
+    const declared = (this.context.buckets as typeof this.context.buckets | undefined)?.resolve(this.context, collection.slice(0, -suffix.length))
+    if (declared !== undefined && (declared.ownerField !== undefined || declared.access !== undefined) && !user.canAdministrate(collection)) {
+      throw MongocampError.forbidden(`the files of the bucket ${collection.slice(0, -suffix.length)} have owner or access rules: use the bucket routes`, ErrorCodes.accessDenied)
+    }
+  }
+
   /** The paging of a read with `rowsPerPage` at most `PAGING_MAX_ROWS` (2.5.0, 0: no limit); the page headers show the rows used. */
   private limited(paging: Paging): Paging {
     return limitPaging(paging, this.context.config.number(ConfigKeys.PagingMaxRows))
@@ -210,13 +225,18 @@ export class DocumentService {
   }
 
   /** The `$text` condition of `q` (2.10.0); 400 for a collection without `search`. Undefined without `q`. */
-  private textSearch(collection: string, q: string | undefined): Document | undefined {
+  private textSearch(collection: string, q: string | undefined, hidden: readonly string[]): Document | undefined {
     if (q === undefined || q.trim() === '') {
       return undefined
     }
     const search = this.context.collections.resolve(this.context, collection)?.behaviours.search
     if (search === undefined) {
       throw MongocampError.badRequest(`the collection ${collection} has no full-text search (declare it with search: [...fields])`)
+    }
+    // 3.0.0 (security review L3): $text matches every field of the index, also one the caller may not read
+    const unreadable = Object.keys(search.fields).find(field => hidden.some(path => overlaps(field, path)))
+    if (unreadable !== undefined) {
+      throw MongocampError.forbidden(`q searches the field ${unreadable}, which is not readable for this user`, ErrorCodes.accessDenied)
     }
     return { $text: { $search: q.trim() } }
   }
@@ -382,7 +402,7 @@ export class DocumentService {
     const refs = this.refs(collection, options.expand)
     const drafts = await this.draftsRead(user, collection, options)
     const hidden = withoutDraftPaths(await this.hidden(user, collection, request.filter, request.sort, request.projection), drafts)
-    const text = this.textSearch(collection, options.q)
+    const text = this.textSearch(collection, options.q, hidden)
     const conditions = [...(text !== undefined ? [text] : []), ...(drafts?.scope !== undefined ? [drafts.scope] : [])]
     const filter = await this.scope(user, collection, conditions.length === 0 ? request.filter : combineScopes(request.filter, conditions), options.operation ?? 'list', options)
     // 2.10.0: the best matches first, unless the client sorts (cursor paging needs a sort of fields)
@@ -397,9 +417,9 @@ export class DocumentService {
   async count(user: AuthorizedUser, collection: string, filter: Document, options: ReadOptions = {}): Promise<number> {
     this.require(user, collection, 'read', options)
     this.checkOperators(filter)
-    await this.hidden(user, collection, filter)
+    const hidden = await this.hidden(user, collection, filter)
     const drafts = await this.draftsRead(user, collection, options)
-    const text = this.textSearch(collection, options.q)
+    const text = this.textSearch(collection, options.q, hidden)
     const conditions = [...(text !== undefined ? [text] : []), ...(drafts?.scope !== undefined ? [drafts.scope] : [])]
     return this.collection(collection).countDocuments(await this.scope(user, collection, conditions.length === 0 ? filter : combineScopes(filter, conditions), 'count', options))
   }
@@ -427,13 +447,17 @@ export class DocumentService {
   /** The distinct values of a field, as aggregation results `{ _id, field }`. */
   async distinct(user: AuthorizedUser, collection: string, field: string, paging: Paging, count: CountMode = 'exact', options: ReadOptions = {}): Promise<PageResult> {
     this.require(user, collection, 'read', options)
+    // 3.0.0 (security review H2): a field path, never an expression (`$ROOT` would group whole documents)
+    if (field.trim() === '' || field.split('.').some(segment => segment === '' || segment.startsWith('$'))) {
+      throw MongocampError.badRequest(`distinct needs a field name or a dot path without empty parts or "$": ${field}`)
+    }
     const hidden = await this.hidden(user, collection)
     if (hidden.some(path => overlaps(field, path))) {
       throw MongocampError.forbidden(`the field ${field} is not readable for this user`, ErrorCodes.accessDenied)
     }
     const scoped = await this.scope(user, collection, {}, 'distinct', options)
     const path = `$${field}`
-    const pipeline: Document[] = [...(Object.keys(scoped).length > 0 ? [{ $match: scoped }] : []), { $group: { _id: path, field: { $first: path } } }]
+    const pipeline: Document[] = [...(Object.keys(scoped).length > 0 ? [{ $match: scoped }] : []), ...(hidden.length > 0 ? [{ $unset: hidden }] : []), { $group: { _id: path, field: { $first: path } } }]
     return paginatedAggregation(this.collection(collection), pipeline, true, this.limited(paging), count)
   }
 
@@ -445,9 +469,77 @@ export class DocumentService {
     this.require(user, collection, 'read', options)
     const hidden = await this.hidden(user, collection)
     const scoped = await this.scope(user, collection, {}, 'aggregate', options)
+    // 3.0.0 (security review H3): the collections that $lookup / $unionWith read get the same scope, hidden fields and secrets
+    const guarded = await this.guardStages(user, collection, stages) as Document[]
     // 2.10.0: the fields the user may not read are gone before the first stage of the client (also its filter cannot see them)
-    const pipeline = [...(Object.keys(scoped).length > 0 ? [{ $match: scoped }] : []), ...(hidden.length > 0 ? [{ $unset: hidden }] : []), ...prefix, ...stages]
+    const pipeline = [...(Object.keys(scoped).length > 0 ? [{ $match: scoped }] : []), ...(hidden.length > 0 ? [{ $unset: hidden }] : []), ...prefix, ...guarded]
     return paginatedAggregation(this.collection(collection), pipeline, allowDiskUse, this.limited(paging), count)
+  }
+
+  /**
+   * The restriction of a collection that a stage reads (3.0.0): its read scope (owner, tenant, access rules, soft delete, drafts) and the
+   * fields the caller may not read (field rules, drafts, the secrets of the users collection). Undefined when nothing applies.
+   */
+  private async restriction(user: AuthorizedUser, collection: string, target: string): Promise<Document[] | undefined> {
+    const separator = collection.indexOf(':')
+    const full = separator >= 0 ? `${collection.slice(0, separator + 1)}${target}` : target
+    const scoped = await this.scope(user, full, {}, 'aggregate')
+    const unset = [...await hiddenPaths(this.context, user, full), ...secretFieldsOf(this.context.database, full)]
+    const stages: Document[] = [...(Object.keys(scoped).length > 0 ? [{ $match: scoped }] : []), ...(unset.length > 0 ? [{ $unset: unset }] : [])]
+    return stages.length > 0 ? stages : undefined
+  }
+
+  /**
+   * Whether the caller reads or writes only a part of a collection (3.0.0, security review M2): a read scope, hidden fields, or a declared
+   * behaviour that limits writes (owner, tenant, access rules, soft delete, drafts). Copy and clear of such a collection need administrate.
+   */
+  async restricted(user: AuthorizedUser, collection: string): Promise<boolean> {
+    if (user.isAdmin) {
+      return false
+    }
+    const behaviours = this.context.collections.resolve(this.context, collection)?.behaviours
+    if (behaviours !== undefined && (behaviours.owner !== undefined || behaviours.tenant !== undefined || behaviours.softDelete !== undefined || behaviours.drafts !== undefined)) {
+      return true
+    }
+    if (this.context.collections.resolve(this.context, collection)?.access !== undefined) {
+      return true
+    }
+    return await this.restriction(user, collection, parseCollectionName(collection).name) !== undefined
+  }
+
+  /** Puts the restriction of the read collection in front of the pipeline of every $lookup / $unionWith; refuses $graphLookup there. */
+  private async guardStages(user: AuthorizedUser, collection: string, value: unknown): Promise<unknown> {
+    if (Array.isArray(value)) {
+      return Promise.all(value.map(entry => this.guardStages(user, collection, entry)))
+    }
+    if (value === null || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) {
+      return value
+    }
+    const result: Document = {}
+    for (const [key, raw] of Object.entries(value as Document)) {
+      let entry = await this.guardStages(user, collection, raw)
+      if (key === '$lookup' && entry !== null && typeof entry === 'object' && typeof (entry as Document).from === 'string') {
+        const lookup = entry as Document
+        const restriction = await this.restriction(user, collection, lookup.from as string)
+        if (restriction !== undefined) {
+          entry = { ...lookup, pipeline: [...restriction, ...(Array.isArray(lookup.pipeline) ? lookup.pipeline : [])] }
+        }
+      }
+      else if (key === '$unionWith') {
+        const union = typeof entry === 'string' ? { coll: entry } : entry as Document
+        const restriction = typeof union.coll === 'string' ? await this.restriction(user, collection, union.coll) : undefined
+        if (restriction !== undefined) {
+          entry = { ...union, pipeline: [...restriction, ...(Array.isArray(union.pipeline) ? union.pipeline : [])] }
+        }
+      }
+      else if (key === '$graphLookup' && entry !== null && typeof entry === 'object' && typeof (entry as Document).from === 'string') {
+        if (await this.restriction(user, collection, (entry as Document).from as string) !== undefined) {
+          throw MongocampError.forbidden(`$graphLookup cannot read ${String((entry as Document).from)}: it has a read scope or fields this user may not read`, ErrorCodes.forbiddenCollectionInStage)
+        }
+      }
+      result[key] = entry
+    }
+    return result
   }
 
   // ----- writes -----
@@ -613,6 +705,8 @@ export class DocumentService {
   async updateMany(user: AuthorizedUser, collection: string, filter: Document, operators: Document): Promise<Schemas['UpdateResponse']> {
     this.require(user, collection, 'write')
     this.checkOperators(filter, operators)
+    // 3.0.0 (security review H1): a filter on a hidden field would probe its values by matchedCount
+    await this.hidden(user, collection, filter)
     const payload = await this.intercept('document:beforeUpdate', user, collection, { filter: await this.scope(user, collection, filter, 'write'), update: operators, many: true })
     const old = await this.oldValues('document:update', collection, payload.filter)
     const result = await this.collection(collection).updateMany(payload.filter, payload.update)
@@ -633,6 +727,7 @@ export class DocumentService {
   async removeMany(user: AuthorizedUser, collection: string, filter: Document): Promise<Schemas['DeleteResponse']> {
     this.require(user, collection, 'write')
     this.checkOperators(filter)
+    await this.hidden(user, collection, filter)
     const { filter: scoped, instead } = await this.intercept('document:beforeDelete', user, collection, { filter: await this.scope(user, collection, filter, 'write'), many: true })
     const old = await this.oldValues('document:delete', collection, scoped)
     const result = await this.deleteOrInstead(collection, scoped, true, instead)
@@ -695,6 +790,16 @@ export class DocumentService {
     if ((await this.collection(collection).countDocuments(pathIdFilter(id), { limit: 1 })) > 0) {
       // stored, but not for this caller
       throw MongocampError.notFound('could not find document')
+    }
+    // 3.0.0 (security review L1): a deleted document comes back only when its snapshot is in the scope of the caller (the own note, the
+    // own tenant), else it answers 404 like a missing one
+    const scope = await this.scope(user, collection, {}, 'write')
+    if (Object.keys(scope).length > 0) {
+      const database = databaseOf(this.context.database, parseCollectionName(collection))
+      const matching = await database.aggregate([{ $documents: [{ ...fields, _id: record.documentId }] }, { $match: scope }, { $limit: 1 }]).toArray()
+      if (matching.length === 0) {
+        throw MongocampError.notFound('could not find document')
+      }
     }
     const inserted = await this.insert(user, collection, { _id: record.documentId, ...fields }, { restoredFrom: record._id })
     return { wasAcknowledged: inserted.wasAcknowledged, upsertedIds: inserted.insertedIds ?? [], modifiedCount: 0, matchedCount: 0 }

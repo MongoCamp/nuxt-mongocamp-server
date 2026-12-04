@@ -155,7 +155,9 @@ export function registerWatchRoutes(app: H3, context: MongocampContext): void {
       }
       const inScope = Object.keys(scope).length === 0 || (await target.countDocuments({ $and: [{ _id: change.documentKey._id }, scope] }, { limit: 1 })) > 0
       if (!inScope) {
-        return { event: 'remove', data: { id } }
+        // 3.0.0 (security review L2): a new document outside the scope was never in the list of this client, nothing to remove (an
+        // update or delete still sends remove: the document may have left the scope)
+        return change.operationType === 'insert' ? undefined : { event: 'remove', data: { id } }
       }
       const visible = withoutHidden(document, hidden)
       const expanded = refs.length > 0 ? (await context.documents.expand(user, [visible], refs))[0]! : visible

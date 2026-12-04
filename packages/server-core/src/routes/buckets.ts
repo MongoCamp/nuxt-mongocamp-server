@@ -59,6 +59,18 @@ export function registerBucketRoutes(app: H3, context: MongocampContext): void {
     // 2.11.0: the declaration of the bucket (limits, types, metadata, rules), undefined for an undeclared one
     return { name, user: user.user, authorizedUser: user, bucket: bucketOf(database, name), declared: context.buckets.resolve(context, name) }
   }
+  /**
+   * 3.0.0 (security review M1): drop, clear and the revocation of every link reach the files of all users; in a declared bucket with
+   * `owner` or `access` they need the administrate right of the bucket.
+   */
+  const wholeBucket = async (event: H3Event) => {
+    const access = await authorized(event, 'write')
+    if (access.declared !== undefined && (access.declared.ownerField !== undefined || access.declared.access !== undefined)
+      && !access.authorizedUser.hasBucketRight(access.name, 'administrate')) {
+      throw MongocampError.forbidden(`the bucket ${access.name} has owner or access rules: dropping, clearing or revoking its links needs the administrate right`, ErrorCodes.accessDenied)
+    }
+    return access
+  }
   const fileId = (event: H3Event) => convertIdField(pathParam(event, 'fileId'))
   /** 404 for a bucket without its files collection (2.0.0; 1.x answered with zero values or true). */
   const requireExisting = async (bucket: ReturnType<typeof bucketOf>, name: string) => {
@@ -94,7 +106,7 @@ export function registerBucketRoutes(app: H3, context: MongocampContext): void {
   })
 
   app.delete(base, async (event) => {
-    const { bucket, name, user } = await authorized(event, 'write')
+    const { bucket, name, user } = await wholeBucket(event)
     await requireExisting(bucket, name)
     await filesCollection(bucket).drop().catch(() => false)
     await chunksCollection(bucket).drop().catch(() => false)
@@ -104,7 +116,7 @@ export function registerBucketRoutes(app: H3, context: MongocampContext): void {
   })
 
   app.delete(`${base}/clear`, async (event) => {
-    const { bucket, name, user } = await authorized(event, 'write')
+    const { bucket, name, user } = await wholeBucket(event)
     await requireExisting(bucket, name)
     await filesCollection(bucket).deleteMany({})
     const chunks = await chunksCollection(bucket).deleteMany({})
@@ -224,7 +236,7 @@ export function registerBucketRoutes(app: H3, context: MongocampContext): void {
 
   // 2.11.0: revokes every signed link of the bucket (a new salt)
   app.delete(`${base}/links`, async (event) => {
-    const { bucket } = await authorized(event, 'write')
+    const { bucket } = await wholeBucket(event)
     await rotateLinkSalt(context, bucket)
     return jsonResponse({ value: true } satisfies Schemas['JsonValue_Boolean'])
   })
