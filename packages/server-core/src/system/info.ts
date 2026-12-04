@@ -173,6 +173,31 @@ export function capabilityLimits(config: ConfigStore): Schemas['CapabilityLimits
   }
 }
 
+/**
+ * The opt-in auth features that are on: `authSessions` (3.0.0); 3.1.0 also the auth flows, so a UI shows only what the server answers:
+ * `authRegistration:open` or `authRegistration:invite`, `authRequireVerifiedEmail`, `authPasswordReset`, `authPasswordless`.
+ */
+export function authFeatures(config: ConfigStore): string[] {
+  const features: string[] = []
+  if (config.boolean(ConfigKeys.AuthSessions)) {
+    features.push('authSessions')
+  }
+  const registration = config.string(ConfigKeys.AuthRegistration).trim().toLowerCase()
+  if (registration === 'open' || registration === 'invite') {
+    features.push(`authRegistration:${registration}`)
+  }
+  if (config.boolean(ConfigKeys.AuthRequireVerifiedEmail)) {
+    features.push('authRequireVerifiedEmail')
+  }
+  if (config.boolean(ConfigKeys.AuthPasswordReset)) {
+    features.push('authPasswordReset')
+  }
+  if (config.boolean(ConfigKeys.AuthPasswordless)) {
+    features.push('authPasswordless')
+  }
+  return features
+}
+
 /** Only the major version of MongoDB, the whole version is for administrators; a database that does not answer is no reason to fail. */
 export async function capabilities(config: ConfigStore, serverVersion: string, info: InfoCache<SystemInfo>): Promise<Schemas['Capabilities']> {
   let major: number | null
@@ -186,7 +211,7 @@ export async function capabilities(config: ConfigStore, serverVersion: string, i
     serverVersion,
     mongoDbMajor: major,
     // 3.0.0: the opt-in features of this server (the client uses the sessions only when they are on)
-    features: [...Features, ...(config.boolean(ConfigKeys.AuthSessions) ? ['authSessions'] : [])],
+    features: [...Features, ...authFeatures(config)],
     limits: capabilityLimits(config),
     aggregationStagesDenied: [...config.list(ConfigKeys.AggregationStagesDenied)].sort(),
   } as Schemas['Capabilities']

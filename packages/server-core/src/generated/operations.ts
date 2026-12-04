@@ -21,6 +21,7 @@ export const operations: Array<[string, string, string, string, string]> = [
   ['PATCH', '/auth/profile/password', 'updatePassword', 'Auth', 'Update Password'],
   ['PATCH', '/auth/profile/apikey', 'generateNewApiKey', 'Auth', 'Update ApiKey'],
   ['GET', '/auth/profile', 'userProfile', 'Auth', 'User Profile'],
+  ['PATCH', '/auth/profile', 'updateProfile', 'Auth', 'Update own Profile'],
   ['GET', '/auth/permissions', 'userPermissions', 'Auth', 'Collection permissions'],
   ['GET', '/auth/authenticated', 'isAuthenticated', 'Auth', 'Check Authentication'],
   ['GET', '/admin/users', 'listUsers', 'Admin', 'List Users'],

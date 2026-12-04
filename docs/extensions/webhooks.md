@@ -16,7 +16,7 @@ The answer has the `secret` of the signatures — only this once. `GET /system/w
 | Field | |
 | --- | --- |
 | `events` | `document:create`, `document:update`, `document:delete`, `document:restore`, or `*` |
-| `collections` | as in the paths (`orders`, `otherdb:orders`); all collections when absent |
+| `collections` | as in the paths (`orders`, `otherdb:orders`); all collections when absent or empty (`[]`) |
 | `includeDocuments` | the current documents in the body, without secret fields, fields with read rules and draft working copies; default ids only |
 
 In code (not changeable over the API):

@@ -32,7 +32,7 @@ A client can adapt to the server it talks to:
 }
 ```
 
-`limits` (2.6: all of them, for every user; `0` is no limit) are the [limits](/server/configuration#limits) of the server. `features` lists the features of this version: `permissions`, `count`, `searchInBody`, `manyFilter`, `aggregateFilter`, `insertManyUnordered`, `collectionsInfo`, `collectionsInfoDatabase`, `fieldsDetail`, `indexDetails`, `indexOrderedCreate`, `collectionRename`, `collectionCopy`, `extendedJsonWrite`, `extendedJsonRead`, `export`, `import`, `systemInfo`, `systemStats` and `capabilities`. A server without the route (`404`) is older.
+`limits` (2.6: all of them, for every user; `0` is no limit) are the [limits](/server/configuration#limits) of the server. `features` lists the features of this version: `permissions`, `count`, `searchInBody`, `manyFilter`, `aggregateFilter`, `insertManyUnordered`, `collectionsInfo`, `collectionsInfoDatabase`, `fieldsDetail`, `indexDetails`, `indexOrderedCreate`, `collectionRename`, `collectionCopy`, `extendedJsonWrite`, `extendedJsonRead`, `export`, `import`, `systemInfo`, `systemStats` and `capabilities`. A server without the route (`404`) is older. The opt-in auth features are listed only when they are on: `authSessions` (3.0, `AUTH_SESSIONS`), and since 3.1.0 `authRegistration:open` or `authRegistration:invite` (`AUTH_REGISTRATION`), `authRequireVerifiedEmail`, `authPasswordReset` and `authPasswordless` — a UI shows the matching forms without guessing.
 
 ## Statistics
 

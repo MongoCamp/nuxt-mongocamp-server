@@ -68,6 +68,16 @@ export function readUserUpdate(body: unknown): UserUpdate {
   return { set, unset }
 }
 
+/** 3.1.0 (`PATCH /auth/profile`): the fields a user changes in its own profile; `null` (or `""`) removes `displayName`. */
+export function readProfileUpdate(body: unknown): UserUpdate {
+  const object = asObject(body)
+  const unknown = Object.keys(object).filter(key => key !== 'displayName')
+  if (unknown.length > 0) {
+    throw MongocampError.badRequest(`only displayName can be changed here: ${unknown.join(', ')}`)
+  }
+  return readUserUpdate(object)
+}
+
 export function readGrant(value: unknown, index: number): Grant {
   const object: JsonObject = asObject(value, `collectionGrants[${index}]`)
   return {

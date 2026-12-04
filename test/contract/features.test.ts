@@ -96,4 +96,32 @@ describe.runIf(isInProcess())('events as hooks', () => {
       await server.close()
     }
   })
+
+  it('calls a mongocamp:ready listener registered after the server is ready (3.1.0)', async () => {
+    const server = await startExtraServer({})
+    const hooks = createHooks()
+    const stop = await connectHooks(server.core, hooks)
+    try {
+      const late = new Promise<MongocampServer>((resolve) => {
+        hooks.hook('mongocamp:ready', (core: MongocampServer) => resolve(core))
+      })
+      expect(await late).toBe(server.core)
+      // other hooks are registered as before
+      const created: unknown[] = []
+      hooks.hook('mongocamp:document:create', (event: unknown) => {
+        created.push(event)
+      })
+      expect(server.core.events.has('document:create')).toBe(true)
+      stop()
+      let called = false
+      hooks.hook('mongocamp:ready', () => {
+        called = true
+      })
+      await new Promise(resolve => setTimeout(resolve, 10))
+      expect(called).toBe(false)
+    }
+    finally {
+      await server.close()
+    }
+  })
 })

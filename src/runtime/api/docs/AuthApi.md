@@ -22,6 +22,7 @@ All URIs are relative to *http://localhost*
 | [**revokeSession**](AuthApi.md#revokesession) | **DELETE** /auth/sessions/{sessionId} | Revoke a session |
 | [**revokeSessions**](AuthApi.md#revokesessions) | **DELETE** /auth/sessions | Revoke all sessions |
 | [**updatePassword**](AuthApi.md#updatepassword) | **PATCH** /auth/profile/password | Update Password |
+| [**updateProfile**](AuthApi.md#updateprofile) | **PATCH** /auth/profile | Update own Profile |
 | [**userPermissions**](AuthApi.md#userpermissions) | **GET** /auth/permissions | Collection permissions |
 | [**userProfile**](AuthApi.md#userprofile) | **GET** /auth/profile | User Profile |
 | [**verifyEmail**](AuthApi.md#verifyemail) | **POST** /auth/verify-email | Verify the e-mail address |
@@ -1283,6 +1284,83 @@ example().catch(console.error);
 |-------------|-------------|------------------|
 | **200** |  |  -  |
 | **400** | Invalid value for: body |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## updateProfile
+
+> UserProfile updateProfile(profileUpdateRequest)
+
+Update own Profile
+
+3.1.0: the logged in user changes its own displayName; null (or \&quot;\&quot;) removes it. Other fields (email, roles, disabled) are changed by an administrator (PATCH /admin/users/{userId}).
+
+### Example
+
+```ts
+import {
+  Configuration,
+  AuthApi,
+} from '';
+import type { UpdateProfileRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new AuthApi(config);
+
+  const body = {
+    // ProfileUpdateRequest
+    profileUpdateRequest: ...,
+  } satisfies UpdateProfileRequest;
+
+  try {
+    const data = await api.updateProfile(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **profileUpdateRequest** | [ProfileUpdateRequest](ProfileUpdateRequest.md) |  | |
+
+### Return type
+
+[**UserProfile**](UserProfile.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
 | **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)

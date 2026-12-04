@@ -61,6 +61,29 @@ describe.runIf(isInProcess())('queue, webhooks and MCP over HTTP', () => {
     stop()
   })
 
+  it('answers 409 for deleting a running job and 404 for an unknown one (3.1.0)', async () => {
+    const admin = await server.token('admin')
+    let release!: () => void
+    let started!: () => void
+    const running = new Promise<void>((resolve) => {
+      started = resolve
+    })
+    const stop = server.core.queue.handle('contract-slow-job', async () => {
+      started()
+      await new Promise<void>((done) => {
+        release = done
+      })
+    })
+    const job = await server.core.enqueue('contract-slow-job', {}, { retries: 0 })
+    await running
+    const refused = await server.call(admin, 'DELETE', `/system/queue/${job.id}`)
+    expect(refused.status).toBe(409)
+    expect((await refused.json() as { code: number }).code).toBe(4094)
+    release()
+    expect((await server.call(admin, 'DELETE', '/system/queue/0123456789abcdef01234567')).status).toBe(404)
+    stop()
+  })
+
   it('delivers a signed webhook and logs it', async () => {
     const admin = await server.token('admin')
     const { port } = receiver.address() as AddressInfo

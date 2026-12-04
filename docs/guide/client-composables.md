@@ -36,6 +36,15 @@ const { documentApi, fileApi } = createMongocampApis(
 
 `keepLongs` keeps integers beyond 2^53 exact: the API writes a Long as a plain JSON number, which `JSON.parse` rounds, so such a number arrives as `{ $numberLong: "…" }` (canonical Extended JSON). The same is available as `keepLongsMiddleware` for your own `Configuration` and as `parseJsonKeepingLongs(text)` for a raw answer.
 
+The 11 APIs of one `createMongocampApis` call (and of `useMongocampApi()`) share one middleware list. Middleware for all of them goes into the `middleware` option or — later, also for `useMongocampApi()` — `addMongocampMiddleware(apis, ...middleware)` (3.1.0, auto-imported in the app; it returns a function that removes it again). Both run before the built-in error conversion, so a `post` sees the raw error answer:
+
+```ts
+const rewrite401 = { post: async ({ response }) => response.status === 401 ? new Response(response.body, { status: 403, headers: response.headers }) : response }
+addMongocampMiddleware(useMongocampApi(), rewrite401)
+```
+
+`api.withMiddleware(...)` of the generated client still answers a copy of one API with its own list (3.0.0 used it internally, so middleware added to one API's list reached only that API; 3.1.0 shares the list again as 2.x did).
+
 The api key call is `adminApi.generateNewApiKeyForUser` (since 2.6; 3.0 removed the misspelled alias `gnerateNewApiKeyForUser`).
 
 ## Search

@@ -57,16 +57,51 @@ export function forwardInterceptorsToHooks(server: Pick<MongocampServer, 'interc
   })
 }
 
+type HookFunction = (name: string, fn: (...args: never[]) => unknown) => unknown
+
+/**
+ * 3.1.0: a `mongocamp:ready` listener registered after the server is ready (a Nitro plugin that runs after one that already awaited
+ * `useMongocampCore()`) is called at once with the server, instead of never. An error of such a late listener is logged. The returned
+ * function restores the `hook` method of the hook system.
+ */
+function replayReadyToLateListeners(server: MongocampServer, hooks: HookSystem): () => void {
+  const target = hooks as HookSystem & { hook?: HookFunction }
+  const original = target.hook
+  if (typeof original !== 'function') {
+    return () => {}
+  }
+  const name = `${HookPrefix}ready`
+  const patched: HookFunction = function (this: unknown, hookName, fn) {
+    const result = original.call(this, hookName, fn)
+    if (hookName === name && typeof fn === 'function') {
+      Promise.resolve()
+        .then(() => (fn as (server: MongocampServer) => unknown)(server))
+        .catch(error => server.context.logger.error(`[mongocamp] a late listener of ${name} failed`, error))
+    }
+    return result
+  }
+  target.hook = patched
+  return () => {
+    if (target.hook === patched) {
+      target.hook = original
+    }
+  }
+}
+
 /**
  * Connects a started server with the hooks of its host: forwards the events and the interceptors, and calls `mongocamp:ready` (awaited, so
- * features that the plugins switch on are active before the first request is answered).
+ * features that the plugins switch on are active before the first request is answered). Listeners of `mongocamp:ready` registered later
+ * (3.1.0) are called at once with the server.
  */
 export async function connectHooks(server: MongocampServer, hooks: HookSystem): Promise<() => void> {
   const stopEvents = forwardEventsToHooks(server, hooks)
   const stopInterceptors = forwardInterceptorsToHooks(server, hooks)
+  // before the call: `callHook` runs a copy of the listeners, so one registered while it runs is replayed, not lost
+  const stopReplay = replayReadyToLateListeners(server, hooks)
   await hooks.callHook(`${HookPrefix}ready`, server)
   return () => {
     stopEvents()
     stopInterceptors()
+    stopReplay()
   }
 }

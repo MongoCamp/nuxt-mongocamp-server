@@ -1,6 +1,6 @@
 import type { H3, H3Event } from 'h3'
 import { findUser } from '../auth/holder'
-import { readLogin, readPasswordUpdate } from '../auth/requests'
+import { readLogin, readPasswordUpdate, readProfileUpdate } from '../auth/requests'
 import type { SessionLoginResult } from '../auth/service'
 import { readCredentials } from '../auth/service'
 import { refreshCookie, refreshTokenOf, sessionInfo, wantsRefreshTokenInBody } from '../auth/sessions'
@@ -188,6 +188,16 @@ export function registerAuthRoutes(app: H3, context: MongocampContext): void {
         events.publish('user:updatePassword', { user: user.user, changedUserId: user.userId })
       }
       return jsonResponse({ value: result.modified })
+    })
+
+    // 3.1.0: the user changes its own displayName (the other fields stay with PATCH /admin/users/{userId})
+    app.patch('/auth/profile', async (event) => {
+      const user = await auth.authenticate(event.req)
+      const update = readProfileUpdate(await readJson(event))
+      const updated = await mongoHolder.updateProfile(user.userId, update)
+      auth.tokens.refreshUserTokens(updated)
+      events.publish('user:update', { user: user.user, changedUserId: user.userId, fields: [...Object.keys(update.set), ...update.unset] })
+      return jsonResponse(await auth.profileOf(updated))
     })
 
     app.patch('/auth/profile/apikey', async (event) => {

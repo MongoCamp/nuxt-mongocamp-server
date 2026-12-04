@@ -2,6 +2,14 @@
 
 What each release added, with links to the documentation. Fixes and internal changes are in the [changelog](https://github.com/MongoCamp/nuxt-mongocamp-server/blob/main/CHANGELOG.md). New features are opt-in, and an application that changes nothing keeps its behaviour; 3.0 also changes a few defaults, each with a way back — see the [migration guide](/migration/to-3.0).
 
+## 3.1 — consumer findings
+
+- [`mongocamp:ready` reaches late listeners](/extensions/jobs#handlers-in-a-nuxt-app): a plugin that hooks it after the server is ready is called at once
+- [One middleware list for all APIs](/guide/client-composables#the-client-outside-the-composables): `createMongocampApis(configuration, { middleware })` and `addMongocampMiddleware(apis, ...)`
+- [Auth flows in the capabilities](/server/system): `authRegistration:open|invite`, `authRequireVerifiedEmail`, `authPasswordReset`, `authPasswordless`
+- [`PATCH /auth/profile`](/server/auth#user-fields-3-0): a user changes its own `displayName`
+- `DELETE /system/queue/{id}` answers `409` (code `4094`) for a running job
+
 ## 3.0 — security, auth flows, events, AI
 
 **Changed defaults** ([migration guide](/migration/to-3.0))

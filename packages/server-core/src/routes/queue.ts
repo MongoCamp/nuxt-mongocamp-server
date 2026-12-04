@@ -1,6 +1,7 @@
 import type { H3 } from 'h3'
 import { jsonResponse } from '../bson/json'
 import type { MongocampContext } from '../context'
+import { ErrorCodes } from '../http/error-codes'
 import { MongocampError } from '../http/errors'
 import { pathParam, queryParams } from '../http/input'
 import { paginationHeaders, paginationInfo, readPaging, resolvePaging } from '../http/paging'
@@ -34,8 +35,13 @@ export function registerQueueRoutes(app: H3, context: MongocampContext): void {
 
   app.delete('/system/queue/:jobId', async (event) => {
     await auth.requireAdmin(event.req)
-    if (!await queue.delete(pathParam(event, 'jobId'))) {
-      throw MongocampError.notFound('could not find a job with this id that is not running')
+    const id = pathParam(event, 'jobId')
+    if (!await queue.delete(id)) {
+      // 3.1.0: a running job answers 409, so a UI can say why
+      if (await queue.isRunning(id)) {
+        throw new MongocampError('the job is running and cannot be deleted', 409, ErrorCodes.jobRunning)
+      }
+      throw MongocampError.notFound('could not find a job with this id')
     }
     return jsonResponse({ value: true })
   })

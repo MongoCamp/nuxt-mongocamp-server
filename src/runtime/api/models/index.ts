@@ -87,6 +87,7 @@ export * from './OpCounters';
 export * from './PasswordUpdateRequest';
 export * from './PasswordlessLoginRequest';
 export * from './PipelineStage';
+export * from './ProfileUpdateRequest';
 export * from './QueuedJob';
 export * from './RefreshTokenRequest';
 export * from './RegisterRequest';

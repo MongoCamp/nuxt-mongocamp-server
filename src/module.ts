@@ -114,6 +114,8 @@ export default defineNuxtModule<ModuleOptions>({
     // the BSON values of decoded documents (ObjectId, Decimal128, ...) in the payload of server side rendering (2.5.0)
     addPlugin(resolve(runtimeDir, 'plugins/bson-payload'))
     // Extended JSON helpers for the documents of the server (relaxed Extended JSON since 2.0.0)
+    // 3.1.0: middleware for every API of useMongocampApi()
+    addImports({ name: 'addMongocampMiddleware', from: resolve(runtimeDir, 'utils/createMongocampApis') })
     addImports(['fromExtendedJson', 'toExtendedJson', 'documentId'].map(name => ({ name, from: resolve(runtimeDir, 'utils/extendedJson') })))
     // server composables (2.5.0: explicit, so that an application with an external server bundles neither the core nor the driver)
     addServerImports([

@@ -65,6 +65,8 @@ export const ErrorCodes = {
   renderBusy: 5031,
   /** 409 (3.0.0): another user has this e-mail address or linked identity. */
   duplicateUser: 4093,
+  /** 409 (3.1.0): a queued job that is running cannot be deleted. */
+  jobRunning: 4094,
   /** 401 (3.0.0): the user is disabled (`disabled: true`). */
   userDisabled: 4013,
   /** 401 (3.0.0): a refresh token that was exchanged before; the session is revoked. */
