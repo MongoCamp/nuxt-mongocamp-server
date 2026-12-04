@@ -22,6 +22,8 @@ export default defineNuxtConfig({
         AUTH_HANDLER: 'static',
         AUTH_USERS: JSON.stringify(users),
         AUTH_ROLES: JSON.stringify(roles),
+        // 3.0.0: the browser suite of the sessions switches them on (test/browser/sessions.browser.test.ts)
+        AUTH_SESSIONS: process.env.E2E_AUTH_SESSIONS === 'true',
       },
     },
   },

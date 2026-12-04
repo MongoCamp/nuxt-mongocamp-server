@@ -5,6 +5,11 @@ import { useCookie, useNuxtApp, useRuntimeConfig } from '#app'
 export interface MongocampSession {
   token: string
   profile: UserProfile
+  /**
+   * 3.0.0: the server opened a session with a rotating refresh token (`AUTH_SESSIONS`); the refresh token itself is an httpOnly cookie of
+   * the server, never in this cookie. Without it the token is refreshed as in 2.x.
+   */
+  session?: string
 }
 
 /**

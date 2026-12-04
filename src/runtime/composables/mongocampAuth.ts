@@ -24,6 +24,9 @@ export function useMongocampAuth() {
   function updateUserState(result: LoginResult) {
     state.value.token = (result.authToken)
     state.value.profile = result.userProfile
+    // 3.0.0: a session of the server (AUTH_SESSIONS); its refresh token is the httpOnly cookie of the server
+    if (result.sessionId !== undefined)
+      state.value.session = result.sessionId
   }
 
   const logout = (): void => {
@@ -37,6 +40,7 @@ export function useMongocampAuth() {
 
     state.value.token = ''
     state.value.profile = { user: '', isAdmin: false }
+    state.value.session = undefined
   }
 
   async function isAuthenticated() {
@@ -48,7 +52,11 @@ export function useMongocampAuth() {
     enabled: Boolean(refreshToken),
     intervalMs: tokenRefreshInterval,
     state: auth,
-    refresh: async () => updateUserState(await authApi.refreshToken()),
+    // 3.0.0: with a session the rotating refresh token (the httpOnly cookie goes with a same-origin request: the embedded server or a
+    // proxy), else the refresh of 2.x
+    refresh: async () => updateUserState(state.value.session
+      ? await authApi.refreshSessionToken({ refreshTokenRequest: {} })
+      : await authApi.refreshToken()),
     onError: async (e) => {
       const error = await toMongocampError(e)
       // 3.0: an ended session (401 / 403) is expected, the user is logged out; anything else is an error
