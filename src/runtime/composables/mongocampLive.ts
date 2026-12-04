@@ -3,11 +3,12 @@ import { getCurrentInstance, getCurrentScope, onMounted, onScopeDispose, ref } f
 import type { MongocampCollectionName, MongocampDocument, MongocampExpandedDocument, MongocampExpandPath } from '../types/collections'
 import { documentId, fromExtendedJson } from '../utils/extendedJson'
 import { createSseParser } from '../utils/sse'
-import type { CollectionFindOptions, MongocampRequestError } from './mongocampCollection'
+import type { MongocampRequestError } from '../types/collection'
 import { markExpanded, useMongocampCollection } from './mongocampCollection'
 import { useMongocampStorage } from './mongocampStorage'
 import { useMongocampUrl } from './mongocampUrl'
 import { useRuntimeConfig } from '#app'
+import type { LiveOptions, LiveState, LiveStatus } from '../types/live'
 
 /**
  * A live list in one line (2.3.0): `const { documents, status } = useMongocampLive('orders', { filter: 'status:open' })`. The documents
@@ -21,30 +22,7 @@ import { useRuntimeConfig } from '#app'
  * In a component it starts when it is mounted (in the browser) and stops when the component is unmounted.
  */
 
-export type LiveStatus = 'idle' | 'connecting' | 'live' | 'polling' | 'stopped' | 'error'
-
-export interface LiveOptions extends CollectionFindOptions {
-  /** `patch` the list or `refetch` the page on a change; default `refetch` with `sort` or `page`, else `patch`. */
-  mode?: 'patch' | 'refetch'
-  /** Milliseconds between two loads without a replica set (default 5000). */
-  pollInterval?: number
-  /** Start in `onMounted` (component) or at once (default true); `false`: call `start()`. */
-  immediate?: boolean
-  /**
-   * With `expand` (2.10.0): a change of a referenced document (the customer of an order) updates the documents that refer to it; many of
-   * them reload the list. Needs a replica set; off by default.
-   */
-  followRefs?: boolean
-}
-
-export interface LiveState<T> {
-  documents: Ref<T[]>
-  status: Ref<LiveStatus>
-  error: Ref<MongocampRequestError | Error | null>
-  start: () => Promise<void>
-  stop: () => void
-  reload: () => Promise<void>
-}
+export type { LiveOptions, LiveState, LiveStatus } from '../types/live'
 
 const MaxBackoff = 30_000
 const RefetchDebounce = 200

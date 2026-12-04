@@ -9,9 +9,9 @@ import { CollectionFilePattern, collectionDirs, CollectionsVirtualModule, collec
 
 export * from './runtime/api'
 export type { ServerOptions } from './server-options'
-export type { AuditEntry, CollectionFindOptions, CollectionPage, DocumentIdentity, MongocampRequestError, PaginatedCollection, TypedCollection } from './runtime/composables/mongocampCollection'
+export type { AuditEntry, CollectionFindOptions, CollectionPage, DocumentIdentity, MongocampRequestError, PaginatedCollection, TypedCollection } from './runtime/types/collection'
 export type { MongocampCollectionName, MongocampDocument, MongocampDocumentInput } from './runtime/types/collections'
-export type { LiveOptions, LiveState, LiveStatus } from './runtime/composables/mongocampLive'
+export type { LiveOptions, LiveState, LiveStatus } from './runtime/types/live'
 
 export interface ModuleOptions {
   /** The url of the MongoCamp API; with `server.enabled` it defaults to the prefix of the embedded server (2.5.0: optional then). */
