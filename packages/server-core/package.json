@@ -12,7 +12,8 @@
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && node scripts/strict-check.mjs",
+    "typecheck:strict": "node scripts/strict-check.mjs",
     "api-types": "openapi-typescript ../../openapi/docs.yaml -o src/generated/openapi.ts",
     "operations": "node scripts/operations.mjs",
     "build": "unbuild",

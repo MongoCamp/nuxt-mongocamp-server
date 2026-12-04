@@ -1,0 +1,9 @@
+{
+  // 3.0.0 (plan 12 phase 16): `noPropertyAccessFromIndexSignature` for the directories of scripts/strict-check.mjs only; the older
+  // directories adopt it when a change touches them anyway (no mass change). `pnpm typecheck:strict` filters the errors to those paths.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noPropertyAccessFromIndexSignature": true
+  },
+  "include": ["src"]
+}
