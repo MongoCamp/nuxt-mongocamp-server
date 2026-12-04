@@ -6,3 +6,5 @@ export * from './api'
 export type { MongocampApisOptions } from './utils/createMongocampApis'
 export { createMongocampApis } from './utils/createMongocampApis'
 export { keepLongsInJson, keepLongsMiddleware, parseJsonKeepingLongs } from './utils/keepLongs'
+// 3.0.0: one error type for every call
+export { isMongocampError, MongocampRequestError, mongocampErrorMiddleware } from './utils/requestError'

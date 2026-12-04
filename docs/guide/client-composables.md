@@ -110,7 +110,7 @@ const { documents, page, countRows, pending, error, load, nextPage } = orders.pa
 await load()
 ```
 
-A failed request throws a `MongocampRequestError`: an `Error` with `status`, `message`, `additionalInfo` and, for a document that is not valid, `issues` (one per field, for forms):
+A failed request throws a `MongocampRequestError`: an `Error` with `status`, `message`, `additionalInfo`, `code` and, for a document that is not valid, `issues` (one per field, for forms). Since 3.0 it is a class (also a `ResponseError` of the generated client), and every client call throws it, the `useMongocampApi*` wrappers and `paginated()` too; `isMongocampError(e)` narrows:
 
 ```ts
 import type { MongocampRequestError } from '@sfxcode/nuxt-mongocamp-server'
@@ -258,7 +258,7 @@ Roles: `listRoles`, `getRole`, `addRole`, `updateRole`, `deleteRole`.
 
 ## Errors
 
-The generated client rejects with a `ResponseError` for every status ≥ 400. The server describes the error in headers and body:
+The generated client rejects with a `ResponseError` for every status ≥ 400. Since 3.0 the clients of the module and of `createMongocampApis` reject with a `MongocampRequestError`, a subclass with the answer already read (`status`, `message`, `code`, `issues`, `isConflict`, `current`), so this code keeps working and new code can use one type. The server describes the error in headers and body:
 
 ```ts
 import { ResponseError } from '@sfxcode/nuxt-mongocamp-server/api'

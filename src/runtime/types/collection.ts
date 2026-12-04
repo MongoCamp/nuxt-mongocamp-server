@@ -1,18 +1,15 @@
 import type { Ref } from 'vue'
 import type { DeleteResponse, InsertResponse, UpdateResponse } from '../api'
 import type { ExpandedDocument, ExpandHead, ExpandPath } from '@sfxcode/mongocamp-server-core'
-import type { MongocampError } from '../utils/toMongocampError'
+import type { MongocampRequestError } from '../utils/requestError'
 
 /**
  * The types of the typed collection composables (3.0.0: moved out of `composables/mongocampCollection.ts`, which imports `#app`, so the
  * module entry and the `node` tsconfig of an application can use them).
  */
 
-/**
- * An error of a request: an `Error` with the status and the fields of the error response (`issues` for documents that are not valid).
- * `isConflict` (2.3.0): a change based on an outdated version; `current` is the stored document then (decoded), to show or merge.
- */
-export type MongocampRequestError = Error & Omit<MongocampError, 'current'> & { isConflict: boolean, current?: Record<string, unknown> }
+/** An error of a request (3.0.0: a class, `utils/requestError.ts`; a `ResponseError` of the generated client with the answer's fields). */
+export type { MongocampRequestError } from '../utils/requestError'
 
 export interface CollectionFindOptions {
   /** A Lucene filter (`status:open AND qty:[1 TO 5]`). */

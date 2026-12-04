@@ -4,13 +4,15 @@ import { ResponseError } from '../api'
 import type { MongocampCollectionName, MongocampDocument, MongocampDocumentInput, MongocampRefs, MongocampViews } from '../types/collections'
 import { mongocampAppState } from '../utils/appState'
 import { documentId, fromExtendedJson, toExtendedJson } from '../utils/extendedJson'
-import { toMongocampError } from '../utils/toMongocampError'
+import { MongocampRequestError } from '../utils/requestError'
 import { useMongocampApi } from './mongocampApi'
 import { useMongocampStorage } from './mongocampStorage'
 import { useMongocampUrl } from './mongocampUrl'
 import { useRuntimeConfig } from '#app'
-import type { AuditEntry, CollectionFindOptions, CollectionPage, DocumentIdentity, MongocampRequestError, PaginatedCollection, TypedCollection, UpdateOptions } from '../types/collection'
+import type { AuditEntry, CollectionFindOptions, CollectionPage, DocumentIdentity, PaginatedCollection, TypedCollection, UpdateOptions } from '../types/collection'
 import { ExpandedFields, markExpanded } from '../types/collection'
+
+export { isMongocampError, MongocampRequestError } from '../utils/requestError'
 
 /**
  * The documents of one collection with their types (2.3.0): `useMongocampCollection('orders')` for a declared collection
@@ -19,18 +21,11 @@ import { ExpandedFields, markExpanded } from '../types/collection'
  * `MongocampRequestError` with status, message and, for a document that is not valid, the `issues` of its fields.
  */
 
-export type { MongocampRequestError, CollectionFindOptions, ExpandingFindOptions, FindOptionsOf, Expanded, UpdateOptions, CollectionPage, AuditEntry, DocumentIdentity, ViewSignature, TypedCollection, PaginatedCollection } from '../types/collection'
+export type { CollectionFindOptions, ExpandingFindOptions, FindOptionsOf, Expanded, UpdateOptions, CollectionPage, AuditEntry, DocumentIdentity, ViewSignature, TypedCollection, PaginatedCollection } from '../types/collection'
 export { ExpandedFields, markExpanded } from '../types/collection'
 
-const VersionConflict = 4092
-
-async function requestError(error: unknown): Promise<MongocampRequestError> {
-  const { current, ...described } = await toMongocampError(error)
-  return Object.assign(new Error(described.message, { cause: error }), described, {
-    isConflict: described.status === 409 && described.code === VersionConflict,
-    ...(current !== undefined ? { current: fromExtendedJson<Record<string, unknown>>(current) } : {}),
-  })
-}
+// 3.0.0: one error type for every call (utils/requestError.ts)
+const requestError = (error: unknown): Promise<MongocampRequestError> => MongocampRequestError.from(error)
 
 function getPath(document: unknown, path: string): unknown {
   let current = document

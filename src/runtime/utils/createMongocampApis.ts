@@ -13,6 +13,7 @@ import {
   JobsApi,
 } from '../api'
 import { keepLongsMiddleware } from './keepLongs'
+import { mongocampErrorMiddleware } from './requestError'
 
 export interface MongocampApisOptions {
   /** JSON answers keep integers beyond 2^53 exact as `{ $numberLong }` (2.6.0, `keepLongsMiddleware`). */
@@ -37,10 +38,10 @@ export function createMongocampApis(configuration: Configuration, options: Mongo
     systemApi: new SystemApi(configuration),
     jobApi: new JobsApi(configuration),
   }
-  if (options.keepLongs) {
-    for (const key of Object.keys(apis) as (keyof typeof apis)[]) {
-      (apis as Record<string, unknown>)[key] = apis[key].withMiddleware(keepLongsMiddleware)
-    }
+  // 3.0.0: every error answer is a MongocampRequestError (a ResponseError with the fields of the answer)
+  const middleware = [...(options.keepLongs ? [keepLongsMiddleware] : []), mongocampErrorMiddleware]
+  for (const key of Object.keys(apis) as (keyof typeof apis)[]) {
+    (apis as Record<string, unknown>)[key] = apis[key].withMiddleware(...middleware)
   }
   return apis
 }
