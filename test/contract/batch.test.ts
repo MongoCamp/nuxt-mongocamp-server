@@ -28,7 +28,7 @@ describe.runIf(isInProcess())('batch (one after another)', () => {
   let token: string
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     await server.core.use(collections([defineMongocampCollection({ name: notes, schema: z.looseObject({ text: z.string().min(1) }), validation: 'error' })]))
     admin = await loginToken(adminCredentials, server.baseUrl)
     const call = (method: string, path: string, body: unknown) => fetch(`${server.baseUrl}${path}`, { method, headers: { ...bearer(admin), 'content-type': 'application/json' }, body: JSON.stringify(body) })
@@ -106,7 +106,7 @@ describe.runIf(isInProcess() && replicaSetUrl !== undefined)('batch (atomic, rep
       AUTH_USERS: JSON.stringify([{ userId: 'batch_admin', password: 'batch-admin-password', roles: ['batchAdmin'] }]),
       AUTH_ROLES: JSON.stringify([{ name: 'batchAdmin', isAdmin: true, collectionGrants: [] }]),
     }
-    server = await startExtraServer({ ...staticAuth, CONNECTION_DATABASE: `mongocamp_batch_${suffix}` }, { featureSwitches: false, connectionUri: replicaSetUrl })
+    server = await startExtraServer({ ...staticAuth, CONNECTION_DATABASE: `mongocamp_batch_${suffix}` }, { connectionUri: replicaSetUrl })
     await server.core.use(collections([defineMongocampCollection({ name: orders, schema: z.looseObject({ qty: z.number().int().min(1) }), validation: 'error' })]))
     client = new MongoClient(replicaSetUrl!)
     await client.connect()

@@ -35,7 +35,7 @@ describe.runIf(isInProcess())('expand', () => {
   const byNumber = (items: any[]) => Object.fromEntries(items.map(item => [item.number, item]))
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     const id = z.instanceof(ObjectId)
     await server.core.use(collections([
       defineMongocampCollection({ name: customers, schema: z.object({ _id: id.optional(), name: z.string(), email: z.string().optional() }), owner: true, softDelete: true, indexes: [{ fields: { email: 1 }, unique: true, sparse: true }] }),

@@ -131,8 +131,8 @@ Off by default. A restart is required after a change. How the features are switc
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `REQUESTLOGGING_ENABLED` | `false` | Standalone server: writes every request as a document into `<AUTH_PREFIX>request_logging`. Embedded: deprecated, see [Switching the features on](/extensions/monitoring#switching-the-features-on) |
-| `METRICS_ENABLED` | `false` | Standalone server: enables `/system/monitoring/*` (including Prometheus text). Embedded: deprecated, as above |
+| `REQUESTLOGGING_ENABLED` | `false` | Standalone server: writes every request as a document into `<AUTH_PREFIX>request_logging`. Embedded: not read, see [Switching the features on](/extensions/monitoring#switching-the-features-on) |
+| `METRICS_ENABLED` | `false` | Standalone server: enables `/system/monitoring/*` (including Prometheus text). Embedded: not read, as above |
 | `METRICS_MONGODB_DATABASE` | `false` | Database statistics |
 | `METRICS_MONGODB_COLLECTIONS` | `[]` | Collections with statistics |
 | `METRICS_MONGODB_CONNECTIONS`, `METRICS_MONGODB_NETWORK`, `METRICS_MONGODB_OPERATION`, `METRICS_MONGODB_SERVER`, `METRICS_MONGODB_COMMAND`, `METRICS_MONGODB_CONNECTIONPOOL` | `false` | MongoDB metric groups |

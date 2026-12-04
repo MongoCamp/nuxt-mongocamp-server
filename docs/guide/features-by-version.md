@@ -8,6 +8,7 @@ What each release added, with links to the documentation. Fixes and internal cha
 - [`validation: 'error'`](/server/declared-collections#modes) for declared collections, with a start-time report of stored invalid documents
 - [`USERS_READ_HIDE_API_KEY=true`](/server/documents), `*` grants no longer reach the server's own collections and buckets ([auth](/server/auth))
 - [Stored defaults follow new defaults](/server/configuration), nothing is rewritten
+- The 2.x aliases `featureSwitches`, `/system/monitoring/jvm` and `LOGGING_METRICS_MONGODB_JVM` are removed
 - A [security review](/server/access#aggregations-that-read-other-collections-3-0): expressions, `distinct`, `$lookup` / `$unionWith`, history, whole-collection and whole-bucket routes, rate limits, image variants
 
 **Auth** (all opt-in)

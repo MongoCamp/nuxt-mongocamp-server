@@ -29,7 +29,7 @@ describe.runIf(isInProcess())('behaviour timestamps', () => {
   const recent = (value: unknown, since: number) => value instanceof Date && value.getTime() >= since - 1000 && value.getTime() <= Date.now() + 1000
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     await server.core.use(collections([
       defineMongocampCollection({
         name: notes,

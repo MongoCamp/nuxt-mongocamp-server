@@ -37,7 +37,7 @@ describe.runIf(isInProcess())('behaviour tenant', () => {
   const names = async (who: string): Promise<string[]> => ((await (await call(who, 'GET', documents)).json()) as Array<{ name: string }>).map(document => document.name).sort()
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     await server.core.use(collections([declaration]))
     tokens.admin = await loginToken(adminCredentials, server.baseUrl)
     expect((await call('admin', 'PUT', '/admin/roles', { name: role, isAdmin: false, collectionGrants: [{ name: projects, read: true, write: true, administrate: false, grantType: 'COLLECTION' }] })).status).toBe(200)

@@ -27,7 +27,7 @@ describe.runIf(isInProcess())('behaviour versioned', () => {
   const insert = async (collection: string, document: Record<string, unknown>) => (await (await call('PUT', documents(collection), document)).json()).insertedIds[0] as string
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     const schema = z.object({ _id: z.instanceof(ObjectId).optional(), text: z.string(), n: z.int().optional() })
     await server.core.use(collections([
       defineMongocampCollection({ name: counted, schema, versioned: true, softDelete: true }),

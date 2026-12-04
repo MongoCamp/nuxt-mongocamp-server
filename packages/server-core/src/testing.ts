@@ -86,7 +86,6 @@ export async function createMongocampTestServer(options: TestServerOptions = {})
     connectionUri: options.uri ?? process.env.MONGO_URL ?? 'mongodb://localhost:27017',
     configRefresh: false,
     jobs: { enabled: false, refresh: false },
-    featureSwitches: false,
     config: {
       CONNECTION_DATABASE: database,
       AUTH_HANDLER: 'static',

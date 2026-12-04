@@ -170,9 +170,8 @@ export const ConfigKeys = {
   MetricsMongoDbCommand: 'METRICS_MONGODB_COMMAND',
   MetricsMongoDbConnectionPool: 'METRICS_MONGODB_CONNECTIONPOOL',
   LoggingMetricsStep: 'LOGGING_METRICS_MONGODB_STEP',
-  // 2.1.0: the snapshots of the Node runtime; LOGGING_METRICS_MONGODB_JVM is its deprecated alias (removed in 3.0)
+  // 2.1.0: the snapshots of the Node runtime (3.0.0: the alias LOGGING_METRICS_MONGODB_JVM is removed)
   LoggingMetricsRuntime: 'LOGGING_METRICS_MONGODB_RUNTIME',
-  LoggingMetricsJvm: 'LOGGING_METRICS_MONGODB_JVM',
   LoggingMetricsSystem: 'LOGGING_METRICS_MONGODB_SYSTEM',
   LoggingMetricsMongo: 'LOGGING_METRICS_MONGODB_MONGO',
   LoggingMetricsEvent: 'LOGGING_METRICS_MONGODB_EVENT',
@@ -295,7 +294,6 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.MetricsMongoDbConnectionPool, 'Boolean', false, restart),
   define(K.LoggingMetricsStep, 'Duration', 60 * 60_000, restart),
   define(K.LoggingMetricsRuntime, 'Boolean', false, restart),
-  define(K.LoggingMetricsJvm, 'Boolean', false, restart),
   define(K.LoggingMetricsSystem, 'Boolean', false, restart),
   define(K.LoggingMetricsMongo, 'Boolean', false, restart),
   define(K.LoggingMetricsEvent, 'Boolean', false, restart),

@@ -34,7 +34,7 @@ describe.runIf(isInProcess())('field rules', () => {
   const stored = () => withDatabase(db => db.collection(staff).findOne({ _id: annId }))
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     const schema = z.looseObject({ _id: z.instanceof(ObjectId).optional(), name: z.string() })
     await server.core.use(collections([
       defineMongocampCollection({

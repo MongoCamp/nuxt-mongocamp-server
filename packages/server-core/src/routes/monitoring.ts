@@ -6,8 +6,7 @@ import { MongocampError } from '../http/errors'
 
 /**
  * The metrics of the four categories plus the Prometheus text. The routes answer 404 until the feature `metrics()` is used (it can be
- * switched on after the start). `/system/monitoring/jvm` is the deprecated alias of `runtime` (removed in 3.0), its answers carry
- * `Deprecation` and the `Link` to the successor.
+ * switched on after the start). 3.0.0: the alias `/system/monitoring/jvm` of `runtime` is removed.
  */
 export function registerMonitoringRoutes(app: H3, context: MongocampContext): void {
   const enabled = (): MongocampMetrics => {
@@ -24,14 +23,6 @@ export function registerMonitoringRoutes(app: H3, context: MongocampContext): vo
       return jsonResponse(await metrics.json(category))
     })
   }
-  app.get('/system/monitoring/jvm', async (event) => {
-    const metrics = enabled()
-    await context.auth.requireAdmin(event.req)
-    const response = jsonResponse(await metrics.json('runtime'))
-    response.headers.set('deprecation', 'true')
-    response.headers.set('link', '</system/monitoring/runtime>; rel="successor-version"')
-    return response
-  })
   app.get('/system/monitoring/prometheus', async (event) => {
     const metrics = enabled()
     await context.auth.requireAdmin(event.req)

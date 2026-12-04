@@ -42,7 +42,7 @@ const logger: MongocampLogger = {
 
 function mongocamp(): Promise<MongocampServer> {
   // the features are switched on by the Nitro plugins (plugins/features.ts) on mongocamp:ready, not by the core
-  server ??= createMongocampServer({ version: { name: 'mongocamp-nitro-server', version: mainPackage.version }, shutdown, logger, featureSwitches: false }).then(async (created) => {
+  server ??= createMongocampServer({ version: { name: 'mongocamp-nitro-server', version: mainPackage.version }, shutdown, logger }).then(async (created) => {
     const hooks = useNitroApp().hooks
     if (hooks) {
       await connectHooks(created, hooks)

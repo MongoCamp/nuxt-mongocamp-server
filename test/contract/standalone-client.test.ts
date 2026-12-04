@@ -19,7 +19,7 @@ describe.runIf(isInProcess())('framework-free client', () => {
   interface Order { _id: ObjectId, item: string, qty: number, at?: Date }
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     await server.core.use(collections([defineMongocampCollection({
       name: orders,
       schema: z.looseObject({ item: z.string(), qty: z.number() }),

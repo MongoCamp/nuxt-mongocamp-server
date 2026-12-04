@@ -28,7 +28,7 @@ const warnings: string[] = []
 const quiet = { info: () => {}, warn: (message: string) => warnings.push(message), error: () => {} }
 
 function start(database: string, config: Record<string, unknown> = {}, uri = mongoUrl): Promise<MongocampServer> {
-  return createMongocampServer({ env: {}, connectionUri: uri, configRefresh: false, jobs: { enabled: false, refresh: false }, featureSwitches: false, logger: quiet, config: { CONNECTION_DATABASE: database, ...config } })
+  return createMongocampServer({ env: {}, connectionUri: uri, configRefresh: false, jobs: { enabled: false, refresh: false }, logger: quiet, config: { CONNECTION_DATABASE: database, ...config } })
 }
 
 describe('migration definitions', () => {

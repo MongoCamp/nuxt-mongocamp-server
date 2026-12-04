@@ -10,7 +10,7 @@ import { bearer, isInProcess, loginToken, startExtraServer, target, withDatabase
 
 describe.runIf(isInProcess())('features', () => {
   it('switches metrics on after the start; the routes answer 404 before', async () => {
-    const server = await startExtraServer({}, { featureSwitches: false })
+    const server = await startExtraServer({})
     try {
       const token = await loginToken(adminCredentials, server.baseUrl)
       const runtime = () => server.core.fetch(new Request('http://localhost/system/monitoring/runtime', { headers: bearer(token) }))
@@ -27,7 +27,7 @@ describe.runIf(isInProcess())('features', () => {
   it('writes the request log only after requestLogging() is used', async () => {
     // an own database: the main one must stay without request log (logging-metrics.test.ts)
     const database = `${target().database}_features_${randomBytes(3).toString('hex')}`
-    const server = await startExtraServer({ CONNECTION_DATABASE: database }, { featureSwitches: false })
+    const server = await startExtraServer({ CONNECTION_DATABASE: database })
     const marker = `/version?marker=${randomBytes(4).toString('hex')}`
     const logged = () => withDatabase(main => main.client.db(database).collection('mc_request_logging').countDocuments({ uri: { $regex: marker.replace('?', '\\?') } }))
     try {
@@ -43,33 +43,24 @@ describe.runIf(isInProcess())('features', () => {
     }
   })
 
-  it('still follows the deprecated REQUESTLOGGING_ENABLED / METRICS_ENABLED with a warning, not with featureSwitches: false', async () => {
+  it('no longer switches the features on from REQUESTLOGGING_ENABLED / METRICS_ENABLED (removed in 3.0.0)', async () => {
     const warnings: string[] = []
     const logger: MongocampLogger = { info: () => {}, warn: message => warnings.push(message), error: () => {} }
-    const switched = await startExtraServer({ METRICS_ENABLED: true }, { logger })
-    const token = await loginToken(adminCredentials, switched.baseUrl)
+    const server = await startExtraServer({ METRICS_ENABLED: true, REQUESTLOGGING_ENABLED: true }, { logger })
     try {
-      expect((await switched.core.fetch(new Request('http://localhost/system/monitoring/runtime', { headers: bearer(token) }))).status).toBe(200)
-      expect(warnings.some(warning => warning.includes('METRICS_ENABLED is deprecated'))).toBe(true)
+      const token = await loginToken(adminCredentials, server.baseUrl)
+      expect((await server.core.fetch(new Request('http://localhost/system/monitoring/runtime', { headers: bearer(token) }))).status).toBe(404)
+      expect(warnings.filter(warning => warning.includes('deprecated'))).toEqual([])
     }
     finally {
-      await switched.close()
-    }
-    warnings.length = 0
-    const ignored = await startExtraServer({ METRICS_ENABLED: true }, { logger, featureSwitches: false })
-    try {
-      expect((await ignored.core.fetch(new Request('http://localhost/system/monitoring/runtime', { headers: bearer(token) }))).status).toBe(404)
-      expect(warnings).toEqual([])
-    }
-    finally {
-      await ignored.close()
+      await server.close()
     }
   })
 })
 
 describe.runIf(isInProcess())('events as hooks', () => {
   it('calls mongocamp:ready and mongocamp:<event>, and reads expensive parts only for hooks with a listener', async () => {
-    const server = await startExtraServer({}, { featureSwitches: false })
+    const server = await startExtraServer({})
     const hooks = createHooks()
     const ready: MongocampServer[] = []
     const created: Array<MongocampEvent<'document:create'>> = []

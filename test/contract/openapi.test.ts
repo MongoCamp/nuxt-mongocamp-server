@@ -70,7 +70,6 @@ describe('OpenAPI spec and routes', () => {
         'GET /docs/docs.yaml',
         'GET /mcp',
         'GET /system/monitoring/events',
-        'GET /system/monitoring/jvm',
         'GET /system/monitoring/mongodb',
         'GET /system/monitoring/prometheus',
         'GET /system/monitoring/runtime',

@@ -23,7 +23,7 @@ describe.runIf(isInProcess())('validation errors with issues', () => {
 
   beforeAll(async () => {
     await withDatabase(db => db.createCollection(collection, { validator: { $jsonSchema: { required: ['name'], properties: { qty: { bsonType: ['int', 'long'], minimum: 1 } } } } }))
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     token = await loginToken(adminCredentials, server.baseUrl)
   })
 

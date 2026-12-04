@@ -34,7 +34,7 @@ describe.runIf(isInProcess())('behaviour owner', () => {
   const names = async (who: string, collection: string): Promise<string[]> => ((await (await call(who, 'GET', documents(collection))).json()) as Array<{ text: string }>).map(document => document.text).sort()
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     const schema = z.looseObject({ _id: z.instanceof(ObjectId).optional(), text: z.string() })
     await server.core.use(collections([
       defineMongocampCollection({ name: privateNotes, schema, owner: true, timestamps: { createdBy: 'meta.createdBy' } }),

@@ -26,7 +26,6 @@ describe.runIf(isInProcess())('before-hooks of single-document writes', () => {
 
   beforeAll(async () => {
     server = await startExtraServer({}, {
-      featureSwitches: false,
       // registered by the server option, before the start
       intercept: {
         'document:beforeInsert': (event) => {
@@ -160,7 +159,7 @@ describe.runIf(isInProcess())('before-hooks of many-document writes and the impo
   }
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     token = await loginToken(adminCredentials, server.baseUrl)
   })
 
@@ -236,7 +235,7 @@ describe.runIf(isInProcess())('before-hooks of many-document writes and the impo
 
 describe.runIf(isInProcess())('before-hooks as Nitro hooks', () => {
   it('runs mongocamp:document:beforeInsert of the host, stores its changes and answers its refusal', async () => {
-    const server = await startExtraServer({}, { featureSwitches: false })
+    const server = await startExtraServer({})
     const collection = `before_hooks_nitro_${randomBytes(3).toString('hex')}`
     // a Nitro app: nitroApp.hooks is a hookable instance
     const hooks = createHooks<Record<string, (event: WriteInterceptorPayloads['document:beforeInsert']) => void>>()
@@ -287,7 +286,6 @@ describe.runIf(isInProcess())('delete instead', () => {
 
   beforeAll(async () => {
     server = await startExtraServer({}, {
-      featureSwitches: false,
       on: { 'document:delete': (event) => { deleteEvents.push({ softDeleted: event.softDeleted, deletedCount: event.deleteResponse.deletedCount }) } },
     })
     server.core.interceptors.on('document:beforeDelete', (event) => {

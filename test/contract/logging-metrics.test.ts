@@ -1,12 +1,13 @@
 import { randomBytes } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { metrics, requestLogging } from '@sfxcode/mongocamp-server-core'
 import { call, documentsPath } from './setup/http'
 import { adminCredentials, seedUsersAndRoles } from './setup/seed'
 import type { ExtraServer } from './setup/target'
 import { bearer, isInProcess, loginToken, request, startExtraServer, target, withDatabase } from './setup/target'
 
 // ported from mongocamp-plugin-requestlogging `TestLoggingSuite.scala` and mongocamp-plugin-micrometer `MetricsSuite.scala` /
-// `PersistenceSuite.scala`; the plugins are part of the core and switched on by configuration
+// `PersistenceSuite.scala`; the plugins are part of the core, features that the host switches on (3.0.0: no longer by configuration)
 
 const sleep = (millis: number) => new Promise(resolve => setTimeout(resolve, millis))
 
@@ -32,12 +33,13 @@ describe.runIf(isInProcess())('request logging and metrics', () => {
       METRICS_MONGODB_COMMAND: true,
       METRICS_MONGODB_CONNECTIONPOOL: true,
       LOGGING_METRICS_MONGODB_STEP: '300ms',
-      // the deprecated alias of LOGGING_METRICS_MONGODB_RUNTIME still switches the runtime snapshots on
-      LOGGING_METRICS_MONGODB_JVM: true,
+      LOGGING_METRICS_MONGODB_RUNTIME: true,
       LOGGING_METRICS_MONGODB_SYSTEM: true,
       LOGGING_METRICS_MONGODB_MONGO: true,
       LOGGING_METRICS_MONGODB_EVENT: true,
     })
+    await server.core.use(requestLogging())
+    await server.core.use(metrics())
     token = await loginToken(adminCredentials, server.baseUrl)
   })
 
@@ -112,14 +114,8 @@ describe.runIf(isInProcess())('request logging and metrics', () => {
     expect(mongo.some(metric => metric.name === 'mongodb_driver_commands_seconds')).toBe(true)
   })
 
-  it('answers the deprecated /system/monitoring/jvm with the runtime metrics and the successor (2.1.0)', async () => {
-    const response = await get('/system/monitoring/jvm')
-    expect(response.status).toBe(200)
-    expect(response.headers.get('deprecation')).toBe('true')
-    expect(response.headers.get('link')).toBe('</system/monitoring/runtime>; rel="successor-version"')
-    const names = (await response.json() as Array<{ name: string }>).map(metric => metric.name)
-    expect(names.length).toBeGreaterThan(15)
-    expect(names.every(name => name.startsWith('nodejs_'))).toBe(true)
+  it('has no /system/monitoring/jvm any more (the alias of runtime, removed in 3.0.0)', async () => {
+    expect((await get('/system/monitoring/jvm')).status).toBe(404)
   })
 
   it('gives the Prometheus text and the metrics only to admins', async () => {
@@ -130,7 +126,6 @@ describe.runIf(isInProcess())('request logging and metrics', () => {
     expect(text).toContain('nodejs_heap_size_used_bytes')
     const user = await loginToken(target().testUser, server.baseUrl)
     expect((await request('/system/monitoring/runtime', { headers: bearer(user) }, server.baseUrl)).status).toBe(403)
-    expect((await request('/system/monitoring/jvm', { headers: bearer(user) }, server.baseUrl)).status).toBe(403)
   })
 
   it('writes snapshots of the categories into the monitoring collections (PersistenceSuite)', async () => {
@@ -153,7 +148,8 @@ describe.runIf(isInProcess())('request logging when the server closes', () => {
   it('finishes the log writes of the last request before the client is closed', async () => {
     const database = `${target().database}_closing_${randomBytes(3).toString('hex')}`
     await withDatabase(async main => seedUsersAndRoles(main.client.db(database), target().geodataDatabase))
-    const server = await startExtraServer({ CONNECTION_DATABASE: database, REQUESTLOGGING_ENABLED: true })
+    const server = await startExtraServer({ CONNECTION_DATABASE: database })
+    await server.core.use(requestLogging())
     const response = await server.core.fetch(new Request('http://localhost/version'))
     const requestId = response.headers.get('x-request-id')
     await server.close()
@@ -170,7 +166,7 @@ describe.runIf(isInProcess())('request logging when the server closes', () => {
 describe('without the plugins', () => {
   it('has no monitoring routes and writes no request log', async () => {
     const token = await loginToken()
-    expect((await call(token, 'GET', '/system/monitoring/jvm')).status).toBe(404)
+    expect((await call(token, 'GET', '/system/monitoring/runtime')).status).toBe(404)
     if (isInProcess()) {
       expect(await withDatabase(main => main.collection('mc_request_logging').countDocuments())).toBe(0)
     }

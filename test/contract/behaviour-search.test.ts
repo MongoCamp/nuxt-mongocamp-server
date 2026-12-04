@@ -23,7 +23,7 @@ describe.runIf(isInProcess())('behaviour search', () => {
   const titles = async (query: string) => ((await get(`${articles}/documents?${query}`)).body as Array<{ title: string }>).map(document => document.title)
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     await server.core.use(collections([
       defineMongocampCollection({
         name: articles,

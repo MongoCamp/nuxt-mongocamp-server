@@ -87,7 +87,7 @@ describe.runIf(isInProcess())('read scope', () => {
   }
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     // as a Nitro plugin of an application would do it
     const hooks = createHooks<Record<string, (event: WriteInterceptorPayloads['document:beforeRead']) => void>>()
     hooks.hook('mongocamp:document:beforeRead', (event) => {

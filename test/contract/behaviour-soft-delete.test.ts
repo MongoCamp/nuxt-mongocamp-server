@@ -32,7 +32,7 @@ describe.runIf(isInProcess())('behaviour softDelete', () => {
   }
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     await server.core.use(collections([defineMongocampCollection({
       name: collection,
       schema: z.object({ _id: z.instanceof(ObjectId).optional(), name: z.string() }),

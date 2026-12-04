@@ -32,7 +32,7 @@ describe.runIf(isInProcess())('nested expand', () => {
   }
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     await server.core.use(collections([
       defineMongocampCollection({ name: names.continents, schema }),
       defineMongocampCollection({ name: names.countries, schema, refs: { continentId: names.continents } }),

@@ -23,7 +23,7 @@ describe.runIf(isInProcess() && replicaSetUrl !== undefined)('transactions (repl
   const auditCount = () => client.db(server.core.context.database.db().databaseName).collection('mc_audit').countDocuments({ collection: orders })
 
   beforeAll(async () => {
-    server = await startExtraServer({ CONNECTION_DATABASE: `mongocamp_tx_${suffix}` }, { featureSwitches: false, connectionUri: replicaSetUrl })
+    server = await startExtraServer({ CONNECTION_DATABASE: `mongocamp_tx_${suffix}` }, { connectionUri: replicaSetUrl })
     await server.core.use(collections([
       defineMongocampCollection({ name: orders, schema: z.looseObject({ item: z.string(), qty: z.number().int().min(1) }), validation: 'error', audit: true, timestamps: true }),
       defineMongocampCollection({ name: stock, schema: z.looseObject({ item: z.string(), count: z.number() }), versioned: true }),
@@ -85,7 +85,7 @@ describe.runIf(isInProcess() && replicaSetUrl !== undefined)('transactions (repl
 
 describe.runIf(isInProcess())('transactions (standalone server)', () => {
   it('answers 501 without a replica set instead of writing without transaction', async () => {
-    const server = await startExtraServer({}, { featureSwitches: false })
+    const server = await startExtraServer({})
     try {
       if (await server.core.context.database.supportsTransactions()) {
         return // the contract database is a replica set here

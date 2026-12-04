@@ -29,8 +29,7 @@ Optional parts that a host switches on with `server.use(...)`, in Nitro from a p
 | `requestLogging()` | every request is a document of `<AUTH_PREFIX>request_logging` |
 | `metrics()` | `GET /system/monitoring/{runtime,system,mongodb,events,prometheus}` (404 while off); `METRICS_MONGODB_*` select the MongoDB metrics, `LOGGING_METRICS_MONGODB_*` write snapshots into `monitoring_*` every `LOGGING_METRICS_MONGODB_STEP` |
 
-`REQUESTLOGGING_ENABLED` / `METRICS_ENABLED` still switch them on in the core with a deprecation warning (removed in 3.0); `featureSwitches:
-false` turns that off. `apps/server` reads the two settings in its own Nitro plugin.
+The core does not read `REQUESTLOGGING_ENABLED` / `METRICS_ENABLED` (3.0.0); `apps/server` reads the two settings in its own Nitro plugin.
 
 The category `runtime` holds the numbers of the Node runtime (`nodejs_*`).
 

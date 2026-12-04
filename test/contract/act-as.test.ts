@@ -38,7 +38,7 @@ describe.runIf(isInProcess())('act as a user', () => {
   }
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     const schema = z.looseObject({ text: z.string() })
     await server.core.use(collections([
       defineMongocampCollection({ name: notes, schema, timestamps: { ...metaData, preserveOnInsert: true }, owner: true, versioned: { mode: 'timestamp' } }),

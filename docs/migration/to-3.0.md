@@ -6,7 +6,7 @@
 
 1. **Update** `@sfxcode/nuxt-mongocamp-server` (and `@sfxcode/mongocamp-server-core` / `@sfxcode/mongocamp-client` if you use them directly) to 3.0.
 2. **Start once and read the log.** The start names declared collections that hold documents their schema refuses (`validation: 'error'` is the default now); set `validation: 'warn'` on those you cannot clean up yet.
-3. **Search your code** for the removed names: server-side `useMongocampApi(event)` → `useMongocampEventApi(event)`, `gnerateNewApiKeyForUser` → `generateNewApiKeyForUser`; rename declaration files that start with `_`.
+3. **Search your code** for the removed names: server-side `useMongocampApi(event)` → `useMongocampEventApi(event)`, `gnerateNewApiKeyForUser` → `generateNewApiKeyForUser`, `featureSwitches`, `/system/monitoring/jvm` → `/system/monitoring/runtime`, `LOGGING_METRICS_MONGODB_JVM` → `LOGGING_METRICS_MONGODB_RUNTIME`; rename declaration files that start with `_`. An embedded server that relied on `REQUESTLOGGING_ENABLED` / `METRICS_ENABLED` sets the module options `requestLogging` / `metrics` instead.
 4. **Check roles with a `*` grant**: they no longer reach `mc_users`, `mc_roles`, `mc_configuration`, `mc_audit`, the backups bucket and the `.files` / `.chunks` collections of buckets. Add a grant that names the collection where a non-admin role really needs it.
 5. **Run your tests.** Requests that read hidden fields through expressions, or `copy` / `clear` a collection a user sees only partly, now answer `403` (below).
 
@@ -24,6 +24,9 @@ The 2.x way back of each change is in the last column of the table.
 | `JobInformation` (generated client) | `description`, `lastScheduledFireTime`, `nextScheduledFireTime`, `scheduleInformation` optional, while the API answered `null` | required and nullable (`string \| null`, `Date \| null`); the answers are unchanged (types only) | check for `null` instead of `undefined` |
 | Whole numbers in collections with `validation: 'error'` | stored as Int32 (the answer of the schema was written) | stored as sent: Int64 for a plain whole number or `$numberLong`, Int32 for `$numberInt`, as in undeclared collections and with `'warn'`; defaults of the schema stay Int32 | send `{ "$numberInt": "3" }` for an Int32 |
 | `gnerateNewApiKeyForUser` | deprecated alias of `generateNewApiKeyForUser` (since 2.6) | removed | call `generateNewApiKeyForUser` |
+| `featureSwitches` of `createMongocampServer` | an embedded server switched request logging and metrics on from `REQUESTLOGGING_ENABLED` / `METRICS_ENABLED` with a warning (deprecated since 2.1) | removed: the core reads neither setting; the standalone server still does | Nuxt module options `requestLogging` / `metrics`, or `server.use(requestLogging())` / `server.use(metrics())` |
+| `GET /system/monitoring/jvm` | deprecated alias of `/system/monitoring/runtime` (since 2.1) | removed (`404`) | `/system/monitoring/runtime` |
+| `LOGGING_METRICS_MONGODB_JVM` | deprecated alias of `LOGGING_METRICS_MONGODB_RUNTIME` (since 2.1) | removed; a stored value is ignored | `LOGGING_METRICS_MONGODB_RUNTIME=true` |
 | `*` grants | matched every collection and bucket | do not match the server's own collections and buckets (`AUTH_PREFIX` names such as `mc_users`, `mc_backups`, `system.*`, `.files` / `.chunks`, `.variants`) | a grant that names the collection, or an administrator role |
 
 ## Security fixes that can refuse requests that 2.x answered

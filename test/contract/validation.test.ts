@@ -34,7 +34,6 @@ describe.runIf(isInProcess())('validation of declared collections', () => {
 
   beforeAll(async () => {
     server = await startExtraServer({}, {
-      featureSwitches: false,
       logger: { info: () => {}, warn: message => warnings.push(message), error: () => {} },
     })
     await server.core.use(collections([

@@ -86,7 +86,7 @@ describe.runIf(isInProcess() && replicaSetUrl !== undefined)('live updates (repl
   })
 
   beforeAll(async () => {
-    server = await startExtraServer(staticAuth, { featureSwitches: false, connectionUri: replicaSetUrl })
+    server = await startExtraServer(staticAuth, { connectionUri: replicaSetUrl })
     await server.core.use(collections([
       defineMongocampCollection({ name: orders, schema: z.looseObject({ status: z.string() }), softDelete: true }),
       defineMongocampCollection({ name: notes, schema: z.looseObject({ text: z.string() }), owner: true }),
@@ -182,7 +182,7 @@ describe.runIf(isInProcess() && replicaSetUrl !== undefined)('live updates (repl
   })
 
   it('server.close() ends the open streams before the database is closed (2.5.0)', async () => {
-    const extra = await startExtraServer(staticAuth, { featureSwitches: false, connectionUri: replicaSetUrl })
+    const extra = await startExtraServer(staticAuth, { connectionUri: replicaSetUrl })
     const token = await loginToken({ user: 'watch_admin', password: 'watch-admin-password' }, extra.baseUrl)
     const open = await Promise.all([orders, notes].map(name => fetch(`${extra.baseUrl}/mongodb/collections/${name}/documents/watch`, { headers: bearer(token) })))
     expect(open.map(response => response.status)).toEqual([200, 200])
@@ -264,7 +264,7 @@ describe.runIf(isInProcess() && replicaSetUrl !== undefined)('live updates (repl
 
 describe.runIf(isInProcess())('live updates (standalone server)', () => {
   it('answers 501 with the hint to poll without a replica set', async () => {
-    const server = await startExtraServer(staticAuth, { featureSwitches: false })
+    const server = await startExtraServer(staticAuth)
     try {
       const token = await loginToken({ user: 'watch_admin', password: 'watch-admin-password' }, server.baseUrl)
       const response = await fetch(`${server.baseUrl}/mongodb/collections/anything/documents/watch`, { headers: bearer(token) })

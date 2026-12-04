@@ -118,8 +118,8 @@ export default definePlugin((nitroApp) => {
 
 Both are off by default. The standalone server reads the two settings in its own Nitro plugin (`apps/server/plugins/features.ts`); a value stored in the database switches them on there as well.
 
-::: warning Deprecated for embedding hosts
-An embedded server (Nuxt module, own host) still switches the features on from `REQUESTLOGGING_ENABLED` / `METRICS_ENABLED` and logs a deprecation warning. This ends in 3.0: use the module options or a plugin. A host that handles the settings itself passes `featureSwitches: false` to `createMongocampServer`.
+::: info Embedded servers (3.0)
+An embedded server (Nuxt module, own host) no longer switches the features on from `REQUESTLOGGING_ENABLED` / `METRICS_ENABLED` (deprecated in 2.1, removed in 3.0): use the module options or a plugin. The option `featureSwitches` of `createMongocampServer` is gone.
 :::
 
 ## Request logging

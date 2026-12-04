@@ -24,7 +24,7 @@ describe.runIf(isInProcess())('protected fields and fields of behaviours', () =>
   const stored = (filter: Record<string, unknown>) => withDatabase(db => db.collection(collection).findOne(filter))
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     await server.core.use(collections([defineMongocampCollection({
       name: collection,
       schema: z.object({ _id: z.instanceof(ObjectId).optional(), text: z.string(), public: z.boolean().optional(), metaData: z.object({ tags: z.array(z.string()).optional() }).optional() }),

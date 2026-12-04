@@ -23,7 +23,7 @@ export async function startStaticServer(name: string, config: Record<string, unk
     AUTH_USERS: JSON.stringify(Object.entries(passwords).map(([userId, password]) => ({ userId, password, roles: [userId === 'admin' ? 'admin' : 'user'] }))),
     AUTH_ROLES: JSON.stringify([{ name: 'admin', isAdmin: true, collectionGrants: [] }, { name: 'user', isAdmin: false, collectionGrants: [grant('COLLECTION'), grant('BUCKET')] }]),
     ...config,
-  }, { featureSwitches: false, ...options })
+  }, { ...options })
   const tokens = new Map<string, Promise<string>>()
   return {
     ...server,

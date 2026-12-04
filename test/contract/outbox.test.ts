@@ -19,7 +19,7 @@ describe.runIf(isInProcess() && replicaSetUrl !== undefined)('transactional outb
   const outbox = () => server.core.context.outbox.collection
 
   beforeAll(async () => {
-    server = await startExtraServer({ CONNECTION_DATABASE: `mongocamp_outbox_${suffix}`, OUTBOX_INTERVAL: 200 }, { featureSwitches: false, connectionUri: replicaSetUrl })
+    server = await startExtraServer({ CONNECTION_DATABASE: `mongocamp_outbox_${suffix}`, OUTBOX_INTERVAL: 200 }, { connectionUri: replicaSetUrl })
     await server.core.use(collections([defineMongocampCollection({ name: orders, schema: z.looseObject({ item: z.string() }), validation: 'error' })]))
     await server.core.context.database.db().createCollection(orders).catch(() => undefined)
     server.core.events.on('document:create', (event) => {

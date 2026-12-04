@@ -39,7 +39,7 @@ describe.runIf(isInProcess())('behaviour audit', () => {
   }
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     const schema = z.object({ _id: z.instanceof(ObjectId).optional(), text: z.string(), n: z.int().optional() })
     await server.core.use(collections([
       defineMongocampCollection({ name: audited, schema, audit: { retentionDays: 30 }, softDelete: true }),

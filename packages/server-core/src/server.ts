@@ -60,7 +60,6 @@ import { registerJobRoutes } from './routes/jobs'
 import { registerMigrationRoutes } from './routes/migrations'
 import { registerMonitoringRoutes } from './routes/monitoring'
 import type { MongocampFeature } from './features'
-import { metrics, requestLogging } from './features'
 import { registerInformationRoutes } from './routes/information'
 import { registerHealthRoutes } from './routes/health'
 import { closeWatches, registerWatchRoutes } from './routes/watch'
@@ -81,11 +80,6 @@ export interface MongocampServerOptions extends DatabaseOptions {
   shutdown?: (force: boolean) => void | Promise<void>
   /** Interval in milliseconds to read configuration changes of other instances, `false` for none. Default one minute. */
   configRefresh?: number | false
-  /**
-   * Deprecated (removed in 3.0): switches request logging and metrics on from `REQUESTLOGGING_ENABLED` / `METRICS_ENABLED` (default true).
-   * A host that adds them itself with `server.use(requestLogging())` / `server.use(metrics())` passes false.
-   */
-  featureSwitches?: boolean
   /** The log of the server (start, failed jobs and writes, 5xx errors); `console` when omitted. */
   logger?: MongocampLogger
   /** Listeners of the events, registered before the start (`server:started`); later ones with `server.events.on(...)`. */
@@ -324,23 +318,6 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     }
     used.add(feature.name)
     cleanups.push(await feature.setup(context))
-  }
-  try {
-    if (options.featureSwitches !== false) {
-      for (const [key, feature] of [[ConfigKeys.RequestLoggingEnabled, requestLogging()], [ConfigKeys.MetricsEnabled, metrics()]] as const) {
-        if (config.boolean(key)) {
-          logger.warn(`[mongocamp] ${key} is deprecated for embedding hosts (removed in 3.0): add the feature with server.use(${feature.name}()), e.g. in a Nitro plugin on mongocamp:ready`)
-          await use(feature)
-        }
-      }
-    }
-  }
-  catch (error) {
-    await Promise.allSettled(cleanups.map(cleanup => cleanup()))
-    jobs.close()
-    configurations.close()
-    await database.close()
-    throw error
   }
   // 3.0.0: the stored webhooks and the listeners of the document events (they cost nothing for collections without a webhook)
   await context.webhooks.start()

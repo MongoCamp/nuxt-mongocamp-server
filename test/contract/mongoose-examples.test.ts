@@ -26,7 +26,7 @@ describe.runIf(isInProcess())('the example of "Coming from Mongoose"', () => {
   })
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     await server.core.use(collections([orders(name)]))
     token = await loginToken(adminCredentials, server.baseUrl)
   })
@@ -108,7 +108,7 @@ describe.runIf(isInProcess())('the indexes and relations example', () => {
   let token: string
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     await server.core.use(collections([
       defineMongocampCollection({ name: customersName, schema: z.object({ _id: z.instanceof(ObjectId).optional(), name: z.string() }) }),
       defineMongocampCollection({

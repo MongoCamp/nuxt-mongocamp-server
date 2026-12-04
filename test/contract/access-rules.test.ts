@@ -40,7 +40,7 @@ describe.runIf(isInProcess())('access rules', () => {
   }
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     const schema = z.looseObject({ _id: z.instanceof(ObjectId).optional(), title: z.string() })
     await server.core.use(collections([
       defineMongocampCollection({

@@ -13,7 +13,7 @@ import type { MongocampContext } from '../context'
  * snapshots in the collections `monitoring_*` every `LOGGING_METRICS_MONGODB_STEP` (the document shape of micrometer-mongodb).
  *
  * The category `runtime` holds the numbers of the Node runtime (`nodejs_*`): heap, event loop, gc, handles. Until 2.1.0 it was named `jvm`;
- * `/system/monitoring/jvm` and `LOGGING_METRICS_MONGODB_JVM` stay as deprecated aliases until 3.0.
+ * its aliases `/system/monitoring/jvm` and `LOGGING_METRICS_MONGODB_JVM` are removed in 3.0.0.
  */
 
 export type MetricCategory = 'runtime' | 'system' | 'mongodb' | 'events'
@@ -318,8 +318,7 @@ export class MongocampMetrics {
   startPersistence(): void {
     const { config } = this.context
     const enabled = MetricCategories.filter(category => category === 'runtime'
-      // the deprecated LOGGING_METRICS_MONGODB_JVM switches the runtime snapshots on as well
-      ? config.boolean(ConfigKeys.LoggingMetricsRuntime) || config.boolean(ConfigKeys.LoggingMetricsJvm)
+      ? config.boolean(ConfigKeys.LoggingMetricsRuntime)
       : config.boolean({
           system: ConfigKeys.LoggingMetricsSystem,
           mongodb: ConfigKeys.LoggingMetricsMongo,

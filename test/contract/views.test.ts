@@ -45,7 +45,7 @@ describe.runIf(isInProcess())('declared views', () => {
   const view = (who: string, name: string, body?: unknown, query = '') => call(who, 'POST', `/mongodb/collections/${orders}/views/${name}${query}`, body)
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false })
+    server = await startExtraServer({})
     await server.core.use(collections([declaration]))
     tokens.admin = await loginToken(adminCredentials, server.baseUrl)
     expect((await call('admin', 'PUT', '/admin/roles', { name: role, isAdmin: false, collectionGrants: [{ name: orders, read: true, write: true, administrate: false, grantType: 'COLLECTION' }] })).status).toBe(200)

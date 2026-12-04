@@ -28,7 +28,7 @@ describe.runIf(isInProcess())('server collection', () => {
   interface Order { _id?: ObjectId, customer: string, qty: number, owner?: string, _v?: number, createdAt?: Date }
 
   beforeAll(async () => {
-    server = await startExtraServer({}, { featureSwitches: false, on: { 'document:create': event => void created.push(event.collectionName) } })
+    server = await startExtraServer({}, { on: { 'document:create': event => void created.push(event.collectionName) } })
     await server.core.use(collections([defineMongocampCollection({
       name: orders,
       schema: z.object({ _id: z.instanceof(ObjectId).optional(), customer: z.string().min(1), qty: z.int().min(1).default(1) }),

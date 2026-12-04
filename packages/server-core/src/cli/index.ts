@@ -45,7 +45,6 @@ export async function withCore<T>(body: (core: MongocampServer) => Promise<T>, e
     ...(connectionUri !== undefined ? { connectionUri } : {}),
     configRefresh: false,
     jobs: { enabled: false, refresh: false },
-    featureSwitches: false,
     logger: { info: () => {}, warn: message => console.warn(message), error: (message, error) => console.error(message, error ?? '') },
   })
   try {
