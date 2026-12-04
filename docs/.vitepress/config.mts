@@ -148,6 +148,7 @@ export default defineConfig({
             { text: 'Events', link: '/extensions/events' },
             { text: 'Jobs', link: '/extensions/jobs' },
             { text: 'Webhooks', link: '/extensions/webhooks' },
+            { text: 'MCP for AI Clients', link: '/extensions/mcp' },
             { text: 'Custom Routes', link: '/extensions/routes' },
             { text: 'Request Logging & Metrics', link: '/extensions/monitoring' },
           ],

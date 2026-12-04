@@ -181,6 +181,8 @@ Off by default. A restart is required after a change. How the features are switc
 | `WEBHOOKS_DISABLE_AFTER` | `10` | yes | 3.1: failed deliveries in a row before a webhook is switched off (`0`: never) |
 | `WEBHOOKS_TIMEOUT` | `10s` | yes | 3.1: time for the answer of a receiver |
 | `OUTBOX_INTERVAL` | `30s` | yes, restart | 3.1: how often the [outbox](/server/transactions) of transactions is checked for events a stopped server did not publish |
+| `MCP_MAX_ROWS` | `100` | yes | 3.2: documents per answer of the [MCP endpoint](/extensions/mcp) |
+| `MCP_MAX_BYTES` | `100000` | yes | 3.2: text per answer of the MCP endpoint |
 | `RESPONSE_COMPRESSION` | `false` | yes | 3.0: gzip (or deflate) of JSON, YAML, text, CSV and NDJSON answers when the request accepts it; streams are compressed as they are read. A large page shrinks about 14 times at no measurable cost; leave it off behind a proxy that compresses |
 
 ## Migration

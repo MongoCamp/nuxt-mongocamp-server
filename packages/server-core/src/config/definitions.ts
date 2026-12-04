@@ -97,6 +97,8 @@ export const ConfigKeys = {
   WebhooksDisableAfter: 'WEBHOOKS_DISABLE_AFTER',
   WebhooksTimeout: 'WEBHOOKS_TIMEOUT',
   OutboxInterval: 'OUTBOX_INTERVAL',
+  McpMaxRows: 'MCP_MAX_ROWS',
+  McpMaxBytes: 'MCP_MAX_BYTES',
   AuthPasswordlessDuration: 'AUTH_PASSWORDLESS_DURATION',
   AuthGrantDeniedStatus: 'AUTH_GRANT_DENIED_STATUS',
   ImportMaxBytes: 'IMPORT_MAX_BYTES',
@@ -231,6 +233,9 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.WebhooksTimeout, 'Duration', 10_000),
   // 3.1.0 (plan 12 phase 31): how old an outbox entry is before another dispatch publishes it (a crash after the commit)
   define(K.OutboxInterval, 'Duration', 30_000, restart),
+  // 3.2.0 (plan 12 phase 34): the limits of the answers of the MCP endpoint
+  define(K.McpMaxRows, 'Long', 100),
+  define(K.McpMaxBytes, 'Long', 100_000),
   define(K.AuthPasswordlessDuration, 'Duration', 15 * 60_000),
   // 2.1.0: 403 by default, a user who only lacks a grant keeps the session (401 clears it in the clients); 401 stays configurable
   // a database created before 2.2.0 kept answering 401 for a missing grant

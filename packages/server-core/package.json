@@ -20,6 +20,7 @@
     "prepack": "unbuild"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@prometheus-io/client": "0.16.1",
     "@standard-schema/spec": "1.1.0",
     "busboy": "1.6.0",

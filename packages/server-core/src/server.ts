@@ -42,6 +42,7 @@ import { BackupJobClass, runBackup } from './jobs/backup'
 import { registerBackupRoutes } from './routes/backups'
 import { registerQueueRoutes } from './routes/queue'
 import { registerWebhookRoutes } from './routes/webhooks'
+import { registerMcpRoutes } from './routes/mcp'
 import type { MongocampLogger, RequestLog } from './logger'
 import { consoleLogger } from './logger'
 import { registerAdminRoutes } from './routes/admin'
@@ -169,6 +170,7 @@ const routeGroups: Array<(app: H3, context: MongocampContext) => void> = [
   registerBackupRoutes,
   registerQueueRoutes,
   registerWebhookRoutes,
+  registerMcpRoutes,
   registerMonitoringRoutes,
   registerDocsRoutes,
   registerDatabaseRoutes,
