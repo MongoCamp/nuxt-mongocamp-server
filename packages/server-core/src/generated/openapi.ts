@@ -3045,6 +3045,8 @@ export interface components {
         };
         /** AuditEntry */
         AuditEntry: {
+            /** @description 3.1.2: the id of the record itself (an ObjectId: `{ $oid }` in Extended JSON, the hex string in plain JSON); the auditId of the restore of a version. */
+            _id: unknown;
             collection: string;
             database: string;
             /** @description The _id of the document; absent on a summary record. */
@@ -3052,6 +3054,8 @@ export interface components {
             /** @enum {string} */
             operation: "insert" | "replace" | "update" | "delete" | "softDelete" | "restore" | "publish" | "unpublish" | "discardDraft";
             user: string;
+            /** @description 3.1.1: the administrator who wrote for user (header X-AUTH-ACT-AS). */
+            actedBy?: string;
             /** @description The time (Extended JSON date). */
             at: {
                 [key: string]: unknown;
