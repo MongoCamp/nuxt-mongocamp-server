@@ -26,7 +26,34 @@ logout() // revokes the token on the server and clears the cookie
 - After a refresh the old token stays valid for `AUTH_REFRESH_GRACE_DURATION` (default 60 s), so requests already in flight still succeed.
 - Any `401` from any API call clears the session. A `403` (a missing grant) leaves the session alone.
 
-`useMongocampUser()` gives the current profile as a read-only ref, and `useMongocampStorage()` gives the raw cookie ref (`{ token, profile }`).
+- With [sessions](/server/auth#sessions-with-refresh-rotation-3-0-opt-in) (`AUTH_SESSIONS`, 3.0) the refresh uses the httpOnly refresh cookie of the server and rotates it; this needs the API on the same origin (the embedded server, or a proxy).
+
+`useMongocampUser()` gives the current profile as a read-only ref, and `useMongocampStorage()` gives the raw cookie ref (`{ token, profile, session? }`).
+
+## Registration, verification, reset, login links, sessions (3.0)
+
+The flows the server switched on ([Authentication on the server](/server/auth#registration-verification-password-reset-3-0-opt-in)) are part of `useMongocampAuth()`:
+
+```ts
+const auth = useMongocampAuth()
+
+await auth.register({ email: 'ada@example.org', password: 'secret-1', displayName: 'Ada' }) // AUTH_REGISTRATION
+await auth.verifyEmail(route.query.token as string) // the page of the verification link (/verify-email)
+await auth.requestEmailVerification('ada@example.org')
+
+await auth.requestPasswordReset('ada@example.org') // AUTH_PASSWORD_RESET
+await auth.resetPassword(route.query.token as string, 'secret-2') // the page of the reset link (/reset-password)
+
+await auth.requestLoginLink('ada@example.org') // AUTH_PASSWORDLESS
+await auth.loginWithLink({ token: route.query.token as string }) // the page of the link (/login-link), logs in
+await auth.loginWithLink({ email: 'ada@example.org', code: '123456' }) // or the code of the mail
+
+const sessions = await auth.sessions() // AUTH_SESSIONS: { id, userAgent, ip, lastUsedAt, current }[]
+await auth.revokeSession(sessions[1].id)
+await auth.revokeAllSessions() // logout everywhere, this one too
+```
+
+Each call throws a `MongocampRequestError` on an error answer (`status`, `code`: `4403` for a used or expired link, `4035` for an unverified address); a flow the server did not switch on answers `404`. The requests of registration, reset and login link answer the same whether or not the address is known.
 
 ## Protecting pages
 

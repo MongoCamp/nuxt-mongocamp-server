@@ -9,6 +9,10 @@ const authApi = {
   logout: vi.fn(),
   refreshToken: vi.fn(),
   isAuthenticated: vi.fn(),
+  registerUser: vi.fn(),
+  loginWithLink: vi.fn(),
+  listSessions: vi.fn(),
+  revokeSessions: vi.fn(),
 }
 
 vi.mock('#app', () => ({
@@ -81,6 +85,23 @@ describe('useMongocampStorage', () => {
 })
 
 describe('useMongocampAuth', () => {
+  it('runs the 3.0 flows: register, login with a link (with its session), logout everywhere (plan 12 phase 28)', async () => {
+    authApi.registerUser.mockResolvedValue({ value: true })
+    authApi.loginWithLink.mockResolvedValue({ ...loginResult, sessionId: 's1' })
+    authApi.revokeSessions.mockResolvedValue({ value: true })
+    const auth = useMongocampAuth()
+    await auth.register({ email: 'ada@example.org', password: 'ada-password' })
+    expect(authApi.registerUser).toHaveBeenCalledWith({ registerRequest: { email: 'ada@example.org', password: 'ada-password' } })
+    const profile = await auth.loginWithLink({ email: 'ada@example.org', code: '123456' })
+    expect(authApi.loginWithLink).toHaveBeenCalledWith({ passwordlessLoginRequest: { email: 'ada@example.org', code: '123456' } })
+    expect(profile.user).toBe('alice')
+    expect(auth.isLoggedIn.value).toBe(true)
+    expect(useMongocampStorage().value.session).toBe('s1')
+    await auth.revokeAllSessions()
+    expect(auth.isLoggedIn.value).toBe(false)
+    expect(useMongocampStorage().value.session).toBeUndefined()
+  })
+
   it('login stores token and profile and exposes roles/grants', async () => {
     authApi.login.mockResolvedValue(loginResult)
     const auth = useMongocampAuth()

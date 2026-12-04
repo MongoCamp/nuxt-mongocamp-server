@@ -74,6 +74,13 @@ await client.login('ann', 'secret')
 const open = await client.collection('orders').find({ filter: 'status:open', expand: ['customerId'] })
 await client.batch([{ op: 'insert', collection: 'orders', document: { item: 'pen', qty: 1 } }], { atomic: false })
 const stop = client.collection('orders').watch({ onEvent: event => console.log(event.event, event.document) })
+
+// 3.0: the auth flows of the server, as in useMongocampAuth()
+await client.auth.register({ email: 'ann@example.org', password: 'secret-1' })
+await client.auth.loginWithLink({ email: 'ann@example.org', code: '123456' }) // logs the client in
+const sessions = await client.auth.sessions()
 ```
+
+Since 3.0 its errors are `MongocampRequestError` (also `ResponseError`), the same type as in a Nuxt app; `isMongocampError(e)` narrows.
 
 Documents come decoded with `bson`, so values are `ObjectId` and `Date`. Errors carry `status`, `code` and `issues`. `client.apis` holds the generated API classes for everything else.

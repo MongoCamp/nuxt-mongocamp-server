@@ -4,6 +4,8 @@ import { consola } from 'consola'
 import type { Login, LoginResult, UserProfile } from '../api'
 import { mongocampAppState } from '../utils/appState'
 import { toMongocampError } from '../utils/toMongocampError'
+import type { LinkLogin } from '../utils/authFlows'
+import { createAuthFlows } from '../utils/authFlows'
 import { scheduleRefresh } from '../utils/tokenRefresh'
 
 import { useMongocampApi } from './mongocampApi'
@@ -79,6 +81,25 @@ export function useMongocampAuth() {
     return result.userProfile
   }
 
+  // 3.0.0 (plan 12 phase 28): the auth flows of the server (registration, verification, reset, login link, sessions)
+  const flows = createAuthFlows(authApi)
+
+  /** Logs in with a login link or its code (`AUTH_PASSWORDLESS`), like `login`. */
+  const loginWithLink = async (link: LinkLogin): Promise<UserProfile> => {
+    logout()
+    const result = await flows.loginWithLink(link)
+    updateUserState(result)
+    return result.userProfile
+  }
+
+  /** Ends every session of the user, this one too: the user is logged out here. */
+  const revokeAllSessions = async (): Promise<void> => {
+    await flows.revokeAllSessions()
+    state.value.token = ''
+    state.value.profile = { user: '', isAdmin: false }
+    state.value.session = undefined
+  }
+
   const isLoggedIn = computed(() => (state.value.token?.length ?? 0) > 0)
 
   // the refresh follows the login state: one watcher per app, in a detached scope (2.5.0: before, one per caller, and it ended with the
@@ -99,5 +120,23 @@ export function useMongocampAuth() {
 
   const userGrants = computed(() => state.value.profile.grants ?? [])
 
-  return { login, logout, isAuthenticated, isLoggedIn, userRoles, userGrants }
+  return {
+    login,
+    logout,
+    isAuthenticated,
+    isLoggedIn,
+    userRoles,
+    userGrants,
+    // 3.0.0: the flows switched on in the server
+    register: flows.register,
+    verifyEmail: flows.verifyEmail,
+    requestEmailVerification: flows.requestEmailVerification,
+    requestPasswordReset: flows.requestPasswordReset,
+    resetPassword: flows.resetPassword,
+    requestLoginLink: flows.requestLoginLink,
+    loginWithLink,
+    sessions: flows.sessions,
+    revokeSession: flows.revokeSession,
+    revokeAllSessions,
+  }
 }

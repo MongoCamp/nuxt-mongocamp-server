@@ -2,9 +2,10 @@ import type { BatchResponse, InsertResponse, UpdateResponse, DeleteResponse } fr
 import { Configuration } from '../../../src/runtime/api'
 import { createMongocampApis } from '../../../src/runtime/utils/createMongocampApis'
 import { documentId, fromExtendedJson, toExtendedJson } from '../../../src/runtime/utils/extendedJson'
+import { createAuthFlows } from '../../../src/runtime/utils/authFlows'
+import type { LinkLogin } from '../../../src/runtime/utils/authFlows'
 import { createSseParser } from '../../../src/runtime/utils/sse'
-import type { MongocampError } from '../../../src/runtime/utils/toMongocampError'
-import { toMongocampError } from '../../../src/runtime/utils/toMongocampError'
+import { MongocampRequestError } from '../../../src/runtime/utils/requestError'
 
 /**
  * `@sfxcode/mongocamp-client` (2.10.0): a MongoCamp server from any JavaScript app without Nuxt — Node scripts, Vue or React apps, other
@@ -23,6 +24,8 @@ export * from '../../../src/runtime/api/models/index'
 export { createMongocampApis } from '../../../src/runtime/utils/createMongocampApis'
 export { documentId, fromExtendedJson, toExtendedJson } from '../../../src/runtime/utils/extendedJson'
 export type { MongocampError } from '../../../src/runtime/utils/toMongocampError'
+export { isMongocampError, MongocampRequestError } from '../../../src/runtime/utils/requestError'
+export type { AuthFlows, LinkLogin, RegisterInput } from '../../../src/runtime/utils/authFlows'
 
 export interface MongocampClientOptions {
   /** The root of the API (`https://host/api/mongocamp-server` for an embedded server, the server root for a standalone one). */
@@ -75,12 +78,14 @@ export type ClientBatchOperation
     | { op: 'replace' | 'update', collection: string, id: unknown, document: Record<string, unknown> }
     | { op: 'delete', collection: string, id: unknown }
 
-/** An error of a request: status, message, code, the issues of a document that is not valid. */
-export type MongocampClientError = Error & MongocampError
+/**
+ * An error of a request: status, message, code, the issues of a document that is not valid. 3.0.0: the `MongocampRequestError` of the
+ * module (a `ResponseError` of the generated client; `current` of a version conflict decoded), the same type as in a Nuxt app.
+ */
+export type MongocampClientError = MongocampRequestError
 
-async function clientError(error: unknown): Promise<MongocampClientError> {
-  const described = await toMongocampError(error)
-  return Object.assign(new Error(described.message, { cause: error }), described)
+function clientError(error: unknown): Promise<MongocampClientError> {
+  return MongocampRequestError.from(error)
 }
 
 async function call<R>(request: () => Promise<R>): Promise<R> {
@@ -104,6 +109,7 @@ export function createMongocampClient<Collections extends object = Record<string
     ...(options.apiKey !== undefined ? { apiKey: () => options.apiKey! } : {}),
   })
   const apis = createMongocampApis(configuration)
+  const flows = createAuthFlows(apis.authApi)
   const decode = <T>(documents: unknown[]) => documents.map(document => fromExtendedJson<T>(document))
   const authHeaders = (): Record<string, string> => {
     const current = currentToken()
@@ -200,6 +206,19 @@ export function createMongocampClient<Collections extends object = Record<string
       const result = await call(() => apis.authApi.login({ login: { userId, password } }))
       token = result.authToken
       return result
+    },
+    /**
+     * 3.0.0: the auth flows of the server (registration, verification, reset, login link, sessions; each only when the server switched
+     * it on). A client without cookies gets the refresh token of a session with the header `x-mongocamp-refresh-token: body`.
+     */
+    auth: {
+      ...flows,
+      /** Logs in with a login link or its code; later requests use the token. */
+      loginWithLink: async (link: LinkLogin) => {
+        const result = await call(() => flows.loginWithLink(link))
+        token = result.authToken
+        return result
+      },
     },
     /** Several writes in one request (atomic by default: a replica set). */
     batch: (operations: readonly ClientBatchOperation[], batch: { atomic?: boolean } = {}): Promise<BatchResponse> => call(() => apis.documentApi.batch({

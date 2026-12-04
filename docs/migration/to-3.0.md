@@ -39,4 +39,5 @@ A value that an earlier version stored as its default, and that nobody changed (
 | --- | --- | --- |
 | `useMongocampApiCollection(name).update(id, doc)` | `.replace(id, doc)` | `update` stays and still replaces (the typed `useMongocampCollection().update` sets fields) |
 | `useMongocampApiCollection(name).updatePartial(id, changes)` | `.patch(id, changes)` | `updatePartial` stays |
+| `@sfxcode/mongocamp-client` errors (`MongocampClientError`, an `Error` with the answer's fields) | `MongocampRequestError` | same fields; also a `ResponseError`, and `current` of a version conflict is decoded (`ObjectId`, `Date`) |
 | `ResponseError` / `MongocampRequestError` | `MongocampRequestError` from every call | a subclass of `ResponseError`, old `catch` code keeps working; `isMongocampError(e)` |

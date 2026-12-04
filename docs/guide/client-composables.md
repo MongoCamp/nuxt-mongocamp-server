@@ -251,7 +251,7 @@ Roles: `listRoles`, `getRole`, `addRole`, `updateRole`, `deleteRole`.
 
 | Composable | Purpose |
 | --- | --- |
-| `useMongocampAuth()` | Login, logout, `isLoggedIn`, `userRoles`, `userGrants`, token refresh. See [Authentication](/guide/authentication). |
+| `useMongocampAuth()` | Login, logout, `isLoggedIn`, `userRoles`, `userGrants`, token refresh; 3.0: `register`, `verifyEmail`, `requestPasswordReset`, `resetPassword`, `requestLoginLink`, `loginWithLink`, `sessions`, `revokeSession`, `revokeAllSessions`. See [Authentication](/guide/authentication). |
 | `useMongocampUser()` | The current user profile (read-only). |
 | `useMongocampStorage()` | The session cookie `{ token, profile }`. |
 | `useMongocampUrl()` | The configured base URL. |
