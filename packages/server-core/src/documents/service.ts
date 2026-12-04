@@ -185,7 +185,7 @@ export class DocumentService {
   private require(user: AuthorizedUser, collection: string, right: 'read' | 'write' | 'administrate', options: ScopeOptions = {}): void {
     this.context.auth.requireRight(user, collection, right)
     this.requireFilesCollection(user, collection)
-    if (options.withDeleted === true && !user.canAdministrate(collection)) {
+    if (options.withDeleted === true && !user.acting.canAdministrate(collection)) {
       throw MongocampError.forbidden('withDeleted needs the administrate grant of the collection')
     }
   }
@@ -196,11 +196,12 @@ export class DocumentService {
    */
   private requireFilesCollection(user: AuthorizedUser, collection: string): void {
     const suffix = ['.files', '.chunks'].find(entry => collection.endsWith(entry))
-    if (suffix === undefined || user.isAdmin) {
+    // 3.1.1: under X-AUTH-ACT-AS the user acted for decides
+    if (suffix === undefined || user.acting.isAdmin) {
       return
     }
     const declared = (this.context.buckets as typeof this.context.buckets | undefined)?.resolve(this.context, collection.slice(0, -suffix.length))
-    if (declared !== undefined && (declared.ownerField !== undefined || declared.access !== undefined) && !user.canAdministrate(collection)) {
+    if (declared !== undefined && (declared.ownerField !== undefined || declared.access !== undefined) && !user.acting.canAdministrate(collection)) {
       throw MongocampError.forbidden(`the files of the bucket ${collection.slice(0, -suffix.length)} have owner or access rules: use the bucket routes`, ErrorCodes.accessDenied)
     }
   }
@@ -495,7 +496,8 @@ export class DocumentService {
    * behaviour that limits writes (owner, tenant, access rules, soft delete, drafts). Copy and clear of such a collection need administrate.
    */
   async restricted(user: AuthorizedUser, collection: string): Promise<boolean> {
-    if (user.isAdmin) {
+    // 3.1.1: under X-AUTH-ACT-AS the user acted for decides
+    if (user.acting.isAdmin) {
       return false
     }
     const behaviours = this.context.collections.resolve(this.context, collection)?.behaviours

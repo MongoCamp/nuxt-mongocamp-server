@@ -16,6 +16,7 @@ describe.runIf(isInProcess())('act as a user', () => {
   const stamped = `actas_stamped_${suffix}`
   const owned = `actas_owned_${suffix}`
   const maintained = `actas_maintained_${suffix}`
+  const audited = `actas_audited_${suffix}`
   const role = `actas_role_${suffix}`
   const alice = { user: `actas_alice_${suffix}`, password: 'actas-alice-password' }
   const bob = { user: `actas_bob_${suffix}`, password: 'actas-bob-password' }
@@ -45,6 +46,7 @@ describe.runIf(isInProcess())('act as a user', () => {
       defineMongocampCollection({ name: stamped, schema, timestamps: metaData }),
       defineMongocampCollection({ name: owned, schema, owner: { field: 'metaData.createdBy', preserveOnInsert: true } }),
       defineMongocampCollection({ name: maintained, schema, timestamps: { ...metaData, preserveOnUpdate: true }, versioned: { mode: 'timestamp' } }),
+      defineMongocampCollection({ name: audited, schema, owner: true, audit: true }),
     ]))
     tokens.admin = await loginToken(adminCredentials, server.baseUrl)
     // alice and bob have no grant at all: they reach the collection only through the administrator acting for them
@@ -60,7 +62,7 @@ describe.runIf(isInProcess())('act as a user', () => {
 
   afterAll(async () => {
     await withDatabase(async (db) => {
-      for (const name of [notes, stamped, owned, maintained]) {
+      for (const name of [notes, stamped, owned, maintained, audited]) {
         await db.collection(name).drop().catch(() => false)
       }
     })
@@ -69,6 +71,29 @@ describe.runIf(isInProcess())('act as a user', () => {
     }
     await call('admin', 'DELETE', `/admin/roles/${role}`).catch(() => undefined)
     await server?.close()
+  })
+
+  it('scopes the history, withDeleted, copy and clear to the user acted for; the record names the administrator (3.1.1)', async () => {
+    const id = await insertAs(alice.user, audited, { text: 'alice-audited' })
+    const history = (actAs?: string) => call('admin', 'GET', `${documents(audited)}/${id}/history`, undefined, actAs)
+    let records: Array<{ user: string, actedBy?: string, operation: string }> = []
+    for (let attempt = 0; attempt < 50 && records.length === 0; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 20))
+      records = await (await history(alice.user)).json() as typeof records
+    }
+    expect(records).toMatchObject([{ operation: 'insert', user: alice.user, actedBy: adminCredentials.user }])
+    // another user acted for: neither the document history nor the collection history nor the deleted documents
+    expect((await call('admin', 'GET', `${documents(audited)}/${id}`, undefined, bob.user)).status).toBe(404)
+    expect((await history(bob.user)).status).toBe(404)
+    expect((await call('admin', 'GET', `/mongodb/collections/${audited}/history`, undefined, bob.user)).status).toBe(403)
+    expect((await call('admin', 'GET', `/mongodb/collections/${audited}/history`, undefined, alice.user)).status).toBe(403)
+    expect((await call('admin', 'GET', `${documents(audited)}?withDeleted=true`, undefined, bob.user)).status).toBe(403)
+    expect((await call('admin', 'POST', `/mongodb/collections/${audited}/copy`, { target: `${audited}_copy` }, bob.user)).status).toBe(403)
+    expect((await call('admin', 'DELETE', `/mongodb/collections/${audited}/clear`, undefined, bob.user)).status).toBe(403)
+    // the administrator itself still sees all of it
+    expect((await history()).status).toBe(200)
+    expect((await call('admin', 'GET', `/mongodb/collections/${audited}/history`)).status).toBe(200)
+    expect(await withDatabase(db => db.collection(audited).countDocuments())).toBe(1)
   })
 
   it('writes and reads as the user the administrator acts for (owner, timestamps)', async () => {

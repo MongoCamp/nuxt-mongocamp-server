@@ -22,6 +22,8 @@ export interface AuditRecord {
   documentId?: unknown
   operation: AuditOperation
   user: string
+  /** 3.1.1: the administrator who wrote for `user` (header `X-AUTH-ACT-AS`). */
+  actedBy?: string
   at: Date
   before?: Document
   after?: Document
@@ -45,6 +47,7 @@ export function auditRecords(input: {
   declared: DeclaredCollection
   operation: AuditOperation
   user: string
+  actedBy?: string | undefined
   at: Date
   documents: Array<{ before?: Document | undefined, after?: Document | undefined }>
   count?: number
@@ -52,7 +55,7 @@ export function auditRecords(input: {
 }): AuditRecord[] {
   const { declared, operation, user, at } = input
   const expiresAt = new Date(at.getTime() + declared.behaviours.audit!.retentionDays * 86_400_000)
-  const base = { collection: declared.definition.name, database: declared.databaseName, operation, user, at, expiresAt, ...(input.restoredFrom !== undefined ? { restoredFrom: input.restoredFrom } : {}) }
+  const base = { collection: declared.definition.name, database: declared.databaseName, operation, user, ...(input.actedBy !== undefined ? { actedBy: input.actedBy } : {}), at, expiresAt, ...(input.restoredFrom !== undefined ? { restoredFrom: input.restoredFrom } : {}) }
   const records: AuditRecord[] = input.documents.map(({ before, after }) => ({
     ...base,
     documentId: (after ?? before)?._id,
@@ -109,7 +112,7 @@ export function registerAudit(context: MongocampContext, own: Set<MongocampColle
         // an import: only the ids
         : [...ids].map(id => ({ after: { _id: id } }))
       const restoredFrom = event.restoredFrom
-      await write(auditRecords({ declared, operation: restoredFrom !== undefined ? 'restore' : 'insert', user: event.user.userId, at: clock(), documents, restoredFrom }))
+      await write(auditRecords({ declared, operation: restoredFrom !== undefined ? 'restore' : 'insert', user: event.user.userId, actedBy: event.actedBy?.userId, at: clock(), documents, restoredFrom }))
     }), { collections: accepts }),
 
     context.events.on('document:update', event => logged(async () => {
@@ -119,7 +122,7 @@ export function registerAudit(context: MongocampContext, own: Set<MongocampColle
       const operation: AuditOperation = event.restoredFrom !== undefined
         ? 'restore'
         : event.draft === 'discard' ? 'discardDraft' : event.draft ?? (event.source === 'replace' ? 'replace' : 'update')
-      await write(auditRecords({ declared, operation, user: event.user.userId, at: clock(), documents, count: event.updateResponse.modifiedCount, restoredFrom: event.restoredFrom }))
+      await write(auditRecords({ declared, operation, user: event.user.userId, actedBy: event.actedBy?.userId, at: clock(), documents, count: event.updateResponse.modifiedCount, restoredFrom: event.restoredFrom }))
     }), { collections: accepts }),
 
     context.events.on('document:delete', event => logged(async () => {
@@ -127,13 +130,13 @@ export function registerAudit(context: MongocampContext, own: Set<MongocampColle
       const soft = event.softDeleted === true
       const after = soft ? await afterOf(event.collectionName, event.oldValues) : new Map<string, Document>()
       const documents = event.oldValues.map(before => ({ before, ...(soft ? { after: after.get(idText(before._id)) } : {}) }))
-      await write(auditRecords({ declared, operation: soft ? 'softDelete' : 'delete', user: event.user.userId, at: clock(), documents, count: event.deleteResponse.deletedCount }))
+      await write(auditRecords({ declared, operation: soft ? 'softDelete' : 'delete', user: event.user.userId, actedBy: event.actedBy?.userId, at: clock(), documents, count: event.deleteResponse.deletedCount }))
     }), { collections: accepts }),
 
     context.events.on('document:restore', event => logged(async () => {
       const declared = declaredFor(event.collectionName)!
       const after = await afterOf(event.collectionName, event.oldValues)
-      await write(auditRecords({ declared, operation: 'restore', user: event.user.userId, at: clock(), documents: event.oldValues.map(before => ({ before, after: after.get(idText(before._id)) })) }))
+      await write(auditRecords({ declared, operation: 'restore', user: event.user.userId, actedBy: event.actedBy?.userId, at: clock(), documents: event.oldValues.map(before => ({ before, after: after.get(idText(before._id)) })) }))
     }), { collections: accepts }),
   ]
   return () => {
