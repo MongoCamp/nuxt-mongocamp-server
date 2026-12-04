@@ -51,13 +51,13 @@ export interface MongocampContext {
   /** The declared buckets (2.11.0, `server.use(buckets([...]))`), empty without. */
   buckets: BucketRegistry
   jobs: JobScheduler
-  /** The job queue (3.1.0): one-off jobs with retries, claimed by one instance. */
+  /** The job queue (3.0.0): one-off jobs with retries, claimed by one instance. */
   queue: JobQueue
-  /** Outbound webhooks of the document events (3.1.0). */
+  /** Outbound webhooks of the document events (3.0.0). */
   webhooks: Webhooks
-  /** The outbox of the events of transactions (3.1.0). */
+  /** The outbox of the events of transactions (3.0.0). */
   outbox: Outbox
-  /** The MCP endpoint (3.2.0, `server.use(mcp())`); undefined: `/mcp` answers 404. */
+  /** The MCP endpoint (3.0.0, `server.use(mcp())`); undefined: `/mcp` answers 404. */
   mcp?: McpOptions | undefined
   /** The migrations (2.11.0, `server.use(migrations([...]))`); undefined without. */
   migrations?: MigrationRunner | undefined

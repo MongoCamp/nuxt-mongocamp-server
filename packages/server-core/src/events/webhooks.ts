@@ -17,7 +17,7 @@ import type { MongocampFeature } from '../features'
 import type { EventName } from './bus'
 
 /**
- * Outbound webhooks (3.1.0, plan 12 phase 30): an HTTP POST to a URL for the document events of collections.
+ * Outbound webhooks (3.0.0, plan 12 phase 30): an HTTP POST to a URL for the document events of collections.
  *
  * - Stored in `<AUTH_PREFIX>webhooks` through the admin routes (`/system/webhooks`), or declared in code with
  *   `server.use(webhooks([{ id, url, events, collections, secret }]))`.
@@ -448,7 +448,7 @@ function reviveId(id: unknown): unknown {
   return typeof id === 'string' && ObjectId.isValid(id) && id.length === 24 ? new ObjectId(id) : id
 }
 
-/** Declared webhooks (3.1.0): `server.use(webhooks([{ id, url, events, collections, secret, active: true }]))`. */
+/** Declared webhooks (3.0.0): `server.use(webhooks([{ id, url, events, collections, secret, active: true }]))`. */
 export function webhooks(definitions: WebhookDefinition[]): MongocampFeature {
   return {
     name: `webhooks(${definitions.map(definition => definition.id).sort().join(',')})`,

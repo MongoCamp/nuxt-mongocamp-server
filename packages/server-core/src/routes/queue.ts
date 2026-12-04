@@ -8,7 +8,7 @@ import type { QueuedJobState } from '../jobs/queue'
 
 const States: readonly QueuedJobState[] = ['pending', 'running', 'done', 'failed']
 
-/** The job queue for administrators (3.1.0, plan 12 phase 29): list, retry a failed job, delete a job that is not running. */
+/** The job queue for administrators (3.0.0, plan 12 phase 29): list, retry a failed job, delete a job that is not running. */
 export function registerQueueRoutes(app: H3, context: MongocampContext): void {
   const { auth, queue } = context
 

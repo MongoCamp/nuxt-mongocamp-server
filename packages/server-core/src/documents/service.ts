@@ -148,7 +148,7 @@ export interface PageResult {
  */
 export interface SessionBinding {
   session: ClientSession
-  /** 3.1.0: with the name and payload of the event, for the outbox of the transaction (`events/outbox.ts`). */
+  /** 3.0.0: with the name and payload of the event, for the outbox of the transaction (`events/outbox.ts`). */
   defer: (publish: () => void, event: { name: EventName, payload: unknown }) => void
 }
 

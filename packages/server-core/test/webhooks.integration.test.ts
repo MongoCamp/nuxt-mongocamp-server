@@ -7,7 +7,7 @@ import { defineMongocampCollection, isInternalAddress, verifyWebhookSignature, w
 import type { TestServer } from '../src/testing'
 import { createMongocampTestServer } from '../src/testing'
 
-// 3.1.0 (plan 12 phase 30): webhooks — signed deliveries through the queue, retries, switched off after failures, the SSRF guard
+// 3.0.0 (plan 12 phase 30): webhooks — signed deliveries through the queue, retries, switched off after failures, the SSRF guard
 
 const mongoUrl = process.env.MONGO_URL ?? 'mongodb://localhost:27017'
 

@@ -8797,7 +8797,7 @@ paths:
       tags:
       - System
       summary: Queued jobs
-      description: '3.1.0, administrators: the jobs of the queue, newest first; filter by state and name.'
+      description: '3.0.0, administrators: the jobs of the queue, newest first; filter by state and name.'
       operationId: listQueuedJobs
       parameters:
       - name: state
@@ -8873,7 +8873,7 @@ paths:
       tags:
       - System
       summary: Retry a failed job
-      description: '3.1.0, administrators: a failed job (dead letter) runs again with all its attempts; 404 for no failed job with the id.'
+      description: '3.0.0, administrators: a failed job (dead letter) runs again with all its attempts; 404 for no failed job with the id.'
       operationId: retryQueuedJob
       parameters:
       - name: jobId
@@ -8924,7 +8924,7 @@ paths:
       tags:
       - System
       summary: Delete a queued job
-      description: '3.1.0, administrators: deletes a job that is not running; 404 otherwise.'
+      description: '3.0.0, administrators: deletes a job that is not running; 404 otherwise.'
       operationId: deleteQueuedJob
       parameters:
       - name: jobId
@@ -8975,7 +8975,7 @@ paths:
       tags:
       - System
       summary: Webhooks
-      description: '3.1.0, administrators: the stored and the declared webhooks (without their secrets).'
+      description: '3.0.0, administrators: the stored and the declared webhooks (without their secrets).'
       operationId: listWebhooks
       responses:
         '200':
@@ -9020,7 +9020,7 @@ paths:
       tags:
       - System
       summary: Create a webhook
-      description: '3.1.0, administrators: a webhook for document events; the answer has the secret of the signatures (only this once). 400 for a URL that is no http(s) or has credentials.'
+      description: '3.0.0, administrators: a webhook for document events; the answer has the secret of the signatures (only this once). 400 for a URL that is no http(s) or has credentials.'
       operationId: createWebhook
       requestBody:
         content:
@@ -9070,7 +9070,7 @@ paths:
       tags:
       - System
       summary: A webhook
-      description: '3.1.0, administrators: a stored webhook.'
+      description: '3.0.0, administrators: a stored webhook.'
       operationId: getWebhook
       parameters:
       - name: webhookId
@@ -9120,7 +9120,7 @@ paths:
       tags:
       - System
       summary: Change a webhook
-      description: '3.1.0, administrators: url, events, collections, active, includeDocuments; switched on again, its failures start over.'
+      description: '3.0.0, administrators: url, events, collections, active, includeDocuments; switched on again, its failures start over.'
       operationId: updateWebhook
       parameters:
       - name: webhookId
@@ -9176,7 +9176,7 @@ paths:
       tags:
       - System
       summary: Delete a webhook
-      description: '3.1.0, administrators.'
+      description: '3.0.0, administrators.'
       operationId: deleteWebhook
       parameters:
       - name: webhookId
@@ -9227,7 +9227,7 @@ paths:
       tags:
       - System
       summary: Deliveries of a webhook
-      description: '3.1.0, administrators: the latest deliveries (7 days), newest first.'
+      description: '3.0.0, administrators: the latest deliveries (7 days), newest first.'
       operationId: listWebhookDeliveries
       parameters:
       - name: webhookId
@@ -10468,7 +10468,7 @@ components:
           type: string
     QueuedJob:
       title: QueuedJob
-      description: 3.1.0, a job of the queue
+      description: 3.0.0, a job of the queue
       type: object
       required:
       - id
@@ -10512,7 +10512,7 @@ components:
           format: date-time
     Webhook:
       title: Webhook
-      description: 3.1.0, a webhook of document events
+      description: 3.0.0, a webhook of document events
       type: object
       required:
       - id
@@ -11160,7 +11160,7 @@ components:
           - fields
           - language
         embedding:
-          description: Embeddings (3.2.0), a vector field kept in sync with text fields through the job queue.
+          description: Embeddings (3.0.0), a vector field kept in sync with text fields through the job queue.
           type: object
           properties:
             from:

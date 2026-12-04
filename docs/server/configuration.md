@@ -172,17 +172,17 @@ Off by default. A restart is required after a change. How the features are switc
 | `AUTH_VERIFY_DURATION`, `AUTH_RESET_DURATION`, `AUTH_INVITE_DURATION` | `24h`, `1h`, `7d` | yes | 3.0: lifetime of the tokens |
 | `AUTH_PASSWORDLESS` | `false` | yes, restart | 3.0: [login by link or code](/server/auth#passwordless-login-3-0-opt-in) |
 | `AUTH_PASSWORDLESS_DURATION` | `15m` | yes | 3.0: lifetime of a login link |
-| `QUEUE_WORKER` | `true` | yes | 3.1: this instance works on the [job queue](/extensions/jobs#job-queue-3-1) (when it has handlers) |
-| `QUEUE_CONCURRENCY` | `1` | yes | 3.1: jobs at once per instance |
-| `QUEUE_LEASE` | `60s` | yes | 3.1: lease of a claimed job, renewed while it runs |
-| `QUEUE_POLL_INTERVAL` | `1s` | yes | 3.1: how often an idle worker looks for due jobs |
-| `QUEUE_KEEP_DONE` | `7d` | yes, restart | 3.1: done jobs are removed after this time |
-| `WEBHOOKS_ALLOW_PRIVATE` | `false` | yes | 3.1: [webhooks](/extensions/webhooks) may call internal addresses |
-| `WEBHOOKS_DISABLE_AFTER` | `10` | yes | 3.1: failed deliveries in a row before a webhook is switched off (`0`: never) |
-| `WEBHOOKS_TIMEOUT` | `10s` | yes | 3.1: time for the answer of a receiver |
-| `OUTBOX_INTERVAL` | `30s` | yes, restart | 3.1: how often the [outbox](/server/transactions) of transactions is checked for events a stopped server did not publish |
-| `MCP_MAX_ROWS` | `100` | yes | 3.2: documents per answer of the [MCP endpoint](/extensions/mcp) |
-| `MCP_MAX_BYTES` | `100000` | yes | 3.2: text per answer of the MCP endpoint |
+| `QUEUE_WORKER` | `true` | yes | 3.0: this instance works on the [job queue](/extensions/jobs#job-queue-3-0) (when it has handlers) |
+| `QUEUE_CONCURRENCY` | `1` | yes | 3.0: jobs at once per instance |
+| `QUEUE_LEASE` | `60s` | yes | 3.0: lease of a claimed job, renewed while it runs |
+| `QUEUE_POLL_INTERVAL` | `1s` | yes | 3.0: how often an idle worker looks for due jobs |
+| `QUEUE_KEEP_DONE` | `7d` | yes, restart | 3.0: done jobs are removed after this time |
+| `WEBHOOKS_ALLOW_PRIVATE` | `false` | yes | 3.0: [webhooks](/extensions/webhooks) may call internal addresses |
+| `WEBHOOKS_DISABLE_AFTER` | `10` | yes | 3.0: failed deliveries in a row before a webhook is switched off (`0`: never) |
+| `WEBHOOKS_TIMEOUT` | `10s` | yes | 3.0: time for the answer of a receiver |
+| `OUTBOX_INTERVAL` | `30s` | yes, restart | 3.0: how often the [outbox](/server/transactions) of transactions is checked for events a stopped server did not publish |
+| `MCP_MAX_ROWS` | `100` | yes | 3.0: documents per answer of the [MCP endpoint](/extensions/mcp) |
+| `MCP_MAX_BYTES` | `100000` | yes | 3.0: text per answer of the MCP endpoint |
 | `RESPONSE_COMPRESSION` | `false` | yes | 3.0: gzip (or deflate) of JSON, YAML, text, CSV and NDJSON answers when the request accepts it; streams are compressed as they are read. A large page shrinks about 14 times at no measurable cost; leave it off behind a proxy that compresses |
 
 ## Migration

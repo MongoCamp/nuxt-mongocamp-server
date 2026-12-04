@@ -37,7 +37,7 @@ export function declarationInfo(declared: DeclaredCollection, referencedBy: Refe
     ...(behaviours.audit !== undefined ? { audit: { ...behaviours.audit } } : {}),
     ...(behaviours.search !== undefined ? { search: { fields: { ...behaviours.search.fields }, language: behaviours.search.language ?? 'english' } } : {}),
     ...(behaviours.tenant !== undefined ? { tenant: { field: behaviours.tenant.field, adminBypass: behaviours.tenant.adminBypass } } : {}),
-    // 3.2.0: what is embedded into which field (the function stays on the server)
+    // 3.0.0: what is embedded into which field (the function stays on the server)
     ...(behaviours.embedding !== undefined ? { embedding: { from: [...behaviours.embedding.from], field: behaviours.embedding.field, dimensions: behaviours.embedding.dimensions, readable: behaviours.embedding.readable } } : {}),
     // 2.11.0: who reads the working copies (the update rule when not given)
     ...(behaviours.drafts !== undefined ? { drafts: { readers: summarizeRule(behaviours.drafts.readers ?? declared.access?.rules.update) } } : {}),

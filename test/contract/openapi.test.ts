@@ -64,7 +64,7 @@ describe('OpenAPI spec and routes', () => {
       expect([...specRoutes].filter(route => !routes.includes(route))).toEqual([])
       const extras = routes.filter(route => !specRoutes.has(route))
       expect(extras.sort()).toEqual([
-        // 3.2.0: the MCP endpoint speaks JSON-RPC, it is no REST route of the spec
+        // 3.0.0: the MCP endpoint speaks JSON-RPC, it is no REST route of the spec
         'DELETE /mcp',
         'GET /docs',
         'GET /docs/docs.yaml',

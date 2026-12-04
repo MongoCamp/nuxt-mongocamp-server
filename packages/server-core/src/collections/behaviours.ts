@@ -121,7 +121,7 @@ export interface BehaviourFlags {
    */
   drafts?: boolean | DraftsOptions
   /**
-   * Embeddings (3.2.0): a vector field kept in sync with text fields through the job queue (`collections/embedding.ts`):
+   * Embeddings (3.0.0): a vector field kept in sync with text fields through the job queue (`collections/embedding.ts`):
    * `{ from: ['title', 'body'], dimensions: 1536, embed: texts => vectors }`.
    */
   embedding?: EmbeddingOptions

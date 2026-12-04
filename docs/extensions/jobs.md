@@ -81,7 +81,7 @@ Every instance with an active scheduler runs the jobs; there is no lock between 
 
 An instance with the scheduler off still lists the jobs and runs them by request (`POST /system/jobs/{group}/{name}`). `JOBS_ENABLED` is not stored in the database, because a stored value would switch off every instance.
 
-## Job queue (3.1)
+## Job queue (3.0)
 
 Cron jobs run on a schedule; the queue runs **one-off jobs** — send a mail, render a report, call a webhook — once, with retries, on whichever instance is free.
 

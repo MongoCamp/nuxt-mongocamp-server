@@ -1,6 +1,6 @@
 # Webhooks
 
-Since 3.1 the server calls URLs for the document events of collections: an HTTP `POST` per event, signed, retried, logged.
+Since 3.0 the server calls URLs for the document events of collections: an HTTP `POST` per event, signed, retried, logged.
 
 ## Managing webhooks
 
@@ -49,7 +49,7 @@ const ok = verifyWebhookSignature(secret, request.headers.get('x-mongocamp-signa
 
 ## Delivery
 
-- Every event is a job of the [queue](/extensions/jobs#job-queue-3-1): a delivery that does not answer `2xx` within `WEBHOOKS_TIMEOUT` (10 s) is retried (5 times, from 2 s, doubling). The id of the delivery stays the same, so a receiver can drop duplicates.
+- Every event is a job of the [queue](/extensions/jobs#job-queue-3-0): a delivery that does not answer `2xx` within `WEBHOOKS_TIMEOUT` (10 s) is retried (5 times, from 2 s, doubling). The id of the delivery stays the same, so a receiver can drop duplicates.
 - After `WEBHOOKS_DISABLE_AFTER` (10) failed deliveries in a row a stored webhook is switched off (`active: false`, `disabledAt`); switching it on again resets the count.
 - Collections without a webhook cost nothing: the events of other collections are not even prepared.
 

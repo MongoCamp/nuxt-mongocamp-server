@@ -19,7 +19,7 @@ import type { DocumentService } from './service'
  *
  * The collections are the server collections with the same rules (grants, scope, access rules, validation, behaviours), every read and
  * write in the session of the transaction. The events of the writes (`mongocamp:document:*`, audit, live updates) are published after
- * the commit only; an aborted transaction publishes nothing. 3.1.0: they are committed with the writes (`events/outbox.ts`), so a crash
+ * the commit only; an aborted transaction publishes nothing. 3.0.0: they are committed with the writes (`events/outbox.ts`), so a crash
  * after the commit publishes them at the next start. Transient errors are retried by the driver (`withTransaction`), so the
  * function may run more than once. Needs a replica set or a sharded cluster: otherwise 501 (`transactionsUnsupported`) — no silent
  * fallback to separate writes.
@@ -59,7 +59,7 @@ export async function inTransaction<R>(context: MongocampContext, body: (service
         deferred.push(publish)
         events.push(event)
       } }), session)
-      // 3.1.0: the events are committed with the writes (outbox), a crash after the commit does not lose them
+      // 3.0.0: the events are committed with the writes (outbox), a crash after the commit does not lose them
       outboxIds = await context.outbox.write(events, session)
     }, options)
     await context.outbox.dispatch(outboxIds, deferred)

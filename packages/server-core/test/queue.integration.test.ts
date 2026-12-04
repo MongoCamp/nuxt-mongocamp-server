@@ -4,7 +4,7 @@ import { backoffDelay } from '../src/jobs/queue'
 import type { TestServer } from '../src/testing'
 import { createMongocampTestServer } from '../src/testing'
 
-// 3.1.0 (plan 12 phase 29): the job queue — exactly-once claim with two instances, retries and dead letter, delay, dedupe, a crashed
+// 3.0.0 (plan 12 phase 29): the job queue — exactly-once claim with two instances, retries and dead letter, delay, dedupe, a crashed
 // instance whose lease runs out
 
 const mongoUrl = process.env.MONGO_URL ?? 'mongodb://localhost:27017'

@@ -8,7 +8,7 @@ import type { EventBus } from '../events/bus'
 import type { MongocampLogger } from '../logger'
 
 /**
- * A durable job queue in MongoDB (3.1.0, plan 12 phase 29): one-off jobs next to the cron jobs of the scheduler.
+ * A durable job queue in MongoDB (3.0.0, plan 12 phase 29): one-off jobs next to the cron jobs of the scheduler.
  *
  *   server.queue.handle('sendMail', async ({ payload }) => { await mailer.send(payload) })
  *   await server.enqueue('sendMail', { to: 'ada@example.org' }, { delay: '5m', retries: 5, key: 'welcome:ada' })

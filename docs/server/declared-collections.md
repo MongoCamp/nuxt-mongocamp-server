@@ -374,7 +374,7 @@ defineMongocampCollection({ name: 'articles', schema, search: { fields: { title:
 
 `search` manages one text index (`mongocamp_idx_search`, origin `search`; a declared text index next to it is refused). Reads take `q` (`?q=pasta`, `find({ q: 'pasta' })`, count too): the words are combined with the filter and the read scope, the best matches first unless `sort` is given. `q` on a collection without `search` answers `400`.
 
-## Embeddings (3.2)
+## Embeddings (3.0)
 
 A declaration can keep a vector of text fields up to date, for similarity features and AI tools in your own server code (a built-in vector search with `$vectorSearch` needs MongoDB Atlas and is not part of the server yet):
 
@@ -390,7 +390,7 @@ export default defineMongocampCollection({
 })
 ```
 
-- After an insert, update or restore the documents go to the [job queue](/extensions/jobs#job-queue-3-1): the write answers at once, an embedding service that is down is retried.
+- After an insert, update or restore the documents go to the [job queue](/extensions/jobs#job-queue-3-0): the write answers at once, an embedding service that is down is retried.
 - Only documents whose text changed are embedded (a hash of the text is kept next to the vector); a change of another field costs nothing.
 - The vector (`embedding`, or `field`) and its hash (`embeddingHash`) are system fields: clients cannot write them, and reads do not answer them unless `readable: true`.
 - `mongocamp embed articles` (CLI) embeds the documents that were stored before or whose text changed; `backfillEmbeddings(server.context, 'articles')` does the same in code.

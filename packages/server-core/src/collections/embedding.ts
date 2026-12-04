@@ -5,7 +5,7 @@ import { collectionOf } from './names'
 import type { MongocampCollectionDefinition } from './declarations'
 
 /**
- * Embeddings (3.2.0, plan 12 phase 32): a declaration keeps a vector field in sync with text fields of its documents.
+ * Embeddings (3.0.0, plan 12 phase 32): a declaration keeps a vector field in sync with text fields of its documents.
  *
  *   defineMongocampCollection({
  *     name: 'articles',

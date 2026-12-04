@@ -1,7 +1,7 @@
 
 # QueuedJob
 
-3.1.0, a job of the queue
+3.0.0, a job of the queue
 
 ## Properties
 

@@ -66,7 +66,7 @@ export interface MongocampEvents {
    * listener does (Nitro hook `mongocamp:auth:mail`, or `server.events.on('auth:mail', ...)`).
    */
   'auth:mail': AuthMail
-  /** 3.1.0: a job of the queue finished, or failed for the last time (dead letter). */
+  /** 3.0.0: a job of the queue finished, or failed for the last time (dead letter). */
   'queue:done': { job: QueuedJob }
   'queue:failed': { job: QueuedJob }
   'user:logout': ByUser

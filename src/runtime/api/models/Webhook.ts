@@ -14,7 +14,7 @@
 
 import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
- * 3.1.0, a webhook of document events
+ * 3.0.0, a webhook of document events
  * @export
  * @interface Webhook
  */

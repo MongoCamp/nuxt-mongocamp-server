@@ -2113,7 +2113,7 @@ export interface paths {
         };
         /**
          * Queued jobs
-         * @description 3.1.0, administrators: the jobs of the queue, newest first; filter by state and name.
+         * @description 3.0.0, administrators: the jobs of the queue, newest first; filter by state and name.
          */
         get: operations["listQueuedJobs"];
         put?: never;
@@ -2135,7 +2135,7 @@ export interface paths {
         put?: never;
         /**
          * Retry a failed job
-         * @description 3.1.0, administrators: a failed job (dead letter) runs again with all its attempts; 404 for no failed job with the id.
+         * @description 3.0.0, administrators: a failed job (dead letter) runs again with all its attempts; 404 for no failed job with the id.
          */
         post: operations["retryQueuedJob"];
         delete?: never;
@@ -2156,7 +2156,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a queued job
-         * @description 3.1.0, administrators: deletes a job that is not running; 404 otherwise.
+         * @description 3.0.0, administrators: deletes a job that is not running; 404 otherwise.
          */
         delete: operations["deleteQueuedJob"];
         options?: never;
@@ -2173,13 +2173,13 @@ export interface paths {
         };
         /**
          * Webhooks
-         * @description 3.1.0, administrators: the stored and the declared webhooks (without their secrets).
+         * @description 3.0.0, administrators: the stored and the declared webhooks (without their secrets).
          */
         get: operations["listWebhooks"];
         put?: never;
         /**
          * Create a webhook
-         * @description 3.1.0, administrators: a webhook for document events; the answer has the secret of the signatures (only this once). 400 for a URL that is no http(s) or has credentials.
+         * @description 3.0.0, administrators: a webhook for document events; the answer has the secret of the signatures (only this once). 400 for a URL that is no http(s) or has credentials.
          */
         post: operations["createWebhook"];
         delete?: never;
@@ -2197,21 +2197,21 @@ export interface paths {
         };
         /**
          * A webhook
-         * @description 3.1.0, administrators: a stored webhook.
+         * @description 3.0.0, administrators: a stored webhook.
          */
         get: operations["getWebhook"];
         put?: never;
         post?: never;
         /**
          * Delete a webhook
-         * @description 3.1.0, administrators.
+         * @description 3.0.0, administrators.
          */
         delete: operations["deleteWebhook"];
         options?: never;
         head?: never;
         /**
          * Change a webhook
-         * @description 3.1.0, administrators: url, events, collections, active, includeDocuments; switched on again, its failures start over.
+         * @description 3.0.0, administrators: url, events, collections, active, includeDocuments; switched on again, its failures start over.
          */
         patch: operations["updateWebhook"];
         trace?: never;
@@ -2225,7 +2225,7 @@ export interface paths {
         };
         /**
          * Deliveries of a webhook
-         * @description 3.1.0, administrators: the latest deliveries (7 days), newest first.
+         * @description 3.0.0, administrators: the latest deliveries (7 days), newest first.
          */
         get: operations["listWebhookDeliveries"];
         put?: never;
@@ -2815,7 +2815,7 @@ export interface components {
         };
         /**
          * QueuedJob
-         * @description 3.1.0, a job of the queue
+         * @description 3.0.0, a job of the queue
          */
         QueuedJob: {
             id: string;
@@ -2838,7 +2838,7 @@ export interface components {
         };
         /**
          * Webhook
-         * @description 3.1.0, a webhook of document events
+         * @description 3.0.0, a webhook of document events
          */
         Webhook: {
             id: string;
@@ -3161,7 +3161,7 @@ export interface components {
                 };
                 language: string;
             };
-            /** @description Embeddings (3.2.0), a vector field kept in sync with text fields through the job queue. */
+            /** @description Embeddings (3.0.0), a vector field kept in sync with text fields through the job queue. */
             embedding?: {
                 from: string[];
                 field: string;

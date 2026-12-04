@@ -7,7 +7,7 @@ import { defineMongocampCollection, mcp } from '../src'
 import type { TestServer } from '../src/testing'
 import { createMongocampTestServer } from '../src/testing'
 
-// 3.2.0 (plan 12 phase 34): the MCP endpoint through the SDK client — tools, the rights of the caller, read only by default
+// 3.0.0 (plan 12 phase 34): the MCP endpoint through the SDK client — tools, the rights of the caller, read only by default
 
 const mongoUrl = process.env.MONGO_URL ?? 'mongodb://localhost:27017'
 

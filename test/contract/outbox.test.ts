@@ -6,7 +6,7 @@ import { collections, defineMongocampCollection } from '@sfxcode/mongocamp-serve
 import type { ExtraServer } from './setup/target'
 import { isInProcess, startExtraServer } from './setup/target'
 
-// 3.1.0 (plan 12 phase 31): the transactional outbox — the events of a transaction are committed with its writes; a rolled back
+// 3.0.0 (plan 12 phase 31): the transactional outbox — the events of a transaction are committed with its writes; a rolled back
 // transaction sends nothing, a crash after the commit loses nothing, the order of the writes stays. Needs MONGO_RS_URL.
 
 const replicaSetUrl = process.env.MONGO_RS_URL

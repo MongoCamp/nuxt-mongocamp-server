@@ -20,7 +20,7 @@ import { filterOptions } from '../http/input'
 import { filterParameter } from '../lucene'
 
 /**
- * An MCP endpoint (3.2.0, plan 12 phase 34): `POST /mcp` speaks the Model Context Protocol (Streamable HTTP, stateless, JSON answers), so
+ * An MCP endpoint (3.0.0, plan 12 phase 34): `POST /mcp` speaks the Model Context Protocol (Streamable HTTP, stateless, JSON answers), so
  * an AI client (Claude Code, Claude Desktop, ...) works with the data of the server:
  *
  *   await server.use(mcp())                 // read tools; mcp({ write: true }) adds insert and update
@@ -187,7 +187,7 @@ export async function handleMcp(context: MongocampContext, request: Request, opt
   }
 }
 
-/** The MCP endpoint `/mcp` (3.2.0): read tools, with `write: true` also insert and update. */
+/** The MCP endpoint `/mcp` (3.0.0): read tools, with `write: true` also insert and update. */
 export function mcp(options: McpOptions = {}): MongocampFeature {
   return {
     name: 'mcp',

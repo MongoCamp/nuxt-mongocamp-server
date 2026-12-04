@@ -93,16 +93,16 @@ export type { ExpandedFile, FileRefDeclaration, FileTarget } from './collections
 export type { SeedDefinition, SeedResult } from './migrations/seeds'
 export type { MongocampFeature } from './features'
 export { CleanUpTokenJob, CleanUpTokenJobClass, JobScheduler } from './jobs/scheduler'
-// 3.2.0: the MCP endpoint
+// 3.0.0: the MCP endpoint
 export { createMcpServer, handleMcp, mcp } from './mcp/server'
 export type { McpOptions } from './mcp/server'
-// 3.2.0: embeddings
+// 3.0.0: embeddings
 export { backfillEmbeddings, embedDocuments, embeddingText, EmbedJob } from './collections/embedding'
 export type { EmbeddingOptions, ResolvedEmbedding } from './collections/embedding'
-// 3.1.0: webhooks
+// 3.0.0: webhooks
 export { checkWebhookUrl, isInternalAddress, signature as webhookSignature, verifySignature as verifyWebhookSignature, WebhookEvents, Webhooks, webhooks } from './events/webhooks'
 export type { WebhookDefinition, WebhookDelivery, WebhookEvent } from './events/webhooks'
-// 3.1.0: the job queue
+// 3.0.0: the job queue
 export { backoffDelay, JobQueue } from './jobs/queue'
 export type { Backoff, EnqueueOptions, QueuedJob, QueuedJobState, QueueHandler, QueueJobContext } from './jobs/queue'
 export type { JobConfig, JobHandler, JobInformation, JobRun } from './jobs/scheduler'

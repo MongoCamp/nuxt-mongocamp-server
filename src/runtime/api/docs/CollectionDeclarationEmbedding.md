@@ -1,7 +1,7 @@
 
 # CollectionDeclarationEmbedding
 
-Embeddings (3.2.0), a vector field kept in sync with text fields through the job queue.
+Embeddings (3.0.0), a vector field kept in sync with text fields through the job queue.
 
 ## Properties
 

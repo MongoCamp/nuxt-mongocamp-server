@@ -30,7 +30,7 @@ import { backfillEmbeddings } from '../collections/embedding'
  *   mongocamp status                                 # the declared collections are not known here: the database, version, counts
  *   mongocamp migrate status|up|down <id>            # 2.11.0: the migrations of server/mongocamp/migrations (--dir)
  *   mongocamp seed                                   # 2.11.0: the seeds of server/mongocamp/seeds (--dir)
- *   mongocamp embed <collection>                     # 3.2.0: embed the documents without a vector of their text
+ *   mongocamp embed <collection>                     # 3.0.0: embed the documents without a vector of their text
  *   mongocamp backup [list]                          # 2.11.0: write a backup now, or list them
  *   mongocamp restore <id> [--into db] [--replace]   # 2.11.0: into a new database by default
  *
@@ -248,7 +248,7 @@ const migrateDown = defineCommand({
 })
 
 const embed = defineCommand({
-  meta: { name: 'embed', description: '3.2.0: embed the documents of a collection declared with embedding that have no vector of their text yet' },
+  meta: { name: 'embed', description: '3.0.0: embed the documents of a collection declared with embedding that have no vector of their text yet' },
   args: { collection: { type: 'positional', required: true, description: 'The declared collection' }, collections: definitionArgs.collections },
   run: ({ args }) => withCore(async (core) => {
     await useDeclarations(core, args.collections)

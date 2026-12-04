@@ -1,7 +1,7 @@
 
 # Webhook
 
-3.1.0, a webhook of document events
+3.0.0, a webhook of document events
 
 ## Properties
 

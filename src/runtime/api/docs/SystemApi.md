@@ -29,7 +29,7 @@ All URIs are relative to *http://localhost*
 
 Create a webhook
 
-3.1.0, administrators: a webhook for document events; the answer has the secret of the signatures (only this once). 400 for a URL that is no http(s) or has credentials.
+3.0.0, administrators: a webhook for document events; the answer has the secret of the signatures (only this once). 400 for a URL that is no http(s) or has credentials.
 
 ### Example
 
@@ -106,7 +106,7 @@ example().catch(console.error);
 
 Delete a queued job
 
-3.1.0, administrators: deletes a job that is not running; 404 otherwise.
+3.0.0, administrators: deletes a job that is not running; 404 otherwise.
 
 ### Example
 
@@ -183,7 +183,7 @@ example().catch(console.error);
 
 Delete a webhook
 
-3.1.0, administrators.
+3.0.0, administrators.
 
 ### Example
 
@@ -260,7 +260,7 @@ example().catch(console.error);
 
 A webhook
 
-3.1.0, administrators: a stored webhook.
+3.0.0, administrators: a stored webhook.
 
 ### Example
 
@@ -457,7 +457,7 @@ No authorization required
 
 Queued jobs
 
-3.1.0, administrators: the jobs of the queue, newest first; filter by state and name.
+3.0.0, administrators: the jobs of the queue, newest first; filter by state and name.
 
 ### Example
 
@@ -543,7 +543,7 @@ example().catch(console.error);
 
 Deliveries of a webhook
 
-3.1.0, administrators: the latest deliveries (7 days), newest first.
+3.0.0, administrators: the latest deliveries (7 days), newest first.
 
 ### Example
 
@@ -623,7 +623,7 @@ example().catch(console.error);
 
 Webhooks
 
-3.1.0, administrators: the stored and the declared webhooks (without their secrets).
+3.0.0, administrators: the stored and the declared webhooks (without their secrets).
 
 ### Example
 
@@ -692,7 +692,7 @@ This endpoint does not need any parameter.
 
 Retry a failed job
 
-3.1.0, administrators: a failed job (dead letter) runs again with all its attempts; 404 for no failed job with the id.
+3.0.0, administrators: a failed job (dead letter) runs again with all its attempts; 404 for no failed job with the id.
 
 ### Example
 
@@ -976,7 +976,7 @@ This endpoint does not need any parameter.
 
 Change a webhook
 
-3.1.0, administrators: url, events, collections, active, includeDocuments; switched on again, its failures start over.
+3.0.0, administrators: url, events, collections, active, includeDocuments; switched on again, its failures start over.
 
 ### Example
 

@@ -6,7 +6,7 @@ import type { MongocampContext } from '../context'
 import type { EventName, MongocampEvents } from './bus'
 
 /**
- * The transactional outbox (3.1.0, plan 12 phase 31). The events of the writes of a transaction (`server.transaction`, `POST /batch`
+ * The transactional outbox (3.0.0, plan 12 phase 31). The events of the writes of a transaction (`server.transaction`, `POST /batch`
  * atomic) were published after the commit from memory: an aborted transaction published nothing, but a crash between the commit and the
  * publishing lost them. Now they are also written to `<AUTH_PREFIX>outbox` in the session of the transaction — committed with the writes
  * or not at all — and after the commit claimed, published and deleted. Entries that a crashed instance left are published by the next

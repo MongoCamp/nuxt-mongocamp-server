@@ -39,7 +39,7 @@ function changes(object: JsonObject) {
   }
 }
 
-/** The webhooks for administrators (3.1.0, plan 12 phase 30); the secret is answered once, when the webhook is created. */
+/** The webhooks for administrators (3.0.0, plan 12 phase 30); the secret is answered once, when the webhook is created. */
 export function registerWebhookRoutes(app: H3, context: MongocampContext): void {
   const { auth } = context
   const webhooks = () => context.webhooks

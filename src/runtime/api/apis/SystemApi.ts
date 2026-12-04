@@ -200,7 +200,7 @@ export class SystemApi extends runtime.BaseAPI {
     }
 
     /**
-     * 3.1.0, administrators: a webhook for document events; the answer has the secret of the signatures (only this once). 400 for a URL that is no http(s) or has credentials.
+     * 3.0.0, administrators: a webhook for document events; the answer has the secret of the signatures (only this once). 400 for a URL that is no http(s) or has credentials.
      * Create a webhook
      */
     async createWebhookRaw(requestParameters: CreateWebhookRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Webhook>> {
@@ -211,7 +211,7 @@ export class SystemApi extends runtime.BaseAPI {
     }
 
     /**
-     * 3.1.0, administrators: a webhook for document events; the answer has the secret of the signatures (only this once). 400 for a URL that is no http(s) or has credentials.
+     * 3.0.0, administrators: a webhook for document events; the answer has the secret of the signatures (only this once). 400 for a URL that is no http(s) or has credentials.
      * Create a webhook
      */
     async createWebhook(requestParameters: CreateWebhookRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Webhook> {
@@ -262,7 +262,7 @@ export class SystemApi extends runtime.BaseAPI {
     }
 
     /**
-     * 3.1.0, administrators: deletes a job that is not running; 404 otherwise.
+     * 3.0.0, administrators: deletes a job that is not running; 404 otherwise.
      * Delete a queued job
      */
     async deleteQueuedJobRaw(requestParameters: DeleteQueuedJobRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
@@ -273,7 +273,7 @@ export class SystemApi extends runtime.BaseAPI {
     }
 
     /**
-     * 3.1.0, administrators: deletes a job that is not running; 404 otherwise.
+     * 3.0.0, administrators: deletes a job that is not running; 404 otherwise.
      * Delete a queued job
      */
     async deleteQueuedJob(requestParameters: DeleteQueuedJobRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
@@ -324,7 +324,7 @@ export class SystemApi extends runtime.BaseAPI {
     }
 
     /**
-     * 3.1.0, administrators.
+     * 3.0.0, administrators.
      * Delete a webhook
      */
     async deleteWebhookRaw(requestParameters: DeleteWebhookRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
@@ -335,7 +335,7 @@ export class SystemApi extends runtime.BaseAPI {
     }
 
     /**
-     * 3.1.0, administrators.
+     * 3.0.0, administrators.
      * Delete a webhook
      */
     async deleteWebhook(requestParameters: DeleteWebhookRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
@@ -386,7 +386,7 @@ export class SystemApi extends runtime.BaseAPI {
     }
 
     /**
-     * 3.1.0, administrators: a stored webhook.
+     * 3.0.0, administrators: a stored webhook.
      * A webhook
      */
     async getWebhookRaw(requestParameters: GetWebhookRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Webhook>> {
@@ -397,7 +397,7 @@ export class SystemApi extends runtime.BaseAPI {
     }
 
     /**
-     * 3.1.0, administrators: a stored webhook.
+     * 3.0.0, administrators: a stored webhook.
      * A webhook
      */
     async getWebhook(requestParameters: GetWebhookRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Webhook> {
@@ -534,7 +534,7 @@ export class SystemApi extends runtime.BaseAPI {
     }
 
     /**
-     * 3.1.0, administrators: the jobs of the queue, newest first; filter by state and name.
+     * 3.0.0, administrators: the jobs of the queue, newest first; filter by state and name.
      * Queued jobs
      */
     async listQueuedJobsRaw(requestParameters: ListQueuedJobsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<QueuedJob>>> {
@@ -545,7 +545,7 @@ export class SystemApi extends runtime.BaseAPI {
     }
 
     /**
-     * 3.1.0, administrators: the jobs of the queue, newest first; filter by state and name.
+     * 3.0.0, administrators: the jobs of the queue, newest first; filter by state and name.
      * Queued jobs
      */
     async listQueuedJobs(requestParameters: ListQueuedJobsRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<QueuedJob>> {
@@ -600,7 +600,7 @@ export class SystemApi extends runtime.BaseAPI {
     }
 
     /**
-     * 3.1.0, administrators: the latest deliveries (7 days), newest first.
+     * 3.0.0, administrators: the latest deliveries (7 days), newest first.
      * Deliveries of a webhook
      */
     async listWebhookDeliveriesRaw(requestParameters: ListWebhookDeliveriesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<WebhookDelivery>>> {
@@ -611,7 +611,7 @@ export class SystemApi extends runtime.BaseAPI {
     }
 
     /**
-     * 3.1.0, administrators: the latest deliveries (7 days), newest first.
+     * 3.0.0, administrators: the latest deliveries (7 days), newest first.
      * Deliveries of a webhook
      */
     async listWebhookDeliveries(requestParameters: ListWebhookDeliveriesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<WebhookDelivery>> {
@@ -654,7 +654,7 @@ export class SystemApi extends runtime.BaseAPI {
     }
 
     /**
-     * 3.1.0, administrators: the stored and the declared webhooks (without their secrets).
+     * 3.0.0, administrators: the stored and the declared webhooks (without their secrets).
      * Webhooks
      */
     async listWebhooksRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<Webhook>>> {
@@ -665,7 +665,7 @@ export class SystemApi extends runtime.BaseAPI {
     }
 
     /**
-     * 3.1.0, administrators: the stored and the declared webhooks (without their secrets).
+     * 3.0.0, administrators: the stored and the declared webhooks (without their secrets).
      * Webhooks
      */
     async listWebhooks(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<Webhook>> {
@@ -716,7 +716,7 @@ export class SystemApi extends runtime.BaseAPI {
     }
 
     /**
-     * 3.1.0, administrators: a failed job (dead letter) runs again with all its attempts; 404 for no failed job with the id.
+     * 3.0.0, administrators: a failed job (dead letter) runs again with all its attempts; 404 for no failed job with the id.
      * Retry a failed job
      */
     async retryQueuedJobRaw(requestParameters: RetryQueuedJobRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
@@ -727,7 +727,7 @@ export class SystemApi extends runtime.BaseAPI {
     }
 
     /**
-     * 3.1.0, administrators: a failed job (dead letter) runs again with all its attempts; 404 for no failed job with the id.
+     * 3.0.0, administrators: a failed job (dead letter) runs again with all its attempts; 404 for no failed job with the id.
      * Retry a failed job
      */
     async retryQueuedJob(requestParameters: RetryQueuedJobRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
@@ -950,7 +950,7 @@ export class SystemApi extends runtime.BaseAPI {
     }
 
     /**
-     * 3.1.0, administrators: url, events, collections, active, includeDocuments; switched on again, its failures start over.
+     * 3.0.0, administrators: url, events, collections, active, includeDocuments; switched on again, its failures start over.
      * Change a webhook
      */
     async updateWebhookRaw(requestParameters: UpdateWebhookRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Webhook>> {
@@ -961,7 +961,7 @@ export class SystemApi extends runtime.BaseAPI {
     }
 
     /**
-     * 3.1.0, administrators: url, events, collections, active, includeDocuments; switched on again, its failures start over.
+     * 3.0.0, administrators: url, events, collections, active, includeDocuments; switched on again, its failures start over.
      * Change a webhook
      */
     async updateWebhook(requestParameters: UpdateWebhookRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Webhook> {

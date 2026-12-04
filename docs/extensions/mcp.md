@@ -1,6 +1,6 @@
 # MCP for AI Clients
 
-Since 3.2 the server can speak the [Model Context Protocol](https://modelcontextprotocol.io): an AI client — Claude Code, Claude Desktop, any MCP client — reads (and, if you allow it, writes) the documents with the rights of a user of the server.
+Since 3.0 the server can speak the [Model Context Protocol](https://modelcontextprotocol.io): an AI client — Claude Code, Claude Desktop, any MCP client — reads (and, if you allow it, writes) the documents with the rights of a user of the server.
 
 ## Switching it on
 

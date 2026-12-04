@@ -14,7 +14,7 @@
 
 import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
- * 3.1.0, a job of the queue
+ * 3.0.0, a job of the queue
  * @export
  * @interface QueuedJob
  */

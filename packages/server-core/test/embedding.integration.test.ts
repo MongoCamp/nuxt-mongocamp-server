@@ -6,7 +6,7 @@ import { resolveBehaviours } from '../src/collections/behaviours'
 import type { TestServer } from '../src/testing'
 import { createMongocampTestServer } from '../src/testing'
 
-// 3.2.0 (plan 12 phase 32): the embedding behaviour — vectors kept in sync through the queue, unchanged text skipped, hidden from reads,
+// 3.0.0 (plan 12 phase 32): the embedding behaviour — vectors kept in sync through the queue, unchanged text skipped, hidden from reads,
 // failures retried, backfill
 
 const mongoUrl = process.env.MONGO_URL ?? 'mongodb://localhost:27017'

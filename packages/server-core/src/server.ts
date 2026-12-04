@@ -130,9 +130,9 @@ export interface MongocampServer {
    * handler again. A Nuxt application registers its handlers this way in a Nitro plugin (`(await useMongocampCore()).registerJobHandler(...)`).
    */
   registerJobHandler: (className: string, handler: JobHandler) => () => void
-  /** The job queue (3.1.0): `server.queue.handle('sendMail', async ({ payload }) => ...)`, list, retry, delete. */
+  /** The job queue (3.0.0): `server.queue.handle('sendMail', async ({ payload }) => ...)`, list, retry, delete. */
   queue: JobQueue
-  /** Adds a one-off job (3.1.0): `server.enqueue('sendMail', payload, { delay: '5m', retries: 5, key })`. */
+  /** Adds a one-off job (3.0.0): `server.enqueue('sendMail', payload, { delay: '5m', retries: 5, key })`. */
   enqueue: (name: string, payload?: unknown, options?: EnqueueOptions) => Promise<QueuedJob>
   /**
    * Switches an optional part on (`requestLogging()`, `metrics()`), typically from a Nitro plugin on `mongocamp:ready`. A feature with the
@@ -255,7 +255,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     }],
     ...Object.entries(jobOptions.handlers ?? {}),
   ])
-  // 3.1.0: the job queue; its worker starts with the first handler
+  // 3.0.0: the job queue; its worker starts with the first handler
   const queue = new JobQueue(database, config, events, logger, parseDuration)
   const jobs = new JobScheduler(database, events, handlers, { enabled: (jobOptions.enabled ?? true) && config.boolean(ConfigKeys.JobsEnabled), refresh: jobOptions.refresh ?? 60_000 }, logger)
   try {
@@ -342,9 +342,9 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     await database.close()
     throw error
   }
-  // 3.1.0: the stored webhooks and the listeners of the document events (they cost nothing for collections without a webhook)
+  // 3.0.0: the stored webhooks and the listeners of the document events (they cost nothing for collections without a webhook)
   await context.webhooks.start()
-  // 3.1.0: events of transactions that a crashed instance left (only with transactions: a replica set)
+  // 3.0.0: events of transactions that a crashed instance left (only with transactions: a replica set)
   if (await database.supportsTransactions()) {
     context.outbox.start()
   }

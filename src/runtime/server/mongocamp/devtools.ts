@@ -34,7 +34,7 @@ async function snapshot() {
     jobs: jobs.list(),
     // 2.11.0: the migrations of server/mongocamp/migrations with their state
     migrations: migrations === undefined ? [] : (await migrations.status()).map(migrationStatusJson),
-    // 3.1.0: the job queue — the number per state, the failed jobs (dead letter) and the latest ones
+    // 3.0.0: the job queue — the number per state, the failed jobs (dead letter) and the latest ones
     queue: {
       counts: await queue.counts(),
       failed: (await queue.list({ state: 'failed' }, 0, 20)).jobs,

@@ -21,7 +21,7 @@ export function hiddenPaths(context: Pick<MongocampContext, 'collections' | 'dat
   const declared = (context.collections as typeof context.collections | undefined)?.resolve(context, collection)
   // 2.11.0: the working copy of drafts is hidden from every answer (editors read it merged, `drafts=true`)
   const embedding = declared?.behaviours.embedding
-  // 3.2.0: the vector of an embedding and its hash, unless the declaration makes them readable
+  // 3.0.0: the vector of an embedding and its hash, unless the declaration makes them readable
   const drafts = [...(declared?.behaviours.drafts !== undefined ? DraftPaths : []), ...(embedding !== undefined && !embedding.readable ? [embedding.field, embedding.hashField] : [])]
   if (declared?.fieldRules === undefined) {
     return Promise.resolve([...drafts])

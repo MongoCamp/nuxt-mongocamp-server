@@ -221,19 +221,19 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.AuthInviteDuration, 'Duration', 7 * 86_400_000),
   // 3.0.0 (plan 12 phase 25): passwordless login by magic link or 6-digit code (mail through auth:mail)
   define(K.AuthPasswordless, 'Boolean', false, restart),
-  // 3.1.0 (plan 12 phase 29): the job queue (jobs/queue.ts); the worker of an instance runs only with handlers
+  // 3.0.0 (plan 12 phase 29): the job queue (jobs/queue.ts); the worker of an instance runs only with handlers
   define(K.QueueWorker, 'Boolean', true),
   define(K.QueueConcurrency, 'Long', 1),
   define(K.QueueLease, 'Duration', 60_000),
   define(K.QueuePollInterval, 'Duration', 1000),
   define(K.QueueKeepDone, 'Duration', 7 * 86_400_000, restart),
-  // 3.1.0 (plan 12 phase 30): webhooks (events/webhooks.ts)
+  // 3.0.0 (plan 12 phase 30): webhooks (events/webhooks.ts)
   define(K.WebhooksAllowPrivate, 'Boolean', false),
   define(K.WebhooksDisableAfter, 'Long', 10),
   define(K.WebhooksTimeout, 'Duration', 10_000),
-  // 3.1.0 (plan 12 phase 31): how old an outbox entry is before another dispatch publishes it (a crash after the commit)
+  // 3.0.0 (plan 12 phase 31): how old an outbox entry is before another dispatch publishes it (a crash after the commit)
   define(K.OutboxInterval, 'Duration', 30_000, restart),
-  // 3.2.0 (plan 12 phase 34): the limits of the answers of the MCP endpoint
+  // 3.0.0 (plan 12 phase 34): the limits of the answers of the MCP endpoint
   define(K.McpMaxRows, 'Long', 100),
   define(K.McpMaxBytes, 'Long', 100_000),
   define(K.AuthPasswordlessDuration, 'Duration', 15 * 60_000),
