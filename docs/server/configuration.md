@@ -155,7 +155,7 @@ Off by default. A restart is required after a change. How the features are switc
 | `OTEL_ENABLED` | `false` | no | Command monitoring for the tracing; the standalone server switches `tracing()` on and exports over OTLP |
 | `OTEL_HASH_USER_ID` | `true` | yes, restart | The user id of a span as SHA-256 (16 hex digits) |
 | `RATE_LIMIT_LOGIN` | empty (off) | yes | Failed logins (`/auth/login`, Basic auth) per user and address, like `10/15m`; then 429 with `Retry-After` |
-| `RATE_LIMIT_REQUESTS` | empty (off) | yes | Requests per API key, token, Basic user or (without credentials) address, like `600/1m` |
+| `RATE_LIMIT_REQUESTS` | empty (off) | yes | Requests per verified user, like `600/1m`; requests without credentials, and those whose credentials fail, count for their address (3.0: unverified credentials no longer pick the counter) |
 | `RATE_LIMIT_STORE` | `memory` | yes, restart | `memory` per instance, `mongo` shared by the instances (`mc_rate_limits`, TTL) |
 | `RATE_LIMIT_TRUSTED_PROXIES` | `[]` | yes | Addresses of proxies whose `X-Forwarded-For` is read for the client address |
 | `BACKUP_COLLECTIONS` | `[]` (declared and `mc_*`) | yes | Collections of a backup |

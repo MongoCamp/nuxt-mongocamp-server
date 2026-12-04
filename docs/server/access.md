@@ -59,8 +59,20 @@ defineMongocampCollection({
 
 To stop values being guessed by probing, the following are refused with `403` (code `4033`):
 
-- a filter, sort or projection that uses a hidden field;
-- `distinct` on a hidden field.
+- a filter, sort or projection that uses a hidden field, also through an expression: `'$salary'`, `'$$ROOT'` or `'$$ROOT.salary'`, `$getField` (3.0: a computed field name counts as every field);
+- a filter of `updateMany` / `deleteMany` on a hidden field (3.0);
+- `distinct` on a hidden field, and `distinct` on anything but a field path (3.0: `distinct/$ROOT` answers `400`);
+- `q` when a field of `search` is hidden for the caller (3.0).
+
+The history of a document (`…/history`) answers `before` and `after` without the hidden fields (3.0).
+
+### Aggregations that read other collections (3.0)
+
+`$lookup` and `$unionWith` read their collection with the rules of that collection for the caller: its `read` scope (owner, tenant, access rules, soft delete, drafts) comes first in the stage's pipeline, its hidden fields and the secrets of the users collection are removed. `$graphLookup` into a collection with a scope or hidden fields answers `403` (it cannot take a pipeline).
+
+### Whole-collection routes (3.0)
+
+`copy` and `clear` of a collection work on every document. For a collection where the caller sees or writes only a part (a scope, hidden fields, `owner`, `tenant`, `access`, `softDelete`, `drafts`), they need the `administrate` grant. Restoring a deleted document from its history (`…/history/{auditId}/restore`) needs the snapshot to be in the caller's scope, else it answers `404`.
 
 **`write`** refuses inserts and updates that set the field (`403`, with the fields in `issues`).
 
