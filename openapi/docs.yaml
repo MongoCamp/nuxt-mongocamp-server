@@ -831,6 +831,63 @@ paths:
       - httpAuth: []
       - httpAuth1: []
       - apiKeyAuth: []
+    patch:
+      tags:
+      - Admin
+      summary: Update the profile of a User
+      description: '3.0.0: changes the optional profile fields email, emailVerified, displayName and disabled; null (or "") removes email
+        or displayName. A disabled user cannot log in, all its tokens are revoked. 409 (code 4093) for an e-mail address of another user.'
+      operationId: updateUser
+      parameters:
+      - name: userId
+        in: path
+        description: UserId to change
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdateRequest'
+        required: true
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
     delete:
       tags:
       - Admin
@@ -10155,6 +10212,47 @@ components:
           type: array
           items:
             type: string
+        email:
+          description: 3.0.0, unique among the users (stored in lower case)
+          type: string
+        emailVerified:
+          type: boolean
+        displayName:
+          type: string
+        disabled:
+          description: 3.0.0, no login and no requests
+          type: boolean
+    UserUpdateRequest:
+      title: UserUpdateRequest
+      description: 3.0.0, the profile fields of a user; null removes email or displayName
+      type: object
+      properties:
+        email:
+          type:
+          - string
+          - 'null'
+        emailVerified:
+          type: boolean
+        displayName:
+          type:
+          - string
+          - 'null'
+        disabled:
+          type: boolean
+    Identity:
+      title: Identity
+      description: 3.0.0, a linked login of another provider (OAuth / OIDC)
+      type: object
+      required:
+      - provider
+      - subject
+      properties:
+        provider:
+          type: string
+        subject:
+          type: string
+        email:
+          type: string
     UserProfile:
       title: UserProfile
       type: object
@@ -10176,6 +10274,25 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Grant'
+        email:
+          description: 3.0.0, the optional fields of the user when it has them
+          type: string
+        emailVerified:
+          type: boolean
+        displayName:
+          type: string
+        identities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Identity'
+        disabled:
+          type: boolean
+        lastLoginAt:
+          type: string
+          format: date-time
+        mfaEnabled:
+          description: 3.0.0, two-factor login is set up
+          type: boolean
     Version:
       title: Version
       type: object

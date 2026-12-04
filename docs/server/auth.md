@@ -24,6 +24,15 @@ Passwords are stored as salted **scrypt** hashes. Hashes of older servers are re
 
 With the `mongo` handler and no users, the server creates the user `admin` (role `adminRole`) with a random password at startup and prints the password to the log.
 
+## User fields (3.0)
+
+Besides `userId`, `password`, `apiKey` and `roles`, a user *may* have `email`, `emailVerified`, `displayName`, linked `identities` (OAuth / OIDC) and `disabled`; the server records `lastLoginAt` on each login. Users without these fields work as before, no data migration is needed.
+
+- `email` is unique among the users that have one (stored trimmed and in lower case; a duplicate answers `409`, code `4093`). The unique indexes are partial: only documents with the field are indexed.
+- `disabled: true` blocks the user: no login, and its tokens, Basic auth and api key answer `401` (code `4013`). Disabling revokes its tokens.
+- `PUT /admin/users` accepts the fields, `PATCH /admin/users/{userId}` changes `email`, `emailVerified`, `displayName` and `disabled` (`null` removes `email` or `displayName`). The profile answers include them when the user has them.
+- The static handler reads them from `AUTH_USERS`.
+
 ## Permissions
 
 ::: warning 3.0: `*` does not reach the server's own collections

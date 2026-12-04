@@ -1,6 +1,6 @@
 import type { H3 } from 'h3'
 import { AuthErrors, findRole, findUser } from '../auth/holder'
-import { readPasswordUpdate, readRole, readRoleNames, readUpdateRole, readUserInformation } from '../auth/requests'
+import { readPasswordUpdate, readRole, readRoleNames, readUpdateRole, readUserInformation, readUserUpdate } from '../auth/requests'
 import { jsonResponse } from '../bson/json'
 import type { MongocampContext } from '../context'
 import { MongocampError } from '../http/errors'
@@ -57,6 +57,23 @@ export function registerAdminRoutes(app: H3, context: MongocampContext): void {
     const created = await holder.addUser(user)
     events.publish('user:create', { user: admin.user, createdUser: created })
     return jsonResponse(await auth.profileOf(created))
+  })
+
+  // 3.0.0 (plan 12 phase 22): the optional profile fields (email, emailVerified, displayName, disabled)
+  app.patch('/admin/users/:userId', async (event) => {
+    const admin = await auth.requireAdmin(event.req)
+    const userId = pathParam(event, 'userId')
+    const update = readUserUpdate(await readJson(event))
+    const user = await holder.updateProfile(userId, update)
+    if (update.set.disabled === true) {
+      // a disabled user has no valid token any more
+      await auth.tokens.invalidateUserTokens(userId)
+    }
+    else {
+      auth.tokens.refreshUserTokens(user)
+    }
+    events.publish('user:update', { user: admin.user, changedUserId: userId, fields: [...Object.keys(update.set), ...update.unset] })
+    return jsonResponse(await auth.profileOf(user))
   })
 
   app.patch('/admin/users/:userId/apikey', async (event) => {

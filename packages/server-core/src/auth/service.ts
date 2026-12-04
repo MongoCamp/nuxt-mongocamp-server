@@ -69,6 +69,14 @@ export function readCredentials(request: Request): Credentials {
 export const BasicAuthCacheMillis = 60_000
 const BasicAuthCacheEntries = 1000
 
+/** 3.0.0 (plan 12 phase 22): a disabled user (`disabled: true`) neither logs in nor sends requests (absent: enabled). */
+export function requireEnabled(user: UserInformation): UserInformation {
+  if (user.disabled === true) {
+    throw new MongocampError('the user is disabled', 401, ErrorCodes.userDisabled)
+  }
+  return user
+}
+
 export class AuthService {
   readonly holder: AuthHolder
   readonly tokens: TokenCache
@@ -110,6 +118,10 @@ export class AuthService {
    * `AUTH_TOKEN`) are tried in this order: bearer token, basic auth, api key. Without valid credentials: 401 "user not authorized".
    */
   async authenticateUser(credentials: Credentials, address?: string): Promise<UserInformation> {
+    return requireEnabled(await this.credentialUser(credentials, address))
+  }
+
+  private async credentialUser(credentials: Credentials, address?: string): Promise<UserInformation> {
     const bearer = this.config.boolean(ConfigKeys.AuthBearer)
     const basic = this.config.boolean(ConfigKeys.AuthBasic)
     const token = this.config.boolean(ConfigKeys.AuthToken)
@@ -229,7 +241,10 @@ export class AuthService {
 
   /** `address` (2.11.0): the client address for the limit of failed logins. */
   async login(userId: string, password: string, address?: string): Promise<LoginResult> {
-    return this.generateLoginResult(await this.verifyCredentials(userId, password, false, address))
+    const user = requireEnabled(await this.verifyCredentials(userId, password, false, address))
+    // 3.0.0: the time of the last login (users of the database)
+    await this.mongoHolder?.touchLogin(user.userId)
+    return this.generateLoginResult(user)
   }
 
   /**

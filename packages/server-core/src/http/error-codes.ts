@@ -63,4 +63,8 @@ export const ErrorCodes = {
   rateLimited: 4291,
   /** 503 (3.0.0): the image variants of the server are busy (at most `MaxParallelRenders` at once); `Retry-After` 1. */
   renderBusy: 5031,
+  /** 409 (3.0.0): another user has this e-mail address or linked identity. */
+  duplicateUser: 4093,
+  /** 401 (3.0.0): the user is disabled (`disabled: true`). */
+  userDisabled: 4013,
 } as const

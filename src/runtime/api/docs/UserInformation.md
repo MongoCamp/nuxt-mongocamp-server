@@ -10,6 +10,10 @@ Name | Type
 `password` | string
 `apiKey` | string
 `roles` | Array&lt;string&gt;
+`email` | string
+`emailVerified` | boolean
+`displayName` | string
+`disabled` | boolean
 
 ## Example
 
@@ -22,6 +26,10 @@ const example = {
   "password": null,
   "apiKey": null,
   "roles": null,
+  "email": null,
+  "emailVerified": null,
+  "displayName": null,
+  "disabled": null,
 } satisfies UserInformation
 
 console.log(example)

@@ -273,7 +273,11 @@ export interface paths {
         delete: operations["deleteUser"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update the profile of a User
+         * @description 3.0.0: changes the optional profile fields email, emailVerified, displayName and disabled; null (or "") removes email or displayName. A disabled user cannot log in, all its tokens are revoked. 409 (code 4093) for an e-mail address of another user.
+         */
+        patch: operations["updateUser"];
         trace?: never;
     };
     "/admin/roles": {
@@ -2850,6 +2854,31 @@ export interface components {
             password: string;
             apiKey?: string;
             roles?: string[];
+            /** @description 3.0.0, unique among the users (stored in lower case) */
+            email?: string;
+            emailVerified?: boolean;
+            displayName?: string;
+            /** @description 3.0.0, no login and no requests */
+            disabled?: boolean;
+        };
+        /**
+         * UserUpdateRequest
+         * @description 3.0.0, the profile fields of a user; null removes email or displayName
+         */
+        UserUpdateRequest: {
+            email?: string | null;
+            emailVerified?: boolean;
+            displayName?: string | null;
+            disabled?: boolean;
+        };
+        /**
+         * Identity
+         * @description 3.0.0, a linked login of another provider (OAuth / OIDC)
+         */
+        Identity: {
+            provider: string;
+            subject: string;
+            email?: string;
         };
         /** UserProfile */
         UserProfile: {
@@ -2858,6 +2887,16 @@ export interface components {
             apiKey?: string;
             roles?: string[];
             grants?: components["schemas"]["Grant"][];
+            /** @description 3.0.0, the optional fields of the user when it has them */
+            email?: string;
+            emailVerified?: boolean;
+            displayName?: string;
+            identities?: components["schemas"]["Identity"][];
+            disabled?: boolean;
+            /** Format: date-time */
+            lastLoginAt?: string;
+            /** @description 3.0.0, two-factor login is set up */
+            mfaEnabled?: boolean;
         };
         /** Version */
         Version: {
@@ -3659,6 +3698,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JsonValue_Boolean"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    updateUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UserId to change */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserProfile"];
                 };
             };
             default: {

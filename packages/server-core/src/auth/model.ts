@@ -26,12 +26,31 @@ export interface Role {
   collectionGrants: Grant[]
 }
 
+/** A login of another provider (3.0.0, OAuth / OIDC): the provider id and the subject it gives the user. */
+export interface Identity {
+  provider: string
+  subject: string
+  email?: string
+}
+
 export interface UserInformation {
   userId: string
   /** The stored hash of the password (`auth/password.ts`: `scrypt$...`, or the SHA-256 hex of the Scala server). */
   password: string
   apiKey: string | null
   roles: string[]
+  // 3.0.0 (plan 12 phase 22): optional fields for the auth flows; a user without them works as in 2.x (no data migration)
+  /** Unique (case-insensitive, stored in lower case) among the users that have one. */
+  email?: string
+  emailVerified?: boolean
+  displayName?: string
+  /** Linked logins of other providers (OAuth / OIDC); `provider` + `subject` unique among the users. */
+  identities?: Identity[]
+  /** The state of two-factor login (TOTP); secrets stay on the server. */
+  mfa?: Record<string, unknown>
+  /** `true`: no login and no request with a token, Basic auth or api key (absent: enabled). */
+  disabled?: boolean
+  lastLoginAt?: Date
 }
 
 export interface UserProfile {
@@ -40,6 +59,15 @@ export interface UserProfile {
   apiKey: string | null
   roles: string[]
   grants: Grant[]
+  // 3.0.0: the optional fields of the user, when it has them
+  email?: string
+  emailVerified?: boolean
+  displayName?: string
+  identities?: Identity[]
+  disabled?: boolean
+  lastLoginAt?: string
+  /** Two-factor login is set up (the secret is never answered). */
+  mfaEnabled?: boolean
 }
 
 export interface CollectionPermission {
@@ -217,6 +245,13 @@ export function toUserProfile(user: UserInformation, roles: Role[]): UserProfile
     apiKey: user.apiKey ?? null,
     roles: user.roles,
     grants: mergeGrants(roles),
+    ...(user.email !== undefined ? { email: user.email } : {}),
+    ...(user.emailVerified !== undefined ? { emailVerified: user.emailVerified } : {}),
+    ...(user.displayName !== undefined ? { displayName: user.displayName } : {}),
+    ...(user.identities !== undefined ? { identities: user.identities.map(({ provider, subject, email }) => ({ provider, subject, ...(email !== undefined ? { email } : {}) })) } : {}),
+    ...(user.disabled === true ? { disabled: true } : {}),
+    ...(user.lastLoginAt !== undefined ? { lastLoginAt: user.lastLoginAt.toISOString() } : {}),
+    ...(user.mfa !== undefined && user.mfa.totpSecretEnc !== undefined && user.mfa.confirmed === true ? { mfaEnabled: true } : {}),
   }
 }
 
@@ -228,7 +263,24 @@ export function toUserInformation(document: Record<string, unknown>): UserInform
     // an empty key is no key (2.9.0)
     apiKey: typeof document.apiKey === 'string' && document.apiKey !== '' ? document.apiKey : null,
     roles: Array.isArray(document.roles) ? document.roles.map(String) : [],
+    // 3.0.0: the optional fields, only when the document has them with the right type
+    ...(typeof document.email === 'string' && document.email !== '' ? { email: document.email } : {}),
+    ...(typeof document.emailVerified === 'boolean' ? { emailVerified: document.emailVerified } : {}),
+    ...(typeof document.displayName === 'string' ? { displayName: document.displayName } : {}),
+    ...(Array.isArray(document.identities) ? { identities: identitiesOf(document.identities) } : {}),
+    ...(document.mfa !== null && typeof document.mfa === 'object' ? { mfa: document.mfa as Record<string, unknown> } : {}),
+    ...(document.disabled === true ? { disabled: true } : {}),
+    ...(document.lastLoginAt instanceof Date ? { lastLoginAt: document.lastLoginAt } : {}),
   }
+}
+
+function identitiesOf(values: unknown[]): Identity[] {
+  return values.flatMap((value) => {
+    const entry = value as Record<string, unknown> | null
+    return entry !== null && typeof entry === 'object' && typeof entry.provider === 'string' && typeof entry.subject === 'string'
+      ? [{ provider: entry.provider, subject: entry.subject, ...(typeof entry.email === 'string' ? { email: entry.email } : {}) }]
+      : []
+  })
 }
 
 export function toGrant(document: Record<string, unknown>): Grant {

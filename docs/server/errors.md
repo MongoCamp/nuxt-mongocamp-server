@@ -26,12 +26,14 @@ Unknown routes answer `404` in the same form, with CORS headers.
 | `4010` | 400 | A document that is not valid: refused by the schema of a [declared collection](/server/declared-collections) or by a before-hook (`MongocampError.validation`); the fields are in `issues` |
 | `4011` | 401 / 403 | User not authorized: 401 for a missing or invalid token, 403 for a missing grant (`AUTH_GRANT_DENIED_STATUS`) |
 | `4012` | 401 / 403 | User not authorized for another user |
+| `4013` | 401 | The user is disabled (3.0) |
 | `4031` | 403 | Denied aggregation operator |
 | `4032` | 403 | Aggregation reads a collection without the grant, or another database |
 | `4033` | 403 | An access rule or a field rule of a declared collection refuses the request (2.10.0) |
 | `4041` | 404 | Job not found |
 | `4042` | 404 | Job class (handler) not found |
 | `4091` | 409 | Collection (target) exists |
+| `4093` | 409 | Another user has this e-mail address or linked identity (3.0) |
 | `4092` | 409 | A write based on an outdated version ([versioned](/server/declared-collections#versioned)); `current` holds the stored document, in the `extendedJson` mode of the request (2.6) |
 | `4121` | 412 | Job already added |
 | `4131` | 413 | The body is greater than `BODY_MAX_BYTES` (2.6) |
@@ -40,6 +42,7 @@ Unknown routes answer `404` in the same form, with CORS headers.
 | `4281` | 428 | A versioned collection with `required: true` got a write without version |
 | `4401`, `4402` | 400 | Bad insert request, id missing for replace |
 | `5011` | 501 | [Live updates](/server/documents#live-updates) need a replica set or a sharded cluster |
+| `5031` | 503 | Image variants are busy (at most 4 render at once), `Retry-After: 1` (3.0) |
 
 ## Errors of the database
 

@@ -35,6 +35,22 @@ export interface UserInformation {
      * 
      */
     roles?: Array<string>;
+    /**
+     * 3.0.0, unique among the users (stored in lower case)
+     */
+    email?: string;
+    /**
+     * 
+     */
+    emailVerified?: boolean;
+    /**
+     * 
+     */
+    displayName?: string;
+    /**
+     * 3.0.0, no login and no requests
+     */
+    disabled?: boolean;
 }
 
 /**
@@ -60,6 +76,10 @@ export function UserInformationFromJSONTyped(json: any, ignoreDiscriminator: boo
         'password': json['password'],
         'apiKey': json['apiKey'] == null ? undefined : json['apiKey'],
         'roles': json['roles'] == null ? undefined : json['roles'],
+        'email': json['email'] == null ? undefined : json['email'],
+        'emailVerified': json['emailVerified'] == null ? undefined : json['emailVerified'],
+        'displayName': json['displayName'] == null ? undefined : json['displayName'],
+        'disabled': json['disabled'] == null ? undefined : json['disabled'],
     };
 }
 
@@ -78,6 +98,10 @@ export function UserInformationToJSONTyped(value?: UserInformation | null, ignor
         'password': value['password'],
         'apiKey': value['apiKey'],
         'roles': value['roles'],
+        'email': value['email'],
+        'emailVerified': value['emailVerified'],
+        'displayName': value['displayName'],
+        'disabled': value['disabled'],
     };
 }
 

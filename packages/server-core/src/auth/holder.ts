@@ -4,6 +4,7 @@ import { MongoServerError } from 'mongodb'
 import { ConfigKeys } from '../config/definitions'
 import type { ConfigStore } from '../config/store'
 import type { MongocampDatabase } from '../database'
+import { ErrorCodes } from '../http/error-codes'
 import { MongocampError } from '../http/errors'
 import type { PaginationInfo, Paging } from '../http/paging'
 import { DefaultRowsPerPage, paginateList, paginationInfo, resolvePaging } from '../http/paging'
@@ -107,6 +108,58 @@ export class MongoAuthHolder implements AuthHolder {
     await this.users.createIndex({ userId: 1 }, { unique: true })
     await this.rolesCollection.createIndex({ name: 1 }, { unique: true })
     await this.createApiKeyIndex(warn, log)
+    await this.createProfileIndexes(warn)
+  }
+
+  /**
+   * 3.0.0 (plan 12 phase 22): unique partial indexes on `email` and on the linked identities, only over the users that have them (2.x
+   * users without the fields are not touched). Duplicates in old data make the start warn instead of fail.
+   */
+  async createProfileIndexes(warn: (message: string) => void = console.warn): Promise<void> {
+    const indexes: Array<{ key: Record<string, 1>, name: string, partialFilterExpression: Document }> = [
+      { key: { email: 1 }, name: 'mongocamp_email', partialFilterExpression: { email: { $type: 'string' } } },
+      { key: { 'identities.provider': 1, 'identities.subject': 1 }, name: 'mongocamp_identities', partialFilterExpression: { 'identities.subject': { $type: 'string' } } },
+    ]
+    for (const { key, name, partialFilterExpression } of indexes) {
+      try {
+        await this.users.createIndex(key, { name, unique: true, partialFilterExpression })
+      }
+      catch (error) {
+        if (!isDuplicateKeyError(error)) {
+          throw error
+        }
+        warn(`users share a value of ${Object.keys(key).join(' + ')}, the unique index ${name} was not created: ${(error as Error).message}`)
+      }
+    }
+  }
+
+  /** 3.0.0: the user with this e-mail address (lower case), if any. */
+  async findUserByEmailOption(email: string): Promise<UserInformation | undefined> {
+    const document = await this.users.findOne({ email: { $eq: email.trim().toLowerCase() } })
+    return document === null ? undefined : toUserInformation(document)
+  }
+
+  /** 3.0.0: changes the profile fields of a user; 409 for an e-mail address another user has. */
+  async updateProfile(userId: string, update: { set: Record<string, unknown>, unset: string[] }): Promise<UserInformation> {
+    await findUser(this, userId)
+    const operations = {
+      ...(Object.keys(update.set).length > 0 ? { $set: update.set } : {}),
+      ...(update.unset.length > 0 ? { $unset: Object.fromEntries(update.unset.map(field => [field, ''])) } : {}),
+    }
+    if (Object.keys(operations).length > 0) {
+      try {
+        await this.users.updateOne({ userId }, operations)
+      }
+      catch (error) {
+        throw isDuplicateKeyError(error) ? new MongocampError('another user has this e-mail address', 409, ErrorCodes.duplicateUser) : error
+      }
+    }
+    return findUser(this, userId)
+  }
+
+  /** 3.0.0: the time of the last login (`/auth/login` and the auth flows), not of every request. */
+  async touchLogin(userId: string): Promise<void> {
+    await this.users.updateOne({ userId }, { $set: { lastLoginAt: new Date() } })
   }
 
   /**
@@ -169,7 +222,13 @@ export class MongoAuthHolder implements AuthHolder {
     if (await this.findUserOption(user.userId)) {
       throw MongocampError.badRequest('User already exists.')
     }
-    await this.users.insertOne({ ...user, password: await hashPassword(user.password) })
+    try {
+      await this.users.insertOne({ ...user, password: await hashPassword(user.password) })
+    }
+    catch (error) {
+      // 3.0.0: the unique e-mail address (or identity) of another user
+      throw isDuplicateKeyError(error) ? new MongocampError('another user has this e-mail address or identity', 409, ErrorCodes.duplicateUser) : error
+    }
     return findUser(this, user.userId)
   }
 

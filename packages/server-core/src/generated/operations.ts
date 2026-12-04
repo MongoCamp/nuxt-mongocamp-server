@@ -17,6 +17,7 @@ export const operations: Array<[string, string, string, string, string]> = [
   ['PATCH', '/admin/users/:userId/password', 'updatePasswordForUser', 'Admin', 'Update Password'],
   ['PATCH', '/admin/users/:userId/roles', 'updateRolesForUser', 'Admin', 'Update User Roles'],
   ['GET', '/admin/users/:userId', 'getUser', 'Admin', 'UserProfile for userId'],
+  ['PATCH', '/admin/users/:userId', 'updateUser', 'Admin', 'Update the profile of a User'],
   ['DELETE', '/admin/users/:userId', 'deleteUser', 'Admin', 'Delete User'],
   ['GET', '/admin/roles', 'listRoles', 'Admin', 'List Roles'],
   ['PUT', '/admin/roles', 'addRole', 'Admin', 'Add Role'],

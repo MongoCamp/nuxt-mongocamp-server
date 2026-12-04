@@ -11,6 +11,13 @@ Name | Type
 `apiKey` | string
 `roles` | Array&lt;string&gt;
 `grants` | [Array&lt;Grant&gt;](Grant.md)
+`email` | string
+`emailVerified` | boolean
+`displayName` | string
+`identities` | [Array&lt;Identity&gt;](Identity.md)
+`disabled` | boolean
+`lastLoginAt` | Date
+`mfaEnabled` | boolean
 
 ## Example
 
@@ -24,6 +31,13 @@ const example = {
   "apiKey": null,
   "roles": null,
   "grants": null,
+  "email": null,
+  "emailVerified": null,
+  "displayName": null,
+  "identities": null,
+  "disabled": null,
+  "lastLoginAt": null,
+  "mfaEnabled": null,
 } satisfies UserProfile
 
 console.log(example)

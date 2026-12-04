@@ -51,6 +51,8 @@ export interface MongocampEvents {
   'user:updatePassword': ByUser<{ changedUserId: string }>
   'user:updateApiKey': ByUser<{ changedUserId: string }>
   'user:updateRoles': ByUser<{ changedUserId: string, userRoles: string[] }>
+  /** 3.0.0: the profile fields of a user changed (the names of the fields). */
+  'user:update': ByUser<{ changedUserId: string, fields: string[] }>
   'role:create': ByUser<{ role: unknown }>
   'role:update': ByUser<{ role: string, updateRoleRequest: unknown }>
   'role:delete': ByUser<{ deletedRole: string }>

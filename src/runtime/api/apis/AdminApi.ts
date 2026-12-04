@@ -73,6 +73,11 @@ import {
     UserProfileFromJSON,
     UserProfileToJSON,
 } from '../models/UserProfile';
+import {
+    type UserUpdateRequest,
+    UserUpdateRequestFromJSON,
+    UserUpdateRequestToJSON,
+} from '../models/UserUpdateRequest';
 
 export interface AddRoleRequest {
     /**
@@ -191,6 +196,17 @@ export interface UpdateRolesForUserRequest {
      * 
      */
     requestBody?: Array<string>;
+}
+
+export interface UpdateUserRequest {
+    /**
+     * UserId to change
+     */
+    userId: string;
+    /**
+     * 
+     */
+    userUpdateRequest: UserUpdateRequest;
 }
 
 /**
@@ -1193,6 +1209,78 @@ export class AdminApi extends runtime.BaseAPI {
      */
     async updateRolesForUser(requestParameters: UpdateRolesForUserRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<UserProfile> {
         const response = await this.updateRolesForUserRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for updateUser without sending the request
+     */
+    async updateUserRequestOpts(requestParameters: UpdateUserRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['userId'] == null) {
+            throw new runtime.RequiredError(
+                'userId',
+                'Required parameter "userId" was null or undefined when calling updateUser().'
+            );
+        }
+
+        if (requestParameters['userUpdateRequest'] == null) {
+            throw new runtime.RequiredError(
+                'userUpdateRequest',
+                'Required parameter "userUpdateRequest" was null or undefined when calling updateUser().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/admin/users/{userId}`;
+        urlPath = urlPath.replace('{userId}', encodeURIComponent(String(requestParameters['userId'])));
+
+        return {
+            path: urlPath,
+            method: 'PATCH',
+            headers: headerParameters,
+            query: queryParameters,
+            body: UserUpdateRequestToJSON(requestParameters['userUpdateRequest']),
+        };
+    }
+
+    /**
+     * 3.0.0: changes the optional profile fields email, emailVerified, displayName and disabled; null (or \"\") removes email or displayName. A disabled user cannot log in, all its tokens are revoked. 409 (code 4093) for an e-mail address of another user.
+     * Update the profile of a User
+     */
+    async updateUserRaw(requestParameters: UpdateUserRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<UserProfile>> {
+        const requestOptions = await this.updateUserRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => UserProfileFromJSON(jsonValue));
+    }
+
+    /**
+     * 3.0.0: changes the optional profile fields email, emailVerified, displayName and disabled; null (or \"\") removes email or displayName. A disabled user cannot log in, all its tokens are revoked. 409 (code 4093) for an e-mail address of another user.
+     * Update the profile of a User
+     */
+    async updateUser(requestParameters: UpdateUserRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<UserProfile> {
+        const response = await this.updateUserRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

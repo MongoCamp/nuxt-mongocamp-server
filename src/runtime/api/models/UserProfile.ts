@@ -12,7 +12,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 import type { Grant } from './Grant';
 import {
     GrantFromJSON,
@@ -20,6 +20,13 @@ import {
     GrantToJSON,
     GrantToJSONTyped,
 } from './Grant';
+import type { Identity } from './Identity';
+import {
+    IdentityFromJSON,
+    IdentityFromJSONTyped,
+    IdentityToJSON,
+    IdentityToJSONTyped,
+} from './Identity';
 
 /**
  * 
@@ -47,6 +54,34 @@ export interface UserProfile {
      * 
      */
     grants?: Array<Grant>;
+    /**
+     * 3.0.0, the optional fields of the user when it has them
+     */
+    email?: string;
+    /**
+     * 
+     */
+    emailVerified?: boolean;
+    /**
+     * 
+     */
+    displayName?: string;
+    /**
+     * 
+     */
+    identities?: Array<Identity>;
+    /**
+     * 
+     */
+    disabled?: boolean;
+    /**
+     * 
+     */
+    lastLoginAt?: Date;
+    /**
+     * 3.0.0, two-factor login is set up
+     */
+    mfaEnabled?: boolean;
 }
 
 /**
@@ -73,6 +108,13 @@ export function UserProfileFromJSONTyped(json: any, ignoreDiscriminator: boolean
         'apiKey': json['apiKey'] == null ? undefined : json['apiKey'],
         'roles': json['roles'] == null ? undefined : json['roles'],
         'grants': json['grants'] == null ? undefined : ((json['grants'] as Array<any>).map(GrantFromJSON)),
+        'email': json['email'] == null ? undefined : json['email'],
+        'emailVerified': json['emailVerified'] == null ? undefined : json['emailVerified'],
+        'displayName': json['displayName'] == null ? undefined : json['displayName'],
+        'identities': json['identities'] == null ? undefined : ((json['identities'] as Array<any>).map(IdentityFromJSON)),
+        'disabled': json['disabled'] == null ? undefined : json['disabled'],
+        'lastLoginAt': json['lastLoginAt'] == null ? undefined : (parseDateTime(json['lastLoginAt'])),
+        'mfaEnabled': json['mfaEnabled'] == null ? undefined : json['mfaEnabled'],
     };
 }
 
@@ -92,6 +134,13 @@ export function UserProfileToJSONTyped(value?: UserProfile | null, ignoreDiscrim
         'apiKey': value['apiKey'],
         'roles': value['roles'],
         'grants': value['grants'] == null ? undefined : ((value['grants'] as Array<any>).map(GrantToJSON)),
+        'email': value['email'],
+        'emailVerified': value['emailVerified'],
+        'displayName': value['displayName'],
+        'identities': value['identities'] == null ? undefined : ((value['identities'] as Array<any>).map(IdentityToJSON)),
+        'disabled': value['disabled'],
+        'lastLoginAt': value['lastLoginAt'] == null ? value['lastLoginAt'] : serializeDateTime(value['lastLoginAt']),
+        'mfaEnabled': value['mfaEnabled'],
     };
 }
 

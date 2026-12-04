@@ -70,6 +70,7 @@ docs/FileLinkRequest.md
 docs/Grant.md
 docs/HealthAnswer.md
 docs/HealthAnswerChecksInner.md
+docs/Identity.md
 docs/ImportResponse.md
 docs/IndexApi.md
 docs/IndexCreateRequest.md
@@ -121,6 +122,7 @@ docs/UpdateResponse.md
 docs/UpdateRoleRequest.md
 docs/UserInformation.md
 docs/UserProfile.md
+docs/UserUpdateRequest.md
 docs/ValidationIssue.md
 docs/Version.md
 docs/ViewRequest.md
@@ -177,6 +179,7 @@ models/FileLinkRequest.ts
 models/Grant.ts
 models/HealthAnswer.ts
 models/HealthAnswerChecksInner.ts
+models/Identity.ts
 models/ImportResponse.ts
 models/IndexCreateRequest.ts
 models/IndexCreateResponse.ts
@@ -225,6 +228,7 @@ models/UpdateResponse.ts
 models/UpdateRoleRequest.ts
 models/UserInformation.ts
 models/UserProfile.ts
+models/UserUpdateRequest.ts
 models/ValidationIssue.ts
 models/Version.ts
 models/ViewRequest.ts

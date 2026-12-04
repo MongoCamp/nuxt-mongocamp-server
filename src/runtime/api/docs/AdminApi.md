@@ -20,6 +20,7 @@ All URIs are relative to *http://localhost*
 | [**updatePasswordForUser**](AdminApi.md#updatepasswordforuser) | **PATCH** /admin/users/{userId}/password | Update Password |
 | [**updateRole**](AdminApi.md#updateroleoperation) | **PATCH** /admin/roles/{roleName} | Update Role |
 | [**updateRolesForUser**](AdminApi.md#updaterolesforuser) | **PATCH** /admin/users/{userId}/roles | Update User Roles |
+| [**updateUser**](AdminApi.md#updateuser) | **PATCH** /admin/users/{userId} | Update the profile of a User |
 
 
 
@@ -1254,6 +1255,86 @@ example().catch(console.error);
 |-------------|-------------|------------------|
 | **200** |  |  -  |
 | **400** | Invalid value for: body |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## updateUser
+
+> UserProfile updateUser(userId, userUpdateRequest)
+
+Update the profile of a User
+
+3.0.0: changes the optional profile fields email, emailVerified, displayName and disabled; null (or \&quot;\&quot;) removes email or displayName. A disabled user cannot log in, all its tokens are revoked. 409 (code 4093) for an e-mail address of another user.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  AdminApi,
+} from '';
+import type { UpdateUserRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new AdminApi(config);
+
+  const body = {
+    // string | UserId to change
+    userId: userId_example,
+    // UserUpdateRequest
+    userUpdateRequest: ...,
+  } satisfies UpdateUserRequest;
+
+  try {
+    const data = await api.updateUser(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **userId** | `string` | UserId to change | [Defaults to `undefined`] |
+| **userUpdateRequest** | [UserUpdateRequest](UserUpdateRequest.md) |  | |
+
+### Return type
+
+[**UserProfile**](UserProfile.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
 | **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
