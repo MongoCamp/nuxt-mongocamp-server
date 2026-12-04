@@ -23,4 +23,10 @@ export default defineMongocampCollection({
   // 2.4: indexes created at the start, references for expand
   indexes: ['status', ['customerId', '-createdAt']],
   refs: { customerId: 'playground_customers' },
+  // 3.0: hooks typed by the schema, no casts (order.customer is a string)
+  hooks: {
+    beforeInsert(order) {
+      order.customer = order.customer.trim()
+    },
+  },
 })

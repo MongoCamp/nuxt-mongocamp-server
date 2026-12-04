@@ -142,3 +142,6 @@ export type { ValidatorSyncAction, ValidatorSyncResult } from './collections/val
 
 // the service behind the document routes and the server collection
 export { DocumentService } from './documents/service'
+// 3.0.0: hooks in the declaration
+export type { DeclarationHookContext, DeclarationHooks } from './collections/hooks'
+export type { HookDocument } from './collections/declarations'

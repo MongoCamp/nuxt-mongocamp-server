@@ -28,6 +28,8 @@ import { registerAccess, resolveAccess, resolveFieldRules } from './access'
 import { registerSoftDelete, syncPurgeIndex } from './soft-delete'
 import { registerDrafts } from './drafts'
 import { registerFileRefs } from './file-refs'
+import type { DeclarationHooks } from './hooks'
+import { registerDeclarationHooks } from './hooks'
 import { registerTimestamps } from './timestamps'
 import { registerVersionCapture, registerVersioned } from './versioned'
 import { checkName, CollectionSeparator, databaseOf, parseCollectionName } from './names'
@@ -111,9 +113,17 @@ export interface MongocampCollectionDefinition<S extends StandardSchemaV1 = Stan
   views?: Readonly<Record<string, AnyViewDefinition>>
   /** File references (2.11.0): a write is refused (400) when a referenced file of a bucket does not exist. */
   validateRefs?: boolean
+  /**
+   * Before-hooks of this collection (3.0.0), typed by the schema: `beforeInsert`, `beforeReplace`, `beforeUpdate`, `beforeDelete`,
+   * `beforeRead` (see `DeclarationHooks`).
+   */
+  hooks?: object
   /** Where the declaration comes from (a file), for the messages; set by the Nuxt module. */
   source?: string
 }
+
+/** The document a hook of a declaration sees: the input of the schema, with an optional `_id` (3.0.0). */
+export type HookDocument<S extends StandardSchemaV1> = Merge<StandardSchemaV1.InferInput<S> & IdInput<StandardSchemaV1.InferInput<S>>>
 
 /**
  * 3.0.0: the `_id` of a document without the `_id: z.instanceof(ObjectId).optional()` boilerplate: an `ObjectId` in documents that were
@@ -143,7 +153,7 @@ function isStandardSchema(value: unknown): value is StandardSchemaV1 {
 }
 
 /** Declares a collection; checks the declaration and keeps the types of its schema and its behaviours for `InferDocument`. */
-export function defineMongocampCollection<const D extends MongocampCollectionDefinition>(definition: D): D {
+export function defineMongocampCollection<S extends StandardSchemaV1, const D extends MongocampCollectionDefinition<S>>(definition: D & { schema: S, hooks?: DeclarationHooks<HookDocument<S>> }): D {
   const where = definition.source !== undefined ? ` (${definition.source})` : ''
   if (typeof definition.name !== 'string' || definition.name.trim() === '' || definition.name.includes(CollectionSeparator)) {
     throw new Error(`the declared collection needs a name without "${CollectionSeparator}"${where}: ${String(definition.name)}`)
@@ -542,7 +552,10 @@ export function collections(definitions: MongocampCollectionDefinition[]): Mongo
         await ensureAuditIndexes(context)
       }
       const stopAudit = audited ? registerAudit(context, own) : () => {}
+      // 3.0.0: the hooks of the declarations, stage change (after the guard, before Nitro hooks, validation and behaviours)
+      const stopHooks = declared.some(entry => entry.definition.hooks !== undefined) ? registerDeclarationHooks(context, own) : () => {}
       return () => {
+        stopHooks()
         stopAudit()
         stopDrafts()
         stopFileRefs()

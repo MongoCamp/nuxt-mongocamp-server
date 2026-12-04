@@ -221,6 +221,45 @@ export default definePlugin((nitroApp) => {
 })
 ```
 
+### Hooks in the declaration (3.0)
+
+The rules of one collection can live in its declaration, typed by the schema (no `Record<string, unknown>` casts):
+
+```ts
+import { MongocampError } from '@sfxcode/mongocamp-server-core'
+
+export default defineMongocampCollection({
+  name: 'orders',
+  schema: z.object({ customer: z.string().min(1), qty: z.int().min(1) }),
+  hooks: {
+    beforeInsert(order, { user }) {
+      order.customer = order.customer.trim() // order is { customer: string, qty: number, _id?: ObjectId }
+      if (order.qty > 100 && !user.roles.includes('wholesale')) {
+        throw MongocampError.badRequest('at most 100 at once')
+      }
+    },
+    beforeDelete({ isAdmin }) {
+      if (!isAdmin) {
+        throw MongocampError.forbidden('orders are kept')
+      }
+    },
+    beforeRead: ({ operation }) => (operation === 'list' ? { status: { $ne: 'archived' } } : undefined),
+  },
+})
+```
+
+| Hook | Gets | May answer |
+| --- | --- | --- |
+| `beforeInsert(document, context)` | each document (`context.source`, `context.index`) | a replacement document |
+| `beforeReplace(document, context)` | the new document (`context.filter`) | a replacement document |
+| `beforeUpdate(update, context)` | the update operators (`context.filter`, `context.many`) | replacement operators |
+| `beforeDelete(context)` | `context.filter`, `context.many` | — |
+| `beforeRead(context)` | `context.filter`, `context.operation` | a filter that narrows the read (a scope) |
+
+`context` also has `user`, `isAdmin`, `collectionName`, `databaseName`, `actedBy` and `session`. A hook changes the document in place or answers a new one, refuses the write by throwing, and may be async.
+
+The order of a write: the guard (fields a client may not write are removed) → **the hooks of the declaration** → the Nitro hooks `mongocamp:document:before*` → validation → the behaviours (timestamps, owner, tenant, version, soft delete, audit). So a hook sees the input of the schema and can fix it before it is validated; it does not see `createdAt` or the owner yet. The Nitro hooks stay for rules across collections.
+
 Without the behaviours this needs proxy routes in the app that set the metadata, scope every read, check the owner on every write, compare the update time for lost updates and remove protected fields — with the behaviours the generic API does it. Field visibility per reader (others see only some fields), cascading deletes and replay-safe inserts with client-chosen ids stay app code (before-hooks).
 
 ## Indexes
