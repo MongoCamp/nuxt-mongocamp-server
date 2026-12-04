@@ -28,7 +28,12 @@ export function useMongocampAuth() {
 
   const logout = (): void => {
     if (state.value.token)
-      authApi.logout().catch(e => consola.error(e))
+      // 3.0: an expired or revoked token answers 401 — the session ends anyway, nothing to report
+      authApi.logout().catch(async (e) => {
+        const error = await toMongocampError(e)
+        if (error.status !== 401)
+          consola.error(error.message, error.cause)
+      })
 
     state.value.token = ''
     state.value.profile = { user: '', isAdmin: false }
@@ -46,9 +51,14 @@ export function useMongocampAuth() {
     refresh: async () => updateUserState(await authApi.refreshToken()),
     onError: async (e) => {
       const error = await toMongocampError(e)
-      consola.error(error.message, error.cause)
-      if (error.status === 401 || error.status === 403)
+      // 3.0: an ended session (401 / 403) is expected, the user is logged out; anything else is an error
+      if (error.status === 401 || error.status === 403) {
+        consola.info(`[mongocamp] the session ended (${error.status}), logged out`)
         logout()
+      }
+      else {
+        consola.error(error.message, error.cause)
+      }
     },
   })
 
