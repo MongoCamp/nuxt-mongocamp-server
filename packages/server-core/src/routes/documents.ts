@@ -386,7 +386,8 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
     const params = queryParams(event)
     const idFilter = pathIdFilter(pathParam(event, 'documentId'))
     const readable = await service.get(user, collection, pathParam(event, 'documentId'))
-    if (readable === null && !user.canAdministrate(collection)) {
+    // 3.1.1: under X-AUTH-ACT-AS the user acted for decides (the rights of the request are the administrator's)
+    if (readable === null && !user.acting.canAdministrate(collection)) {
       throw MongocampError.notFound('could not find document')
     }
     const documentId = readable !== null ? readable._id : idFilter._id
@@ -397,6 +398,10 @@ export function registerDocumentRoutes(app: H3, context: MongocampContext): void
   app.get('/mongodb/collections/:collectionName/history', async (event) => {
     const collection = collectionParam(event)
     const user = await auth.requireCollection(event.req, collection, 'administrate')
+    // 3.1.1: under X-AUTH-ACT-AS only for a user acted for who administrates the collection
+    if (!user.acting.canAdministrate(collection)) {
+      throw auth.grantDenied(`the history of ${collection} needs the administrate grant`)
+    }
     const declared = auditedOf(collection)
     const params = queryParams(event)
     const filter: Document = { collection: declared.definition.name, database: declared.databaseName }

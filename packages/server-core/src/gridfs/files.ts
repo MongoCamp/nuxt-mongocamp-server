@@ -155,7 +155,8 @@ export async function uploadFileWithInfo(bucket: Bucket, request: Request, fileN
   }
   // 2.5.0: GRIDFS_UPLOAD_MAX_BYTES (0: no limit); busboy cuts the file at the limit, the partial file is deleted and the request is 413.
   // busboy reports `limit` when the file reaches `fileSize`: one byte more, so that a file of exactly the limit is accepted.
-  const parser = busboy({ headers: { 'content-type': contentType }, ...(maxBytes > 0 ? { limits: { fileSize: maxBytes + 1 } } : {}) })
+  // 3.1.1: UTF-8 file names of the parts (busboy reads them as latin1 by default)
+  const parser = busboy({ headers: { 'content-type': contentType }, defParamCharset: 'utf8', ...(maxBytes > 0 ? { limits: { fileSize: maxBytes + 1 } } : {}) })
   let truncated = false
   const id = new ObjectId()
   let metadataText: string | undefined
@@ -175,7 +176,8 @@ export async function uploadFileWithInfo(bucket: Bucket, request: Request, fileN
       stream.resume()
       return
     }
-    fileName = fileNameOverride || info.filename || 'file'
+    // 3.1.1: browsers (and undici) send a `"` of the file name as %22 (HTML form encoding)
+    fileName = fileNameOverride || info.filename?.replaceAll('%22', '"') || 'file'
     metadataWithUpload = metadataText !== undefined
     stream.on('limit', () => {
       truncated = true

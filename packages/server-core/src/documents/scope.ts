@@ -49,7 +49,8 @@ export function withDeletedOf(params: URLSearchParams, user: AuthorizedUser, col
   if (value !== 'true') {
     throw MongocampError.decodeFailure('query parameter withDeleted', 'true or false')
   }
-  if (!user.canAdministrate(collection)) {
+  // 3.1.1: under X-AUTH-ACT-AS the user acted for decides
+  if (!user.acting.canAdministrate(collection)) {
     throw MongocampError.forbidden('withDeleted needs the administrate grant of the collection')
   }
   return { withDeleted: true }

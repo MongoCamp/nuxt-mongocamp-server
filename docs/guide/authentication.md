@@ -90,7 +90,8 @@ Since 2.7.0 an administrator can send a request **for** another user with the he
 
 - the **rights** stay the administrator's: the users need no grants, and the generic API stays closed to them;
 - the **behaviours** (`owner` scopes and 404 for foreign documents, `timestamps` users, `versioned`, `audit`), the read scopes and the document events see the acting user; `adminBypass` does not apply, because that user is no administrator;
-- the events and interceptor payloads carry the administrator as `actedBy`.
+- the events and interceptor payloads carry the administrator as `actedBy`, and so do the audit records (3.1.1);
+- what bypasses the read scopes is decided by the acting user (3.1.1): the history of a document it cannot read (404), the history of a collection, `withDeleted`, copy and clear of a restricted collection and the files collections of a protected bucket (403) — unless that user is an administrator of the collection itself.
 
 A caller that is no administrator gets **403**, an unknown user **401**; an empty header is ignored. The header is not in the default `CORS_HEADERS_ALLOWED`: browsers are not meant to send it.
 

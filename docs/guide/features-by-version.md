@@ -10,6 +10,10 @@ What each release added, with links to the documentation. Fixes and internal cha
 - [`PATCH /auth/profile`](/server/auth#user-fields-3-0): a user changes its own `displayName`
 - `DELETE /system/queue/{id}` answers `409` (code `4094`) for a running job
 
+**3.1.1** (fixes)
+- [Acting for a user](/guide/authentication#acting-for-a-user): the history routes, `withDeleted`, copy / clear and the bucket files collections are decided by the user acted for; audit records carry `actedBy`
+- Uploads keep UTF-8 file names of the multipart part (and a `"` sent as `%22`)
+
 ## 3.0 — security, auth flows, events, AI
 
 **Changed defaults** ([migration guide](/migration/to-3.0))

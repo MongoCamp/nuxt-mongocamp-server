@@ -74,6 +74,15 @@ describe('buckets (BucketSuite)', () => {
     expect(collections.some(collection => collection.includes(name))).toBe(false)
   })
 
+  it('stores the UTF-8 file name of the part and a quote sent as %22 (3.1.1)', async () => {
+    const name = `utf8-names-${suffix}`
+    for (const fileName of ['Übersicht.txt', 'Plan "B".txt']) {
+      expect((await upload(name, new TextEncoder().encode('x'), { name: fileName })).status).toBe(200)
+    }
+    expect((await admin().fileApi.listFiles({ bucketName: name })).map(file => file.filename).sort()).toEqual(['Plan "B".txt', 'Übersicht.txt'])
+    expect((await admin().bucketApi.deleteBucket({ bucketName: name })).value).toBe(true)
+  })
+
   it.each([
     ['GET', ''],
     ['DELETE', ''],

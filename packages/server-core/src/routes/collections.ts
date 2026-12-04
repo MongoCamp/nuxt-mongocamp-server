@@ -252,7 +252,8 @@ export function registerCollectionRoutes(app: H3, context: MongocampContext): vo
 
   // 3.0.0 (security review M2): copy and clear work on every document; with scopes, hidden fields or rules only for administrators
   const requireWhole = async (user: AuthorizedUser, collection: string, what: string) => {
-    if (await context.documents.restricted(user, collection) && !user.canAdministrate(collection)) {
+    // 3.1.1: under X-AUTH-ACT-AS the user acted for decides
+    if (await context.documents.restricted(user, collection) && !user.acting.canAdministrate(collection)) {
       throw MongocampError.forbidden(`${what} of ${collection} reaches documents or fields this user may not use: it needs the administrate grant`, ErrorCodes.accessDenied)
     }
   }
