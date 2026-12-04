@@ -2478,7 +2478,7 @@ export interface components {
             userProfile: components["schemas"]["UserProfile"];
             /** Format: date-time */
             expirationDate: string;
-            /** @description 3.0.0, AUTH_SESSIONS only; also set as httpOnly cookie */
+            /** @description 3.0.0, AUTH_SESSIONS only: always the httpOnly cookie mongocamp_refresh; in the body only for a request with the header x-mongocamp-refresh-token: body, or a refresh with the token in its body */
             refreshToken?: string;
             /** Format: date-time */
             refreshExpirationDate?: string;

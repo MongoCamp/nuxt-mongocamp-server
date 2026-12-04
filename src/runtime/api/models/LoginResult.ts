@@ -40,7 +40,7 @@ export interface LoginResult {
      */
     expirationDate: Date;
     /**
-     * 3.0.0, AUTH_SESSIONS only; also set as httpOnly cookie
+     * 3.0.0, AUTH_SESSIONS only: always the httpOnly cookie mongocamp_refresh; in the body only for a request with the header x-mongocamp-refresh-token: body, or a refresh with the token in its body
      */
     refreshToken?: string;
     /**

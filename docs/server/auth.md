@@ -26,7 +26,7 @@ With the `mongo` handler and no users, the server creates the user `admin` (role
 
 ## Sessions with refresh rotation (3.0, opt-in)
 
-With `AUTH_SESSIONS=true` a login also opens a session: the answer has `refreshToken`, `refreshExpirationDate` and `sessionId`, and the refresh token is set as an httpOnly cookie (`mongocamp_refresh`, `SameSite=Strict`, for the auth routes only, `Secure` on https). The access token is the same as without sessions (`AUTH_EXPIRING_DURATION`). Without the setting, nothing changes: no field, no cookie, no route.
+With `AUTH_SESSIONS=true` a login also opens a session: the answer has `refreshExpirationDate` and `sessionId`, and the refresh token is set as an httpOnly cookie (`mongocamp_refresh`, `SameSite=Strict`, for the auth routes only, `Secure` on https). The refresh token is never in an answer for a browser, so a script on the page cannot read it; a client without cookies sends the header `x-mongocamp-refresh-token: body` to get `refreshToken` in the body, and a refresh with the token in its body answers the next one in the body. The access token is the same as without sessions (`AUTH_EXPIRING_DURATION`). Without the setting, nothing changes: no field, no cookie, no route.
 
 | Route | |
 | --- | --- |

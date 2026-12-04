@@ -18,8 +18,9 @@ describe.runIf(isInProcess())('sessions with refresh rotation', () => {
     headers: { 'content-type': 'application/json', ...headers },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   }, server.baseUrl)
+  // a client without cookies asks for the refresh token in the body
   const login = async (userAgent = 'test-agent'): Promise<{ answer: LoginAnswer, cookie: string | null }> => {
-    const response = await json('POST', '/auth/login', { userId, password: 'session-password' }, { 'user-agent': userAgent })
+    const response = await json('POST', '/auth/login', { userId, password: 'session-password' }, { 'user-agent': userAgent, 'x-mongocamp-refresh-token': 'body' })
     expect(response.status).toBe(200)
     return { answer: await response.json() as LoginAnswer, cookie: response.headers.get('set-cookie') }
   }
@@ -45,6 +46,19 @@ describe.runIf(isInProcess())('sessions with refresh rotation', () => {
     expect(cookie).toMatch(/Path=\/auth/)
     const capabilities = await (await json('GET', '/system/capabilities', undefined, bearer(answer.authToken))).json() as { features: string[] }
     expect(capabilities.features).toContain('authSessions')
+  })
+
+  it('gives a browser the refresh token as cookie only: no answer has it in the body', async () => {
+    const response = await json('POST', '/auth/login', { userId, password: 'session-password' })
+    const answer = await response.json() as LoginAnswer
+    expect(answer.refreshToken).toBeUndefined()
+    expect(answer.sessionId).toBeDefined()
+    const cookie = /mongocamp_refresh=([^;]+)/.exec(response.headers.get('set-cookie') ?? '')![1]!
+    const refreshed = await request('/auth/refresh-token', { method: 'POST', headers: { cookie: `mongocamp_refresh=${cookie}` } }, server.baseUrl)
+    expect(refreshed.status).toBe(200)
+    expect(await refreshed.json()).not.toHaveProperty('refreshToken')
+    const next = /mongocamp_refresh=([^;]+)/.exec(refreshed.headers.get('set-cookie') ?? '')![1]!
+    expect(next).not.toBe(cookie)
   })
 
   it('rotates: a new access and refresh token; the old refresh token used again revokes the session', async () => {
@@ -86,8 +100,8 @@ describe.runIf(isInProcess())('sessions with refresh rotation', () => {
     expect((await json('DELETE', `/auth/sessions/${two.answer.sessionId}`, undefined, bearer(one.answer.authToken))).status).toBe(200)
     expect((await request('/auth/profile', { headers: bearer(two.answer.authToken) }, server.baseUrl)).status).toBe(401)
     expect((await json('DELETE', '/auth/sessions/unknown', undefined, bearer(one.answer.authToken))).status).toBe(404)
-    // the refresh with the cookie only
-    const byCookie = await request('/auth/refresh-token', { method: 'POST', headers: { cookie: `mongocamp_refresh=${one.answer.refreshToken}` } }, server.baseUrl)
+    // the refresh with the cookie only (and the header: this client keeps the token in the body)
+    const byCookie = await request('/auth/refresh-token', { method: 'POST', headers: { 'cookie': `mongocamp_refresh=${one.answer.refreshToken}`, 'x-mongocamp-refresh-token': 'body' } }, server.baseUrl)
     expect(byCookie.status).toBe(200)
     const renewed = await byCookie.json() as LoginAnswer
     const logout = await json('POST', '/auth/logout', undefined, bearer(renewed.authToken))

@@ -3,7 +3,7 @@ import { findUser } from '../auth/holder'
 import { readLogin, readPasswordUpdate } from '../auth/requests'
 import type { SessionLoginResult } from '../auth/service'
 import { readCredentials } from '../auth/service'
-import { refreshCookie, refreshTokenOf, sessionInfo } from '../auth/sessions'
+import { refreshCookie, refreshTokenOf, sessionInfo, wantsRefreshTokenInBody } from '../auth/sessions'
 import { MongocampError } from '../http/errors'
 import { jsonResponse } from '../bson/json'
 import type { MongocampContext } from '../context'
@@ -27,7 +27,7 @@ export function registerAuthRoutes(app: H3, context: MongocampContext): void {
           events.publish('user:login', { user })
         }
       }
-      return sessionResponse(event, result)
+      return sessionResponse(event, result, wantsRefreshTokenInBody(event.req))
     })
 
     const logout = async (event: H3Event) => {
@@ -63,7 +63,8 @@ export function registerAuthRoutes(app: H3, context: MongocampContext): void {
         if (refreshToken === undefined) {
           throw MongocampError.unauthorized('no refresh token (body refreshToken or the cookie)')
         }
-        return sessionResponse(event, await auth.refreshSession(refreshToken))
+        // a token of the body is answered in the body, one of the cookie only as cookie
+        return sessionResponse(event, await auth.refreshSession(refreshToken.token), refreshToken.fromBody || wantsRefreshTokenInBody(event.req))
       })
 
       app.get('/auth/sessions', async (event) => {
@@ -91,13 +92,17 @@ export function registerAuthRoutes(app: H3, context: MongocampContext): void {
     }
   }
 
-  /** The login answer; with a session the refresh token is also set as httpOnly cookie. */
-  const sessionResponse = (event: H3Event, result: SessionLoginResult): Response => {
-    if (result.refreshToken === undefined) {
-      return jsonResponse(result)
+  /**
+   * The login answer; with a session the refresh token is set as httpOnly cookie, and it is in the body only when the client asked for it
+   * there (3.0.0: a script on a page must not read it from an answer).
+   */
+  const sessionResponse = (event: H3Event, result: SessionLoginResult, inBody: boolean): Response => {
+    const { refreshToken, ...rest } = result
+    if (refreshToken === undefined) {
+      return jsonResponse(rest)
     }
     const maxAge = result.refreshExpirationDate !== undefined ? (new Date(result.refreshExpirationDate).getTime() - Date.now()) / 1000 : 0
-    return jsonResponse(result, { headers: { 'set-cookie': refreshCookie(event.req, result.refreshToken, maxAge) } })
+    return jsonResponse(inBody ? result : rest, { headers: { 'set-cookie': refreshCookie(event.req, refreshToken, maxAge) } })
   }
 
   const mongoHolder = auth.mongoHolder

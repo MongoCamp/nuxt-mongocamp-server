@@ -181,17 +181,28 @@ export function refreshCookie(request: Request, value: string, maxAgeSeconds: nu
   return `${RefreshCookie}=${value}; Path=${path}; Max-Age=${Math.max(0, Math.floor(maxAgeSeconds))}; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}`
 }
 
-/** The refresh token of a request: the body field `refreshToken`, else the cookie. */
-export function refreshTokenOf(request: Request, body: unknown): string | undefined {
+/**
+ * Where a client keeps its refresh token: a browser in the httpOnly cookie only — a script on the page (XSS) must not get it from an
+ * answer —, a client without cookies asks for it in the body with the header `x-mongocamp-refresh-token: body` (and sends it back in
+ * the body of the refresh).
+ */
+export const RefreshTokenHeader = 'x-mongocamp-refresh-token'
+
+export function wantsRefreshTokenInBody(request: Request): boolean {
+  return request.headers.get(RefreshTokenHeader)?.trim().toLowerCase() === 'body'
+}
+
+/** The refresh token of a request: the body field `refreshToken` (`fromBody`), else the cookie. */
+export function refreshTokenOf(request: Request, body: unknown): { token: string, fromBody: boolean } | undefined {
   const fromBody = body !== null && typeof body === 'object' ? (body as { refreshToken?: unknown }).refreshToken : undefined
   if (typeof fromBody === 'string' && fromBody !== '') {
-    return fromBody
+    return { token: fromBody, fromBody: true }
   }
   const cookie = request.headers.get('cookie') ?? ''
   for (const part of cookie.split(';')) {
     const [name, ...value] = part.trim().split('=')
     if (name === RefreshCookie && value.length > 0) {
-      return value.join('=')
+      return { token: value.join('='), fromBody: false }
     }
   }
   return undefined
