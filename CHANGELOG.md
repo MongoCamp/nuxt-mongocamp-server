@@ -1,6 +1,18 @@
 # Changelog
 
 
+## v3.1.2
+
+[compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v3.1.1...v3.1.2)
+
+### 🩹 Fixes
+
+- **client:** Audit records keep their own id and actedBy ([49c1bcb](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/49c1bcb))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v3.1.1
 
 [compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v3.1.0...v3.1.1)
