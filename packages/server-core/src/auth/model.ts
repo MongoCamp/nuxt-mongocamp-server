@@ -26,7 +26,7 @@ export interface Role {
   collectionGrants: Grant[]
 }
 
-/** A login of another provider (3.0.0, OAuth / OIDC): the provider id and the subject it gives the user. */
+/** A login of another provider (3.0.0, prepared for a later OAuth / OIDC feature): the provider id and the subject it gives the user. */
 export interface Identity {
   provider: string
   subject: string

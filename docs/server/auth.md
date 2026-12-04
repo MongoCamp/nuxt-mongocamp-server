@@ -96,7 +96,7 @@ The hook is not awaited by the answer (so its time tells nothing); a failure is 
 
 ## User fields (3.0)
 
-Besides `userId`, `password`, `apiKey` and `roles`, a user *may* have `email`, `emailVerified`, `displayName`, linked `identities` (OAuth / OIDC) and `disabled`; the server records `lastLoginAt` on each login. Users without these fields work as before, no data migration is needed.
+Besides `userId`, `password`, `apiKey` and `roles`, a user *may* have `email`, `emailVerified`, `displayName`, linked `identities` (`{ provider, subject }` of other login providers, kept for a later feature; no OAuth login in 3.0) and `disabled`; the server records `lastLoginAt` on each login. Users without these fields work as before, no data migration is needed.
 
 - `email` is unique among the users that have one (stored trimmed and in lower case; a duplicate answers `409`, code `4093`). The unique indexes are partial: only documents with the field are indexed.
 - `disabled: true` blocks the user: no login, and its tokens, Basic auth and api key answer `401` (code `4013`). Disabling revokes its tokens.
