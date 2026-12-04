@@ -148,7 +148,8 @@ export interface PageResult {
  */
 export interface SessionBinding {
   session: ClientSession
-  defer: (publish: () => void) => void
+  /** 3.1.0: with the name and payload of the event, for the outbox of the transaction (`events/outbox.ts`). */
+  defer: (publish: () => void, event: { name: EventName, payload: unknown }) => void
 }
 
 export class DocumentService {
@@ -176,7 +177,7 @@ export class DocumentService {
       this.context.events.publish(name, payload)
     }
     else {
-      this.binding.defer(() => this.context.events.publish(name, payload))
+      this.binding.defer(() => this.context.events.publish(name, payload), { name, payload })
     }
   }
 

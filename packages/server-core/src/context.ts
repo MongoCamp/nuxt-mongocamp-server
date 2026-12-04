@@ -8,6 +8,7 @@ import type { DocumentService } from './documents/service'
 import type { MongocampDatabase } from './database'
 import type { EventBus } from './events/bus'
 import type { WriteInterceptors } from './events/interceptors'
+import type { Outbox } from './events/outbox'
 import type { Webhooks } from './events/webhooks'
 import type { JobQueue } from './jobs/queue'
 import type { JobScheduler } from './jobs/scheduler'
@@ -53,6 +54,8 @@ export interface MongocampContext {
   queue: JobQueue
   /** Outbound webhooks of the document events (3.1.0). */
   webhooks: Webhooks
+  /** The outbox of the events of transactions (3.1.0). */
+  outbox: Outbox
   /** The migrations (2.11.0, `server.use(migrations([...]))`); undefined without. */
   migrations?: MigrationRunner | undefined
   /** The metrics, with `METRICS_ENABLED` only. */

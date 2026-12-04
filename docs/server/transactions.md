@@ -15,7 +15,8 @@ export default defineEventHandler(event => useMongocampTransaction(async (tx) =>
 
 - `tx.collection(name, { user })` is a [server collection](/guide/server-composables) whose reads and writes all run in the transaction. Reads see the transaction's own writes.
 - If the function throws, everything is rolled back.
-- The events of the writes (Nitro hooks, audit records, live updates) are published **after the commit** only. An aborted transaction publishes nothing.
+- The events of the writes (Nitro hooks, audit records, live updates, [webhooks](/extensions/webhooks)) are published **after the commit** only. An aborted transaction publishes nothing.
+- Since 3.1 the events of a transaction are committed **with its writes** (an outbox, `mc_outbox`, only events that have a listener): if the server stops between the commit and the publishing, the next dispatch (every `OUTBOX_INTERVAL`, default 30 s, also on another instance) publishes them, in the order of the writes. A listener gets an event at least once.
 - The driver retries transient errors, so the function may run more than once.
 - `tx.session` lets driver calls of the application take part: `{ session: tx.session }`. Before-hooks get the session as `event.session`.
 

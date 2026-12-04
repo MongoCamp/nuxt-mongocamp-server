@@ -3,6 +3,7 @@ import { H3 } from 'h3'
 import { parseDuration } from './config/duration'
 import type { EnqueueOptions, QueuedJob } from './jobs/queue'
 import { JobQueue } from './jobs/queue'
+import { Outbox } from './events/outbox'
 import { Webhooks } from './events/webhooks'
 import { AuthFlows } from './auth/flows/flows'
 import { listRoutes } from './http/routes'
@@ -284,6 +285,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
 
   let documents: DocumentService | undefined
   let webhookRegistry: Webhooks | undefined
+  let outboxInstance: Outbox | undefined
   const context: MongocampContext = {
     config,
     logger,
@@ -301,6 +303,9 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     },
     jobs,
     queue,
+    get outbox() {
+      return outboxInstance ??= new Outbox(context)
+    },
     // created on first use: it needs the context
     get webhooks() {
       return webhookRegistry ??= new Webhooks(context)
@@ -337,6 +342,10 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
   }
   // 3.1.0: the stored webhooks and the listeners of the document events (they cost nothing for collections without a webhook)
   await context.webhooks.start()
+  // 3.1.0: events of transactions that a crashed instance left (only with transactions: a replica set)
+  if (await database.supportsTransactions()) {
+    context.outbox.start()
+  }
   const app = createApp(context)
   const requestEvents = new RequestEvents(events, auth)
 
@@ -393,6 +402,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
       await closeWatches(context)
       await Promise.allSettled(cleanups.map(cleanup => cleanup()))
       context.webhooks.stop()
+      await context.outbox.stop()
       await queue.close()
       jobs.close()
       configurations.close()
