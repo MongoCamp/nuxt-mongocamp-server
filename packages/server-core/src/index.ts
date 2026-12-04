@@ -38,7 +38,9 @@ export { ErrorCodes } from './http/error-codes'
 // declared collections
 export { collections, CollectionRegistry, DefaultValidationMode, defineMongocampCollection } from './collections/declarations'
 export { declarationInfo } from './collections/declaration-info'
-export type { DeclaredCollection, InferDocument, InferDocumentInput, MongocampCollectionDefinition, ValidationMode } from './collections/declarations'
+export type { DeclaredCollection, InferDocument, InferDocumentInput, MongocampCollectionDefinition, ReferenceTo, ValidationMode } from './collections/declarations'
+// 3.0.1: the DTOs of the API (generated from openapi/docs.yaml), referenced by public signatures
+export type { Schemas } from './api-types'
 export type { AccessContext, AccessFunction, AccessOperation, AccessRule, AccessRules, AccessRuleSummary, FieldRule, ResolvedAccess, ResolvedFieldRule } from './collections/access'
 export type { AuditOptions, BehaviourFlags, OwnerOptions, TenantOf, TenantOptions, ReadScope, ResolvedBehaviours, SoftDeleteOptions, SystemFields, TimestampsOptions, VersionedOptions } from './collections/behaviours'
 export type { IndexDeclaration, IndexDirection, IndexOptions, ResolvedIndex } from './collections/indexes'
