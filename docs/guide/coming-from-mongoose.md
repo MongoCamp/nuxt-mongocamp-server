@@ -24,27 +24,7 @@ Mongoose is a data modelling library for Node: you define a schema and a model a
 
 ## One declaration
 
-```ts
-// server/mongocamp/orders.ts
-import { ObjectId } from 'mongodb'
-import { z } from 'zod'
-
-export default defineMongocampCollection({
-  name: 'orders',
-  schema: z.object({
-    _id: z.instanceof(ObjectId).optional(),
-    customer: z.string().min(1),
-    qty: z.int().min(1).default(1),
-    status: z.enum(['open', 'done']).default('open'),
-  }),
-  validation: 'error',
-  timestamps: { createdBy: true, updatedBy: true },
-  owner: { read: 'all' },
-  softDelete: true,
-  versioned: true,
-  audit: true,
-})
-```
+<<< @/snippets/mongoose/orders.ts#declaration{ts}
 
 The type of an order now includes `createdAt`, `updatedAt`, `createdBy`, `updatedBy`, `deletedAt?` and `_v`; nobody added them to the schema, and no client can write them.
 

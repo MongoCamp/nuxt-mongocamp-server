@@ -4,28 +4,15 @@ import { afterAll, beforeAll, describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
 import type { InferDocument } from '@sfxcode/mongocamp-server-core'
 import { collections, defineMongocampCollection } from '@sfxcode/mongocamp-server-core'
+import ordersExample from '../../docs/snippets/mongoose/orders'
 import { adminCredentials } from './setup/seed'
 import type { ExtraServer } from './setup/target'
 import { bearer, isInProcess, loginToken, startExtraServer, withDatabase } from './setup/target'
 
-// 2.3.0 (plan 04 phase 14): the declaration of docs/guide/coming-from-mongoose.md, as it is there, and what the page promises of it.
-// Keep both in sync: a change of the page's example belongs here too.
+// 2.3.0 (plan 04 phase 14): the declaration of docs/guide/coming-from-mongoose.md and what the page promises of it.
+// 3.0.0: the page includes the same source file (docs/snippets/mongoose/orders.ts), so they cannot drift.
 
-const orders = (name: string) => defineMongocampCollection({
-  name,
-  schema: z.object({
-    _id: z.instanceof(ObjectId).optional(),
-    customer: z.string().min(1),
-    qty: z.int().min(1).default(1),
-    status: z.enum(['open', 'done']).default('open'),
-  }),
-  validation: 'error',
-  timestamps: { createdBy: true, updatedBy: true },
-  owner: { read: 'all' },
-  softDelete: true,
-  versioned: true,
-  audit: true,
-})
+const orders = (name: string) => ({ ...ordersExample, name })
 
 describe.runIf(isInProcess())('the example of "Coming from Mongoose"', () => {
   const name = `mongoose_orders_${randomBytes(3).toString('hex')}`
