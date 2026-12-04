@@ -22,6 +22,7 @@ import type { ServerCollection, ServerCollectionOptions } from './documents/serv
 import { createServerCollection } from './documents/server-collection'
 import type { MongocampTransaction } from './documents/transaction'
 import { runTransaction } from './documents/transaction'
+import { compressResponse } from './http/compression'
 import { newRequestId, preflightResponse, withCommonHeaders } from './http/cors'
 import type { ErrorResponseOptions } from './http/errors'
 import { toErrorResponse } from './http/errors'
@@ -335,7 +336,8 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     }
     // 2.11.0: in a span of the tracing, when it is on
     const response = context.telemetry !== undefined ? await context.telemetry.request(request, handle) : await handle()
-    return withCommonHeaders(response, request, config, context.version, requestId)
+    const answered = withCommonHeaders(response, request, config, context.version, requestId)
+    return config.boolean(ConfigKeys.ResponseCompression) ? compressResponse(request, answered) : answered
   }
 
   events.publish('server:started', {})

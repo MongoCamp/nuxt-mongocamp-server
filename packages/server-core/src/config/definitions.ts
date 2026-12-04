@@ -109,6 +109,7 @@ export const ConfigKeys = {
   RateLimitRequests: 'RATE_LIMIT_REQUESTS',
   RateLimitStore: 'RATE_LIMIT_STORE',
   RateLimitTrustedProxies: 'RATE_LIMIT_TRUSTED_PROXIES',
+  ResponseCompression: 'RESPONSE_COMPRESSION',
   // new in 2.11.0: backups (job mongocamp.BackupJob)
   BackupCollections: 'BACKUP_COLLECTIONS',
   BackupDirectory: 'BACKUP_DIRECTORY',
@@ -209,6 +210,8 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.RateLimitRequests, 'String', ''),
   define(K.RateLimitStore, 'String', 'memory', restart),
   define(K.RateLimitTrustedProxies, 'List[String]', []),
+  // 3.0.0: gzip / deflate of JSON and text answers from 1 kB, when the request accepts it; off (a proxy usually compresses)
+  define(K.ResponseCompression, 'Boolean', false),
   define(K.BackupCollections, 'List[String]', []),
   define(K.BackupDirectory, 'Option[String]', undefined),
   define(K.BackupRetention, 'Long', 7),
