@@ -1,5 +1,5 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec'
-import type { Document } from 'mongodb'
+import type { Document, ObjectId } from 'mongodb'
 import { Double, Int32, Long } from 'mongodb'
 import { isPlainObject } from '../bson/request'
 import { ConfigKeys } from '../config/definitions'
@@ -115,18 +115,25 @@ export interface MongocampCollectionDefinition<S extends StandardSchemaV1 = Stan
   source?: string
 }
 
-/** The type of the documents of a declaration, with the fields of its behaviours: `InferDocument<typeof orders>`. */
+/**
+ * 3.0.0: the `_id` of a document without the `_id: z.instanceof(ObjectId).optional()` boilerplate: an `ObjectId` in documents that were
+ * read, optional in the input. A schema that declares `_id` (a text id, or the old boilerplate) wins.
+ */
+export type IdField<Shape> = '_id' extends keyof Shape ? unknown : { _id: ObjectId }
+export type IdInput<Shape> = '_id' extends keyof Shape ? unknown : { _id?: ObjectId }
+
+/** The type of the documents of a declaration, with `_id` (3.0.0) and the fields of its behaviours: `InferDocument<typeof orders>`. */
 export type InferDocument<D extends MongocampCollectionDefinition> = unknown extends SystemFields<D>
-  ? StandardSchemaV1.InferOutput<D['schema']>
-  : Merge<StandardSchemaV1.InferOutput<D['schema']> & SystemFields<D>>
+  ? Merge<StandardSchemaV1.InferOutput<D['schema']> & IdField<StandardSchemaV1.InferOutput<D['schema']>>>
+  : Merge<StandardSchemaV1.InferOutput<D['schema']> & IdField<StandardSchemaV1.InferOutput<D['schema']>> & SystemFields<D>>
 
 /**
  * The input type of the documents of a declaration (before defaults and transforms of the schema). The fields of behaviours are optional:
- * the server writes them and ignores what a client sends, so a document that was read can be sent back as it is.
+ * the server writes them and ignores what a client sends, so a document that was read can be sent back as it is. `_id` is optional.
  */
 export type InferDocumentInput<D extends MongocampCollectionDefinition> = unknown extends SystemFields<D>
-  ? StandardSchemaV1.InferInput<D['schema']>
-  : Merge<StandardSchemaV1.InferInput<D['schema']> & DeepPartial<SystemFields<D>>>
+  ? Merge<StandardSchemaV1.InferInput<D['schema']> & IdInput<StandardSchemaV1.InferInput<D['schema']>>>
+  : Merge<StandardSchemaV1.InferInput<D['schema']> & IdInput<StandardSchemaV1.InferInput<D['schema']>> & DeepPartial<SystemFields<D>>>
 
 const validationModes: readonly ValidationMode[] = ['off', 'warn', 'error']
 
@@ -401,7 +408,13 @@ export type DocumentValidation = { document: Document, issues?: undefined } | { 
  * applied) with the `_id` of the input; `position` starts the paths of the issues.
  */
 export async function validateDocument(declared: DeclaredCollection, document: Document, position?: number): Promise<DocumentValidation> {
-  const result = await declared.definition.schema['~standard'].validate(toSchemaValues(document))
+  const schema = declared.definition.schema['~standard']
+  // 3.0.0: `_id` is validated only when the schema declares it (a strict object without `_id` takes documents with one)
+  const { _id, ...withoutId } = document
+  let result = await schema.validate(toSchemaValues('_id' in document ? withoutId : document))
+  if ('_id' in document && result.issues !== undefined && result.issues.some(issue => issuePath(issue.path) === '_id' || issuePath(issue.path).startsWith('_id.'))) {
+    result = await schema.validate(toSchemaValues(document))
+  }
   if (result.issues !== undefined) {
     return { issues: result.issues.map(issue => ({ path: issuePath(issue.path, position), message: issue.message })) }
   }

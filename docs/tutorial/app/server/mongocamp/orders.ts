@@ -4,7 +4,6 @@ import { z } from 'zod'
 export default defineMongocampCollection({
   name: 'orders',
   schema: z.object({
-    _id: z.instanceof(ObjectId).optional(),
     customerId: z.instanceof(ObjectId),
     items: z.array(z.object({
       product: z.string().min(1),

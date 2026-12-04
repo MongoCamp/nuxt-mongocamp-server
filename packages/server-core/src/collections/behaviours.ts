@@ -518,7 +518,7 @@ export type SystemFields<D> = D extends BehaviourFlags
   : unknown
 
 /** Objects merged and shown as one type (also nested), other values as they are. */
-export type Merge<T> = T extends Date | ((...args: never[]) => unknown) | readonly unknown[] ? T : T extends object ? { [K in keyof T]: Merge<T[K]> } : T
+export type Merge<T> = T extends Date | ((...args: never[]) => unknown) | readonly unknown[] | { _bsontype: unknown } ? T : T extends object ? { [K in keyof T]: Merge<T[K]> } : T
 
 /** Every field optional, also nested. */
-export type DeepPartial<T> = T extends Date | readonly unknown[] ? T : T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } : T
+export type DeepPartial<T> = T extends Date | readonly unknown[] | { _bsontype: unknown } ? T : T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } : T

@@ -1,3 +1,4 @@
+import type { ObjectId } from 'mongodb'
 import { MongoClient } from 'mongodb'
 import { afterAll, describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
@@ -35,7 +36,7 @@ const customers = defineMongocampCollection({
 describe('seed definitions', () => {
   it('are typed by the declaration and checked', () => {
     const seed = defineMongocampSeed({ collection: customers, key: ['email'], documents: [{ email: 'ada@example.com', name: 'Ada' }] })
-    expectTypeOf(seed).toEqualTypeOf<SeedDefinition<{ email: string, name: string, tier?: 'basic' | 'gold' | undefined, createdAt?: Date, updatedAt?: Date, _v?: number }>>()
+    expectTypeOf(seed).toEqualTypeOf<SeedDefinition<{ email: string, name: string, tier?: 'basic' | 'gold' | undefined, _id?: ObjectId, createdAt?: Date, updatedAt?: Date, _v?: number }>>()
     // @ts-expect-error a field the schema does not have
     defineMongocampSeed({ collection: customers, key: ['email'], documents: [{ email: 'x', name: 'X', age: 3 }] })
     expect(() => defineMongocampSeed({ collection: 'customers', key: [], documents: [] })).toThrow(/key fields/)

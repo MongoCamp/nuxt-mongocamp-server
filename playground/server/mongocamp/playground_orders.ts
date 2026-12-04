@@ -7,7 +7,6 @@ import { z } from 'zod'
 export default defineMongocampCollection({
   name: 'playground_orders',
   schema: z.object({
-    _id: z.instanceof(ObjectId).optional(),
     customer: z.string().min(1),
     qty: z.int().min(1).default(1),
     status: z.enum(['open', 'done']).default('open'),

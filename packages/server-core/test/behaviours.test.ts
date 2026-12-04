@@ -105,13 +105,14 @@ describe('types with behaviours', () => {
     })
     expectTypeOf<InferDocument<typeof _notes>>().toEqualTypeOf<{
       text: string
+      _id: ObjectId
       metaData: { tags?: string[] | undefined, created: Date, updated: Date, createdBy: string, updatedBy: string }
     }>()
   })
 
   it('rename fields and add who-fields with true', () => {
     const _items = defineMongocampCollection({ name: 'items', schema: z.object({ n: z.int() }), timestamps: { createdBy: true }, softDelete: { field: 'removedAt' }, versioned: { field: 'rev' } })
-    expectTypeOf<InferDocument<typeof _items>>().toEqualTypeOf<{ n: number, createdAt: Date, updatedAt: Date, createdBy: string, removedAt?: Date, rev: number }>()
+    expectTypeOf<InferDocument<typeof _items>>().toEqualTypeOf<{ n: number, _id: ObjectId, createdAt: Date, updatedAt: Date, createdBy: string, removedAt?: Date, rev: number }>()
   })
 
   it('leave the types alone without behaviours or with audit and protected fields only', () => {

@@ -14,13 +14,11 @@ In a Nuxt application, every file in `server/mongocamp/` declares one collection
 
 ```ts
 // server/mongocamp/orders.ts
-import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 export default defineMongocampCollection({
   name: 'orders',
   schema: z.object({
-    _id: z.instanceof(ObjectId).optional(),
     customer: z.string().min(1),
     qty: z.int().min(1).default(1),
     status: z.enum(['open', 'done']).default('open'),
@@ -34,7 +32,7 @@ export default defineMongocampCollection({
 | --- | --- | --- |
 | `name` | — | The collection, without database. **Name the file like the collection**: the client types use the file name, and the server warns when they differ. |
 | `database` | the default database | Another database. |
-| `schema` | — | A Standard Schema of the documents **as they are stored**. |
+| `schema` | — | A Standard Schema of the documents **as they are stored**. `_id` needs no field (3.0): the types add `_id: ObjectId` to read documents and an optional one to inputs, and validation ignores `_id` unless the schema declares it (a text id, for example). |
 | `validation` | `'error'` (3.0; `'warn'` in 2.x) | `'off'`, `'warn'` or `'error'`, see below. |
 | `validator` | converted from `schema` | An explicit `$jsonSchema` validator for MongoDB, for schemas that cannot be converted. |
 | `indexes` | — | The [indexes](#indexes) of the collection (2.4), created at the start. |
@@ -191,13 +189,11 @@ An app where every user keeps their own notes and can share them, a change of so
 
 ```ts
 // server/mongocamp/notes.ts
-import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 export default defineMongocampCollection({
   name: 'notes',
   schema: z.object({
-    _id: z.instanceof(ObjectId).optional(),
     text: z.string(),
     sharedWith: z.array(z.string()).default([]),
     approved: z.boolean().optional(),
@@ -282,7 +278,6 @@ A reference is a field that holds the `_id` of a document of another collection.
 export default defineMongocampCollection({
   name: 'orders',
   schema: z.object({
-    _id: z.instanceof(ObjectId).optional(),
     customerId: z.instanceof(ObjectId),
     tagIds: z.array(z.instanceof(ObjectId)).default([]),
     total: z.number(),

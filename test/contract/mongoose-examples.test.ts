@@ -39,7 +39,7 @@ describe.runIf(isInProcess())('the example of "Coming from Mongoose"', () => {
   it('types an order with the fields of the behaviours that nobody added to the schema', () => {
     type Order = InferDocument<ReturnType<typeof orders>>
     expectTypeOf<Order>().toEqualTypeOf<{
-      _id?: ObjectId | undefined
+      _id: ObjectId
       customer: string
       qty: number
       status: 'open' | 'done'

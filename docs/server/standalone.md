@@ -117,14 +117,13 @@ The server listens on `SERVER_INTERFACE:SERVER_PORT` (default `0.0.0.0:8080`). N
 
 ```ts
 // apps/server/collections/index.ts
-import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 import { defineMongocampCollection } from '@sfxcode/mongocamp-server-core'
 
 export const declarations = [
   defineMongocampCollection({
     name: 'orders',
-    schema: z.object({ _id: z.instanceof(ObjectId).optional(), customer: z.string(), qty: z.int().min(1) }),
+    schema: z.object({ customer: z.string(), qty: z.int().min(1) }),
     validation: 'error',
   }),
 ]

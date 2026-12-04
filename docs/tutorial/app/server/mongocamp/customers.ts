@@ -1,10 +1,8 @@
-import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 export default defineMongocampCollection({
   name: 'customers',
   schema: z.object({
-    _id: z.instanceof(ObjectId).optional(),
     name: z.string().min(1),
     email: z.email(),
   }),
