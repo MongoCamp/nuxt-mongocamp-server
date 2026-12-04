@@ -201,8 +201,8 @@ const books = useMongocampApiCollection('books')
 
 await books.insert({ title: 'The Hobbit', year: 1937 })
 await books.insertMany([{ title: 'A' }, { title: 'B' }])
-await books.update(id, { title: 'The Hobbit', year: 1937 }) // replace
-await books.updatePartial(id, { year: 1938 }) // merge
+await books.replace(id, { title: 'The Hobbit', year: 1937 }) // the whole document (3.0; `update` does the same)
+await books.patch(id, { year: 1938 }) // these fields only (3.0; `updatePartial` does the same)
 await books.remove(id)
 await books.removeMany({ year: { $lt: 1900 } })
 await books.aggregate({ pipeline: [{ stage: 'group', value: { _id: '$author', n: { $sum: 1 } } }] })

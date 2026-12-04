@@ -18,12 +18,27 @@ export function useMongocampApiCollection(collectionName: string) {
     return documentApi.insertMany({ collectionName, requestBody: documents })
   }
 
-  function update(documentId: string, document: Record<string, unknown>) {
+  /** Replaces the document of the id (3.0.0: the clear name of `update`). */
+  function replace(documentId: string, document: Record<string, unknown>) {
     return documentApi.update({ collectionName, documentId, requestBody: document })
   }
 
+  /** Changes fields of the document with update operators (`{ $set: { status: 'done' } }`; 3.0.0: the clear name of `updatePartial`). */
+  function patch(documentId: string, changes: Record<string, unknown>) {
+    return documentApi.updateDocumentPartial({ collectionName, documentId, requestBody: changes })
+  }
+
+  /**
+   * Replaces the whole document (unlike `update` of `useMongocampCollection`, which sets fields). Kept as it is; `replace` says what it
+   * does.
+   */
+  function update(documentId: string, document: Record<string, unknown>) {
+    return replace(documentId, document)
+  }
+
+  /** Changes fields with update operators; the same as `patch`. */
   function updatePartial(documentId: string, document: Record<string, unknown>) {
-    return documentApi.updateDocumentPartial({ collectionName, documentId, requestBody: document })
+    return patch(documentId, document)
   }
 
   function remove(documentId: string) {
@@ -59,5 +74,5 @@ export function useMongocampApiCollection(collectionName: string) {
     return collectionApi.clearCollection({ collectionName })
   }
 
-  return { insert, insertMany, update, updatePartial, remove, removeMany, aggregate, information, schemaAnalysis, suggestValidator, distinct, clear }
+  return { insert, insertMany, replace, patch, update, updatePartial, remove, removeMany, aggregate, information, schemaAnalysis, suggestValidator, distinct, clear }
 }
