@@ -135,6 +135,9 @@ docs/UserUpdateRequest.md
 docs/ValidationIssue.md
 docs/Version.md
 docs/ViewRequest.md
+docs/Webhook.md
+docs/WebhookDelivery.md
+docs/WebhookRequest.md
 index.ts
 models/AccessRuleSummary.ts
 models/AuditEntry.ts
@@ -250,5 +253,8 @@ models/UserUpdateRequest.ts
 models/ValidationIssue.ts
 models/Version.ts
 models/ViewRequest.ts
+models/Webhook.ts
+models/WebhookDelivery.ts
+models/WebhookRequest.ts
 models/index.ts
 runtime.ts

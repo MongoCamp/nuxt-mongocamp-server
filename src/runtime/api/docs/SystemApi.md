@@ -4,17 +4,100 @@ All URIs are relative to *http://localhost*
 
 | Method | HTTP request | Description |
 |------------- | ------------- | -------------|
+| [**createWebhook**](SystemApi.md#createwebhook) | **POST** /system/webhooks | Create a webhook |
 | [**deleteQueuedJob**](SystemApi.md#deletequeuedjob) | **DELETE** /system/queue/{jobId} | Delete a queued job |
+| [**deleteWebhook**](SystemApi.md#deletewebhook) | **DELETE** /system/webhooks/{webhookId} | Delete a webhook |
+| [**getWebhook**](SystemApi.md#getwebhook) | **GET** /system/webhooks/{webhookId} | A webhook |
 | [**healthLive**](SystemApi.md#healthlive) | **GET** /health/live | Liveness |
 | [**healthReady**](SystemApi.md#healthready) | **GET** /health/ready | Readiness |
 | [**listQueuedJobs**](SystemApi.md#listqueuedjobs) | **GET** /system/queue | Queued jobs |
+| [**listWebhookDeliveries**](SystemApi.md#listwebhookdeliveries) | **GET** /system/webhooks/{webhookId}/deliveries | Deliveries of a webhook |
+| [**listWebhooks**](SystemApi.md#listwebhooks) | **GET** /system/webhooks | Webhooks |
 | [**retryQueuedJob**](SystemApi.md#retryqueuedjob) | **POST** /system/queue/{jobId}/retry | Retry a failed job |
 | [**systemCapabilities**](SystemApi.md#systemcapabilities) | **GET** /system/capabilities | System Capabilities |
 | [**systemInfo**](SystemApi.md#systeminfo) | **GET** /system/info | System Information |
 | [**systemStats**](SystemApi.md#systemstats) | **GET** /system/stats | System Statistics |
+| [**updateWebhook**](SystemApi.md#updatewebhook) | **PATCH** /system/webhooks/{webhookId} | Change a webhook |
 | [**version**](SystemApi.md#version) | **GET** /version | Version Information |
 | [**viewCluster**](SystemApi.md#viewcluster) | **GET** /system/cluster | Registered Jobs |
 
+
+
+## createWebhook
+
+> Webhook createWebhook(webhookRequest)
+
+Create a webhook
+
+3.1.0, administrators: a webhook for document events; the answer has the secret of the signatures (only this once). 400 for a URL that is no http(s) or has credentials.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  SystemApi,
+} from '';
+import type { CreateWebhookRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new SystemApi(config);
+
+  const body = {
+    // WebhookRequest
+    webhookRequest: ...,
+  } satisfies CreateWebhookRequest;
+
+  try {
+    const data = await api.createWebhook(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **webhookRequest** | [WebhookRequest](WebhookRequest.md) |  | |
+
+### Return type
+
+[**Webhook**](Webhook.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
 ## deleteQueuedJob
@@ -74,6 +157,160 @@ example().catch(console.error);
 ### Return type
 
 [**JsonValueBoolean**](JsonValueBoolean.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## deleteWebhook
+
+> JsonValueBoolean deleteWebhook(webhookId)
+
+Delete a webhook
+
+3.1.0, administrators.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  SystemApi,
+} from '';
+import type { DeleteWebhookRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new SystemApi(config);
+
+  const body = {
+    // string | The id of the webhook
+    webhookId: webhookId_example,
+  } satisfies DeleteWebhookRequest;
+
+  try {
+    const data = await api.deleteWebhook(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **webhookId** | `string` | The id of the webhook | [Defaults to `undefined`] |
+
+### Return type
+
+[**JsonValueBoolean**](JsonValueBoolean.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## getWebhook
+
+> Webhook getWebhook(webhookId)
+
+A webhook
+
+3.1.0, administrators: a stored webhook.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  SystemApi,
+} from '';
+import type { GetWebhookRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new SystemApi(config);
+
+  const body = {
+    // string | The id of the webhook
+    webhookId: webhookId_example,
+  } satisfies GetWebhookRequest;
+
+  try {
+    const data = await api.getWebhook(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **webhookId** | `string` | The id of the webhook | [Defaults to `undefined`] |
+
+### Return type
+
+[**Webhook**](Webhook.md)
 
 ### Authorization
 
@@ -280,6 +517,155 @@ example().catch(console.error);
 ### Return type
 
 [**Array&lt;QueuedJob&gt;**](QueuedJob.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## listWebhookDeliveries
+
+> Array&lt;WebhookDelivery&gt; listWebhookDeliveries(webhookId, rowsPerPage)
+
+Deliveries of a webhook
+
+3.1.0, administrators: the latest deliveries (7 days), newest first.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  SystemApi,
+} from '';
+import type { ListWebhookDeliveriesRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new SystemApi(config);
+
+  const body = {
+    // string | The id of the webhook
+    webhookId: webhookId_example,
+    // number (optional)
+    rowsPerPage: 789,
+  } satisfies ListWebhookDeliveriesRequest;
+
+  try {
+    const data = await api.listWebhookDeliveries(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **webhookId** | `string` | The id of the webhook | [Defaults to `undefined`] |
+| **rowsPerPage** | `number` |  | [Optional] [Defaults to `undefined`] |
+
+### Return type
+
+[**Array&lt;WebhookDelivery&gt;**](WebhookDelivery.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## listWebhooks
+
+> Array&lt;Webhook&gt; listWebhooks()
+
+Webhooks
+
+3.1.0, administrators: the stored and the declared webhooks (without their secrets).
+
+### Example
+
+```ts
+import {
+  Configuration,
+  SystemApi,
+} from '';
+import type { ListWebhooksRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new SystemApi(config);
+
+  try {
+    const data = await api.listWebhooks();
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**Array&lt;Webhook&gt;**](Webhook.md)
 
 ### Authorization
 
@@ -572,6 +958,86 @@ This endpoint does not need any parameter.
 ### HTTP request headers
 
 - **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## updateWebhook
+
+> Webhook updateWebhook(webhookId, webhookRequest)
+
+Change a webhook
+
+3.1.0, administrators: url, events, collections, active, includeDocuments; switched on again, its failures start over.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  SystemApi,
+} from '';
+import type { UpdateWebhookRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new SystemApi(config);
+
+  const body = {
+    // string | The id of the webhook
+    webhookId: webhookId_example,
+    // WebhookRequest
+    webhookRequest: ...,
+  } satisfies UpdateWebhookRequest;
+
+  try {
+    const data = await api.updateWebhook(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **webhookId** | `string` | The id of the webhook | [Defaults to `undefined`] |
+| **webhookRequest** | [WebhookRequest](WebhookRequest.md) |  | |
+
+### Return type
+
+[**Webhook**](Webhook.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
 - **Accept**: `application/json`
 
 

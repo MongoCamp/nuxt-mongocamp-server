@@ -93,6 +93,9 @@ export const ConfigKeys = {
   QueueLease: 'QUEUE_LEASE',
   QueuePollInterval: 'QUEUE_POLL_INTERVAL',
   QueueKeepDone: 'QUEUE_KEEP_DONE',
+  WebhooksAllowPrivate: 'WEBHOOKS_ALLOW_PRIVATE',
+  WebhooksDisableAfter: 'WEBHOOKS_DISABLE_AFTER',
+  WebhooksTimeout: 'WEBHOOKS_TIMEOUT',
   AuthPasswordlessDuration: 'AUTH_PASSWORDLESS_DURATION',
   AuthGrantDeniedStatus: 'AUTH_GRANT_DENIED_STATUS',
   ImportMaxBytes: 'IMPORT_MAX_BYTES',
@@ -221,6 +224,10 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.QueueLease, 'Duration', 60_000),
   define(K.QueuePollInterval, 'Duration', 1000),
   define(K.QueueKeepDone, 'Duration', 7 * 86_400_000, restart),
+  // 3.1.0 (plan 12 phase 30): webhooks (events/webhooks.ts)
+  define(K.WebhooksAllowPrivate, 'Boolean', false),
+  define(K.WebhooksDisableAfter, 'Long', 10),
+  define(K.WebhooksTimeout, 'Duration', 10_000),
   define(K.AuthPasswordlessDuration, 'Duration', 15 * 60_000),
   // 2.1.0: 403 by default, a user who only lacks a grant keeps the session (401 clears it in the clients); 401 stays configurable
   // a database created before 2.2.0 kept answering 401 for a missing grant

@@ -3,6 +3,7 @@ import { H3 } from 'h3'
 import { parseDuration } from './config/duration'
 import type { EnqueueOptions, QueuedJob } from './jobs/queue'
 import { JobQueue } from './jobs/queue'
+import { Webhooks } from './events/webhooks'
 import { AuthFlows } from './auth/flows/flows'
 import { listRoutes } from './http/routes'
 import { dropScalaLeftovers } from './system/scala-leftovers'
@@ -39,6 +40,7 @@ import { CleanUpTokenJobClass, JobScheduler } from './jobs/scheduler'
 import { BackupJobClass, runBackup } from './jobs/backup'
 import { registerBackupRoutes } from './routes/backups'
 import { registerQueueRoutes } from './routes/queue'
+import { registerWebhookRoutes } from './routes/webhooks'
 import type { MongocampLogger, RequestLog } from './logger'
 import { consoleLogger } from './logger'
 import { registerAdminRoutes } from './routes/admin'
@@ -165,6 +167,7 @@ const routeGroups: Array<(app: H3, context: MongocampContext) => void> = [
   registerMigrationRoutes,
   registerBackupRoutes,
   registerQueueRoutes,
+  registerWebhookRoutes,
   registerMonitoringRoutes,
   registerDocsRoutes,
   registerDatabaseRoutes,
@@ -280,6 +283,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
   }
 
   let documents: DocumentService | undefined
+  let webhookRegistry: Webhooks | undefined
   const context: MongocampContext = {
     config,
     logger,
@@ -297,6 +301,10 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     },
     jobs,
     queue,
+    // created on first use: it needs the context
+    get webhooks() {
+      return webhookRegistry ??= new Webhooks(context)
+    },
     systemInfo: buildInfoCache(database.db()),
     shutdown: options.shutdown,
     lifecycle: { shuttingDown: false },
@@ -327,6 +335,8 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     await database.close()
     throw error
   }
+  // 3.1.0: the stored webhooks and the listeners of the document events (they cost nothing for collections without a webhook)
+  await context.webhooks.start()
   const app = createApp(context)
   const requestEvents = new RequestEvents(events, auth)
 
@@ -382,6 +392,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
       // the live updates end first (2.5.0), then the features finish their writes before the database client is closed
       await closeWatches(context)
       await Promise.allSettled(cleanups.map(cleanup => cleanup()))
+      context.webhooks.stop()
       await queue.close()
       jobs.close()
       configurations.close()

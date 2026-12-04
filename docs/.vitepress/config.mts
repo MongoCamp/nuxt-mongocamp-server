@@ -147,6 +147,7 @@ export default defineConfig({
             { text: 'Overview', link: '/extensions/' },
             { text: 'Events', link: '/extensions/events' },
             { text: 'Jobs', link: '/extensions/jobs' },
+            { text: 'Webhooks', link: '/extensions/webhooks' },
             { text: 'Custom Routes', link: '/extensions/routes' },
             { text: 'Request Logging & Metrics', link: '/extensions/monitoring' },
           ],

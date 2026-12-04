@@ -114,3 +114,6 @@ export * from './UserUpdateRequest';
 export * from './ValidationIssue';
 export * from './Version';
 export * from './ViewRequest';
+export * from './Webhook';
+export * from './WebhookDelivery';
+export * from './WebhookRequest';

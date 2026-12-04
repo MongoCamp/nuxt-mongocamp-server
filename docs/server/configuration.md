@@ -177,6 +177,9 @@ Off by default. A restart is required after a change. How the features are switc
 | `QUEUE_LEASE` | `60s` | yes | 3.1: lease of a claimed job, renewed while it runs |
 | `QUEUE_POLL_INTERVAL` | `1s` | yes | 3.1: how often an idle worker looks for due jobs |
 | `QUEUE_KEEP_DONE` | `7d` | yes, restart | 3.1: done jobs are removed after this time |
+| `WEBHOOKS_ALLOW_PRIVATE` | `false` | yes | 3.1: [webhooks](/extensions/webhooks) may call internal addresses |
+| `WEBHOOKS_DISABLE_AFTER` | `10` | yes | 3.1: failed deliveries in a row before a webhook is switched off (`0`: never) |
+| `WEBHOOKS_TIMEOUT` | `10s` | yes | 3.1: time for the answer of a receiver |
 | `RESPONSE_COMPRESSION` | `false` | yes | 3.0: gzip (or deflate) of JSON, YAML, text, CSV and NDJSON answers when the request accepts it; streams are compressed as they are read. A large page shrinks about 14 times at no measurable cost; leave it off behind a proxy that compresses |
 
 ## Migration

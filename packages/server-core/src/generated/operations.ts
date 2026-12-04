@@ -134,6 +134,12 @@ export const operations: Array<[string, string, string, string, string]> = [
   ['GET', '/system/queue', 'listQueuedJobs', 'System', 'Queued jobs'],
   ['POST', '/system/queue/:jobId/retry', 'retryQueuedJob', 'System', 'Retry a failed job'],
   ['DELETE', '/system/queue/:jobId', 'deleteQueuedJob', 'System', 'Delete a queued job'],
+  ['GET', '/system/webhooks', 'listWebhooks', 'System', 'Webhooks'],
+  ['POST', '/system/webhooks', 'createWebhook', 'System', 'Create a webhook'],
+  ['GET', '/system/webhooks/:webhookId', 'getWebhook', 'System', 'A webhook'],
+  ['PATCH', '/system/webhooks/:webhookId', 'updateWebhook', 'System', 'Change a webhook'],
+  ['DELETE', '/system/webhooks/:webhookId', 'deleteWebhook', 'System', 'Delete a webhook'],
+  ['GET', '/system/webhooks/:webhookId/deliveries', 'listWebhookDeliveries', 'System', 'Deliveries of a webhook'],
   ['GET', '/system/backups', 'listBackups', 'Admin', 'List Backups'],
   ['POST', '/system/backups', 'runBackup', 'Admin', 'Write a Backup'],
 ]

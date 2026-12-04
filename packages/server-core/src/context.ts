@@ -8,6 +8,7 @@ import type { DocumentService } from './documents/service'
 import type { MongocampDatabase } from './database'
 import type { EventBus } from './events/bus'
 import type { WriteInterceptors } from './events/interceptors'
+import type { Webhooks } from './events/webhooks'
 import type { JobQueue } from './jobs/queue'
 import type { JobScheduler } from './jobs/scheduler'
 import type { MigrationRunner } from './migrations/runner'
@@ -50,6 +51,8 @@ export interface MongocampContext {
   jobs: JobScheduler
   /** The job queue (3.1.0): one-off jobs with retries, claimed by one instance. */
   queue: JobQueue
+  /** Outbound webhooks of the document events (3.1.0). */
+  webhooks: Webhooks
   /** The migrations (2.11.0, `server.use(migrations([...]))`); undefined without. */
   migrations?: MigrationRunner | undefined
   /** The metrics, with `METRICS_ENABLED` only. */

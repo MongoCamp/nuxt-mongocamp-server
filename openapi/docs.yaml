@@ -8970,6 +8970,317 @@ paths:
       - httpAuth: []
       - httpAuth1: []
       - apiKeyAuth: []
+  /system/webhooks:
+    get:
+      tags:
+      - System
+      summary: Webhooks
+      description: '3.1.0, administrators: the stored and the declared webhooks (without their secrets).'
+      operationId: listWebhooks
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Webhook'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
+    post:
+      tags:
+      - System
+      summary: Create a webhook
+      description: '3.1.0, administrators: a webhook for document events; the answer has the secret of the signatures (only this once). 400 for a URL that is no http(s) or has credentials.'
+      operationId: createWebhook
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookRequest'
+        required: true
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Webhook'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
+  /system/webhooks/{webhookId}:
+    get:
+      tags:
+      - System
+      summary: A webhook
+      description: '3.1.0, administrators: a stored webhook.'
+      operationId: getWebhook
+      parameters:
+      - name: webhookId
+        in: path
+        description: The id of the webhook
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Webhook'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
+    patch:
+      tags:
+      - System
+      summary: Change a webhook
+      description: '3.1.0, administrators: url, events, collections, active, includeDocuments; switched on again, its failures start over.'
+      operationId: updateWebhook
+      parameters:
+      - name: webhookId
+        in: path
+        description: The id of the webhook
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookRequest'
+        required: true
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Webhook'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
+    delete:
+      tags:
+      - System
+      summary: Delete a webhook
+      description: '3.1.0, administrators.'
+      operationId: deleteWebhook
+      parameters:
+      - name: webhookId
+        in: path
+        description: The id of the webhook
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonValue_Boolean'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
+  /system/webhooks/{webhookId}/deliveries:
+    get:
+      tags:
+      - System
+      summary: Deliveries of a webhook
+      description: '3.1.0, administrators: the latest deliveries (7 days), newest first.'
+      operationId: listWebhookDeliveries
+      parameters:
+      - name: webhookId
+        in: path
+        description: The id of the webhook
+        required: true
+        schema:
+          type: string
+      - name: rowsPerPage
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WebhookDelivery'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
   /system/backups:
     get:
       tags:
@@ -10197,6 +10508,109 @@ components:
           type: string
           format: date-time
         finishedAt:
+          type: string
+          format: date-time
+    Webhook:
+      title: Webhook
+      description: 3.1.0, a webhook of document events
+      type: object
+      required:
+      - id
+      - url
+      - events
+      - active
+      - includeDocuments
+      - failures
+      - createdAt
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+        events:
+          type: array
+          items:
+            type: string
+        collections:
+          type: array
+          items:
+            type: string
+        active:
+          type: boolean
+        includeDocuments:
+          type: boolean
+        failures:
+          type: integer
+          format: int32
+        disabledAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        declared:
+          type: boolean
+        secret:
+          description: only in the answer of the creation
+          type: string
+    WebhookRequest:
+      title: WebhookRequest
+      type: object
+      properties:
+        url:
+          type: string
+        events:
+          description: document:create, document:update, document:delete, document:restore or *
+          type: array
+          items:
+            type: string
+        collections:
+          type: array
+          items:
+            type: string
+        active:
+          type: boolean
+        includeDocuments:
+          type: boolean
+    WebhookDelivery:
+      title: WebhookDelivery
+      type: object
+      required:
+      - id
+      - webhookId
+      - event
+      - collection
+      - jobId
+      - attempt
+      - ok
+      - status
+      - durationMs
+      - at
+      properties:
+        id:
+          type: string
+        webhookId:
+          type: string
+        event:
+          type: string
+        collection:
+          type: string
+        jobId:
+          type: string
+        attempt:
+          type: integer
+          format: int32
+        ok:
+          type: boolean
+        status:
+          type: integer
+          format: int32
+        error:
+          type: string
+        durationMs:
+          type: integer
+          format: int32
+        at:
           type: string
           format: date-time
     RefreshTokenRequest:
