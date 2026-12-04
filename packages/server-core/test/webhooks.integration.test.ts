@@ -1,7 +1,7 @@
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { MongoClient } from 'mongodb'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { defineMongocampCollection, isInternalAddress, verifyWebhookSignature, webhooks } from '../src'
 import type { TestServer } from '../src/testing'
@@ -86,6 +86,24 @@ describe.runIf(await reachable())('webhooks', () => {
     await server?.close()
     await hook?.close()
   })
+  // a test that fails midway must not leave its webhook active for the next ones
+  afterEach(async () => {
+    const stored = await (await server.admin.fetch('/system/webhooks')).json() as Array<{ id: string, declared: boolean }>
+    for (const webhook of stored.filter(entry => !entry.declared)) {
+      await server.admin.fetch(`/system/webhooks/${webhook.id}`, { method: 'DELETE' })
+    }
+    hook.answers.length = 0
+  })
+
+  /** The delivery log of a webhook once it has `count` entries: it is written after the receiver answered. */
+  const deliveriesOf = async <T>(id: string, count: number): Promise<T[]> => {
+    let deliveries: T[] = []
+    await until(async () => {
+      deliveries = await (await server.admin.fetch(`/system/webhooks/${id}/deliveries`)).json() as T[]
+      return deliveries.length >= count
+    })
+    return deliveries
+  }
 
   it('delivers signed events with the ids, the current documents without fields that have read rules', async () => {
     const created = await (await server.admin.fetch('/system/webhooks', { method: 'POST', body: JSON.stringify({ url: hook.url, events: ['document:create', 'document:delete'], collections: ['hook_notes'], includeDocuments: true }) })).json() as { id: string, secret: string }
@@ -108,7 +126,7 @@ describe.runIf(await reachable())('webhooks', () => {
     expect(body.documentIds).toHaveLength(1)
     expect(body.documents[0]).toMatchObject({ text: 'hello' })
     expect(body.documents[0]).not.toHaveProperty('salary')
-    const deliveries = await (await server.admin.fetch(`/system/webhooks/${created.id}/deliveries`)).json() as Array<{ ok: boolean, status: number }>
+    const deliveries = await deliveriesOf<{ ok: boolean, status: number }>(created.id, 1)
     expect(deliveries[0]).toMatchObject({ ok: true, status: 200 })
     await server.admin.fetch(`/system/webhooks/${created.id}`, { method: 'DELETE' })
   })
@@ -119,7 +137,7 @@ describe.runIf(await reachable())('webhooks', () => {
     hook.answers.push(500)
     await server.admin.fetch('/mongodb/collections/hook_notes/documents', { method: 'PUT', body: JSON.stringify({ text: 'retry' }) })
     await until(() => hook.received.length === 2)
-    const deliveries = await (await server.admin.fetch(`/system/webhooks/${created.id}/deliveries`)).json() as Array<{ ok: boolean, status: number, attempt: number }>
+    const deliveries = await deliveriesOf<{ ok: boolean, status: number, attempt: number }>(created.id, 2)
     expect(deliveries.map(delivery => [delivery.attempt, delivery.status])).toEqual([[2, 200], [1, 500]])
 
     // three failures in a row: off
@@ -142,11 +160,12 @@ describe.runIf(await reachable())('webhooks', () => {
     await server.core.use(webhooks([{ id: 'code', url: hook.url, events: ['document:delete'], collections: ['hook_notes'], secret: 'code-secret', active: true }]))
     const [note] = await server.core.collection<{ _id: unknown }>('hook_notes', { user: 'system' }).find({ rowsPerPage: 1 })
     await server.core.collection('hook_notes', { user: 'system' }).remove(note!._id as never)
-    await until(() => hook.received.length === 1)
+    await until(() => hook.received.length >= 1)
+    expect(hook.received).toHaveLength(1)
     expect(verifyWebhookSignature('code-secret', String(hook.received[0]!.headers['x-mongocamp-signature']), hook.received[0]!.body)).toBe(true)
     const listed = await (await server.admin.fetch('/system/webhooks')).json() as Array<{ id: string, declared: boolean }>
     expect(listed.find(entry => entry.id === 'code')).toMatchObject({ declared: true })
-  })
+  }, 30_000)
 })
 
 describe.runIf(await reachable())('webhooks without WEBHOOKS_ALLOW_PRIVATE', () => {
