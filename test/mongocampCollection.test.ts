@@ -35,6 +35,8 @@ declare global {
 const documentApi = {
   listDocuments: vi.fn(),
   listDocumentsRaw: vi.fn(),
+  searchDocuments: vi.fn(),
+  searchDocumentsRaw: vi.fn(),
   getDocument: vi.fn(),
   insert: vi.fn(),
   insertMany: vi.fn(),
@@ -85,6 +87,15 @@ beforeEach(() => {
 })
 
 describe('useMongocampCollection', () => {
+  it('sends a long filter in the body of a search (3.0.0)', async () => {
+    documentApi.searchDocuments.mockResolvedValue([wire])
+    const filter = `customer:(${Array.from({ length: 400 }, (_, index) => `c${index}`).join(' OR ')})`
+    const documents = await useMongocampCollection('test_orders').find({ filter, sort: ['-qty'], rowsPerPage: 10 })
+    expect(documentApi.listDocuments).not.toHaveBeenCalled()
+    expect(documentApi.searchDocuments).toHaveBeenCalledWith(expect.objectContaining({ collectionName: 'test_orders', searchRequest: { filter, sort: ['-qty'] }, rowsPerPage: 10, page: 1 }))
+    expect(documents[0]!._id).toBeInstanceOf(ObjectId)
+  })
+
   it('decodes the documents of a find: ObjectId, Date and Decimal128 as values, with the default rows', async () => {
     documentApi.listDocuments.mockResolvedValue([wire])
     const documents = await useMongocampCollection('test_orders').find({ filter: 'customer:c', sort: ['-qty'] })

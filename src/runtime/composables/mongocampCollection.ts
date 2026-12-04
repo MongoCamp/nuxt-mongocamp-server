@@ -24,6 +24,9 @@ export { isMongocampError, MongocampRequestError } from '../utils/requestError'
 export type { CollectionFindOptions, ExpandingFindOptions, FindOptionsOf, Expanded, UpdateOptions, CollectionPage, AuditEntry, DocumentIdentity, ViewSignature, TypedCollection, PaginatedCollection } from '../types/collection'
 export { ExpandedFields, markExpanded } from '../types/collection'
 
+/** 3.0.0: longer Lucene filters are sent in a request body (`POST …/search`), URLs of proxies and servers end around 8 kB. */
+const LongFilterLength = 2000
+
 // 3.0.0: one error type for every call (utils/requestError.ts)
 const requestError = (error: unknown): Promise<MongocampRequestError> => MongocampRequestError.from(error)
 
@@ -203,9 +206,21 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
     ...(options.q !== undefined && options.q.trim() !== '' ? { q: options.q } : {}),
   })
 
+  /**
+   * 3.0.0 (plan 12 phase 19): a filter too long for a URL goes in the body of `POST …/search` (same answer; the read scope sees the
+   * operation `search` instead of `list`).
+   */
+  const isLong = (options: CollectionFindOptions) => (options.filter?.length ?? 0) > LongFilterLength
+  const searchParameters = (options: CollectionFindOptions) => {
+    const { filter, sort, projection, ...parameters } = listParameters(options)
+    return { ...parameters, searchRequest: { ...(filter !== undefined ? { filter } : {}), ...(sort !== undefined ? { sort } : {}), ...(projection !== undefined ? { projection } : {}) } }
+  }
+  const readRaw = (options: CollectionFindOptions) => isLong(options) ? documentApi.searchDocumentsRaw(searchParameters(options)) : documentApi.listDocumentsRaw(listParameters(options))
+  const read = (options: CollectionFindOptions) => isLong(options) ? documentApi.searchDocuments(searchParameters(options)) : documentApi.listDocuments(listParameters(options))
+
   const findPage = (options: CollectionFindOptions = {}) => call(async () => {
     const parameters = listParameters(options)
-    const response = await documentApi.listDocumentsRaw(parameters)
+    const response = await readRaw(options)
     const headers = response.raw.headers
     return {
       documents: decode(await response.value(), options.expand),
@@ -226,7 +241,7 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
   }
   const collection: Implementation = {
     name,
-    find: (options?: CollectionFindOptions) => call(async () => decode(await documentApi.listDocuments(listParameters(options ?? {})), options?.expand)),
+    find: (options?: CollectionFindOptions) => call(async () => decode(await read(options ?? {}), options?.expand)),
     findPage,
     findById: async (id: DocumentIdentity, options: { expand?: readonly string[], drafts?: boolean } = {}) => {
       const expand = options.expand !== undefined && options.expand.length > 0 ? { expand: [...options.expand] } : {}
