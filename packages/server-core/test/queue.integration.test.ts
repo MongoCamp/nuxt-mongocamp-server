@@ -113,7 +113,8 @@ describe.runIf(await reachable())('job queue', () => {
     expect(second.id).toBe(first.id)
     await until(() => runs.length === 1)
     expect(runs[0]! - start).toBeGreaterThanOrEqual(380)
-    // done: the key is free again
+    // done: the key is free again (the state is written after the handler returned)
+    await until(async () => (await one.core.queue.collection.findOne({ _id: new ObjectId(first.id) }))?.state === 'done')
     const third = await one.core.enqueue('later', { a: 3 }, { key: 'once' })
     expect(third.id).not.toBe(first.id)
     await until(() => runs.length === 2)
