@@ -4,6 +4,7 @@ import { consola } from 'consola'
 import type { Login, LoginResult, UserProfile } from '../api'
 import { mongocampAppState } from '../utils/appState'
 import { toMongocampError } from '../utils/toMongocampError'
+import { scheduleRefresh } from '../utils/tokenRefresh'
 
 import { useMongocampApi } from './mongocampApi'
 import { useMongocampStorage } from './mongocampStorage'
@@ -33,34 +34,23 @@ export function useMongocampAuth() {
     state.value.profile = { user: '', isAdmin: false }
   }
 
-  function startTokenRefresh() {
-    if (import.meta.client && refreshToken && auth.timer === undefined)
-      auth.timer = setInterval(updateToken, tokenRefreshInterval)
-  }
-
-  function stopTokenRefresh() {
-    if (auth.timer !== undefined) {
-      clearInterval(auth.timer)
-      auth.timer = undefined
-    }
-  }
-
   async function isAuthenticated() {
     return await authApi.isAuthenticated()
   }
 
-  async function updateToken() {
-    try {
-      const result: LoginResult = await authApi.refreshToken()
-      updateUserState(result)
-    }
-    catch (e) {
+  const refresh = scheduleRefresh({
+    isClient: Boolean(import.meta.client),
+    enabled: Boolean(refreshToken),
+    intervalMs: tokenRefreshInterval,
+    state: auth,
+    refresh: async () => updateUserState(await authApi.refreshToken()),
+    onError: async (e) => {
       const error = await toMongocampError(e)
       consola.error(error.message, error.cause)
       if (error.status === 401 || error.status === 403)
         logout()
-    }
-  }
+    },
+  })
 
   const login = async (loginId: string, loginPassword: string): Promise<UserProfile> => {
     logout()
@@ -80,9 +70,9 @@ export function useMongocampAuth() {
     auth.scope.run(() => {
       watch(isLoggedIn, (loggedIn) => {
         if (loggedIn)
-          startTokenRefresh()
+          refresh.start()
         else
-          stopTokenRefresh()
+          refresh.stop()
       }, { immediate: true })
     })
   }
