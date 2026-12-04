@@ -246,9 +246,11 @@ describe('import (DocumentImportSuite)', () => {
       const token = await loginToken(target().admin, server.baseUrl)
       const name = `importRollback_${suffix}`
       const chunks = [...blocks, 'x'.repeat(500)]
-      // one chunk per pull: the server stores the first batches before the body grows over the limit
+      // one chunk per pull: the server stores the first batches before the body grows over the limit. 3.0.0: a pause between the chunks,
+      // otherwise the fetch of Node may send them as one and the limit is hit before a batch was stored (nothing to roll back)
       const stream = new ReadableStream({
-        pull(controller) {
+        async pull(controller) {
+          await new Promise(resolve => setTimeout(resolve, 100))
           const next = chunks.shift()
           if (next === undefined) {
             controller.close()
