@@ -118,7 +118,11 @@ describe.runIf(isInProcess() && replicaSetUrl !== undefined)('live updates (repl
       // one change after the other, as a user would see them: each event shows the document as it is
       const steps: Array<[() => Promise<unknown>, string, string, number | undefined]> = [
         [() => db.collection(orders).insertOne({ _id: id, status: 'open', n: 1 }), 'upsert', 'it', 1],
-        [() => db.collection(orders).insertOne({ status: 'done' }), 'remove', 'other', undefined], // not in the filter
+        // 3.0.0 (security review L2): a new document outside the filter or scope sends nothing (it was never in the list)
+        [async () => {
+          await db.collection(orders).insertOne({ status: 'done' })
+          await db.collection(orders).updateOne({ _id: id }, { $set: { seen: true } })
+        }, 'upsert', 'it', 1],
         [() => db.collection(orders).updateOne({ _id: id }, { $set: { n: 2 } }), 'upsert', 'it', 2],
         [() => db.collection(orders).updateOne({ _id: id }, { $set: { status: 'done' } }), 'remove', 'it', undefined], // left the filter
         [() => db.collection(orders).updateOne({ _id: id }, { $set: { status: 'open' } }), 'upsert', 'it', 2], // back in it
@@ -197,8 +201,9 @@ describe.runIf(isInProcess() && replicaSetUrl !== undefined)('live updates (repl
       await new Promise(resolve => setTimeout(resolve, 200))
       await call('watch_alice', 'PUT', `/mongodb/collections/${notes}/documents`, { text: 'alice' })
       await call('watch_bob', 'PUT', `/mongodb/collections/${notes}/documents`, { text: 'bob' })
-      const events = await bobs.until(2)
-      expect(events.map(event => [event.event, (event.data.document as { text?: string } | undefined)?.text])).toEqual([['remove', undefined], ['upsert', 'bob']])
+      // 3.0.0 (security review L2): alice's new note sends bob nothing (before: a remove with its id)
+      const events = await bobs.until(1)
+      expect(events.map(event => [event.event, (event.data.document as { text?: string } | undefined)?.text])).toEqual([['upsert', 'bob']])
     }
     finally {
       await bobs.stop()
