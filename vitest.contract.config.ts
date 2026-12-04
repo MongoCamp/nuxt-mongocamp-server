@@ -9,18 +9,20 @@ export default defineConfig({
     name: 'contract',
     include: ['test/contract/**/*.test.ts'],
     globalSetup: ['test/contract/setup/global.ts'],
+    // with coverage on, also the main server of the global setup (3.0.0); without coverage the reporter does nothing
+    reporters: ['default', './test/contract/setup/main-coverage.ts'],
     testTimeout: 20_000,
     hookTimeout: 30_000,
-    // `pnpm test:contract:coverage`: the server code that the HTTP suite runs. Only the servers in the test workers are measured (the
-    // main server of the global setup runs in another process), so the numbers are below what the suite really covers.
+    // `pnpm test:contract:coverage`: the server code that the HTTP suite runs, in the test workers and (3.0.0) the main server of the
+    // global setup (test/contract/setup/main-coverage.ts).
     coverage: {
       provider: 'v8',
       include: ['packages/server-core/src/**/*.ts'],
       exclude: ['packages/server-core/src/generated/**'],
       reporter: ['text-summary'],
       reportsDirectory: 'coverage-contract',
-      // measured without a replica set (2026-11-30) and set a little below
-      thresholds: { statements: 65, branches: 51, functions: 70, lines: 65 },
+      // 3.0.0: measured with the main server and without a replica set (2026-12-04: 76/65.6/80.3/76.6), set a little below
+      thresholds: { statements: 74, branches: 63, functions: 78, lines: 74 },
     },
   },
 })
