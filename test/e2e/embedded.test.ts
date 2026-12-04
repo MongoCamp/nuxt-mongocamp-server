@@ -97,7 +97,8 @@ describe('a Nuxt app with the embedded server', () => {
   })
 
   it('has no DevTools route in a production build (2.10.0)', async () => {
+    // 3.0.0: the fixture has pages, an unknown path answers the 404 of Nuxt (JSON for a request without Accept: text/html)
     const response = await fetch('/__mongocamp_devtools/snapshot')
-    expect(response.headers.get('content-type') ?? '').not.toContain('application/json')
+    expect(response.status).toBe(404)
   })
 })

@@ -87,3 +87,31 @@ jobs:
         run: npm run test:contract:coverage
         env:
           MONGO_RS_URL: mongodb://localhost:27018/?replicaSet=rs0
+
+  # 3.0.0 (plan 12 phase 2): hydration, payload revival, login + token refresh, live list in Chromium
+  browser:
+    runs-on: ubuntu-latest
+
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm i -g --force corepack && corepack enable
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: "pnpm"
+
+      - run: pnpm install
+      - name: Playwright browsers cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm exec playwright-core install --with-deps chromium
+      - run: npm run dev:prepare
+      - run: pnpm test:browser

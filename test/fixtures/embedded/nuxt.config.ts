@@ -11,6 +11,8 @@ const roles = [{ name: 'writer', isAdmin: false, collectionGrants: [{ name: '*',
 export default defineNuxtConfig({
   modules: [MyModule],
   mongocamp: {
+    // the browser suite (3.0.0) watches the refresh timer (it shortens the interval at runtime: NUXT_PUBLIC_MONGOCAMP_TOKEN_REFRESH_INTERVAL)
+    refreshToken: true,
     server: {
       enabled: true,
       jobs: false,
