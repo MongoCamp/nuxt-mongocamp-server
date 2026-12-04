@@ -1,0 +1,28 @@
+# Migrating to 3.0
+
+3.0 changes only a few defaults and removes only names that 2.x already deprecated. Each change has a one-line way back, and the upgrade deletes or rewrites no data: a database written by 2.11 starts with 3.0 as it is.
+
+## Breaking changes
+
+| Change | Before (2.x) | After (3.0) | Way back |
+| --- | --- | --- | --- |
+| `USERS_READ_HIDE_API_KEY` | `false`: document reads of `mc_users` answer `apiKey` | `true`: left out like `password` (the admin user routes keep it) | `USERS_READ_HIDE_API_KEY=false` |
+| `gnerateNewApiKeyForUser` | deprecated alias of `generateNewApiKeyForUser` (since 2.6) | removed | call `generateNewApiKeyForUser` |
+| `*` grants | matched every collection and bucket | do not match the server's own collections and buckets (`AUTH_PREFIX` names such as `mc_users`, `mc_backups`, `system.*`, `.files` / `.chunks`, `.variants`) | a grant that names the collection, or an administrator role |
+
+## Security fixes that can refuse requests that 2.x answered
+
+The [security review for 3.0](/server/access) closed ways around scopes and field rules. Requests that used them now answer `403` or `400`:
+
+- expressions that read a hidden field: `'$$ROOT'`, `'$$ROOT.salary'`, `$getField` in projections and filters; filters of `updateMany` / `deleteMany` on hidden fields;
+- `distinct` on anything but a field path (`distinct/$ROOT`);
+- `$graphLookup` into a collection with a read scope or hidden fields (`$lookup` and `$unionWith` now read their collection with its scope and without its hidden fields);
+- `copy` and `clear` of a collection the caller sees only partly (scopes, rules, `owner`, `tenant`, `softDelete`, `drafts`) need `administrate`;
+- dropping, clearing or revoking all links of a declared bucket with `owner` or `access` needs the `administrate` right of the bucket; its `.files` / `.chunks` collections are closed to the document routes (except for administrators);
+- `q` when a `search` field is hidden for the caller.
+
+`RATE_LIMIT_REQUESTS` counts by verified user, and requests without valid credentials count for their address (before, any credential header chose the counter, so random keys escaped the limit). Failed logins are counted before the password check.
+
+## Configuration stored by 2.x
+
+A value that an earlier version stored as its default, and that nobody changed (no `changedAt`), now follows the current default. `GET /system/configurations` shows it as `source: 'default'`. The stored document stays as it is, so going back to 2.x finds it unchanged. A value an administrator set (patched) stays as set.

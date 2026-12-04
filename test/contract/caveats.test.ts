@@ -48,15 +48,25 @@ describe('users and grants', () => {
   })
 })
 
-describe.runIf(isInProcess())('api keys in mc_users reads (USERS_READ_HIDE_API_KEY, 2.6.0)', () => {
-  it('answers apiKey by default and leaves it out with the key, the admin routes keep it', async () => {
+describe.runIf(isInProcess())('api keys in mc_users reads (USERS_READ_HIDE_API_KEY, 2.6.0; default true in 3.0.0)', () => {
+  it('leaves apiKey out by default, answers it with USERS_READ_HIDE_API_KEY=false, the admin routes keep it', async () => {
     const userId = `apikey_user_${suffix}`
     expect((await call(adminToken, 'PUT', '/admin/users', { userId, password: 'apikey-password', roles: [] })).status).toBe(200)
     const generated = await call(adminToken, 'PATCH', `/admin/users/${userId}/apikey`)
     expect(typeof generated.body.value).toBe('string')
     const filter = encodeURIComponent(`userId:${userId}`)
     try {
-      expect((await call(adminToken, 'GET', documentsPath('mc_users', `?filter=${filter}`))).body[0]).toHaveProperty('apiKey')
+      expect((await call(adminToken, 'GET', documentsPath('mc_users', `?filter=${filter}`))).body[0]).not.toHaveProperty('apiKey')
+      // the way back to 2.x
+      const legacy = await startExtraServer({ USERS_READ_HIDE_API_KEY: false })
+      try {
+        const token = await loginToken(undefined, legacy.baseUrl)
+        const listed = await (await request(documentsPath('mc_users', `?filter=${filter}`), { headers: bearer(token) }, legacy.baseUrl)).json() as Array<Record<string, unknown>>
+        expect(listed[0]).toHaveProperty('apiKey')
+      }
+      finally {
+        await legacy.close()
+      }
       const server = await startExtraServer({ USERS_READ_HIDE_API_KEY: true })
       try {
         const token = await loginToken(undefined, server.baseUrl)

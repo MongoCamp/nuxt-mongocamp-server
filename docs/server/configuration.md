@@ -93,7 +93,7 @@ A full connection string (`connectionUri`, or `NUXT_MONGOCAMP_SERVER_CONNECTION_
 | `DOCS_SWAGGER` | `false` | Serve the Scalar API reference at `/docs` (restart). Since 2.7.2 a `true` that the Scala server stored as default becomes `false` at the start; a patched `true` stays |
 | `SERVER_HEADER_ENABLED` | `true` | Send the `server` header with name and version (2.5) |
 | `ERRORS_EXPOSE_INTERNAL` | `false` | Answer the message of an unexpected error (500) instead of a generic one; for development (2.5). The log always has it |
-| `USERS_READ_HIDE_API_KEY` | `false` | The document routes (list, find, search, get, export, aggregate, distinct, expand) leave out `apiKey` of `mc_users`, like `password` (2.6; `true` in 3.0). The admin user routes keep it |
+| `USERS_READ_HIDE_API_KEY` | `true` (3.0; `false` in 2.x) | The document routes (list, find, search, get, export, aggregate, distinct, expand) leave out `apiKey` of `mc_users`, like `password` (2.6). The admin user routes keep it. `false` keeps the 2.x answers |
 
 ## Documents and filters
 

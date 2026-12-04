@@ -194,8 +194,8 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.WatchQueueMax, 'Long', 1000),
   define(K.ServerHeaderEnabled, 'Boolean', true),
   define(K.ErrorsExposeInternal, 'Boolean', false),
-  // 2.6.0: the document routes leave out apiKey of the users collection too (default true in 3.0)
-  define(K.UsersReadHideApiKey, 'Boolean', false),
+  // 3.0.0: hidden by default (2.x default false follows when nobody set it; USERS_READ_HIDE_API_KEY=false keeps 2.x)
+  define(K.UsersReadHideApiKey, 'Boolean', true, { previousDefaults: [false] }),
   define(K.ExportCsvEscapeFormulas, 'Boolean', false),
   define(K.FilterTimeZone, 'String', 'UTC'),
   define(K.MigrationDropScalaLeftovers, 'Boolean', false, nonPersistent),

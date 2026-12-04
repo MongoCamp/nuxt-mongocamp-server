@@ -119,7 +119,7 @@ The files of a bucket have the same (2.6): `POST /mongodb/buckets/{bucket}/files
 
 ## The users collection
 
-The document routes never answer the `password` field of the server's users collection (`mc_users`): list, find, search, get, export, aggregate (the pipeline starts with `$unset` of it) and distinct leave it out, and a projection that copies it under another name answers `400`. With `USERS_READ_HIDE_API_KEY=true` (2.6; the default in 3.0) they leave out `apiKey` the same way. Manage users with the [admin routes](/server/auth).
+The document routes never answer the `password` field of the server's users collection (`mc_users`): list, find, search, get, export, aggregate (the pipeline starts with `$unset` of it) and distinct leave it out, and a projection that copies it under another name answers `400`. They leave out `apiKey` the same way (`USERS_READ_HIDE_API_KEY`, 2.6; the default since 3.0, `false` keeps it readable). Manage users with the [admin routes](/server/auth).
 
 ## Live updates
 
