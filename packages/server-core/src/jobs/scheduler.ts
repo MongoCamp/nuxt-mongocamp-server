@@ -201,8 +201,7 @@ export class JobScheduler {
       lastScheduledFireTime: entry.lastRun?.toISOString() ?? null,
       nextScheduledFireTime: next?.toISOString() ?? null,
       scheduleInformation,
-      // the spec declares these fields optional, the API answers `null` (as the Scala server did): the generated type has no `null`
-    } as unknown as JobInformation
+    } satisfies JobInformation
   }
 
   list(): JobInformation[] {

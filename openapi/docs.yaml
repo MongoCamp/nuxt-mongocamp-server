@@ -9162,6 +9162,10 @@ components:
       - jobClassName
       - cronExpression
       - priority
+      - description
+      - lastScheduledFireTime
+      - nextScheduledFireTime
+      - scheduleInformation
       properties:
         name:
           type: string
@@ -9170,20 +9174,29 @@ components:
         jobClassName:
           type: string
         description:
-          type: string
+          description: 3.0.0 nullable (the API always answered null for an empty description)
+          type:
+          - string
+          - 'null'
         cronExpression:
           type: string
         priority:
           type: integer
           format: int32
         lastScheduledFireTime:
-          type: string
+          type:
+          - string
+          - 'null'
           format: date-time
         nextScheduledFireTime:
-          type: string
+          type:
+          - string
+          - 'null'
           format: date-time
         scheduleInformation:
-          type: string
+          type:
+          - string
+          - 'null'
     JsonSchema:
       title: JsonSchema
       type: object

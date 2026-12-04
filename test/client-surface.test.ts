@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { AdminApi, Configuration, createMongocampApis, keepLongsInJson, keepLongsMiddleware, parseJsonKeepingLongs } from '../src/runtime/client'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import type { JobInformation, ListCollectionsByDatabaseRequest } from '../src/runtime/client'
+import { AdminApi, CollectionApi, Configuration, DatabaseApi, createMongocampApis, keepLongsInJson, keepLongsMiddleware, parseJsonKeepingLongs } from '../src/runtime/client'
 
 // 2.6.0 (plan 07 phase 8): the public client surface
 
@@ -40,5 +41,18 @@ describe('createMongocampApis', () => {
   it('has no misspelled api key call any more (3.0.0)', () => {
     expect('gnerateNewApiKeyForUser' in AdminApi.prototype).toBe(false)
     expect(typeof AdminApi.prototype.generateNewApiKeyForUser).toBe('function')
+  })
+})
+
+describe('the generated client (3.0.0, plan 12 phase 13)', () => {
+  it('keeps listCollectionsByDatabase in both APIs, with one request type', () => {
+    expect(typeof CollectionApi.prototype.listCollectionsByDatabase).toBe('function')
+    expect(typeof DatabaseApi.prototype.listCollectionsByDatabase).toBe('function')
+    expectTypeOf<ListCollectionsByDatabaseRequest>().toEqualTypeOf<{ databaseName: string }>()
+  })
+
+  it('types the job fields that the API answers as null', () => {
+    expectTypeOf<JobInformation['lastScheduledFireTime']>().toEqualTypeOf<Date | null>()
+    expectTypeOf<JobInformation['description']>().toEqualTypeOf<string | null>()
   })
 })

@@ -32,9 +32,9 @@ export interface JobInformation {
      */
     jobClassName: string;
     /**
-     * 
+     * 3.0.0 nullable (the API always answered null for an empty description)
      */
-    description?: string;
+    description: string | null;
     /**
      * 
      */
@@ -46,15 +46,15 @@ export interface JobInformation {
     /**
      * 
      */
-    lastScheduledFireTime?: Date;
+    lastScheduledFireTime: Date | null;
     /**
      * 
      */
-    nextScheduledFireTime?: Date;
+    nextScheduledFireTime: Date | null;
     /**
      * 
      */
-    scheduleInformation?: string;
+    scheduleInformation: string | null;
 }
 
 /**
@@ -64,8 +64,12 @@ export function instanceOfJobInformation(value: object): value is JobInformation
     if (!('name' in value) || value['name'] === undefined) return false;
     if (!('group' in value) || value['group'] === undefined) return false;
     if (!('jobClassName' in value) || value['jobClassName'] === undefined) return false;
+    if (!('description' in value) || value['description'] === undefined) return false;
     if (!('cronExpression' in value) || value['cronExpression'] === undefined) return false;
     if (!('priority' in value) || value['priority'] === undefined) return false;
+    if (!('lastScheduledFireTime' in value) || value['lastScheduledFireTime'] === undefined) return false;
+    if (!('nextScheduledFireTime' in value) || value['nextScheduledFireTime'] === undefined) return false;
+    if (!('scheduleInformation' in value) || value['scheduleInformation'] === undefined) return false;
     return true;
 }
 
@@ -82,12 +86,12 @@ export function JobInformationFromJSONTyped(json: any, ignoreDiscriminator: bool
         'name': json['name'],
         'group': json['group'],
         'jobClassName': json['jobClassName'],
-        'description': json['description'] == null ? undefined : json['description'],
+        'description': json['description'],
         'cronExpression': json['cronExpression'],
         'priority': json['priority'],
-        'lastScheduledFireTime': json['lastScheduledFireTime'] == null ? undefined : (parseDateTime(json['lastScheduledFireTime'])),
-        'nextScheduledFireTime': json['nextScheduledFireTime'] == null ? undefined : (parseDateTime(json['nextScheduledFireTime'])),
-        'scheduleInformation': json['scheduleInformation'] == null ? undefined : json['scheduleInformation'],
+        'lastScheduledFireTime': (json['lastScheduledFireTime'] == null ? null : parseDateTime(json['lastScheduledFireTime'])),
+        'nextScheduledFireTime': (json['nextScheduledFireTime'] == null ? null : parseDateTime(json['nextScheduledFireTime'])),
+        'scheduleInformation': json['scheduleInformation'],
     };
 }
 

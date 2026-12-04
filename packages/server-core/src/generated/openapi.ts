@@ -2362,15 +2362,16 @@ export interface components {
             name: string;
             group: string;
             jobClassName: string;
-            description?: string;
+            /** @description 3.0.0 nullable (the API always answered null for an empty description) */
+            description: string | null;
             cronExpression: string;
             /** Format: int32 */
             priority: number;
             /** Format: date-time */
-            lastScheduledFireTime?: string;
+            lastScheduledFireTime: string | null;
             /** Format: date-time */
-            nextScheduledFireTime?: string;
-            scheduleInformation?: string;
+            nextScheduledFireTime: string | null;
+            scheduleInformation: string | null;
         };
         /** JsonSchema */
         JsonSchema: {
