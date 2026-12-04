@@ -60,7 +60,7 @@ export function collectionsServerTemplate(files: CollectionFile[], rootDir: stri
 export function collectionsTypeTemplate(files: CollectionFile[], typesDir: string): string {
   const entries = (type: string) => files.map(file => `    ${JSON.stringify(file.key)}: ${type}<typeof import(${JSON.stringify(importPath(typesDir, file.path))}).default>`)
   return [
-    'import type { InferDocument, InferDocumentInput, InferRefs, InferViews } from \'@sfxcode/mongocamp-server-core\'',
+    'import type { ExpandedDocument, ExpandHead, ExpandPath, InferDocument, InferDocumentInput, InferRefs, InferViews } from \'@sfxcode/mongocamp-server-core\'',
     '',
     'declare global {',
     '  /** The documents of the declared collections (`server/mongocamp/<name>.ts`) as they are stored, by file name. */',
@@ -79,6 +79,11 @@ export function collectionsTypeTemplate(files: CollectionFile[], typesDir: strin
     '  interface MongocampCollectionViews {',
     ...entries('InferViews'),
     '  }',
+    '  /** 3.0.0: a document of a declared collection in client and server code, `MongocampDocument<\'orders\'>`. */',
+    '  type MongocampDocument<N extends keyof MongocampCollections & string> = MongocampCollections[N]',
+    '  type MongocampRefsOf<N extends keyof MongocampCollections & string> = N extends keyof MongocampCollectionRefs ? MongocampCollectionRefs[N] : Record<never, never>',
+    '  /** 3.0.0: a document with expanded references, `MongocampExpanded<\'orders\', \'customerId\'>` (as `find({ expand })` answers it). */',
+    '  type MongocampExpanded<N extends keyof MongocampCollections & string, K extends ExpandPath<MongocampRefsOf<N>>> = ExpandedDocument<MongocampCollections[N], MongocampRefsOf<N>, ExpandHead<K, MongocampRefsOf<N>>, MongocampCollections>',
     '}',
     '',
     'export {}',

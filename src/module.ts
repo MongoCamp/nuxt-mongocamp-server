@@ -10,7 +10,7 @@ import { CollectionFilePattern, collectionDirs, CollectionsVirtualModule, collec
 export * from './runtime/api'
 export type { ServerOptions } from './server-options'
 export type { AuditEntry, CollectionFindOptions, CollectionPage, DocumentIdentity, MongocampRequestError, PaginatedCollection, TypedCollection } from './runtime/types/collection'
-export type { MongocampCollectionName, MongocampDocument, MongocampDocumentInput } from './runtime/types/collections'
+export type { MongocampCollectionName, MongocampDocument, MongocampDocumentInput, MongocampExpanded, MongocampExpandedDocument } from './runtime/types/collections'
 export type { LiveOptions, LiveState, LiveStatus } from './runtime/types/live'
 
 export interface ModuleOptions {

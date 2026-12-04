@@ -50,3 +50,6 @@ export type MongocampExpandPath<N extends MongocampCollectionName> = ExpandPath<
  * (2.10.0) the first level is typed, deeper levels are `Record<string, unknown>`.
  */
 export type MongocampExpandedDocument<N extends MongocampCollectionName, K extends MongocampExpandPath<N>> = ExpandedDocument<MongocampDocument<N>, MongocampRefs<N>, ExpandHead<K, MongocampRefs<N>>, MongocampCollections>
+
+/** 3.0.0: the short name of `MongocampExpandedDocument`, as in the generated global type (`MongocampExpanded<'orders', 'customerId'>`). */
+export type MongocampExpanded<N extends MongocampCollectionName, K extends MongocampExpandPath<N>> = MongocampExpandedDocument<N, K>
