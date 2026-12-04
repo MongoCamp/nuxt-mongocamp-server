@@ -3184,7 +3184,7 @@ export interface components {
             disabled?: boolean;
             /** Format: date-time */
             lastLoginAt?: string;
-            /** @description 3.0.0, two-factor login is set up */
+            /** @description 3.0.0, prepared for a later two-factor login (true when the user has a confirmed TOTP secret) */
             mfaEnabled?: boolean;
         };
         /** Version */

@@ -79,7 +79,7 @@ export interface UserProfile {
      */
     lastLoginAt?: Date;
     /**
-     * 3.0.0, two-factor login is set up
+     * 3.0.0, prepared for a later two-factor login (true when the user has a confirmed TOTP secret)
      */
     mfaEnabled?: boolean;
 }
