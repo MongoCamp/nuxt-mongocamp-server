@@ -34,6 +34,16 @@ import {
     HealthAnswerToJSON,
 } from '../models/HealthAnswer';
 import {
+    type JsonValueBoolean,
+    JsonValueBooleanFromJSON,
+    JsonValueBooleanToJSON,
+} from '../models/JsonValueBoolean';
+import {
+    type QueuedJob,
+    QueuedJobFromJSON,
+    QueuedJobToJSON,
+} from '../models/QueuedJob';
+import {
     type SystemInfo,
     SystemInfoFromJSON,
     SystemInfoToJSON,
@@ -49,10 +59,105 @@ import {
     VersionToJSON,
 } from '../models/Version';
 
+export interface DeleteQueuedJobRequest {
+    /**
+     * The id of the queued job
+     */
+    jobId: string;
+}
+
+export interface ListQueuedJobsRequest {
+    /**
+     * pending, running, done or failed
+     */
+    state?: ListQueuedJobsStateEnum;
+    /**
+     * The name of the job
+     */
+    name?: string;
+    /**
+     * 
+     */
+    rowsPerPage?: number;
+    /**
+     * 
+     */
+    page?: number;
+}
+
+export interface RetryQueuedJobRequest {
+    /**
+     * The id of the queued job
+     */
+    jobId: string;
+}
+
 /**
  * 
  */
 export class SystemApi extends runtime.BaseAPI {
+
+    /**
+     * Creates request options for deleteQueuedJob without sending the request
+     */
+    async deleteQueuedJobRequestOpts(requestParameters: DeleteQueuedJobRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['jobId'] == null) {
+            throw new runtime.RequiredError(
+                'jobId',
+                'Required parameter "jobId" was null or undefined when calling deleteQueuedJob().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/system/queue/{jobId}`;
+        urlPath = urlPath.replace('{jobId}', encodeURIComponent(String(requestParameters['jobId'])));
+
+        return {
+            path: urlPath,
+            method: 'DELETE',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * 3.1.0, administrators: deletes a job that is not running; 404 otherwise.
+     * Delete a queued job
+     */
+    async deleteQueuedJobRaw(requestParameters: DeleteQueuedJobRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
+        const requestOptions = await this.deleteQueuedJobRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => JsonValueBooleanFromJSON(jsonValue));
+    }
+
+    /**
+     * 3.1.0, administrators: deletes a job that is not running; 404 otherwise.
+     * Delete a queued job
+     */
+    async deleteQueuedJob(requestParameters: DeleteQueuedJobRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
+        const response = await this.deleteQueuedJobRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
 
     /**
      * Creates request options for healthLive without sending the request
@@ -129,6 +234,138 @@ export class SystemApi extends runtime.BaseAPI {
      */
     async healthReady(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<HealthAnswer> {
         const response = await this.healthReadyRaw(initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for listQueuedJobs without sending the request
+     */
+    async listQueuedJobsRequestOpts(requestParameters: ListQueuedJobsRequest): Promise<runtime.RequestOpts> {
+        const queryParameters: any = {};
+
+        if (requestParameters['state'] != null) {
+            queryParameters['state'] = requestParameters['state'];
+        }
+
+        if (requestParameters['name'] != null) {
+            queryParameters['name'] = requestParameters['name'];
+        }
+
+        if (requestParameters['rowsPerPage'] != null) {
+            queryParameters['rowsPerPage'] = requestParameters['rowsPerPage'];
+        }
+
+        if (requestParameters['page'] != null) {
+            queryParameters['page'] = requestParameters['page'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/system/queue`;
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * 3.1.0, administrators: the jobs of the queue, newest first; filter by state and name.
+     * Queued jobs
+     */
+    async listQueuedJobsRaw(requestParameters: ListQueuedJobsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<QueuedJob>>> {
+        const requestOptions = await this.listQueuedJobsRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(QueuedJobFromJSON));
+    }
+
+    /**
+     * 3.1.0, administrators: the jobs of the queue, newest first; filter by state and name.
+     * Queued jobs
+     */
+    async listQueuedJobs(requestParameters: ListQueuedJobsRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<QueuedJob>> {
+        const response = await this.listQueuedJobsRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for retryQueuedJob without sending the request
+     */
+    async retryQueuedJobRequestOpts(requestParameters: RetryQueuedJobRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['jobId'] == null) {
+            throw new runtime.RequiredError(
+                'jobId',
+                'Required parameter "jobId" was null or undefined when calling retryQueuedJob().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && (this.configuration.username !== undefined || this.configuration.password !== undefined)) {
+            headerParameters["Authorization"] = "Basic " + btoa((this.configuration.username || "") + ":" + (this.configuration.password || ""));
+        }
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("httpAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-AUTH-APIKEY"] = await this.configuration.apiKey("X-AUTH-APIKEY"); // apiKeyAuth authentication
+        }
+
+
+        let urlPath = `/system/queue/{jobId}/retry`;
+        urlPath = urlPath.replace('{jobId}', encodeURIComponent(String(requestParameters['jobId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * 3.1.0, administrators: a failed job (dead letter) runs again with all its attempts; 404 for no failed job with the id.
+     * Retry a failed job
+     */
+    async retryQueuedJobRaw(requestParameters: RetryQueuedJobRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueBoolean>> {
+        const requestOptions = await this.retryQueuedJobRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => JsonValueBooleanFromJSON(jsonValue));
+    }
+
+    /**
+     * 3.1.0, administrators: a failed job (dead letter) runs again with all its attempts; 404 for no failed job with the id.
+     * Retry a failed job
+     */
+    async retryQueuedJob(requestParameters: RetryQueuedJobRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueBoolean> {
+        const response = await this.retryQueuedJobRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -388,3 +625,14 @@ export class SystemApi extends runtime.BaseAPI {
     }
 
 }
+
+/**
+ * @export
+ */
+export const ListQueuedJobsStateEnum = {
+    Pending: 'pending',
+    Running: 'running',
+    Done: 'done',
+    Failed: 'failed',
+} as const;
+export type ListQueuedJobsStateEnum = typeof ListQueuedJobsStateEnum[keyof typeof ListQueuedJobsStateEnum];

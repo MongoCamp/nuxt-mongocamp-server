@@ -3,6 +3,7 @@ import { createHooks } from 'hookable'
 import type { Schemas } from '../api-types'
 import type { UserInformation } from '../auth/model'
 import type { DraftAction } from './interceptors'
+import type { QueuedJob } from '../jobs/queue'
 
 /**
  * The events of the server (`event/*.scala`, `EventSystem.scala`) on a `hookable` bus, the hook system of Nitro and Nuxt. An event is only a
@@ -65,6 +66,9 @@ export interface MongocampEvents {
    * listener does (Nitro hook `mongocamp:auth:mail`, or `server.events.on('auth:mail', ...)`).
    */
   'auth:mail': AuthMail
+  /** 3.1.0: a job of the queue finished, or failed for the last time (dead letter). */
+  'queue:done': { job: QueuedJob }
+  'queue:failed': { job: QueuedJob }
   'user:logout': ByUser
   'user:create': ByUser<{ createdUser: UserInformation }>
   'user:delete': ByUser<{ deletedUser: string }>

@@ -8792,6 +8792,184 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorDescription'
+  /system/queue:
+    get:
+      tags:
+      - System
+      summary: Queued jobs
+      description: '3.1.0, administrators: the jobs of the queue, newest first; filter by state and name.'
+      operationId: listQueuedJobs
+      parameters:
+      - name: state
+        in: query
+        description: pending, running, done or failed
+        required: false
+        schema:
+          type: string
+          enum:
+          - pending
+          - running
+          - done
+          - failed
+      - name: name
+        in: query
+        description: The name of the job
+        required: false
+        schema:
+          type: string
+      - name: rowsPerPage
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/QueuedJob'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
+  /system/queue/{jobId}/retry:
+    post:
+      tags:
+      - System
+      summary: Retry a failed job
+      description: '3.1.0, administrators: a failed job (dead letter) runs again with all its attempts; 404 for no failed job with the id.'
+      operationId: retryQueuedJob
+      parameters:
+      - name: jobId
+        in: path
+        description: The id of the queued job
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonValue_Boolean'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
+  /system/queue/{jobId}:
+    delete:
+      tags:
+      - System
+      summary: Delete a queued job
+      description: '3.1.0, administrators: deletes a job that is not running; 404 otherwise.'
+      operationId: deleteQueuedJob
+      parameters:
+      - name: jobId
+        in: path
+        description: The id of the queued job
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonValue_Boolean'
+        default:
+          description: ''
+          headers:
+            x-error-code:
+              description: Error Code
+              required: true
+              schema:
+                type: integer
+                format: int32
+              example: 100
+            x-error-message:
+              description: Message of the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Error Message
+            x-error-additional-info:
+              description: Additional information for the MongoCampException
+              required: true
+              schema:
+                type: string
+              example: Additional Error Info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDescription'
+      security:
+      - httpAuth: []
+      - httpAuth1: []
+      - apiKeyAuth: []
   /system/backups:
     get:
       tags:
@@ -9977,6 +10155,50 @@ components:
           type: string
         code:
           type: string
+    QueuedJob:
+      title: QueuedJob
+      description: 3.1.0, a job of the queue
+      type: object
+      required:
+      - id
+      - name
+      - state
+      - runAt
+      - attempts
+      - maxAttempts
+      - createdAt
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        payload: {}
+        state:
+          type: string
+          enum:
+          - pending
+          - running
+          - done
+          - failed
+        key:
+          type: string
+        runAt:
+          type: string
+          format: date-time
+        attempts:
+          type: integer
+          format: int32
+        maxAttempts:
+          type: integer
+          format: int32
+        lastError:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
     RefreshTokenRequest:
       title: RefreshTokenRequest
       description: 3.0.0, the refresh token; without it the cookie mongocamp_refresh is used

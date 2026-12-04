@@ -2104,6 +2104,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Queued jobs
+         * @description 3.1.0, administrators: the jobs of the queue, newest first; filter by state and name.
+         */
+        get: operations["listQueuedJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/queue/{jobId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry a failed job
+         * @description 3.1.0, administrators: a failed job (dead letter) runs again with all its attempts; 404 for no failed job with the id.
+         */
+        post: operations["retryQueuedJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/queue/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a queued job
+         * @description 3.1.0, administrators: deletes a job that is not running; 404 otherwise.
+         */
+        delete: operations["deleteQueuedJob"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/backups": {
         parameters: {
             query?: never;
@@ -2680,6 +2740,29 @@ export interface components {
             token?: string;
             email?: string;
             code?: string;
+        };
+        /**
+         * QueuedJob
+         * @description 3.1.0, a job of the queue
+         */
+        QueuedJob: {
+            id: string;
+            name: string;
+            payload?: unknown;
+            /** @enum {string} */
+            state: "pending" | "running" | "done" | "failed";
+            key?: string;
+            /** Format: date-time */
+            runAt: string;
+            /** Format: int32 */
+            attempts: number;
+            /** Format: int32 */
+            maxAttempts: number;
+            lastError?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt?: string;
         };
         /**
          * RefreshTokenRequest
@@ -10389,6 +10472,145 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthAnswer"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    listQueuedJobs: {
+        parameters: {
+            query?: {
+                /** @description pending, running, done or failed */
+                state?: "pending" | "running" | "done" | "failed";
+                /** @description The name of the job */
+                name?: string;
+                rowsPerPage?: number;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueuedJob"][];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    retryQueuedJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the queued job */
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonValue_Boolean"];
+                };
+            };
+            default: {
+                headers: {
+                    /**
+                     * @description Error Code
+                     * @example 100
+                     */
+                    "x-error-code": number;
+                    /**
+                     * @description Message of the MongoCampException
+                     * @example Error Message
+                     */
+                    "x-error-message": string;
+                    /**
+                     * @description Additional information for the MongoCampException
+                     * @example Additional Error Info
+                     */
+                    "x-error-additional-info": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDescription"];
+                };
+            };
+        };
+    };
+    deleteQueuedJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the queued job */
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonValue_Boolean"];
                 };
             };
             default: {

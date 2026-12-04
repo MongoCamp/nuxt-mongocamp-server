@@ -80,3 +80,50 @@ Every instance with an active scheduler runs the jobs; there is no lock between 
 | Own host | `jobs: { enabled: false }`, or `JOBS_ENABLED=false` |
 
 An instance with the scheduler off still lists the jobs and runs them by request (`POST /system/jobs/{group}/{name}`). `JOBS_ENABLED` is not stored in the database, because a stored value would switch off every instance.
+
+## Job queue (3.1)
+
+Cron jobs run on a schedule; the queue runs **one-off jobs** — send a mail, render a report, call a webhook — once, with retries, on whichever instance is free.
+
+```ts
+// server/plugins/queue.ts: the handlers (a Nuxt app; standalone: server.queue.handle(...) after createMongocampServer)
+import { definePlugin } from 'nitro'
+
+export default definePlugin((nitroApp) => {
+  nitroApp.hooks.hook('mongocamp:ready', (server) => {
+    server.queue.handle<{ to: string }>('sendWelcome', async ({ payload, attempt }) => {
+      await mailer.send({ to: payload.to, subject: 'Welcome' }) // a throw is a failed attempt
+    })
+  })
+})
+
+// anywhere in server code
+const core = await useMongocampCore()
+await core.enqueue('sendWelcome', { to: 'ada@example.org' }, { delay: '5m', retries: 5, key: 'welcome:ada' })
+```
+
+| Option of `enqueue` | |
+| --- | --- |
+| `delay` / `runAt` | wait before the first run (milliseconds or a duration like `5m`) / a time |
+| `retries` | runs after a failure, default `3` (so 4 attempts) |
+| `backoff` | `{ type: 'exponential' \| 'fixed', delayMs }`, default exponential from 1 s (1 s, 2 s, 4 s, …, at most an hour) |
+| `key` | dedupe: while a job with the key is pending or running, `enqueue` answers that job |
+
+- The jobs are documents of `mc_queue`. A worker claims a job atomically with a lease (`QUEUE_LEASE`, default 60 s) that it renews while the handler runs; a job runs once even with several instances. A job whose instance crashed is claimed again when its lease ran out.
+- After the last attempt a job stays `failed` (dead letter, event `queue:failed`) until an administrator retries it (`POST /system/queue/{id}/retry`) or deletes it (`DELETE /system/queue/{id}`); `GET /system/queue?state=failed` lists them. Done jobs are removed after `QUEUE_KEEP_DONE` (7 days).
+- An instance works on the queue only when it has handlers and `QUEUE_WORKER` is on (default); `QUEUE_CONCURRENCY` (default 1) jobs at once, polled every `QUEUE_POLL_INTERVAL` (1 s; a job enqueued on the instance starts at once).
+- The DevTools tab **Queue** shows the counts per state, the failed and the latest jobs.
+
+### Auth mails through the queue
+
+The mails of the [auth flows](/server/auth#sending-the-mails) are an event; putting them on the queue retries a mail server that is down:
+
+```ts
+nitroApp.hooks.hook('mongocamp:ready', (server) => {
+  server.queue.handle<AuthMail>('authMail', ({ payload }) => mailer.send({ to: payload.to, subject: payload.kind, text: payload.url }))
+})
+nitroApp.hooks.hook('mongocamp:auth:mail', async (mail) => {
+  const core = await useMongocampCore()
+  await core.enqueue('authMail', mail, { retries: 5 })
+})
+```

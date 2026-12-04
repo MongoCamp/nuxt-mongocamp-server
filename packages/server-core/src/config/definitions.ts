@@ -88,6 +88,11 @@ export const ConfigKeys = {
   AuthResetDuration: 'AUTH_RESET_DURATION',
   AuthInviteDuration: 'AUTH_INVITE_DURATION',
   AuthPasswordless: 'AUTH_PASSWORDLESS',
+  QueueWorker: 'QUEUE_WORKER',
+  QueueConcurrency: 'QUEUE_CONCURRENCY',
+  QueueLease: 'QUEUE_LEASE',
+  QueuePollInterval: 'QUEUE_POLL_INTERVAL',
+  QueueKeepDone: 'QUEUE_KEEP_DONE',
   AuthPasswordlessDuration: 'AUTH_PASSWORDLESS_DURATION',
   AuthGrantDeniedStatus: 'AUTH_GRANT_DENIED_STATUS',
   ImportMaxBytes: 'IMPORT_MAX_BYTES',
@@ -210,6 +215,12 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.AuthInviteDuration, 'Duration', 7 * 86_400_000),
   // 3.0.0 (plan 12 phase 25): passwordless login by magic link or 6-digit code (mail through auth:mail)
   define(K.AuthPasswordless, 'Boolean', false, restart),
+  // 3.1.0 (plan 12 phase 29): the job queue (jobs/queue.ts); the worker of an instance runs only with handlers
+  define(K.QueueWorker, 'Boolean', true),
+  define(K.QueueConcurrency, 'Long', 1),
+  define(K.QueueLease, 'Duration', 60_000),
+  define(K.QueuePollInterval, 'Duration', 1000),
+  define(K.QueueKeepDone, 'Duration', 7 * 86_400_000, restart),
   define(K.AuthPasswordlessDuration, 'Duration', 15 * 60_000),
   // 2.1.0: 403 by default, a user who only lacks a grant keeps the session (401 clears it in the clients); 401 stays configurable
   // a database created before 2.2.0 kept answering 401 for a missing grant

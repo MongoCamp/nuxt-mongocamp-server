@@ -93,6 +93,9 @@ export type { ExpandedFile, FileRefDeclaration, FileTarget } from './collections
 export type { SeedDefinition, SeedResult } from './migrations/seeds'
 export type { MongocampFeature } from './features'
 export { CleanUpTokenJob, CleanUpTokenJobClass, JobScheduler } from './jobs/scheduler'
+// 3.1.0: the job queue
+export { backoffDelay, JobQueue } from './jobs/queue'
+export type { Backoff, EnqueueOptions, QueuedJob, QueuedJobState, QueueHandler, QueueJobContext } from './jobs/queue'
 export type { JobConfig, JobHandler, JobInformation, JobRun } from './jobs/scheduler'
 
 // the request fields of the wide events (logging)

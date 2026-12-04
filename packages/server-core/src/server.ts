@@ -1,5 +1,8 @@
 import type { TransactionOptions } from 'mongodb'
 import { H3 } from 'h3'
+import { parseDuration } from './config/duration'
+import type { EnqueueOptions, QueuedJob } from './jobs/queue'
+import { JobQueue } from './jobs/queue'
 import { AuthFlows } from './auth/flows/flows'
 import { listRoutes } from './http/routes'
 import { dropScalaLeftovers } from './system/scala-leftovers'
@@ -35,6 +38,7 @@ import type { JobHandler } from './jobs/scheduler'
 import { CleanUpTokenJobClass, JobScheduler } from './jobs/scheduler'
 import { BackupJobClass, runBackup } from './jobs/backup'
 import { registerBackupRoutes } from './routes/backups'
+import { registerQueueRoutes } from './routes/queue'
 import type { MongocampLogger, RequestLog } from './logger'
 import { consoleLogger } from './logger'
 import { registerAdminRoutes } from './routes/admin'
@@ -122,6 +126,10 @@ export interface MongocampServer {
    * handler again. A Nuxt application registers its handlers this way in a Nitro plugin (`(await useMongocampCore()).registerJobHandler(...)`).
    */
   registerJobHandler: (className: string, handler: JobHandler) => () => void
+  /** The job queue (3.1.0): `server.queue.handle('sendMail', async ({ payload }) => ...)`, list, retry, delete. */
+  queue: JobQueue
+  /** Adds a one-off job (3.1.0): `server.enqueue('sendMail', payload, { delay: '5m', retries: 5, key })`. */
+  enqueue: (name: string, payload?: unknown, options?: EnqueueOptions) => Promise<QueuedJob>
   /**
    * Switches an optional part on (`requestLogging()`, `metrics()`), typically from a Nitro plugin on `mongocamp:ready`. A feature with the
    * same name is used once; it is stopped by `close`.
@@ -156,6 +164,7 @@ const routeGroups: Array<(app: H3, context: MongocampContext) => void> = [
   registerJobRoutes,
   registerMigrationRoutes,
   registerBackupRoutes,
+  registerQueueRoutes,
   registerMonitoringRoutes,
   registerDocsRoutes,
   registerDatabaseRoutes,
@@ -240,6 +249,8 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     }],
     ...Object.entries(jobOptions.handlers ?? {}),
   ])
+  // 3.1.0: the job queue; its worker starts with the first handler
+  const queue = new JobQueue(database, config, events, logger, parseDuration)
   const jobs = new JobScheduler(database, events, handlers, { enabled: (jobOptions.enabled ?? true) && config.boolean(ConfigKeys.JobsEnabled), refresh: jobOptions.refresh ?? 60_000 }, logger)
   try {
     // the stored configurations first: the secret of the tokens is one of them
@@ -285,6 +296,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
       return documents ??= new DocumentService(context)
     },
     jobs,
+    queue,
     systemInfo: buildInfoCache(database.db()),
     shutdown: options.shutdown,
     lifecycle: { shuttingDown: false },
@@ -358,6 +370,8 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
     events,
     interceptors,
     registerJobHandler: (className, handler) => jobs.registerHandler(className, handler),
+    queue,
+    enqueue: (name, payload, enqueueOptions) => queue.enqueue(name, payload, enqueueOptions),
     use,
     collection: (name, collectionOptions) => createServerCollection(context, name, collectionOptions),
     transaction: (body, transactionOptions) => runTransaction(context, body, transactionOptions),
@@ -368,6 +382,7 @@ export async function createMongocampServer(options: MongocampServerOptions = {}
       // the live updates end first (2.5.0), then the features finish their writes before the database client is closed
       await closeWatches(context)
       await Promise.allSettled(cleanups.map(cleanup => cleanup()))
+      await queue.close()
       jobs.close()
       configurations.close()
       await database.close()

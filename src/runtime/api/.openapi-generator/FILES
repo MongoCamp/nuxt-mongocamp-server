@@ -106,6 +106,7 @@ docs/OpCounters.md
 docs/PasswordUpdateRequest.md
 docs/PasswordlessLoginRequest.md
 docs/PipelineStage.md
+docs/QueuedJob.md
 docs/RefreshTokenRequest.md
 docs/RegisterRequest.md
 docs/RenameRequest.md
@@ -221,6 +222,7 @@ models/OpCounters.ts
 models/PasswordUpdateRequest.ts
 models/PasswordlessLoginRequest.ts
 models/PipelineStage.ts
+models/QueuedJob.ts
 models/RefreshTokenRequest.ts
 models/RegisterRequest.ts
 models/RenameRequest.ts

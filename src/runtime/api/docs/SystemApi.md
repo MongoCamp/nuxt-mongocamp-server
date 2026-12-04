@@ -4,14 +4,94 @@ All URIs are relative to *http://localhost*
 
 | Method | HTTP request | Description |
 |------------- | ------------- | -------------|
+| [**deleteQueuedJob**](SystemApi.md#deletequeuedjob) | **DELETE** /system/queue/{jobId} | Delete a queued job |
 | [**healthLive**](SystemApi.md#healthlive) | **GET** /health/live | Liveness |
 | [**healthReady**](SystemApi.md#healthready) | **GET** /health/ready | Readiness |
+| [**listQueuedJobs**](SystemApi.md#listqueuedjobs) | **GET** /system/queue | Queued jobs |
+| [**retryQueuedJob**](SystemApi.md#retryqueuedjob) | **POST** /system/queue/{jobId}/retry | Retry a failed job |
 | [**systemCapabilities**](SystemApi.md#systemcapabilities) | **GET** /system/capabilities | System Capabilities |
 | [**systemInfo**](SystemApi.md#systeminfo) | **GET** /system/info | System Information |
 | [**systemStats**](SystemApi.md#systemstats) | **GET** /system/stats | System Statistics |
 | [**version**](SystemApi.md#version) | **GET** /version | Version Information |
 | [**viewCluster**](SystemApi.md#viewcluster) | **GET** /system/cluster | Registered Jobs |
 
+
+
+## deleteQueuedJob
+
+> JsonValueBoolean deleteQueuedJob(jobId)
+
+Delete a queued job
+
+3.1.0, administrators: deletes a job that is not running; 404 otherwise.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  SystemApi,
+} from '';
+import type { DeleteQueuedJobRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new SystemApi(config);
+
+  const body = {
+    // string | The id of the queued job
+    jobId: jobId_example,
+  } satisfies DeleteQueuedJobRequest;
+
+  try {
+    const data = await api.deleteQueuedJob(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **jobId** | `string` | The id of the queued job | [Defaults to `undefined`] |
+
+### Return type
+
+[**JsonValueBoolean**](JsonValueBoolean.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
 ## healthLive
@@ -118,6 +198,169 @@ This endpoint does not need any parameter.
 ### Authorization
 
 No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## listQueuedJobs
+
+> Array&lt;QueuedJob&gt; listQueuedJobs(state, name, rowsPerPage, page)
+
+Queued jobs
+
+3.1.0, administrators: the jobs of the queue, newest first; filter by state and name.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  SystemApi,
+} from '';
+import type { ListQueuedJobsRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new SystemApi(config);
+
+  const body = {
+    // 'pending' | 'running' | 'done' | 'failed' | pending, running, done or failed (optional)
+    state: state_example,
+    // string | The name of the job (optional)
+    name: name_example,
+    // number (optional)
+    rowsPerPage: 789,
+    // number (optional)
+    page: 789,
+  } satisfies ListQueuedJobsRequest;
+
+  try {
+    const data = await api.listQueuedJobs(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **state** | `pending`, `running`, `done`, `failed` | pending, running, done or failed | [Optional] [Defaults to `undefined`] [Enum: pending, running, done, failed] |
+| **name** | `string` | The name of the job | [Optional] [Defaults to `undefined`] |
+| **rowsPerPage** | `number` |  | [Optional] [Defaults to `undefined`] |
+| **page** | `number` |  | [Optional] [Defaults to `undefined`] |
+
+### Return type
+
+[**Array&lt;QueuedJob&gt;**](QueuedJob.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** |  |  -  |
+| **0** |  |  * x-error-code - Error Code <br>  * x-error-message - Message of the MongoCampException <br>  * x-error-additional-info - Additional information for the MongoCampException <br>  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## retryQueuedJob
+
+> JsonValueBoolean retryQueuedJob(jobId)
+
+Retry a failed job
+
+3.1.0, administrators: a failed job (dead letter) runs again with all its attempts; 404 for no failed job with the id.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  SystemApi,
+} from '';
+import type { RetryQueuedJobRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const config = new Configuration({ 
+    // To configure HTTP basic authorization: httpAuth1
+    username: "YOUR USERNAME",
+    password: "YOUR PASSWORD",
+    // Configure HTTP bearer authorization: httpAuth
+    accessToken: "YOUR BEARER TOKEN",
+    // To configure API key authorization: apiKeyAuth
+    apiKey: "YOUR API KEY",
+  });
+  const api = new SystemApi(config);
+
+  const body = {
+    // string | The id of the queued job
+    jobId: jobId_example,
+  } satisfies RetryQueuedJobRequest;
+
+  try {
+    const data = await api.retryQueuedJob(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **jobId** | `string` | The id of the queued job | [Defaults to `undefined`] |
+
+### Return type
+
+[**JsonValueBoolean**](JsonValueBoolean.md)
+
+### Authorization
+
+[httpAuth1](../README.md#httpAuth1), [httpAuth](../README.md#httpAuth), [apiKeyAuth](../README.md#apiKeyAuth)
 
 ### HTTP request headers
 

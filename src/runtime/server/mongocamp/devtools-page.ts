@@ -34,6 +34,7 @@ export function devtoolsPage(base: string): string {
   <button role="tab" data-tab="configuration">Configuration</button>
   <button role="tab" data-tab="jobs">Jobs</button>
   <button role="tab" data-tab="migrations">Migrations</button>
+  <button role="tab" data-tab="queue">Queue</button>
   <button role="tab" data-tab="events">Events</button>
   <span class="muted" style="margin-left:auto" id="state"></span>
 </header>
@@ -42,6 +43,7 @@ export function devtoolsPage(base: string): string {
   <section id="configuration" hidden></section>
   <section id="jobs" hidden></section>
   <section id="migrations" hidden></section>
+  <section id="queue" hidden></section>
   <section id="events" hidden><table><thead><tr><th>Time</th><th>Event</th><th>Collection</th><th>User</th></tr></thead><tbody id="event-rows"></tbody></table></section>
 </main>
 <script>
@@ -99,6 +101,13 @@ async function load() {
     '<tr><td><strong>' + text(m.id) + '</strong>' + (m.description ? '<div class="muted">' + text(m.description) + '</div>' : '') + '</td>'
     + '<td class="' + (m.state === 'failed' ? 'bad' : m.state === 'applied' ? '' : 'warn') + '">' + text(m.state) + (m.record && m.record.error ? '<div>' + text(m.record.error) + '</div>' : '') + '</td>'
     + '<td>' + text(m.record?.finishedAt ?? '—') + '</td><td>' + text(m.record?.durationMs !== undefined ? m.record.durationMs + ' ms' : '—') + '</td></tr>'))
+  const queueRow = q => '<tr><td><strong>' + text(q.name) + '</strong>' + (q.key ? ' <span class="muted">' + text(q.key) + '</span>' : '') + '</td>'
+    + '<td class="' + (q.state === 'failed' ? 'bad' : q.state === 'done' ? 'muted' : 'warn') + '">' + text(q.state) + (q.lastError ? '<div>' + text(q.lastError) + '</div>' : '') + '</td>'
+    + '<td>' + text(q.attempts + ' / ' + q.maxAttempts) + '</td><td>' + text(q.runAt) + '</td></tr>'
+  const counts = snapshot.queue.counts
+  document.getElementById('queue').innerHTML = '<p>' + chips(['pending ' + counts.pending, 'running ' + counts.running, 'done ' + counts.done, 'failed ' + counts.failed]) + '</p>'
+    + '<h3>Failed</h3>' + table(['Job', 'State', 'Attempts', 'Run at'], snapshot.queue.failed.map(queueRow))
+    + '<h3>Latest</h3>' + table(['Job', 'State', 'Attempts', 'Run at'], snapshot.queue.latest.map(queueRow))
   document.getElementById('state').textContent = snapshot.collections.length + ' declared collections'
 }
 

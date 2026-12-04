@@ -21,7 +21,7 @@ function isLocal(request: Request): boolean {
 
 async function snapshot() {
   const core = await useMongocampCore()
-  const { collections, configurations, jobs, migrations } = core.context
+  const { collections, configurations, jobs, migrations, queue } = core.context
   return {
     collections: collections.all().map(entry => ({
       ...declarationInfo(entry, collections.referencesTo(core.context, entry)),
@@ -34,6 +34,12 @@ async function snapshot() {
     jobs: jobs.list(),
     // 2.11.0: the migrations of server/mongocamp/migrations with their state
     migrations: migrations === undefined ? [] : (await migrations.status()).map(migrationStatusJson),
+    // 3.1.0: the job queue — the number per state, the failed jobs (dead letter) and the latest ones
+    queue: {
+      counts: await queue.counts(),
+      failed: (await queue.list({ state: 'failed' }, 0, 20)).jobs,
+      latest: (await queue.list({}, 0, 20)).jobs,
+    },
   }
 }
 

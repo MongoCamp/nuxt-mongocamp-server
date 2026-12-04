@@ -131,6 +131,9 @@ export const operations: Array<[string, string, string, string, string]> = [
   ['GET', '/files/signed/:token', 'getSignedFile', 'File', 'Download by Signed Link'],
   ['GET', '/health/live', 'healthLive', 'System', 'Liveness'],
   ['GET', '/health/ready', 'healthReady', 'System', 'Readiness'],
+  ['GET', '/system/queue', 'listQueuedJobs', 'System', 'Queued jobs'],
+  ['POST', '/system/queue/:jobId/retry', 'retryQueuedJob', 'System', 'Retry a failed job'],
+  ['DELETE', '/system/queue/:jobId', 'deleteQueuedJob', 'System', 'Delete a queued job'],
   ['GET', '/system/backups', 'listBackups', 'Admin', 'List Backups'],
   ['POST', '/system/backups', 'runBackup', 'Admin', 'Write a Backup'],
 ]
