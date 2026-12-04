@@ -1197,16 +1197,3 @@ export class AdminApi extends runtime.BaseAPI {
     }
 
 }
-
-// deprecated aliases, see scripts/api-codegen-post.mjs
-/** @deprecated misspelled before 2.6.0, use {@link GenerateNewApiKeyForUserRequest} */
-export type GnerateNewApiKeyForUserRequest = GenerateNewApiKeyForUserRequest
-
-export interface AdminApi {
-  /** @deprecated misspelled before 2.6.0, use {@link AdminApi.generateNewApiKeyForUser} */
-  gnerateNewApiKeyForUser(requestParameters: GenerateNewApiKeyForUserRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JsonValueString>
-  /** @deprecated misspelled before 2.6.0, use {@link AdminApi.generateNewApiKeyForUserRaw} */
-  gnerateNewApiKeyForUserRaw(requestParameters: GenerateNewApiKeyForUserRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JsonValueString>>
-}
-AdminApi.prototype.gnerateNewApiKeyForUser = AdminApi.prototype.generateNewApiKeyForUser
-AdminApi.prototype.gnerateNewApiKeyForUserRaw = AdminApi.prototype.generateNewApiKeyForUserRaw

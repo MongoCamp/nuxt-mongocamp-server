@@ -36,7 +36,7 @@ const { documentApi, fileApi } = createMongocampApis(
 
 `keepLongs` keeps integers beyond 2^53 exact: the API writes a Long as a plain JSON number, which `JSON.parse` rounds, so such a number arrives as `{ $numberLong: "…" }` (canonical Extended JSON). The same is available as `keepLongsMiddleware` for your own `Configuration` and as `parseJsonKeepingLongs(text)` for a raw answer.
 
-Since 2.6 the api key call is `adminApi.generateNewApiKeyForUser`; the misspelled `gnerateNewApiKeyForUser` stays as a deprecated alias until 3.0.
+The api key call is `adminApi.generateNewApiKeyForUser` (since 2.6; 3.0 removed the misspelled alias `gnerateNewApiKeyForUser`).
 
 ## Search
 

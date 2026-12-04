@@ -1,6 +1,5 @@
-import { describe, expect, expectTypeOf, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { AdminApi, Configuration, createMongocampApis, keepLongsInJson, keepLongsMiddleware, parseJsonKeepingLongs } from '../src/runtime/client'
-import type { GnerateNewApiKeyForUserRequest, GenerateNewApiKeyForUserRequest } from '../src/runtime/client'
 
 // 2.6.0 (plan 07 phase 8): the public client surface
 
@@ -38,9 +37,8 @@ describe('createMongocampApis', () => {
     expect(apis.adminApi).toBeInstanceOf(AdminApi)
   })
 
-  it('keeps the misspelled api key call as a deprecated alias', () => {
-    expect(AdminApi.prototype.gnerateNewApiKeyForUser).toBe(AdminApi.prototype.generateNewApiKeyForUser)
-    expect(AdminApi.prototype.gnerateNewApiKeyForUserRaw).toBe(AdminApi.prototype.generateNewApiKeyForUserRaw)
-    expectTypeOf<GnerateNewApiKeyForUserRequest>().toEqualTypeOf<GenerateNewApiKeyForUserRequest>()
+  it('has no misspelled api key call any more (3.0.0)', () => {
+    expect('gnerateNewApiKeyForUser' in AdminApi.prototype).toBe(false)
+    expect(typeof AdminApi.prototype.generateNewApiKeyForUser).toBe('function')
   })
 })
