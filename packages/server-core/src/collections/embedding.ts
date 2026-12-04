@@ -18,7 +18,7 @@ import type { MongocampCollectionDefinition } from './declarations'
  * - The job joins the `from` fields to one text, hashes it, and calls `embed` only for documents whose text changed since the stored
  *   hash; the vector and the hash are written with the driver (no events, no new job).
  * - The vector field and its hash are system fields (clients cannot write them) and hidden from every answer unless `readable: true`;
- *   vector search (phase 33) reads them on the server.
+ *   server code reads them with the driver (a vector search with `$vectorSearch` needs MongoDB Atlas and is an idea for later).
  * - `backfillEmbeddings` (CLI `mongocamp embed <collection>`) fills the documents that were stored before or whose text changed.
  */
 

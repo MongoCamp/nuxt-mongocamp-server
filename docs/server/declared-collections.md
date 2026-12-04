@@ -376,7 +376,7 @@ defineMongocampCollection({ name: 'articles', schema, search: { fields: { title:
 
 ## Embeddings (3.2)
 
-A declaration can keep a vector of text fields up to date, for semantic search (vector search) and AI tools:
+A declaration can keep a vector of text fields up to date, for similarity features and AI tools in your own server code (a built-in vector search with `$vectorSearch` needs MongoDB Atlas and is not part of the server yet):
 
 ```ts
 export default defineMongocampCollection({
