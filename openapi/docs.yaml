@@ -10961,12 +10961,16 @@ components:
       title: AuditEntry
       type: object
       required:
+      - _id
       - collection
       - database
       - operation
       - user
       - at
       properties:
+        _id:
+          description: '3.1.2: the id of the record itself (an ObjectId: `{ $oid }` in Extended JSON, the hex string in plain JSON); the
+            auditId of the restore of a version.'
         collection:
           type: string
         database:
@@ -10987,6 +10991,9 @@ components:
           - discardDraft
         user:
           type: string
+        actedBy:
+          type: string
+          description: '3.1.1: the administrator who wrote for user (header X-AUTH-ACT-AS).'
         at:
           type: object
           additionalProperties: true

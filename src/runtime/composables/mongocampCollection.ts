@@ -90,6 +90,13 @@ function idOf(target: DocumentIdentity): string {
   return documentId(target)
 }
 
+/** 3.1.2: the id of an audit record as hex string (an ObjectId after `fromExtendedJson`, a string in plain JSON). */
+function auditIdOf(id: unknown): string {
+  return id !== null && typeof id === 'object' && typeof (id as { toHexString?: unknown }).toHexString === 'function'
+    ? (id as { toHexString: () => string }).toHexString()
+    : String(id ?? '')
+}
+
 /** Whether a target is a document that was read (with `_id`), not only an id. */
 function isDocument(target: unknown): target is Record<string, unknown> {
   return target !== null && typeof target === 'object' && '_id' in target && typeof (target as { toHexString?: unknown }).toHexString !== 'function'
@@ -293,7 +300,11 @@ export function useMongocampCollection(name: string): TypedCollection<Record<str
     }),
     history: (id, options = {}) => call(async () => {
       const records = await documentApi.getDocumentHistory({ collectionName: name, documentId: idOf(id), page: options.page ?? 1, rowsPerPage: options.rowsPerPage ?? defaultRows() })
-      return records.map(record => fromExtendedJson<AuditEntry<Record<string, unknown>>>(record))
+      // 3.1.2: the id of the record as hex string (the auditId of restoreVersion)
+      return records.map((record) => {
+        const entry = fromExtendedJson<Omit<AuditEntry<Record<string, unknown>>, 'id'> & { id?: unknown }>(record)
+        return { ...entry, id: auditIdOf(entry.id) }
+      })
     }),
     paginated: (options: Omit<CollectionFindOptions, 'page'> = {}) => {
       // 2.5.0: only the answer of the latest load is shown (a slow earlier page must not overwrite a later one)

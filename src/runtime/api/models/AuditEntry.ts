@@ -20,6 +20,10 @@ import { mapValues } from '../runtime';
  */
 export interface AuditEntry {
     /**
+     * 3.1.2: the id of the record itself (an ObjectId: `{ $oid }` in Extended JSON, the hex string in plain JSON); the auditId of the restore of a version.
+     */
+    id: any | null;
+    /**
      * 
      */
     collection: string;
@@ -39,6 +43,10 @@ export interface AuditEntry {
      * 
      */
     user: string;
+    /**
+     * 3.1.1: the administrator who wrote for user (header X-AUTH-ACT-AS).
+     */
+    actedBy?: string;
     /**
      * The time (Extended JSON date).
      */
@@ -87,6 +95,7 @@ export type AuditEntryOperationEnum = typeof AuditEntryOperationEnum[keyof typeo
  * Check if a given object implements the AuditEntry interface.
  */
 export function instanceOfAuditEntry(value: object): value is AuditEntry {
+    if ((!('id' in (value as Record<string, any>)) && !('_id' in (value as Record<string, any>))) || ((value as Record<string, any>)['id'] === undefined && (value as Record<string, any>)['_id'] === undefined)) return false;
     if (!('collection' in value) || value['collection'] === undefined) return false;
     if (!('database' in value) || value['database'] === undefined) return false;
     if (!('operation' in value) || value['operation'] === undefined) return false;
@@ -105,11 +114,13 @@ export function AuditEntryFromJSONTyped(json: any, ignoreDiscriminator: boolean)
     }
     return {
         
+        'id': json['_id'],
         'collection': json['collection'],
         'database': json['database'],
         'documentId': json['documentId'] === undefined ? undefined : json['documentId'] === null ? null : json['documentId'],
         'operation': json['operation'],
         'user': json['user'],
+        'actedBy': json['actedBy'] == null ? undefined : json['actedBy'],
         'at': json['at'],
         'before': json['before'] == null ? undefined : json['before'],
         'after': json['after'] == null ? undefined : json['after'],
@@ -130,11 +141,13 @@ export function AuditEntryToJSONTyped(value?: AuditEntry | null, ignoreDiscrimin
 
     return {
         
+        '_id': value['id'],
         'collection': value['collection'],
         'database': value['database'],
         'documentId': value['documentId'],
         'operation': value['operation'],
         'user': value['user'],
+        'actedBy': value['actedBy'],
         'at': value['at'],
         'before': value['before'],
         'after': value['after'],

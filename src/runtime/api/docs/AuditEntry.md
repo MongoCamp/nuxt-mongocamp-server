@@ -6,11 +6,13 @@
 
 Name | Type
 ------------ | -------------
+`id` | any
 `collection` | string
 `database` | string
 `documentId` | any
 `operation` | string
 `user` | string
+`actedBy` | string
 `at` | { [key: string]: any; }
 `before` | { [key: string]: any; }
 `after` | { [key: string]: any; }
@@ -25,11 +27,13 @@ import type { AuditEntry } from ''
 
 // TODO: Update the object below with actual values
 const example = {
+  "id": null,
   "collection": null,
   "database": null,
   "documentId": null,
   "operation": null,
   "user": null,
+  "actedBy": null,
   "at": null,
   "before": null,
   "after": null,

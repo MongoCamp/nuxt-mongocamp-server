@@ -71,12 +71,20 @@ export interface CollectionPage<T> {
 
 /** One change of a document from the audit records (collections declared with `audit`, 2.3.0); before and after decoded and typed. */
 export interface AuditEntry<T> {
-  operation: 'insert' | 'replace' | 'update' | 'delete' | 'softDelete' | 'restore'
+  /** 3.1.2: the id of the record (hex string), the `auditId` of `restoreVersion`. */
+  id: string
+  operation: 'insert' | 'replace' | 'update' | 'delete' | 'softDelete' | 'restore' | 'publish' | 'unpublish' | 'discardDraft'
   user: string
+  /** 3.1.1: the administrator who wrote for `user` (`X-AUTH-ACT-AS`). */
+  actedBy?: string
   at: Date
   documentId?: unknown
   before?: T
   after?: T
+  /** A write of many documents: the number of documents and how many of them have a record. */
+  summary?: { count: number, recorded: number }
+  /** The record the document was put back from (`restoreVersion`). */
+  restoredFrom?: unknown
 }
 
 /** The id of a document: the text of the path, an `ObjectId` or a document with `_id`. */

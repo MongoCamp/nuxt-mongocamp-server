@@ -14,6 +14,9 @@ What each release added, with links to the documentation. Fixes and internal cha
 - [Acting for a user](/guide/authentication#acting-for-a-user): the history routes, `withDeleted`, copy / clear and the bucket files collections are decided by the user acted for; audit records carry `actedBy`
 - Uploads keep UTF-8 file names of the multipart part (and a `"` sent as `%22`)
 
+**3.1.2** (fixes)
+- [Audit records in the generated client](/server/declared-collections#audit) keep their own id (`id`) and `actedBy`; `history()` of the typed composable gives `id` as hex string for `restoreVersion`
+
 ## 3.0 — security, auth flows, events, AI
 
 **Changed defaults** ([migration guide](/migration/to-3.0))

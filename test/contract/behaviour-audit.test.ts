@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { collections, defineMongocampCollection } from '@sfxcode/mongocamp-server-core'
 import { adminCredentials } from './setup/seed'
 import type { ExtraServer } from './setup/target'
-import { bearer, isInProcess, loginToken, startExtraServer, withDatabase } from './setup/target'
+import { apis, bearer, isInProcess, loginToken, startExtraServer, withDatabase } from './setup/target'
 
 // 2.3.0 (plan 04 phases 9 and 10): every write to an audited collection leaves a record with before and after values, user and time;
 // the history routes answer them
@@ -163,5 +163,23 @@ describe.runIf(isInProcess())('behaviour audit', () => {
       expect(response.status).toBe(404)
       expect(response.headers.get('x-error-message')).toBe(`the collection ${plain} has no audit (declare it with audit: true)`)
     })
+  })
+
+  it('gives the generated client the id of each record, which restores the document (3.1.2)', async () => {
+    const inserted = await (await call('PUT', documents(audited), { text: 'client-v1' })).json() as { insertedIds: string[] }
+    const id = inserted.insertedIds[0]!
+    expect((await call('PATCH', `${documents(audited)}/${id}/partial`, { $set: { text: 'client-v2' } })).status).toBe(200)
+    await records(audited, 2, { documentId: new ObjectId(id) })
+    const client = apis({ accessToken: token }, server.baseUrl)
+    const history = await client.documentApi.getDocumentHistory({ collectionName: audited, documentId: id })
+    expect(history.map(record => record.operation)).toEqual(['update', 'insert'])
+    const first = history[1]!
+    // the generated model names the record's _id `id`: { $oid } in Extended JSON (the default), the hex string with extendedJson plain
+    const auditId = (first.id as { $oid: string }).$oid
+    const plain = await client.documentApi.getDocumentHistory({ collectionName: audited, documentId: id, extendedJson: 'plain' })
+    expect(plain[1]!.id).toBe(auditId)
+    expect(auditId).toMatch(/^[0-9a-f]{24}$/)
+    await client.documentApi.restoreDocumentVersion({ collectionName: audited, documentId: id, auditId })
+    expect(await withDatabase(db => db.collection(audited).findOne({ _id: new ObjectId(id) }))).toMatchObject({ text: 'client-v1' })
   })
 })
