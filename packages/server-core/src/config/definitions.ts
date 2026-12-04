@@ -21,17 +21,39 @@ export interface ConfigDefinition {
   /** Persistent configurations live in the configuration collection and can be changed at runtime (phase 11). */
   persistent: boolean
   needsRestartForActivation: boolean
+  /**
+   * 3.0.0: the defaults of earlier versions (internal representation; a list matches only exactly, in its order). A stored value that
+   * equals one of them and that no update set (no `changedAt`) follows the current default: it is answered as `source: 'default'` and the
+   * current default is used; the stored document stays as it is.
+   */
+  previousDefaults?: unknown[]
 }
 
-function define(key: string, type: ConfigType, defaultValue: unknown, options: Partial<Pick<ConfigDefinition, 'persistent' | 'needsRestartForActivation'>> = {}): ConfigDefinition {
+function define(key: string, type: ConfigType, defaultValue: unknown, options: Partial<Pick<ConfigDefinition, 'persistent' | 'needsRestartForActivation' | 'previousDefaults'>> = {}): ConfigDefinition {
   return {
     key,
     type,
     defaultValue,
     persistent: options.persistent ?? true,
     needsRestartForActivation: options.needsRestartForActivation ?? false,
+    ...(options.previousDefaults !== undefined ? { previousDefaults: options.previousDefaults } : {}),
   }
 }
+
+/**
+ * The earlier defaults of `CORS_HEADERS_EXPOSED`, stored at the first start of a database: the Scala server's, the Nitro server's before
+ * cursor paging (2.0.0) and the one before `x-export-max-documents` (2.6.0).
+ */
+export const LegacyCorsHeadersExposed: string[][] = [
+  ['Content-Type', 'x-pagination-rows-per-page', 'x-pagination-current-page', 'x-pagination-count-rows', 'x-pagination-count-pages'],
+  ['Content-Type', 'x-pagination-rows-per-page', 'x-pagination-current-page', 'x-pagination-count-rows', 'x-pagination-count-pages', 'x-request-id'],
+  ['Content-Type', 'x-pagination-rows-per-page', 'x-pagination-current-page', 'x-pagination-count-rows', 'x-pagination-count-pages', 'x-pagination-next', 'x-request-id'],
+]
+
+/** 2.7.2: the Scala server's default of `AGGREGATION_STAGES_DENIED`, without `$collStats` and `$indexStats`. */
+export const LegacyAggregationStagesDenied: string[][] = [
+  ['$function', '$accumulator', '$where', '$out', '$merge', '$currentOp', '$listSessions'],
+]
 
 const nonPersistent = { persistent: false, needsRestartForActivation: true }
 const restart = { needsRestartForActivation: true }
@@ -150,7 +172,7 @@ export const configDefinitions: ConfigDefinition[] = [
   // persistent
   define(K.ServerInterface, 'String', '0.0.0.0', restart),
   define(K.ServerPort, 'Long', 8080, restart),
-  define(K.AggregationStagesDenied, 'List[String]', ['$function', '$accumulator', '$where', '$out', '$merge', '$currentOp', '$listSessions', '$collStats', '$indexStats']),
+  define(K.AggregationStagesDenied, 'List[String]', ['$function', '$accumulator', '$where', '$out', '$merge', '$currentOp', '$listSessions', '$collStats', '$indexStats'], { previousDefaults: LegacyAggregationStagesDenied }),
   define(K.FilterOperatorsDenied, 'List[String]', ['$where', '$function', '$accumulator']),
   define(K.AuthHandler, 'String', 'mongo', restart),
   // the Scala server registers a random secret (not the `secret_key` of reference.conf); it is persisted, so it survives restarts
@@ -160,7 +182,8 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.AuthExpiringDuration, 'Duration', 6 * 3_600_000),
   define(K.AuthRefreshGraceDuration, 'Duration', 60_000),
   // 2.1.0: 403 by default, a user who only lacks a grant keeps the session (401 clears it in the clients); 401 stays configurable
-  define(K.AuthGrantDeniedStatus, 'Long', 403),
+  // a database created before 2.2.0 kept answering 401 for a missing grant
+  define(K.AuthGrantDeniedStatus, 'Long', 403, { previousDefaults: [401] }),
   define(K.ImportMaxBytes, 'Long', 1_073_741_824),
   // 2.3.0: live updates, change streams open at the same time in one instance (each holds a cursor of the database)
   define(K.WatchMaxStreams, 'Long', 100),
@@ -195,9 +218,10 @@ export const configDefinitions: ConfigDefinition[] = [
   define(K.FileHandler, 'String', 'gridfs', restart),
   define(K.FileCacheAge, 'String', '7776000'),
   define(K.CorsHeadersAllowed, 'List[String]', ['Authorization', 'Content-Type', 'X-Requested-With', 'X-AUTH-APIKEY']),
-  define(K.CorsHeadersExposed, 'List[String]', ['Content-Type', 'x-pagination-rows-per-page', 'x-pagination-current-page', 'x-pagination-count-rows', 'x-pagination-count-pages', 'x-pagination-next', 'x-request-id', 'x-export-max-documents']),
+  define(K.CorsHeadersExposed, 'List[String]', ['Content-Type', 'x-pagination-rows-per-page', 'x-pagination-current-page', 'x-pagination-count-rows', 'x-pagination-count-pages', 'x-pagination-next', 'x-request-id', 'x-export-max-documents'], { previousDefaults: LegacyCorsHeadersExposed }),
   define(K.CorsOriginsAllowed, 'List[String]', ['http://localhost:8080']),
-  define(K.DocsSwagger, 'Boolean', false, restart),
+  // the Scala server served the API reference by default
+  define(K.DocsSwagger, 'Boolean', false, { ...restart, previousDefaults: [true] }),
   define(K.DocsOpenApi, 'Boolean', true, restart),
 
   // request logging and metrics (the plugins of the Scala server), all off by default

@@ -132,8 +132,11 @@ describe('the collection mc_configuration', () => {
   it('upgrades a stored 401 of AUTH_GRANT_DENIED_STATUS that nobody set, keeps one an administrator set (2.6.0)', async () => {
     const collection = first.persistence.collection
     await collection.updateOne({ key: 'AUTH_GRANT_DENIED_STATUS' }, { $set: { value: new Long(401) }, $unset: { changedAt: '' } })
-    expect((await instance()).config.number(ConfigKeys.AuthGrantDeniedStatus)).toBe(403)
-    expect((await collection.findOne({ key: 'AUTH_GRANT_DENIED_STATUS' }))?.value).toBe(403)
+    const upgraded = await instance()
+    expect(upgraded.config.number(ConfigKeys.AuthGrantDeniedStatus)).toBe(403)
+    // 3.0.0: the stored document stays as it is, the value follows the current default
+    expect((await collection.findOne({ key: 'AUTH_GRANT_DENIED_STATUS' }))?.value).toBe(401)
+    expect(await upgraded.persistence.get('AUTH_GRANT_DENIED_STATUS')).toMatchObject({ value: 403, source: 'default', isDefault: true })
     expect(await first.persistence.update('AUTH_GRANT_DENIED_STATUS', 401)).toBe(true)
     expect((await instance()).config.number(ConfigKeys.AuthGrantDeniedStatus)).toBe(401)
     expect(await first.persistence.reset('AUTH_GRANT_DENIED_STATUS')).toBe(true)
@@ -146,7 +149,7 @@ describe('the collection mc_configuration', () => {
     for (const legacy of LegacyCorsHeadersExposed) {
       await collection.updateOne({ key: 'CORS_HEADERS_EXPOSED' }, { $set: { value: legacy }, $unset: { changedAt: '' } })
       expect((await instance()).config.list(ConfigKeys.CorsHeadersExposed), legacy.join(',')).toEqual(current)
-      expect((await collection.findOne({ key: 'CORS_HEADERS_EXPOSED' }))?.value).toEqual(current)
+      expect((await collection.findOne({ key: 'CORS_HEADERS_EXPOSED' }))?.value).toEqual(legacy)
     }
     // a list an administrator set stays, even when it equals an old default
     const legacy = LegacyCorsHeadersExposed[0]!
@@ -171,7 +174,8 @@ describe('the collection mc_configuration', () => {
     const upgraded = await instance()
     expect(upgraded.config.list(ConfigKeys.AggregationStagesDenied)).toEqual(expect.arrayContaining(['$collStats', '$indexStats', ...scalaStages]))
     expect(upgraded.config.boolean(ConfigKeys.DocsSwagger)).toBe(false)
-    expect((await collection.findOne({ key: 'DOCS_SWAGGER' }))?.value).toBe(false)
+    expect((await collection.findOne({ key: 'DOCS_SWAGGER' }))?.value).toBe(true)
+    expect(await upgraded.persistence.get('DOCS_SWAGGER')).toMatchObject({ value: false, source: 'default', isDefault: true })
     // patched values stay
     expect(await first.persistence.update('AGGREGATION_STAGES_DENIED', scalaStages)).toBe(true)
     expect(await first.persistence.update('DOCS_SWAGGER', true)).toBe(true)

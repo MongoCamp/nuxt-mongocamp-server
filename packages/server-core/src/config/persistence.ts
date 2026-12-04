@@ -5,7 +5,7 @@ import type { EventBus } from '../events/bus'
 import type { MongocampLogger } from '../logger'
 import { MongocampError } from '../http/errors'
 import type { ConfigDefinition, ConfigKey, ConfigType } from './definitions'
-import { ConfigKeys } from './definitions'
+import { configDefinitions } from './definitions'
 import { formatDuration, parseDuration } from './duration'
 import type { ConfigStore } from './store'
 import { convertStringToValue } from './store'
@@ -50,36 +50,24 @@ export const EnvComment = 'updated by env'
 export const SecretKeys = new Set<string>(['CONNECTION_PASSWORD', 'AUTH_SECRET'])
 export const SecretMask = '********'
 
-/**
- * The earlier defaults of `CORS_HEADERS_EXPOSED`, stored at the first start of a database: the Scala server's, the Nitro server's before
- * cursor paging (2.0.0) and the one before `x-export-max-documents` (2.6.0). A stored one that nobody set becomes the current default.
- */
-export const LegacyCorsHeadersExposed: string[][] = [
-  ['Content-Type', 'x-pagination-rows-per-page', 'x-pagination-current-page', 'x-pagination-count-rows', 'x-pagination-count-pages'],
-  ['Content-Type', 'x-pagination-rows-per-page', 'x-pagination-current-page', 'x-pagination-count-rows', 'x-pagination-count-pages', 'x-request-id'],
-  ['Content-Type', 'x-pagination-rows-per-page', 'x-pagination-current-page', 'x-pagination-count-rows', 'x-pagination-count-pages', 'x-pagination-next', 'x-request-id'],
-]
-
-/** 2.7.2: the Scala server's default of `AGGREGATION_STAGES_DENIED`, without `$collStats` and `$indexStats`. */
-export const LegacyAggregationStagesDenied: string[][] = [
-  ['$function', '$accumulator', '$where', '$out', '$merge', '$currentOp', '$listSessions'],
-]
+export { LegacyAggregationStagesDenied, LegacyCorsHeadersExposed } from './definitions'
 
 /**
- * Stored values that earlier servers wrote as their default at the first start of a database, per key. At the start, a stored value
- * that equals one of them and that no update set (no `changedAt`) becomes the current default; a list matches only exactly, in this
- * order. An administrator who wants the old value patches it again (then it is marked and stays).
+ * The earlier defaults per key (2.6.0–2.8.0 as a list here; 3.0.0: `previousDefaults` of the definitions, this list is derived from
+ * them). A stored value that equals one of them and that no update set (no `changedAt`) follows the current default (`follows`).
  */
-export const LegacyDefaults: ReadonlyArray<{ key: ConfigKey, since: string, values: unknown[] }> = [
-  // a database created before 2.2.0 kept answering 401 for a missing grant
-  { key: ConfigKeys.AuthGrantDeniedStatus, since: '2.6.0', values: [401] },
-  // without x-pagination-next a browser cannot read the cursor, and a cursor read ends after the first page without saying so
-  { key: ConfigKeys.CorsHeadersExposed, since: '2.7.1', values: LegacyCorsHeadersExposed },
-  // the Scala server allowed $collStats and $indexStats
-  { key: ConfigKeys.AggregationStagesDenied, since: '2.7.2', values: LegacyAggregationStagesDenied },
-  // the Scala server served the API reference by default
-  { key: ConfigKeys.DocsSwagger, since: '2.7.2', values: [true] },
-]
+export const LegacyDefaults: ReadonlyArray<{ key: ConfigKey, values: unknown[] }> = configDefinitions
+  .filter(definition => definition.previousDefaults !== undefined)
+  .map(definition => ({ key: definition.key as ConfigKey, values: definition.previousDefaults! }))
+
+/** Whether a stored value is an earlier default that nobody set: it follows the current default (3.0.0, nothing is rewritten). */
+export function follows(definition: ConfigDefinition, stored: Document | undefined | null): boolean {
+  if (stored === undefined || stored === null || stored.changedAt !== undefined || definition.previousDefaults === undefined) {
+    return false
+  }
+  const value = fromStored(definition.type, stored.value)
+  return value !== undefined && definition.previousDefaults.some(previous => sameStoredValue(toStored(definition.type, value), toStored(definition.type, previous)))
+}
 
 /** Interval in which an instance reads the changes of other instances. */
 export const RefreshIntervalMillis = 60_000
@@ -180,7 +168,6 @@ export class ConfigPersistence {
       }
       await this.collection.updateOne({ key: definition.key }, { $setOnInsert: document }, { upsert: true })
     }
-    await this.upgradeLegacyDefaults()
     await this.warnUnmarkedNonDefaults()
     await this.refresh(true)
     if (refreshMillis !== false) {
@@ -188,21 +175,6 @@ export class ConfigPersistence {
         this.refresh(false).catch(() => undefined)
       }, refreshMillis)
       this.timer.unref?.()
-    }
-  }
-
-  /** Replaces the stored old defaults of `LegacyDefaults` that nobody set (no `changedAt`, written since 2.6.0) by the current ones. */
-  private async upgradeLegacyDefaults(): Promise<void> {
-    for (const { key, values } of LegacyDefaults) {
-      const definition = this.config.definition(key)
-      if (!definition) {
-        continue
-      }
-      // an array query value matches only the exact list in this order; a number matches Int32, Int64 and Double alike
-      await this.collection.updateOne(
-        { key, value: { $in: values }, changedAt: { $exists: false } },
-        { $set: { value: toStored(definition.type, defaultOf(definition)) } },
-      )
     }
   }
 
@@ -233,7 +205,8 @@ export class ConfigPersistence {
       if (!definition?.persistent || (!startup && definition.needsRestartForActivation)) {
         continue
       }
-      const value = fromStored(definition.type, document.value)
+      // 3.0.0: an earlier default that nobody set follows the current default
+      const value = follows(definition, document) ? undefined : fromStored(definition.type, document.value)
       if (value !== undefined) {
         this.config.applyPersisted(definition.key, value)
       }
@@ -244,7 +217,8 @@ export class ConfigPersistence {
   private answer(definition: ConfigDefinition, stored: Document | undefined): MongoCampConfiguration {
     const override = this.config.overrideOf(definition.key)
     let value: unknown
-    if (!definition.persistent || override || !stored) {
+    const following = !override && definition.persistent && follows(definition, stored)
+    if (!definition.persistent || override || !stored || following) {
       value = toStored(definition.type, this.config.get(definition.key as ConfigKey))
     }
     else {
@@ -255,7 +229,7 @@ export class ConfigPersistence {
       ? 'env'
       : override === 'programmatic'
         ? 'option'
-        : !definition.persistent || !stored
+        : !definition.persistent || !stored || following
             ? 'default'
             : stored.changedAt !== undefined ? 'patched' : 'stored'
     const generated = typeof definition.defaultValue === 'function'
