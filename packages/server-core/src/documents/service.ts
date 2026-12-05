@@ -818,8 +818,9 @@ export class DocumentService {
     if (current !== null) {
       const body: Document = { ...fields }
       const versioned = declared.behaviours.versioned
-      if (versioned !== undefined && versioned.mode === 'counter') {
-        // the version of the stored document: the restore is a new version on top of it
+      if (versioned !== undefined) {
+        // the version of the stored document: the restore is a new version on top of it (3.2.1: also in mode timestamp, whose version is
+        // the updatedAt of timestamps; the snapshot's older time always answered 409)
         setPath(body, versioned.field, valueAt(current, versioned.field))
       }
       return this.replace(user, collection, id, body, { restoredFrom: record._id })

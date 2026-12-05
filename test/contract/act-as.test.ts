@@ -17,6 +17,8 @@ describe.runIf(isInProcess())('act as a user', () => {
   const owned = `actas_owned_${suffix}`
   const maintained = `actas_maintained_${suffix}`
   const audited = `actas_audited_${suffix}`
+  const restoredTime = `actas_restored_time_${suffix}`
+  const restoredCounter = `actas_restored_counter_${suffix}`
   const role = `actas_role_${suffix}`
   const alice = { user: `actas_alice_${suffix}`, password: 'actas-alice-password' }
   const bob = { user: `actas_bob_${suffix}`, password: 'actas-bob-password' }
@@ -47,6 +49,8 @@ describe.runIf(isInProcess())('act as a user', () => {
       defineMongocampCollection({ name: owned, schema, owner: { field: 'metaData.createdBy', preserveOnInsert: true } }),
       defineMongocampCollection({ name: maintained, schema, timestamps: { ...metaData, preserveOnUpdate: true }, versioned: { mode: 'timestamp' } }),
       defineMongocampCollection({ name: audited, schema, owner: true, audit: true }),
+      defineMongocampCollection({ name: restoredTime, schema, timestamps: { ...metaData, preserveOnInsert: true, preserveOnUpdate: true }, versioned: { mode: 'timestamp' }, audit: true, owner: { field: 'metaData.createdBy' } }),
+      defineMongocampCollection({ name: restoredCounter, schema, timestamps: metaData, versioned: true, audit: true, owner: { field: 'metaData.createdBy' } }),
     ]))
     tokens.admin = await loginToken(adminCredentials, server.baseUrl)
     // alice and bob have no grant at all: they reach the collection only through the administrator acting for them
@@ -62,7 +66,7 @@ describe.runIf(isInProcess())('act as a user', () => {
 
   afterAll(async () => {
     await withDatabase(async (db) => {
-      for (const name of [notes, stamped, owned, maintained, audited]) {
+      for (const name of [notes, stamped, owned, maintained, audited, restoredTime, restoredCounter]) {
         await db.collection(name).drop().catch(() => false)
       }
     })
@@ -94,6 +98,43 @@ describe.runIf(isInProcess())('act as a user', () => {
     expect((await history()).status).toBe(200)
     expect((await call('admin', 'GET', `/mongodb/collections/${audited}/history`)).status).toBe(200)
     expect(await withDatabase(db => db.collection(audited).countDocuments())).toBe(1)
+  })
+
+  it.each([['timestamp', () => restoredTime, 'metaData.updated'], ['counter', () => restoredCounter, '_v']] as const)('restores versions from the history with versioned mode %s (3.2.1)', async (_mode, name, versionPath) => {
+    const collection = name()
+    const id = await insertAs(alice.user, collection, { text: 'v1' })
+    const version = async () => {
+      const document = await stored(collection, id) as Record<string, unknown>
+      return versionPath.split('.').reduce<unknown>((value, key) => (value as Record<string, unknown>)?.[key], document)
+    }
+    const changedVersion = (before: unknown, after: unknown) => before instanceof Date ? (after as Date).getTime() > before.getTime() : (after as number) > (before as number)
+    await new Promise(resolve => setTimeout(resolve, 5))
+    const sent = versionPath === '_v' ? { _v: await version() } : { metaData: { updated: { $date: (await version() as Date).toISOString() } } }
+    const patched = await call('admin', 'PATCH', `${documents(collection)}/${id}/partial`, { text: 'v2', ...sent }, alice.user)
+    expect(patched.status, await patched.clone().text()).toBe(200)
+    let records: Array<{ _id: { $oid: string }, operation: string }> = []
+    for (let attempt = 0; attempt < 50 && records.length < 2; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 20))
+      records = await (await call('admin', 'GET', `${documents(collection)}/${id}/history`, undefined, alice.user)).json() as typeof records
+    }
+    const insert = records.find(record => record.operation === 'insert')!
+    const update = records.find(record => record.operation === 'update')!
+
+    let before = await version()
+    await new Promise(resolve => setTimeout(resolve, 5))
+    const restored = await call('admin', 'POST', `${documents(collection)}/${id}/history/${insert._id.$oid}/restore`, undefined, alice.user)
+    expect(restored.status, await restored.clone().text()).toBe(200)
+    expect(await stored(collection, id)).toMatchObject({ text: 'v1' })
+    expect(changedVersion(before, await version())).toBe(true)
+
+    // the state before the update is v1 as well: first back to v2 with the after state of the update
+    before = await version()
+    await new Promise(resolve => setTimeout(resolve, 5))
+    expect((await call('admin', 'POST', `${documents(collection)}/${id}/history/${update._id.$oid}/restore`, undefined, alice.user)).status).toBe(200)
+    expect(await stored(collection, id)).toMatchObject({ text: 'v2' })
+    expect(changedVersion(before, await version())).toBe(true)
+    expect((await call('admin', 'POST', `${documents(collection)}/${id}/history/${update._id.$oid}/restore?state=before`, undefined, alice.user)).status).toBe(200)
+    expect(await stored(collection, id)).toMatchObject({ text: 'v1', metaData: { createdBy: alice.user } })
   })
 
   it('writes and reads as the user the administrator acts for (owner, timestamps)', async () => {

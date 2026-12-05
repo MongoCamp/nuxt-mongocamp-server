@@ -7,6 +7,9 @@ What each release added, with links to the documentation. Fixes and internal cha
 **Changed default**
 - [Field names](/server/declared-collections#field-names-3-2) that start with `$` (any depth) or contain `.` at the top level are refused with `400` in inserts, replaces, imports and the stored values of updates; way back `DOCUMENTS_CHECK_FIELD_NAMES=false` or `checkFieldNames: false` per declaration
 
+**3.2.1** (fixes)
+- [Restore from the history](/server/declared-collections#audit) works with `versioned: { mode: 'timestamp' }` (it always answered `409`)
+
 ## 3.1 — consumer findings
 
 - [`mongocamp:ready` reaches late listeners](/extensions/jobs#handlers-in-a-nuxt-app): a plugin that hooks it after the server is ready is called at once
