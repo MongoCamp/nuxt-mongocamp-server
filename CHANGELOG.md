@@ -1,6 +1,18 @@
 # Changelog
 
 
+## v3.2.1
+
+[compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v3.2.0...v3.2.1)
+
+### 🩹 Fixes
+
+- Restore from history with versioned mode timestamp ([6238d66](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/6238d66))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v3.2.0
 
 [compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v3.1.2...v3.2.0)
