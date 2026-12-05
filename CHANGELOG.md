@@ -1,6 +1,26 @@
 # Changelog
 
 
+## v3.2.0
+
+[compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v3.1.2...v3.2.0)
+
+### 🚀 Enhancements
+
+- ⚠️  Refuse $ and dotted top-level field names in writes ([175b087](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/175b087))
+
+### ✅ Tests
+
+- Wait for webhook delivery logs and queue job state (flaky on CI) ([8937c72](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/8937c72))
+
+#### ⚠️ Breaking Changes
+
+- ⚠️  Refuse $ and dotted top-level field names in writes ([175b087](https://github.com/MongoCamp/nuxt-mongocamp-server/commit/175b087))
+
+### ❤️ Contributors
+
+- Sfxcode ([@sfxcode](https://github.com/sfxcode))
+
 ## v3.1.2
 
 [compare changes](https://github.com/MongoCamp/nuxt-mongocamp-server/compare/v3.1.1...v3.1.2)
